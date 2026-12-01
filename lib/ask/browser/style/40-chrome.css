@@ -73,6 +73,7 @@ dialog.keys td:first-child { white-space: nowrap; width: 1%; }
 .inbox h1 { font-size: 18px; line-height: 26px; margin: 0 0 2px; }
 .inbox .summary { color: var(--muted); margin: 0 0 16px; }
 .inbox .filters { display: flex; gap: 8px; margin: 0 0 12px; flex-wrap: wrap; }
+.inbox .filters .archive-all { margin-left: auto; }
 .item-row { display: block; text-decoration: none; color: inherit; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r-card); padding: 12px 14px; margin: 8px 0; transition: border-color 120ms var(--ease); }
 .item-row:hover, .item-row.cur { border-color: var(--accent); }
 .item-row.blocked { border-left: 3px solid var(--accent); }
