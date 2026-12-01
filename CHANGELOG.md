@@ -4,6 +4,15 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.26.0: archive every answered ask at once
+
+The inbox archived one ask at a time, so clearing a week of answered asks meant a click each (2026-12-01).
+
+- **Archive answered (N)**, beside the inbox's filters, archives every answered ask in the project, session, and Asked by filters chosen, in one request, whether Show answered is on or not. One Undo brings them all back.
+- An ask asked again since the inbox showed it, or one an agent now waits on, stays; the bar says how many stayed and why. On a team server, as with one ask, only the team archives; each ask counts toward the person's 120 changes a minute, and each archive and restore is in the team's log, which until now had none.
+- Undo takes back only the archive it made, not one a teammate made since of the page asked again.
+- Nothing to change in a project.
+
 ## v1.25.0: the logs keep only what is read back
 
 Freeorbit's logs held a great deal nobody read again: each area's History, Map, and Why this order, a chunks-done Detail that retold the build, and 854 verified and superseded review findings. The owner chose to cut them, and the rules that write them, in the kit (2026-11-26).

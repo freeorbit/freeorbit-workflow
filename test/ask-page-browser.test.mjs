@@ -697,3 +697,25 @@ test("the team server: an invite link sets a password, and any browser then sign
   assert.notEqual(await js(`document.title`), "Sign in");
   await browser.command("Network.clearBrowserCookies");
 });
+
+test("Archive answered takes every answered ask out of the inbox at once, and Undo brings them all back", async () => {
+  await openPage(choices(1), {
+    before: ({ view }) => {
+      const root = dirname(dirname(view));
+      for (const id of ["done-one", "done-two"]) {
+        const { spec } = buildPage(root, view, { ...choices(1), id, title: `Done ${id}` }, KIT_KINDS);
+        mkdirSync(dirname(answersPath(view, id)), { recursive: true });
+        writeFileSync(answersPath(view, id), JSON.stringify({ id, hash: spec.hash, submitted: new Date().toISOString(), answers: { q1: { choice: "b" } } }));
+      }
+    },
+  });
+  await browser.open(`${await js("location.origin")}/`, 1280, 900);
+  await until(`document.querySelectorAll(".item-row").length === 3`, "the inbox");
+  assert.equal(await js(`document.querySelector(".archive-all").textContent`), "Archive answered (2)");
+  await click(".archive-all");
+  await until(`document.querySelectorAll(".item-row").length === 1`, "the answered asks archived");
+  assert.match(await js(`document.querySelector(".undo").textContent`), /^Archived 2 answered asks\. Undo$/);
+  assert.equal(await js(`document.querySelector(".archive-all")`), null, "nothing answered is left to archive");
+  await click(".undo button", "Undo");
+  await until(`document.querySelectorAll(".item-row").length === 3`, "the answered asks back");
+});

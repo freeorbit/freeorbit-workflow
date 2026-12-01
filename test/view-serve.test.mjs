@@ -231,6 +231,48 @@ test("an ask archived in the inbox leaves it, and the asks menu, until it is ask
   }
 });
 
+test("Archive answered archives several asks in one request, skips what may not go, and Undo brings them all back", async () => {
+  const opt = (id) => ({ id, label: id.toUpperCase(), why: `${id}, as it says.` });
+  const page = (id) => ({ id, title: `Page ${id}`, questions: [{ id: "q1", text: "First?", options: [opt("a"), opt("b")], recommended: "a", why: "w" }] });
+  const { root, view } = project(page("one"));
+  const specs = ["one", "two", "three", "four"].map((id) => buildPage(root, view, page(id), KIT_KINDS, {}, {}).spec);
+  // One, two, and three are answered; four is not.
+  for (const spec of specs.slice(0, 3)) {
+    mkdirSync(dirname(answersPath(view, spec.id)), { recursive: true });
+    writeFileSync(answersPath(view, spec.id), JSON.stringify({ id: spec.id, hash: spec.hash, submitted: new Date().toISOString(), answers: { q1: { choice: "a" } } }));
+  }
+  const key = projectKey(root);
+  const entry = { key, view, name: "demo", kinds: KIT_KINDS };
+  const { port, pageToken, close } = await serve({ resolve: (k) => (k === key ? entry : null), list: () => [entry], check: checkAnswers, stateOf: askState, port: 0, log: () => {} });
+  const base = `http://127.0.0.1:${port}`;
+  const inbox = async () => (await (await fetch(`${base}/__hub/inbox`)).json()).items;
+  const post = (body) => fetch(`${base}/__hub/archive`, { method: "POST", headers: { "Content-Type": "application/json", "X-WF-Token": pageToken("__hub", "inbox") }, body: JSON.stringify(body) });
+  try {
+    const items = await inbox();
+    const asked = Object.fromEntries(items.map((i) => [i.id, i.asked]));
+    // An agent waits on three, and two was asked again since the inbox showed it: both are skipped, each said why.
+    markWaiting(view, "three");
+    const batch = ["one", "two", "three", "four"].map((id) => ({ key, id, asked: id === "two" ? "2000-01-01T00:00:00.000Z" : asked[id] }));
+    const res = await post({ items: batch, archived: true });
+    assert.equal(res.status, 200);
+    const got = await res.json();
+    assert.deepEqual(got.archived.map((i) => i.id), ["one"]);
+    assert.deepEqual(got.skipped.map((i) => [i.id, i.why]), [["two", "it was asked again since; look at it first"], ["three", "an agent is waiting on it; answer it, or stop the agent, first"], ["four", "it is not answered"]]);
+    assert.deepEqual((await inbox()).map((i) => i.id).sort(), ["four", "three", "two"]);
+    // Undo: the same list, archived false, brings back those it archived.
+    clearWaiting(view, "three");
+    const back = await post({ items: got.archived, archived: false });
+    assert.deepEqual([back.status, (await back.json()).restored.map((i) => i.id)], [200, ["one"]]);
+    assert.equal((await inbox()).length, 4);
+    // A batch is a list of pages, at most 200.
+    assert.equal((await post({ items: [], archived: true })).status, 422);
+    assert.equal((await post({ items: Array.from({ length: 201 }, () => batch[0]), archived: true })).status, 422);
+    assert.equal((await post({ items: "one", archived: true })).status, 422);
+  } finally {
+    await close();
+  }
+});
+
 test("an archive mark that is not one covers nothing", () => {
   const view = mkdtempSync(join(tmpdir(), "wf-archive-"));
   mkdirSync(join(view, "ask", "x"), { recursive: true });

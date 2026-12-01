@@ -262,3 +262,34 @@ test("a person holds at most five streams on a page, and a client's page names o
     await s.close();
   }
 });
+
+test("Archive answered on a team server: each ask is logged, the same ask twice is once, a client may not, and Undo takes back only its own archive", async () => {
+  const { s, dir, ken, ana, spec } = await team();
+  try {
+    const token = async (who) => (await call(s.port, "/", { headers: { Cookie: who.cookie } })).text.match(/name="wf-token" content="([^"]+)"/)[1];
+    const page = await call(s.port, "/atlas/ask/pick/", { headers: { Cookie: ken.cookie } });
+    const pageToken = page.text.match(/name="wf-token" content="([^"]+)"/)[1];
+    await call(s.port, "/__ask/atlas/answers/pick", { method: "POST", headers: { Cookie: ken.cookie, "X-WF-Token": pageToken }, body: { id: "pick", hash: spec.hash, answers: { q1: { choice: "a" }, q2: { choice: "a" } } } });
+    const { asked } = (await call(s.port, "/__hub/inbox", { headers: { Cookie: ken.cookie } })).json().items[0];
+    const archive = async (who, body) => call(s.port, "/__hub/archive", { method: "POST", headers: { Cookie: who.cookie, "X-WF-Token": await token(who) }, body });
+    const item = { key: "atlas", id: "pick", asked };
+    const got = (await archive(ana, { items: [item, item], archived: true })).json();
+    assert.deepEqual([got.archived.length, got.skipped.length], [1, 0], "the same ask twice is archived once");
+    // Undo with an archive that is not this one's: refused, so a newer archive stays.
+    const stale = (await archive(ana, { items: [{ ...item, asked: "2000-01-01T00:00:00.000Z" }], archived: false })).json();
+    assert.deepEqual(stale.skipped.map((x) => x.why), ["it was archived again since"]);
+    assert.deepEqual((await archive(ana, { items: [item], archived: false })).json().restored.map((x) => x.id), ["pick"]);
+    assert.deepEqual((await archive(ana, { items: [item], archived: false })).json().skipped.map((x) => x.why), ["it is not archived"]);
+    // Each archive and restore is in the team's log.
+    const log = readdirSync(join(dir, "team")).filter((f) => f.startsWith("log-")).map((f) => readFileSync(join(dir, "team", f), "utf8")).join("");
+    assert.equal((log.match(/"archive"/g) ?? []).length, 1);
+    assert.equal((log.match(/"restore"/g) ?? []).length, 1);
+    // A client archives nothing.
+    const { link } = (await call(s.port, "/__team/invite", { method: "POST", headers: { Authorization: `Bearer ${ADMIN}` }, body: { name: "cleo", client: true, projects: ["atlas"] } })).json();
+    const joined = await call(s.port, "/__team/join", { method: "POST", body: { code: link.split("#")[1], password: PASSWORD } });
+    const cleo = { cookie: joined.headers["set-cookie"][0].split(";")[0] };
+    assert.equal((await archive(cleo, { items: [item], archived: true })).status, 403);
+  } finally {
+    await s.close();
+  }
+});
