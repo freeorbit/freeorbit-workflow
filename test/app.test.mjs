@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { appPage, appSettings, chromiumArgs, databasePath, headlessFor, psqlCall, shotPath, viewport } from "../lib/app/appsettings.mjs";
+import { appPage, appSettings, chromiumArgs, databasePath, headlessFor, reducedFor, psqlCall, shotPath, viewport } from "../lib/app/appsettings.mjs";
+import { REDUCED_MOTION } from "../lib/browser/flags.mjs";
 import { BACK_SCRIPT, goBack, goScript } from "../lib/app/inspector.mjs";
 import { acquireLock, starter, startShared, withLock } from "../lib/app/start.mjs";
 import { clickTarget, groupName } from "../lib/app/clickTarget.mjs";
@@ -95,6 +96,22 @@ test("Chromium starts headless on a throwaway profile at the window size, and go
   assert.equal(goScript("#/reviews"), 'location.hash = "#/reviews"');
   assert.equal(goScript("/reviews/1"), 'location.assign("/reviews/1")');
   assert.throws(() => goScript("reviews"), /go takes/);
+});
+
+test("reduced motion: off for a person trying the app, on for one start or by app.web.reducedMotion", () => {
+  const app = (reducedMotion) => merge(DEFAULTS, { app: { kind: "web", web: { reducedMotion } } }).app;
+  assert.equal(DEFAULTS.app.web.reducedMotion, false);
+  assert.equal(DEFAULTS.screens.reducedMotion, true);
+  assert.equal(reducedFor(app(false)), false);
+  assert.equal(reducedFor(app(true), ["--fresh"]), true);
+  assert.equal(reducedFor(app(false), ["--reduced-motion"]), true);
+  assert.equal(reducedFor(app(true), ["--motion"]), false);
+  assert.throws(() => reducedFor(app(true), ["--motion", "--reduced-motion"]), /not both/);
+  const s = appSettings("/p", merge(DEFAULTS, { design: { browser: "chromium" }, app: { kind: "web", name: "atlas", web: { url: "http://127.0.0.1:5173/" } } }), {});
+  assert.ok(!chromiumArgs(s, [800, 560]).includes(REDUCED_MOTION));
+  const args = chromiumArgs(s, [800, 560], true, true);
+  assert.ok(args.includes(REDUCED_MOTION));
+  assert.equal(args.at(-1), "http://127.0.0.1:5173/", "the address stays last");
 });
 
 test("one start can run headed or headless over app.web.headless", () => {

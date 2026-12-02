@@ -56,7 +56,7 @@ npx wf design check <frame>            # what runs past the window or is cut off
 
 Render only the frames you changed, unless a shared file changed. `check` opens each frame at every size in `design.check.sizes` and lists what runs past the window or is cut off; it exits 1 when it finds any. Only the drawing size is kept as a PNG: `design.size`'s width, and as tall as the page, so a full-page frame shows whole. A fixed bar sits at the window's bottom, partway down a taller picture. When a change affects a smaller window, take a screenshot of the app at that size with the project's app-testing skill and read it.
 
-Then read the PNG. The image reader caches by path, so copy the PNG to a new name first, such as `.cache/view/<frame>-2.png`, and read the copy. Look for clipped or overflowing text, missing pieces, and a layout that does not match the story. Fix and render again. Two or three passes should be enough.
+Frames are rendered with reduced motion (`prefers-reduced-motion: reduce`), so a frame that animates is pictured still. Then read the PNG. The image reader caches by path, so copy the PNG to a new name first, such as `.cache/view/<frame>-2.png`, and read the copy. Look for clipped or overflowing text, missing pieces, and a layout that does not match the story. Fix and render again. Two or three passes should be enough.
 
 Then run `npx wf design storyboard`, which rewrites each area's `<review>/<area>/storyboard.md` from its screen list and prints the frames changed since `design.base`, in story order. The designer reviews the PNGs in that order. `npx wf design storyboard --check` lists stale storyboards and writes nothing.
 

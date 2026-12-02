@@ -10,6 +10,7 @@ import { START_WAIT_MS, starter } from "../lib/app/start.mjs";
 import { STALE_MS } from "../lib/app/holder.mjs";
 import { ANSWER_MS, reachable, SILENT_MS, waitUntilReachable } from "../lib/process.mjs";
 import { openApp } from "../lib/try/open.mjs";
+import { REDUCED_MOTION } from "../lib/browser/flags.mjs";
 
 /** A server that accepts and, with no `answerAfter`, never answers; `busyMs` is a first compile it answers after. */
 async function server(t, answerAfter = null, busyMs = 0) {
@@ -93,4 +94,28 @@ test("wf try stops at once when cancelled while a silent server is asked, and st
 test("the longest start in a server's lock ends before the lock is stale, and a waiter outlasts a stale holder", () => {
   assert.ok(ANSWER_MS + SILENT_MS + 250 < STALE_MS);
   assert.ok(START_WAIT_MS > STALE_MS + 15_000);
+});
+
+test("wf app start --reduced-motion starts Chromium with reduced motion, and a plain start keeps motion", { timeout: 10_000 }, async () => {
+  const free = await new Promise((ok) => {
+    const probe = createServer();
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close(() => ok(port));
+    });
+  });
+  const chromium = async (args) => {
+    const dir = mkdtempSync(join(tmpdir(), "wf-web-"));
+    let command = null;
+    const s = { root: dir, instance: 0, debugPort: free, browser: "chromium", state: join(dir, "state"), profile: join(dir, "state", "chromium"), locks: join(dir, "locks"), units: { app: "wf-test-app" }, app: { web: { servers: [], headless: true, sandbox: true, reducedMotion: false, url: "http://127.0.0.1:1/" } }, size: [100, 100] };
+    const runUnit = (unit, cmd) => {
+      command = cmd;
+      throw new Error(`ran ${unit}`);
+    };
+    const wiring = { s, hooks: {}, runner: { active: () => false }, stopUnit: () => {}, runUnit, journal: () => "", answerMs: 300, caps: [] };
+    await starter(wiring).startWeb(args).catch(() => {});
+    return command;
+  };
+  assert.ok((await chromium(["--reduced-motion"])).includes(REDUCED_MOTION));
+  assert.ok(!(await chromium([])).includes(REDUCED_MOTION));
 });

@@ -4,6 +4,15 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.31.0: pictures taken with reduced motion
+
+A screen picture is taken about half a second after the page settles, which can catch a row rising or a shimmer moving, so an app with motion showed *app changed* on every run (2026-12-03).
+
+- **Screen runs**: a web app's Chromium makes its pages read `prefers-reduced-motion: reduce` (`--force-prefers-reduced-motion`) in every kind of run, by `screens.reducedMotion`, on by default.
+- **`wf app start`**: a person trying the app keeps its motion; `--reduced-motion` or `--motion` chooses for one start, over `app.web.reducedMotion`, off by default.
+- **Design renders**: `wf design render`, its check, and `annotate` picture every frame with reduced motion.
+- **What a project does**: honour `prefers-reduced-motion: reduce` in its CSS, turning its moves off under the media query. An app that detects the kit's headless browser to stop its motion can drop that code. A desktop (Tauri) app's pictures follow the desktop's own motion setting.
+
 ## v1.30.0: a worktree reads the main checkout's .env
 
 Git gives a new worktree no copy of an ignored `.env`, so a session in a worktree found no `WF_TEAM_TOKEN` and kept its ask page on this machine, where nobody else could answer it (2026-12-02).
