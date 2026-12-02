@@ -1,0 +1,25 @@
+/* --- the data model (erd) ------------------------------------------------------------- */
+.erd { gap: 8px; }
+.erd-tools { flex-wrap: wrap; gap: 8px; }
+.erd-host { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+.erd-card { cursor: pointer; outline: none; }
+.erd-card:focus-visible rect:first-of-type { stroke: var(--accent); stroke-width: 3; }
+.erd-link { transition: opacity 120ms var(--ease); }
+.erd-detail { border: 1px solid var(--line-2); border-radius: var(--r-card); padding: 10px 12px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
+.erd-detail .block-head { align-items: center; gap: 8px; }
+.erd-name { font-size: 15px; margin: 0; display: flex; align-items: center; gap: 8px; }
+.erd-sub { font-size: 13px; margin: 4px 0; }
+.erd-chip.erd-add { color: var(--ok); border-color: var(--ok); }
+.erd-chip.erd-change { color: var(--warn); border-color: var(--warn); }
+.erd-chip.erd-remove { color: var(--bad); border-color: var(--bad); }
+.erd-columns tr.erd-remove td:first-child b { text-decoration: line-through; }
+.erd-columns tr.erd-add td:first-child { box-shadow: inset 3px 0 0 var(--ok); }
+.erd-columns tr.erd-change td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.erd-columns tr.erd-remove td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
+.erd-checkbox { border: 1px solid var(--line-2); border-radius: var(--r-ctl); padding: 6px 10px; background: var(--panel); }
+.erd-checkbox > summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.erd-checks { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 19px; }
+.erd-check.warn .erd-level { color: var(--warn); }
+.erd-check.info .erd-level { color: var(--info); font-style: italic; }
+.erd-check .linkish, .linkish { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+@media print { .erd-tools, .erd-detail button { display: none; } }

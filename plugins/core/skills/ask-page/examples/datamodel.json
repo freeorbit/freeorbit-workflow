@@ -1,0 +1,131 @@
+{
+  "id": "chunk-14-labels-model",
+  "title": "Chunk 14: labels, the data model",
+  "template": "datamodel",
+  "intro": "Labels on threads: a person names a few labels and puts them on threads. One new table, one join table, and a column on thread.",
+  "model": {
+    "tables": [
+      {
+        "name": "thread",
+        "change": "change",
+        "columns": [
+          {
+            "name": "id",
+            "type": "INTEGER",
+            "pk": true
+          },
+          {
+            "name": "title",
+            "type": "TEXT",
+            "notnull": true
+          },
+          {
+            "name": "pinned",
+            "type": "INTEGER",
+            "notnull": true,
+            "default": "0",
+            "change": "add",
+            "note": "Pinned threads stay at the top"
+          }
+        ]
+      },
+      {
+        "name": "label",
+        "change": "add",
+        "note": "A name a person gives to a few threads",
+        "columns": [
+          {
+            "name": "id",
+            "type": "INTEGER",
+            "pk": true
+          },
+          {
+            "name": "name",
+            "type": "TEXT",
+            "notnull": true,
+            "unique": true,
+            "note": "Shown on the chip"
+          }
+        ]
+      },
+      {
+        "name": "thread_label",
+        "change": "add",
+        "note": "Which labels a thread has",
+        "columns": [
+          {
+            "name": "thread_id",
+            "type": "INTEGER",
+            "notnull": true,
+            "references": "thread.id",
+            "onDelete": "cascade",
+            "pk": true
+          },
+          {
+            "name": "label_id",
+            "type": "INTEGER",
+            "notnull": true,
+            "references": "label.id",
+            "onDelete": "cascade",
+            "pk": true
+          }
+        ],
+        "indexes": [
+          {
+            "name": "thread_label_label",
+            "columns": [
+              "label_id"
+            ]
+          }
+        ]
+      }
+    ],
+    "rows": {
+      "label": [
+        {
+          "id": 1,
+          "name": "Urgent"
+        },
+        {
+          "id": 2,
+          "name": "Later"
+        }
+      ]
+    }
+  },
+  "questions": [
+    {
+      "id": "colour",
+      "text": "Should a label have a colour?",
+      "options": [
+        {
+          "id": "no",
+          "label": "No, a name is enough",
+          "why": "Fewer choices, and the chip reads the same in every theme"
+        },
+        {
+          "id": "yes",
+          "label": "Yes, one of a few",
+          "why": "Easier to scan a long list"
+        }
+      ],
+      "recommended": "no",
+      "why": "A name is enough for the first version; a colour column can come later without moving data"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "erd",
+      "title": "The data model",
+      "focus": "thread_label"
+    },
+    {
+      "type": "text",
+      "title": "Why a join table",
+      "text": "A thread has a few labels and a label is on many threads, so `thread_label` holds each pair. Deleting a thread or a label deletes its pairs, not the other side."
+    },
+    {
+      "type": "questions"
+    }
+  ]
+}

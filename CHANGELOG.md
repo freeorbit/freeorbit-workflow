@@ -4,6 +4,17 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.28.0: a data model on an ask page
+
+An agent asking about a data model had boxes and arrows to show, no columns, keys, or what a delete does, so a wrong link or a bad delete rule was easy to miss (2026-12-02).
+
+- **An `erd` block** draws tables as cards of their columns, keys marked, with crow's-foot links: from tables the spec lists, or **from the project's SQLite migrations**, run in memory (`migrations`), with the change shown (`proposed`, or `sql`): each table, column, and index added, changed, or dropped is marked. All tables, only the changes, or one table and its links; a click opens a table whole, with its notes, indexes, and sample rows. Export as SVG, Mermaid, or Markdown.
+- **The kit's checks** on the model: no primary key, a foreign key with no index or that can be empty, dropped data, a type change, a likely rename, and a delete a new link refuses. The agent is told when it builds the page, and the page shows them.
+- **The `datamodel` template** shows the model and the migration, then asks how each new link relates, what a delete does, each changed table, its own questions, and the model as a whole, each recommending what the model says. **Comment** on a table or a column from the diagram writes in the model question's note, and the card shows a mark.
+- **Read safely**: only `.sql` files in folders inside the project, run in memory, once a page, in a process of their own that is stopped after 15 seconds. An authorizer refuses ATTACH, VACUUM INTO, recursion, big blobs, and extensions, so a migration can reach no file. A model from migrations is held to the page's limits, so the team server takes it. A rename shows as one, not as data lost; a foreign key of several columns is drawn from its first; a full-text index's tables are left out.
+- Reading migrations needs `node:sqlite` with its authorizer, in Node 24 or later; on another Node, or another database, the spec lists its tables.
+- Nothing to change in a project.
+
 ## v1.27.0: the disk check cleans each time, and old cargo build units go whole
 
 Cargo 1.100 keeps each build unit's run, out, and fingerprint together in `target/debug/build/<crate>/<hash>/`, and leaves `target/debug/deps` empty, so the stale step removed nothing while 19 GB of old units sat there. And the check cleaned only below 10 GB free, so getting it to clean meant `npx wf disk 10000` (Freeorbit, 2026-12-01).
