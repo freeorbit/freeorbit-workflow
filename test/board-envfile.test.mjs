@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -121,7 +121,7 @@ test("the main checkout's token is refused when its config would send it elsewhe
   const asked = [];
   const got = tokenFrom(tree, NAME, { env: {}, git: realGit(tree), mainAgrees: (m) => (asked.push(m), false) });
   assert.equal(got.token, undefined);
-  assert.deepEqual(asked, [main]);
+  assert.deepEqual(asked, [realpathSync(main)]);
   assert.match(got.problem, /not read for MONDAY_API_TOKEN/);
   assert.doesNotMatch(got.problem, /secret-value/);
 });
