@@ -23,6 +23,7 @@ Open a private security advisory on this repository (Security, then "Report a vu
   - Claude Code's plugin folder, `~/.claude` or `CLAUDE_CONFIG_DIR`, read only, for `wf doctor`.
   - `wf app`'s run folder, `/tmp/<app.name>-agent`, made for this user alone (0700) and refused when another account owns it. `wf disk` removes it. The folder of its starts' locks, `/tmp/<app.name>-agent-locks`, is made and refused the same way before a lock is taken, and stays.
   - `wf try`'s throwaway folders, under `~/.cache/<app.name>-try` or `app.try.home`.
+  - In a linked worktree, the main checkout's `.env`, read only for the token `wf ask` or `wf board` needs when the environment and the worktree's own `.env` lack it; only when git ignores it there and does not track it, and only when the main checkout's config sends that token where the worktree's does (the same team server and variable, or the same board variable), so a branch checked out in a worktree cannot send it elsewhere.
   - A link in the project that leads out of it is not read.
 - **Secrets stay out of agents' reads.** `SECRET_GLOBS` in the core plugin's guard names the files that may hold one: `.env`, `.env.*`, keys, certificates, keystores, SSH keys, `.npmrc`, `.netrc`, `.git-credentials`, `.pgpass`, and `credentials.json`.
   - `wf ai:sync` writes them as Read deny rules for every Claude Code session and OpenCode agent.
