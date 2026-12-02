@@ -56,6 +56,7 @@ Every template, question type, and block is made for one kind of question. Pick 
 | An order: chunks, fixes, stories | `rank`, or a `rank` question |
 | A plan approved step by step | `plan` |
 | A chunk closed: done or object per check | `signoff` |
+| A data model before it is built: tables, keys, links, and the migration | `datamodel` |
 | Words for a label or a message | `naming`, with the screen as a picture |
 | Rows judged: test data, a rules table | `testdata`, a table each |
 | A frame against the app, before against after | `compare`, pairs from `wf design annotate --ask` |

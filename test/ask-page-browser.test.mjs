@@ -719,3 +719,26 @@ test("Archive answered takes every answered ask out of the inbox at once, and Un
   await click(".undo button", "Undo");
   await until(`document.querySelectorAll(".item-row").length === 3`, "the answered asks back");
 });
+
+test("a data model page: tables as cards with what changed, a click opens a table whole, Changes narrows it, and Comment writes in the model's note", async () => {
+  await openPage(example("datamodel"));
+  await until(`document.querySelectorAll(".erd-card").length === 3`, "the tables drawn");
+  // Opened on the focus table, and its links: all three are linked to it.
+  assert.match(await js(`document.querySelector(".erd-detail").textContent`), /thread_label[\s\S]*new[\s\S]*thread_id[\s\S]*thread\.id, on delete cascade/);
+  assert.equal(await js(`document.querySelectorAll(".erd-link").length`), 2);
+  // All tables, then only what changed with its links; thread is changed, so all three stay.
+  await click(".erd-tools .seg button", "All tables");
+  await until(`document.querySelectorAll(".erd-card").length === 3`, "every table");
+  assert.match(await js(`document.querySelector(".erd-tools").textContent`), /3 tables: 2 new, 1 changed/);
+  // A click on a card opens it below; Comment on a column starts a line in the model question's note, and the card shows a mark.
+  await js(`[...document.querySelectorAll(".erd-card")].find((g) => g.getAttribute("aria-label").startsWith("label,")).dispatchEvent(new MouseEvent("click", { bubbles: true })), null`);
+  await until(`/Shown on the chip/.test(document.querySelector(".erd-detail").textContent)`, "label opened");
+  assert.match(await js(`document.querySelector(".erd-detail").textContent`), /Sample rows[\s\S]*Urgent/);
+  await click(".erd-detail tr button", "Comment");
+  await until(`document.activeElement?.value === "label.id: "`, "a comment line started in the note");
+  await js(`(() => { const t = document.activeElement; t.value = "label.id: a uuid instead?"; t.dispatchEvent(new Event("input", { bubbles: true })); return null; })()`);
+  await until(`document.querySelector(".erd-mark")`, "the card's comment mark");
+  // The questions: how the new links relate and what a delete does, each read from the model.
+  assert.deepEqual(await js(`["links", "deletes", "tables", "colour", "model"].map((id) => Boolean(document.getElementById("q-" + id)))`), [true, true, true, true, true]);
+  assert.match(await js(`document.getElementById("q-links").textContent`), /thread_label\.thread_id → thread[\s\S]*Many to one/);
+});
