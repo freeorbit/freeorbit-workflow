@@ -29,7 +29,7 @@
 //   wf design <render | check | storyboard | annotate> ...   design frames, their pictures, and question sheets
 //   wf app <start | run | stop | ...>   drive the project's app, Tauri or web, under a memory cap
 //   wf try [scenario] [--keep] [--dry-run] [--files]   open the app yourself at a test scenario
-//   wf disk [--dry-run] [GB]            check free space, and clean only leftovers when low
+//   wf disk [--dry-run] [GB]            clean only leftovers: each run, or only below GB free
 //   wf github <sync | check | ruleset>   the .github files from the github config, and the ruleset to apply
 //   wf board <setup [--create] | plan | sync | feedback [--json | --brief] | drafts <file> | reply <id> <Q-ID ...|--noted|--answered <Q-ID>>>   the client's monday.com board
 //   wf signoffs [--bypass "<reason>"]   the questions this branch still waits on, or an admin's bypass of them

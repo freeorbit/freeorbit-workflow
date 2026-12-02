@@ -6,16 +6,16 @@ import { test } from "node:test";
 
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { diskCheck, staleFiles } from "../lib/disk.mjs";
+import { diskCheck, staleFiles, staleUnits, unitPatternProblem } from "../lib/disk.mjs";
 
 /** A run with a stand-in disk: each remove frees `gain` GB. */
-function run({ free = 2, gain = 0, busy = false, ignored = () => true, dryRun = false, app = {} } = {}) {
+function run({ free = 2, gain = 0, busy = false, ignored = () => true, dryRun = false, app = {}, minimum = 10 } = {}) {
   const root = mkdtempSync(join(tmpdir(), "wf-disk-"));
   for (const path of [".cache/view/a.png", "target/tmp/x", "target/debug/incremental/y", "keep/z"]) {
     mkdirSync(join(root, path, ".."), { recursive: true });
     writeFileSync(join(root, path), "data");
   }
-  const config = merge(DEFAULTS, { app, disk: { leftovers: [".cache/view", "target/tmp", "keep"], stale: { dirs: [] } } });
+  const config = merge(DEFAULTS, { app, disk: { leftovers: [".cache/view", "target/tmp", "keep"], stale: { files: [], units: [] } } });
   const lines = [];
   const removed = [];
   let gb = free;
@@ -29,7 +29,7 @@ function run({ free = 2, gain = 0, busy = false, ignored = () => true, dryRun = 
       gb += gain;
     },
   };
-  const code = diskCheck(root, config, { dryRun, minimum: 10, log: (line) => lines.push(line), io });
+  const code = diskCheck(root, config, { dryRun, minimum, log: (line) => lines.push(line), io });
   return { code, lines, removed };
 }
 
@@ -60,7 +60,7 @@ test("each step stops once enough is free, and a path git does not ignore is ski
   assert.ok(lines.includes("skip keep: not ignored by git"));
 });
 
-test("a running build holds back steps 2 and 3", () => {
+test("a running build holds back old build output and incremental data", () => {
   const { code, removed, lines } = run({ busy: true });
   assert.equal(code, 1);
   assert.ok(!removed.includes("target/debug/incremental"));
@@ -82,4 +82,93 @@ test("stale files are those untouched for the given days", () => {
   utimesSync(join(dir, "old"), old, old);
   assert.deepEqual(staleFiles(dir, 7).map((path) => path.slice(dir.length + 1)), ["old"]);
   assert.deepEqual(staleFiles(join(dir, "none"), 7), []);
+});
+
+test("with no minimum, the default, leftovers and old build output go each time, and incremental data only when space is short", () => {
+  assert.equal(DEFAULTS.disk.minimumGb, 0);
+  assert.equal(DEFAULTS.disk.incrementalBelowGb, 10);
+  const roomy = run({ free: 500, minimum: 0, ignored: (path) => path !== "keep" });
+  assert.equal(roomy.code, 0);
+  assert.deepEqual(roomy.removed, [".cache/view", "target/tmp"], "incremental data stays, so the next build is not slowed");
+  assert.equal(roomy.lines[0], "500 GB free.");
+  assert.ok(!roomy.lines.some((line) => line.startsWith("Still short")), "no minimum, so never short");
+  const tight = run({ free: 5, minimum: 0, ignored: (path) => path !== "keep" });
+  assert.deepEqual(tight.removed, [".cache/view", "target/tmp", "target/debug/incremental"], "under 10 GB, incremental data goes too");
+});
+
+/** A file at `path` under `root`, last changed `days` ago. */
+function aged(root, path, days) {
+  mkdirSync(join(root, path, ".."), { recursive: true });
+  writeFileSync(join(root, path), "data");
+  const at = (Date.now() - days * 86_400_000) / 1000;
+  utimesSync(join(root, path), at, at);
+}
+
+test("a build unit folder goes whole once its newest file is older than the limit, so no unit keeps a fingerprint without its outputs", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-units-"));
+  // Cargo 1.100: each unit in build/<crate>/<hash>/, its run, out, and fingerprint together.
+  for (const part of ["run/a", "out/b", "fingerprint/c"]) aged(root, `target/debug/build/serde/0123456789abcdef/${part}`, 9);
+  for (const part of ["run/a", "out/b"]) aged(root, `target/debug/build/serde/fedcba9876543210/${part}`, 9);
+  aged(root, "target/debug/build/serde/fedcba9876543210/fingerprint/c", 1);
+  // The layout before: build/<crate>-<hash>/out, which the pattern's 16-character hash does not match.
+  aged(root, "target/debug/build/libc-0123456789abcdef/out/d", 9);
+  const units = staleUnits(root, "target/debug/build/*/????????????????", 7).map((path) => path.slice(root.length + 1));
+  assert.deepEqual(units, ["target/debug/build/serde/0123456789abcdef"], "the other unit has a file from yesterday, and the old layout is not matched");
+  assert.deepEqual(staleUnits(root, "target/release/build/*/????????????????", 7), [], "no folder, nothing");
+});
+
+test("step 3 removes stale unit folders and loose files, from the paths the config names, and a project's old stale.dirs still counts", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-disk-units-"));
+  aged(root, "target/debug/build/serde/0123456789abcdef/out/b", 9);
+  aged(root, "target/debug/deps/libold.rlib", 9);
+  aged(root, "target/other/old.o", 9);
+  const config = merge(DEFAULTS, { disk: { leftovers: [], incremental: [], stale: { days: 7, dirs: ["target/other"] } } });
+  const removed = [];
+  const lines = [];
+  const io = { free: () => 100, busy: () => false, ignored: () => true, appRunning: () => false, remove: (path) => removed.push(path.slice(root.length + 1)) };
+  assert.equal(diskCheck(root, config, { minimum: 0, log: (line) => lines.push(line), io }), 0);
+  assert.deepEqual(removed.sort(), ["target/debug/build/serde/0123456789abcdef", "target/debug/deps/libold.rlib", "target/other/old.o"]);
+  assert.ok(lines.includes("removed 1 stale build unit from target/debug/build/*/????????????????"), lines.join("\n"));
+  // A folder git does not ignore is left, as in the other steps.
+  const kept = [];
+  diskCheck(root, config, { minimum: 0, log: () => {}, io: { ...io, ignored: (path) => !path.startsWith("target/debug"), remove: (path) => kept.push(path.slice(root.length + 1)) } });
+  assert.deepEqual(kept, ["target/other/old.o"]);
+});
+
+test("a unit still read by builds stays, though it was written long ago: cargo reads a unit it reuses without writing it", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-units-read-"));
+  aged(root, "target/debug/build/serde/0123456789abcdef/fingerprint/c", 30);
+  aged(root, "target/debug/build/serde/0123456789abcdef/out/b", 30);
+  // Read yesterday, as a build's look at its fingerprint moves the access time.
+  const read = (Date.now() - 86_400_000) / 1000;
+  const written = (Date.now() - 30 * 86_400_000) / 1000;
+  utimesSync(join(root, "target/debug/build/serde/0123456789abcdef/fingerprint/c"), read, written);
+  assert.deepEqual(staleUnits(root, "target/debug/build/*/????????????????", 7), []);
+});
+
+test("a unit pattern outside the project, with . or .., or with no fixed folder first, is refused and touches nothing", () => {
+  for (const bad of ["/home/x/*/????", "target/*/../..", "target/*/../../src", "./target/*", "*/build/*/??", "target//build/*"]) {
+    assert.ok(unitPatternProblem(bad), bad);
+  }
+  assert.equal(unitPatternProblem("target/debug/build/*/????????????????"), "");
+  const root = mkdtempSync(join(tmpdir(), "wf-units-bad-"));
+  aged(root, "src/main.rs", 30);
+  aged(root, "target/debug/x/old", 30);
+  assert.deepEqual(staleUnits(root, "target/*/../..", 7), []);
+  const config = merge(DEFAULTS, { disk: { leftovers: [], incremental: [], stale: { units: ["target/*/../../src", "/tmp/*"], files: [] } } });
+  const removed = [];
+  const lines = [];
+  diskCheck(root, config, { minimum: 0, log: (line) => lines.push(line), io: { free: () => 100, busy: () => false, ignored: () => true, appRunning: () => false, remove: (path) => removed.push(path) } });
+  assert.deepEqual(removed, []);
+  assert.equal(lines.filter((line) => line.startsWith("skip ") && line.includes("a unit pattern")).length, 2);
+});
+
+test("a build that starts during step 3 keeps its units", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-units-busy-"));
+  aged(root, "target/debug/build/serde/0123456789abcdef/out/b", 9);
+  const config = merge(DEFAULTS, { disk: { leftovers: [], incremental: [] } });
+  let checks = 0;
+  const removed = [];
+  const code = diskCheck(root, config, { minimum: 0, log: () => {}, io: { free: () => 100, busy: () => checks++ > 0, ignored: () => true, appRunning: () => false, remove: (path) => removed.push(path) } });
+  assert.deepEqual([code, removed], [1, []]);
 });

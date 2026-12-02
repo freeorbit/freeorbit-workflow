@@ -15,6 +15,19 @@ An agent asking about a data model had boxes and arrows to show, no columns, key
 - Reading migrations needs `node:sqlite` with its authorizer, in Node 24 or later; on another Node, or another database, the spec lists its tables.
 - Nothing to change in a project.
 
+## v1.27.0: the disk check cleans each time, and old cargo build units go whole
+
+Cargo 1.100 keeps each build unit's run, out, and fingerprint together in `target/debug/build/<crate>/<hash>/`, and leaves `target/debug/deps` empty, so the stale step removed nothing while 19 GB of old units sat there. And the check cleaned only below 10 GB free, so getting it to clean meant `npx wf disk 10000` (Freeorbit, 2026-12-01).
+
+- **`npx wf disk` cleans each time it runs.** `disk.minimumGb` is 0 by default; a number there, or as the argument, cleans only below that much free, as before.
+- **Old build output goes before incremental data, and incremental data only when space is short**, since the next build is slower without it: below the minimum, or with none, below `disk.incrementalBelowGb` (10 GB). Old build output is now step 2, and incremental data step 3.
+- **The `disk-check` skill no longer runs at chunk start or before each Rust build**, only before a large download, when a build runs out of space, or when asked.
+- **Step 2 removes whole build units** matching `disk.stale.units`, once a unit's newest file is older than `disk.stale.days`, so no unit keeps a fingerprint without its outputs. The default matches `target/debug/build/*/<16-character hash>` and its release twin. Loose files go from `disk.stale.files` as before (`target/debug/deps` and `target/release/deps`); `disk.stale.dirs`, its old name, still counts. It now skips a folder git does not ignore, as the other steps do.
+- **Untouched means not read or written** for `disk.stale.days`: cargo reads a unit it reuses without writing it, and with relatime, the usual Linux mount, a read moves a file's access time once a day, so a dependency still linked stays.
+- **A unit pattern stays inside the project**: one that is absolute, has a `.` or `..` part, or starts with a wildcard is refused, and its base folder must be one git ignores. A build that starts during the check keeps its units.
+- A running build now gives exit code 1 even with room to spare, since the check no longer stops before it.
+- Nothing to change in a project. One that set `disk.minimumGb` keeps its minimum; to clean each time, take it out or set 0. One that set `disk.stale.dirs` to `[]` to turn the old-build step off sets `disk.stale.units` and `disk.stale.files` to `[]` too.
+
 ## v1.26.0: archive every answered ask at once
 
 The inbox archived one ask at a time, so clearing a week of answered asks meant a click each (2026-12-01).

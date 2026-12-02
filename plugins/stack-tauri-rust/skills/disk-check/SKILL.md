@@ -1,33 +1,34 @@
 ---
 name: disk-check
 description: >-
-  Checks free disk space in a second, and when it is below the minimum, cleans
-  only this project's leftovers: test output, then incremental build data, then
-  week-old build files. Nothing needs downloading again. Use before a Rust build
-  in a new worktree, before downloading a model or other large file, at chunk
-  start, when a build fails with "No space left on device", or when the user
-  mentions disk space or cleaning up.
+  Cleans only this project's leftovers, each time it runs: test output, then
+  build output untouched for a week, then, only when space is short,
+  incremental build data. Nothing needs downloading again. Use before
+  downloading a model or other large file, when a build fails with "No space
+  left on device", or when the user mentions disk space or cleaning up.
 ---
 
 # Disk check
 
-Run it. It prints the free space and stops there when there is enough.
+Run it. It cleans each time, then prints the free space. Incremental build data goes only when space is short, so a run does not slow the next build.
 
 ```bash
-npx wf disk              # clean if under disk.minimumGb (default 10)
-npx wf disk 25           # another minimum, in GB
-npx wf disk --dry-run 25 # say what it would do
+npx wf disk              # clean now
+npx wf disk 25           # clean only while under 25 GB free, stopping once that much is
+npx wf disk --dry-run    # say what it would do
 ```
 
-Each step runs only if the disk is still short. The paths are `disk` in `.workflow/config.json`; `npx wf config` prints them.
+`disk.minimumGb` in `.workflow/config.json` is 0 by default, which cleans each time; a number there cleans only below it, and stops once that much is free, as the argument does. The paths are `disk` in the config; `npx wf config` prints them.
 
 | Step | Removes | Cost |
 | --- | --- | --- |
 | 1 | `disk.leftovers`, and `/tmp/<app.name>-agent` when the test app is stopped | None |
-| 2 | `disk.incremental` | The next build is slower |
-| 3 | Files in `disk.stale.dirs` untouched for `disk.stale.days` | Cargo rebuilds what it still needs |
+| 2 | Build output untouched for `disk.stale.days`: whole unit folders matching `disk.stale.units`, and loose files in `disk.stale.files` | Cargo rebuilds what it still needs |
+| 3 | `disk.incremental`, only when space is short: under the minimum, or with none, under `disk.incrementalBelowGb` (10 GB) | The next build is slower |
 
-Steps 2 and 3 wait while a process in `disk.busy` runs. An exit code of 1 means the disk is still short, or a build was running.
+Step 2 removes a build unit whole, once no file in it has been read or written for `disk.stale.days`, so no unit keeps a fingerprint without its outputs, and a dependency a build still reads stays. Cargo 1.100 keeps each unit in `target/<profile>/build/<crate>/<hash>/`, which the default `units` match; `files` covers `target/<profile>/deps`, where cargo kept them before. A project on another layout sets either: a path inside the project whose segments may hold `*` and `?`, starting with a folder git ignores.
+
+Steps 2 and 3 wait while a process in `disk.busy` runs. An exit code of 1 means a build was running, or, with a minimum, the disk is still short.
 
 It never removes a path git tracks or does not ignore, so `node_modules`, `~/.cargo`, the package store, and the user's data stay, and no step needs a download.
 
