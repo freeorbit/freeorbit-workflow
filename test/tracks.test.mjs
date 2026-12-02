@@ -74,6 +74,9 @@ test("wf done chunk needs the review at HEAD, the full check, and the screen gat
   assert.equal(run(config, "done", ["chunk", "35i"], stub).code, 0);
   assert.ok(stub.ran.includes("pnpm check --all"));
   assert.ok(stub.ran.includes("npx wf screens --gate 35i"));
+  assert.ok(stub.ran.includes("npx wf ask model-check --chunk 35i"), "the chunk's data models are checked against its migrations");
+  const drift = run(config, "done", ["chunk", "35i"], io({ texts, failing: ["model-check"] }));
+  assert.ok(drift.out.some((line) => line.startsWith("FAIL each data model the chunk approved")));
   const stale = run(config, "done", ["chunk", "35i"], io({ texts, head: "def5678" }));
   assert.ok(stale.out.some((line) => line.startsWith("FAIL the code review covers HEAD")));
   const gate = run(config, "done", ["chunk", "35i"], io({ texts, failing: ["--gate"] }));

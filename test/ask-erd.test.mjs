@@ -119,7 +119,7 @@ test("the datamodel template draws the model, shows the migration, and asks how 
   assert.deepEqual(erd.tables.find((t) => t.name === "label").rows, [{ id: "1", thread_id: "7", name: "Urgent" }]);
   assert.equal(blocks.find((b) => b.type === "code").lang, "sql");
   const q = (id) => spec.questions.find((x) => x.id === id);
-  assert.deepEqual(spec.questions.map((x) => x.id), ["links", "deletes", "tables", "colour", "model"]);
+  assert.deepEqual(spec.questions.map((x) => x.id), ["links", "deletes", "tables", "lifecycle", "colour", "model"]);
   assert.deepEqual([q("links").type, q("links").rows.map((r) => r.id), q("links").recommended], ["grid", ["label.thread_id"], { "label.thread_id": "many-one" }]);
   assert.deepEqual(q("deletes").recommended, { "label.thread_id": "restrict" });
   assert.deepEqual(q("tables").rows.map((r) => r.id).sort(), ["label", "note", "thread"]);
