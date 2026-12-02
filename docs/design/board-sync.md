@@ -304,7 +304,7 @@ An optional `board` section; a project without it has no board commands.
 ## Token and where sync runs
 
 - **The token.** The owner's personal monday API token, named by `board.tokenEnv`: locally an environment variable or a gitignored `.env`, and in CI a secret of the `board.environment` GitHub Environment, never a repository-wide secret.
-  - Locally, `wf board` reads it from the environment, else from a `.env` at the repo root. It reads the `.env` only when git ignores it and does not track it, and writes nothing to the environment.
+  - Locally, `wf board` reads it from the environment, else from a `.env` at the repo root. In a linked worktree, which git gives no copy of an ignored `.env`, it reads the main checkout's `.env` when the worktree's own does not hold the name and the main checkout's config names the same `board.tokenEnv`. It reads a `.env` only when git ignores it and does not track it, and writes nothing to the environment.
 - **Why an environment.** A repository secret is readable by a workflow on any branch a team member pushes. An environment whose deployment branches are only `board.branch` is not.
 - **CI.** `wf github sync` writes `.github/workflows/board-sync.yml` while `board.boardId` is set, and removes it when it is emptied.
   - It runs `wf board sync` on each push to `board.branch`, and by hand.

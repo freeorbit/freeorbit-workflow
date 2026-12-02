@@ -4,6 +4,13 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.30.0: a worktree reads the main checkout's .env
+
+Git gives a new worktree no copy of an ignored `.env`, so a session in a worktree found no `WF_TEAM_TOKEN` and kept its ask page on this machine, where nobody else could answer it (2026-12-02).
+
+- **The token in a worktree**: when the environment has no token and the worktree's own `.env` does not hold it, `wf ask` and `wf board` read the main checkout's `.env`, under the same rules: git must ignore it there and not track it. The main checkout's config must name the same team server and variable (or, for the board, the same variable), so a branch checked out in a worktree cannot send the main checkout's token somewhere else.
+- Nothing to change in a project. A page built `--local` for want of a token goes to the team server when built again without `--local`, its answers kept.
+
 ## v1.29.0: the data model's queries, lifecycle, and chunk-end check
 
 The data-model page showed tables and links, but not how the app reads them, what a delete takes with it, or whether the migration written at the end is the one approved (2026-12-02, phase 3).
