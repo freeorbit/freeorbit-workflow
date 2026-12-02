@@ -57,6 +57,8 @@ The project's four-steps doc runs the gate at chunk start and chunk end. A Reach
 
 Each run takes Default, as a new install shows it. Narrow and the stress look are a project's own: each is off until `screens.narrow` or `screens.stress` is set, and then taken only when the designer asks. In a project that sets neither, never offer them.
 
+A web app's pictures are taken with reduced motion: its pages read `prefers-reduced-motion: reduce` (`screens.reducedMotion`, on by default), so no picture catches a row rising or a shimmer moving. The project's CSS must honour it, turning its moves off under `@media (prefers-reduced-motion: reduce)`; a screen that still moves shows *app changed* every run. Never make the app detect the kit's browser instead. A desktop (Tauri) app's pictures follow the desktop's own motion setting.
+
 - **Default**: the app's own window, beside its frame.
 - **Narrow**: `screens.narrow`, the whole page scrolled and joined. Only when asked for. The flags name every viewport to take: `--wide --narrow` for both, `--narrow` alone for Narrow only.
 - **Stress look**: `screens.stress`, the choices most likely to break, together. Only when the designer asks for it: add `--stress` with the viewports, such as `--wide --stress`.

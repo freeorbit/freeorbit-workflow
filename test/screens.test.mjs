@@ -14,7 +14,7 @@ import { storiesIn } from "../lib/docs/shape.mjs";
 import { dueLists, leftByLight, LOST_WHY, NEVER_WHY, untilAccepted } from "../lib/screens/due.mjs";
 import { screensSpec } from "../lib/choose/screens.mjs";
 import { acceptNames, areasOf, briefs, inAreas, migrate, screens, takenBy, whereRuns, why } from "../lib/screens/run.mjs";
-import { displayApart, jobsFor, lookStep, sessionSteps, showFor, shotsFor, shotsProblem, splitScreens, stepWord } from "../lib/screens/shoot.mjs";
+import { displayApart, jobsFor, lookStep, sessionSteps, showFor, shotsFor, shotsProblem, splitScreens, startArgs, stepWord } from "../lib/screens/shoot.mjs";
 import { words } from "../lib/app/page.mjs";
 import { afterAccept, afterDefer, fromV1, markOf, readState, recordDir, statePath, writeState } from "../lib/screens/state.mjs";
 import { withRecordLock } from "../lib/screens/lock.mjs";
@@ -1136,4 +1136,13 @@ test("a record git cannot check leaves the accepted pictures as they were", asyn
   const repo = raced('writeFileSync(at("state.json"), "{");');
   await assert.rejects(repo.accept({ a: { "wide-default": "a2" } }));
   assert.equal(JSON.parse(readFileSync(join(repo.record, "accepted.json"), "utf8")).a["wide-default"], "a1");
+});
+
+test("a screen run starts a web app with reduced motion unless screens.reducedMotion is off", () => {
+  const ctx = (kind, screens = {}, headless = true) => ({ config: merge(DEFAULTS, { app: { kind }, screens }), headless });
+  const reach = { scenario: "busy" };
+  assert.deepEqual(startArgs(ctx("web"), reach, null, "/c"), ["start", "--fresh", "--scenario", "busy", "--cache", "/c", "--headless", "--reduced-motion"]);
+  assert.deepEqual(startArgs(ctx("web", {}, false), reach, "800x560", "/c"), ["start", "--fresh", "--scenario", "busy", "--cache", "/c", "--size", "800x560", "--headed", "--reduced-motion"]);
+  assert.deepEqual(startArgs(ctx("web", { reducedMotion: false }), reach, null, "/c"), ["start", "--fresh", "--scenario", "busy", "--cache", "/c", "--headless", "--motion"]);
+  assert.deepEqual(startArgs(ctx("tauri", {}, null), reach, null, "/c"), ["start", "--fresh", "--scenario", "busy", "--cache", "/c"]);
 });

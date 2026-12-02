@@ -49,7 +49,7 @@ Check a flow with one `run`, not one command per action. Plan the steps up front
 
 | Command | What it does |
 | --- | --- |
-| `start [--fresh] [--size <name or WxH>] [--headed or --headless]` | Starts each server in `app.web.servers` not already answering, waits for its `url`, then Chromium at `app.web.url`. `--fresh` gives Chromium a new profile and tells the project's `prepare` hook to reset its data. `--headed` opens it on the person's screen for this start, `--headless` without a window. |
+| `start [--fresh] [--size <name or WxH>] [--headed or --headless] [--reduced-motion or --motion]` | Starts each server in `app.web.servers` not already answering, waits for its `url`, then Chromium at `app.web.url`. `--fresh` gives Chromium a new profile and tells the project's `prepare` hook to reset its data. `--headed` opens it on the person's screen for this start, `--headless` without a window. `--reduced-motion` makes its pages read `prefers-reduced-motion: reduce` for this start, and `--motion` keeps their motion, over `app.web.reducedMotion` (off). A screen run always says which, by `screens.reducedMotion` (on). |
 | `go`, `back`, `click`, `type`, `text`, `eval` | One step as its own command; `go`, `back`, `click`, and `type` then print the page. |
 | `console` | What the page logs while it watches, for half a second; reload or repeat a step around it to catch a message. |
 | `screenshot`, `mem`, `status` | The window, the browser's memory against `app.memoryMax`, and which units run. |
