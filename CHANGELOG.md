@@ -4,6 +4,16 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.29.0: the data model's queries, lifecycle, and chunk-end check
+
+The data-model page showed tables and links, but not how the app reads them, what a delete takes with it, or whether the migration written at the end is the one approved (2026-12-02, phase 3).
+
+- **How the app reads it**: a model's `queries`, each with the story it serves, what it reads, and its SQL. Read from migrations, SQLite explains each (EXPLAIN QUERY PLAN, which runs nothing, under an authorizer that allows only reading); a query that reads a whole table, by its name or its alias, is a warning, and the page recommends a change for it. "Show its tables" narrows the diagram to what it reads.
+- **What a delete takes**: each table's delete, through its links' ON DELETE: the rows it takes with it, cascade after cascade, and the rows that unlink from or refuse any row it reaches; with `personal`, the columns holding personal data, and `kept`, how long each table is kept. Personal data with no word on how long it is kept is said. The template asks whether each table's lifecycle is right.
+- **At chunk end**, `npx wf ask model-check <id>`, or `--chunk <chunk>`, runs the migrations as they are now and fails on each difference from the approved model: a table, a column, or a foreign key nobody approved, a shape, a target, or an ON DELETE other than the model's or the person's answer, and a one-or-many other than the answer. `wf done chunk` runs it.
+- **Safer still**: the pragmas that move SQLite's temporary storage to a folder are refused, and temporary tables stay in memory. The Markdown export escapes the agent's words and fences its SQL.
+- Nothing to change in a project.
+
 ## v1.28.0: a data model on an ask page
 
 An agent asking about a data model had boxes and arrows to show, no columns, keys, or what a delete does, so a wrong link or a bad delete rule was easy to miss (2026-12-02).

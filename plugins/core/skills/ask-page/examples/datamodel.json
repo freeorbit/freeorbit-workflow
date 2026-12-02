@@ -20,7 +20,7 @@
             "notnull": true
           },
           {
-            "name": "pinned",
+            "name": "is_pinned",
             "type": "INTEGER",
             "notnull": true,
             "default": "0",
@@ -91,7 +91,19 @@
           "name": "Later"
         }
       ]
-    }
+    },
+    "kept": {
+      "label": "Until the person deletes it",
+      "thread_label": "Until its thread or its label goes"
+    },
+    "queries": [
+      {
+        "id": "thread-labels",
+        "story": "SH-14",
+        "text": "A thread's labels, by name",
+        "sql": "SELECT label.name FROM thread_label JOIN label ON label.id = thread_label.label_id WHERE thread_label.thread_id = ? ORDER BY label.name"
+      }
+    ]
   },
   "questions": [
     {

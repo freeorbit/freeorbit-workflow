@@ -741,4 +741,10 @@ test("a data model page: tables as cards with what changed, a click opens a tabl
   // The questions: how the new links relate and what a delete does, each read from the model.
   assert.deepEqual(await js(`["links", "deletes", "tables", "colour", "model"].map((id) => Boolean(document.getElementById("q-" + id)))`), [true, true, true, true, true]);
   assert.match(await js(`document.getElementById("q-links").textContent`), /thread_label\.thread_id → thread[\s\S]*Many to one/);
+  // How the app reads it, and what each table's delete takes.
+  assert.match(await js(`document.querySelector(".erd-reads").textContent`), /How the app reads it: 1 query[\s\S]*SH-14[\s\S]*No plan: the model lists its tables/);
+  assert.match(await js(`document.querySelector(".erd-detail .erd-life")?.textContent ?? ""`), /kept: Until the person deletes it/);
+  // Show its tables narrows the diagram to what the query reads.
+  await click(".erd-reads button", "Show its tables");
+  await until(`document.querySelectorAll(".erd-card").length === 2`, "the query's two tables");
 });
