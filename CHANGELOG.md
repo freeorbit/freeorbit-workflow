@@ -4,6 +4,15 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.32.0: proposed rules on the test-data review page
+
+`wf testdata review` left out every rule still marked `new`, so a first draft's page, where every rule is new, showed none to review (2026-12-03).
+
+- **The review page** holds proposed rules beside the accepted ones, on the owner's page and the team's: the review is where they are accepted. A refresh's new rule is marked New; a first draft's are all new, so none is marked.
+- **A proposed edit** (Accepted `edit`) shows in place of the words it would change, as "Change to: … (now: …)", or "Remove (why): …", where before the old words were shown for a Fine.
+- **After the send**, the design-test-data skill gives each proposed row answered Fine the day in Accepted, a first draft's included, as `wf testdata drop --from` applies each Drop.
+- Nothing to change in a project. A first draft's review built by hand from the rule tables can be built again with `npx wf testdata review <area> | npx wf ask page -`.
+
 ## v1.31.0: pictures taken with reduced motion
 
 A screen picture is taken about half a second after the page settles, which can catch a row rising or a shimmer moving, so an app with motion showed *app changed* on every run (2026-12-03).

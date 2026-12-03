@@ -82,7 +82,7 @@ Area id: <area>
 Mode: rules
 ```
 
-Save the two files it returns, `core.md` and `formats.md`, and ask for their review: `npx wf testdata review <area> | npx wf ask page -` for the owner's product and safety rules, and `--team` for the craft rules, a category at a time. In a solo project the first page holds both, the craft rules as one row. Never add rules yourself from what you know of the code: you are not blind. Later rules arrive as proposed rules in a refresh.
+Save the two files it returns, `core.md` and `formats.md`, and ask for their review: `npx wf testdata review <area> | npx wf ask page -` for the owner's product and safety rules, and `--team` for the craft rules, a category at a time. In a solo project the first page holds both, the craft rules as one row. Every rule of a first draft is Accepted `new`, and the pages show them all. After the send, apply each Drop with `npx wf testdata drop <area> --from <ask id> --write`, and give each rule answered Fine the day in Accepted. Never add rules yourself from what you know of the code: you are not blind. Later rules arrive as proposed rules in a refresh.
 
 ## 3. Write or refresh the spec
 
@@ -132,7 +132,7 @@ Send it back, or fix the line, when any of these is true in a file it touched:
 - `npx wf doc:check` warns for a file it wrote: past about a page, too small to stand alone, a flow area past its size, a category on no list, or an input class listed twice.
 - `npx wf testdata budget <area> <ids> --check` lists a row this run added. Fix the rows by hand as the budget section says; do not send the designer back for it.
 
-Then ask for the review of its rules: `npx wf testdata review <area> [--chunk <this>] | npx wf ask page -` for the owner's, `--team` for the craft rules, accepted in bulk; solo, one page. A first draft gets its own review; a refresh goes with the chunk-start questions. After a send, `npx wf testdata drop <area> --from <ask id> --write` applies each Drop. Replace the area's cell in the build order's Areas table with one line: what is in progress and what is next.
+Then ask for the review of its rules: `npx wf testdata review <area> [--chunk <this>] | npx wf ask page -` for the owner's, `--team` for the craft rules, accepted in bulk; solo, one page. A first draft gets its own review; a refresh goes with the chunk-start questions. After a send, `npx wf testdata drop <area> --from <ask id> --write` applies each Drop. Then accept each proposed row answered Fine: a `new` rule moves into its rules table with the day in Accepted, and an `edit` replaces its accepted row, or takes it out for a `Remove:`, with the day. Replace the area's cell in the build order's Areas table with one line: what is in progress and what is next.
 
 ## 5. Build and use it
 
