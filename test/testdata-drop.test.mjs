@@ -71,3 +71,12 @@ test("wf testdata drop: a dry run, then --write from a page's answers, naming th
   assert.match(readFileSync(join(root, `${DIR}/README.md`), "utf8"), /\| C-GM-02 \| The help says why each detail is asked for \| Help text, no promise \| 2026-11-15 \|/);
   assert.match(run(["uplink", "--from", "nope"]).out, /No answers for nope/);
 });
+
+test("a rule that is only proposed, dropped from a review page, leaves the spec and is named by its words", () => {
+  const texts = { ...SPEC, [`${DIR}/flow.md`]: `${SPEC[`${DIR}/flow.md`]}\n| R-GM-02 | State | product | A moved message can be moved back | GM-07 | new |` };
+  const area = areaSpec(config, Object.keys(texts), "uplink");
+  const found = dropRows(area, new Map([["R-GM-02", "Not wanted"]]), (p) => texts[p] ?? "", "2026-12-03");
+  assert.deepEqual(found.dropped.map((d) => [d.id, d.what]), [["R-GM-02", "A moved message can be moved back"]]);
+  assert.ok(!/R-GM-02/.test(found.texts.get(`${DIR}/flow.md`)));
+  assert.match(found.texts.get(`${DIR}/README.md`), /\| R-GM-02 \| A moved message can be moved back \| Not wanted \| 2026-12-03 \|/);
+});

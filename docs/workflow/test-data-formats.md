@@ -67,6 +67,9 @@ A project adds its own in `testdata.categories`, such as Stand-ins or Data marke
 
 The owner reviews only the rules that are theirs; the team handles the rest. Each rule has a Type, and `npx wf testdata review <area>` builds the owner's page and the team's from it. A solo project gets one page, with the craft rules as a single row.
 
+- **Proposed rules are on the page** beside the accepted ones: a first draft's rules, all `new`; a refresh's new rule, marked New; and a proposed `edit`, in place of the words it would change or remove.
+- **After the send**, a proposed row answered Fine is accepted: its day replaces `new`, or the edit replaces its row. A Drop is applied with `npx wf testdata drop`.
+
 | The owner's, one by one | The owner's, one yes/no list | The team's |
 | --- | --- | --- |
 | `product` | `safety` | `craft` |

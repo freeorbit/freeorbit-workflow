@@ -96,3 +96,23 @@ test("a product rule in code words warns; the trace names what nothing proves", 
   assert.match(lines, /proven by nothing: 3/);
   assert.match(lines, /craft rules no test cites yet, the team's, not gated: 1/);
 });
+
+test("proposed rules are on the review pages, where they are accepted: a first draft's all new, a refresh's marked New, and a proposed change or removal in place of the words it replaces", () => {
+  const team = config({ team: "team", people: [{ name: "A", roles: ["owner"] }, { name: "B", roles: ["developer"] }] });
+  const flow = SPEC[`${DIR}/flow.md`];
+  const draft = { ...SPEC, [`${DIR}/flow.md`]: flow.replace(/\| 2026-11-14 \|$/gm, "| new |") };
+  const proposed = `\n\n## Proposed rules\n\n${RULES}\n`;
+  const cases = [
+    ["a first draft, every rule new, unmarked", draft, {}, { product: [["R-GM-01", "Undo goes back one change only"]], safety: [["R-GM-02", "Nothing is ever sent to Google"]] }],
+    ["the team's page of a first draft", draft, { team: true }, { "craft-stand-ins": [["R-GM-03", "Invented companies use .test domains"]] }],
+    ["a refresh: the new rule marked beside the accepted", { ...SPEC, [`${DIR}/flow.md`]: `${flow}${proposed}| R-GM-04 | State | product | A moved message can be moved back | GM-07 | new |` }, {}, { product: [["R-GM-01", "Undo goes back one change only"], ["R-GM-04", "New: A moved message can be moved back"]], safety: [["R-GM-02", "Nothing is ever sent to Google"]] }],
+    ["a proposed change in place of the accepted words", { ...SPEC, [`${DIR}/flow.md`]: `${flow}${proposed}| R-GM-01 | State | product | Undo goes back two changes | GM-07 | edit |` }, {}, { product: [["R-GM-01", "Change to: Undo goes back two changes (now: Undo goes back one change only)"]], safety: [["R-GM-02", "Nothing is ever sent to Google"]] }],
+    ["a proposed removal", { ...SPEC, [`${DIR}/flow.md`]: `${flow}${proposed}| R-GM-02 | Never sent or stored | safety | Remove: the app no longer talks to Google | GM-07 | edit |` }, {}, { product: [["R-GM-01", "Undo goes back one change only"]], safety: [["R-GM-02", "Remove (the app no longer talks to Google): Nothing is ever sent to Google"]] }],
+  ];
+  for (const [name, texts, opts, want] of cases) {
+    const page = reviewSpec(context(team, texts), "uplink", opts);
+    assert.deepEqual(Object.fromEntries(page.tables.map((t) => [t.id, t.rows.map((r) => [r.id, r.cells[0]])])), want, name);
+  }
+  assert.match(reviewSpec(context(team, draft), "uplink", {}).blocks[0].text, /These 2 rules are yours/);
+  assert.deepEqual(reviewSpec(context(config(), draft), "uplink", {}).tables.map((t) => t.id), ["product", "safety", "craft"], "solo");
+});
