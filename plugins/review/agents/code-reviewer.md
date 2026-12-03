@@ -26,14 +26,15 @@ The prompt names:
 - **Scanner output:** a folder of JSON and text files, in security, structure, and performance mode.
 - **Drafts:** the draft findings to check, in verify mode.
 - **Ledger**, **Closed**, **Closed details**, **Decisions:** the findings ledger, its closed summary, the folder of closed findings' details, and the decisions folder.
-- **Rubric**, **Performance rubric**, **Data rubric**, **Threat model**, **Hot paths**, **Reads**, **Web:** the rubric, the `PERF-` rules (performance and verify mode), the `DATA-` rules (structure and verify mode), the threat model, the hot-paths doc, the other docs you may read, and the web sources you may use. A line left out means there is none.
+- **Rubric**, **Performance rubric**, **Data rubric**, **Language rubrics**, **Threat model**, **Hot paths**, **Reads**, **Web:** the rubric, the `PERF-` rules (performance and verify mode), the `DATA-` rules (structure and verify mode), the rubric of each language the scope touches, the threat model, the hot-paths doc, the other docs you may read, and the web sources you may use. A line left out means there is none.
 
 ## What you may read
 
 Only what the prompt names, and:
 
 - Any code or config in the repo, the root workspace files, and lockfiles.
-- The rubric, in performance and verify mode the performance rubric, and in structure and verify mode the data rubric. Every finding cites one of their rule IDs.
+- The rubric, in performance and verify mode the performance rubric, and in structure and verify mode the data rubric. Every finding cites one of their rule IDs, or a language rubric's.
+- Each language rubric's section for your mode: Structure, Security, or Performance. In verify mode, the section of a rule a draft cites. `languages.txt` in the scanner output folder lists the files each covers.
 - The threat model, the hot-paths doc, and each doc in Reads. Search a large one for the piece you are checking rather than reading it whole.
 - The decisions log, the files under the Decisions folder, one per area and topic. Search them for a draft finding's topic, and never read one in full.
 - The ledger. Read its Summary, which ends at the `## Open` heading. Search for one ID when you need a finding's details, and never read the file in full. Verify mode does not read the ledger.
@@ -52,6 +53,7 @@ In diff scope with no diff file, read the changed files and what they call or ar
 - **Evidence first.** Each finding has a `file:line`, a scanner record, or an advisory ID, and says what you observed there. Quote at most a few lines of code. "Could be cleaner" with no observation is not a finding.
 - **Facts apart from advice.** Evidence says what is there. "Why it matters" says what follows from it. "Suggestion" is your advice. Do not mix them.
 - **A rule ID.** Cite one rule from the rubric. If no rule fits and you think one should exist, propose it as an `STD-` finding instead of stretching a rule.
+- **The most specific rule.** A language rule holds only for the files `languages.txt` lists under it. Where one sharpens the rule you would cite, cite the language rule; one defect is one finding, never one per rule. A language rule never loosens the rule it sharpens. An `STD-` finding for one language names that language's rubric.
 - **Confidence.** High, medium, or low, and if it isn't high, one line on what would settle it.
 - **Decisions win.** If a finding goes against a decision, say "Conflicts with D-XX-NNN", its ID, and quote the decision in a few words. Do not argue it as a defect.
 - **The ledger comes first.** Read its Summary before you look. Do not raise an open finding again. Before you raise a draft, search the closed file's Summary for its file path or a few title words. When a row resembles it, read that ID's details in the file its row links to before you decide. Put its ID under "Still present". A finding that is `rejected` or `accepted-risk` comes back only with evidence that is new since its decision, and you say what is new. A `deferred` finding is listed under "Still present" if it still holds. A `fixed` finding is checked: put it under "Now fixed" with evidence, or under "Changed" if it is still there. With a diff file, check it only if its file is in scope.
@@ -79,7 +81,7 @@ The structure scan files in the scanner output folder measure size, function len
    - State: who owns it, what is reset where, and what a lock is held across (CS-STATE).
    - Tests: a fix, a limit, or an acceptance line with no test, a test that repeats another, and a test written only to carry an acceptance line's or rule's ID that an existing test could cite (CS-TEST).
    - The UI against the design system, and statuses against the state they name (CS-UI, CS-STATUS).
-   - Data: each schema, migration, or model file in scope, and each area data model, against the data rubric's rules and its project part for the database in use (`DATA-`). A table a migration adds that the area's data model does not list is a CS-DATA finding, under `MOD-`.
+   - Data: each schema, migration, or model file in scope, and each area data model, against the data rubric's rules (`DATA-`), the conventions under The database's own for each database in use (`PG-`, `SQLITE-`, and the like), and its project part. A table a migration adds that the area's data model does not list is a CS-DATA finding, under `MOD-`.
    - Names against the word list, and comments that no longer hold (CS-NAME, CS-CMT).
    - Unused code and dependencies (CS-DEAD), and work that grows faster than the data (CS-LIST).
    - Where types live (CS-TYPES), and function, file, and folder size (CS-FUNC, CS-SIZE, CS-FOLDER).

@@ -4,6 +4,29 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.33.0: standards for each language, and the database's kept current
+
+The code standards were one set for every language, and a database's conventions were copied into a project once, so a kit fix never reached it (2026-12-03).
+
+- **A rubric for each language**: Rust, TypeScript (with JavaScript, on Node or in the browser), React, Python, and Bicep, each with rules that sharpen the generic ones, in a section for each review pass, with a project part of its own.
+- **Which languages**: `review.languages` names each with the globs of its files; `npx wf docs languages` suggests them, and `wf docs sync` writes each rubric into `docs/workflow/languages/`.
+- **Reviews that cover several languages**: still three passes, by concern, since a value crosses from one language to another. The scan's new `Language rubrics:` line names the rubrics the scope touches, `languages.txt` lists the files each covers, and each pass reads only its own section of those. A finding cites the most specific rule, once.
+- **The database's conventions**: `review.dataEngines` names the project's databases, and `wf docs sync` writes their conventions into `data-standards.md` under The database's own, from the kit's `docs/data-engines/`, at every sync. Sync refuses while a project part repeats a rule the kit's text holds, naming it.
+- **Safer sync**: `wf docs sync` and `wf doc:check` refuse a doc path that leads out of the project through a link, where before they read and wrote through it.
+- **The generic rules** lost their language names: CS-TEST's tools, CS-TYPES's `types.rs`, and CS-FUNC's React note are in the language rubrics now. No rule ID changed.
+
+### Upgrading a project
+
+A project's agent does these in order, in one commit, after pinning `v1.33.0`:
+
+1. **Languages.** Run `npx wf docs languages`. Narrow each language's globs to the folders that hold its code, such as `["crates/**/*.rs", "apps/desktop/src-tauri/**/*.rs"]`, and set them as `review.languages` in `.workflow/config.json`. Leave out a language the project has no code in.
+2. **Databases.** Set `review.dataEngines` to the database whose conventions sit in the `wf:local data` part of `docs/workflow/data-standards.md`, such as `["postgres"]` or `["sqlite"]`.
+3. **The data part.** In that part, delete each rule the kit now holds, such as `PG-IDENTITY` or `SQLITE-FK`, and the engine's heading and opening line. Keep the project's own: its `**Table names.**` choice, a note on how it reaches the database, and any rule it added.
+   - A kit rule the project had changed stays in the part under a new ID of the project's, such as `PG-OURS-KEY`, with why.
+4. **Sync.** Run `npx wf docs sync`. It writes `docs/workflow/languages/` and the database's conventions; if it refuses on a repeated rule, step 3 missed that one.
+5. **Language rules already written down.** A rule in the project's parts of `code-standards.md` that holds for one language only moves to that language's project part, under its prefix (RS-, TS-, REACT-, PY-, BICEP-), keeping its date.
+6. **Check.** Run `npx wf doc:check` and `npx wf doctor`. The next review's scan prints the `Language rubrics:` line.
+
 ## v1.32.0: proposed rules on the test-data review page
 
 `wf testdata review` left out every rule still marked `new`, so a first draft's page, where every rule is new, showed none to review (2026-12-03).

@@ -76,17 +76,18 @@ test("shape notes are warnings only, for a model being drafted and its part file
   assert.match(said.join("\n"), /docs\/app\/data-model\/reviews\.md:5: a diagram of 26 tables/, "a part file is checked too");
 });
 
-test("each database the kit knows has its conventions to copy, under the data rules' limits", async () => {
+test("each database the kit knows has its conventions, which sync writes into the data rules", async () => {
   const { readdirSync } = await import("node:fs");
-  const dir = new URL("../templates/data-engines/", import.meta.url);
+  const dir = new URL("../docs/data-engines/", import.meta.url);
   assert.deepEqual(readdirSync(dir).sort(), ["mongodb.md", "mysql.md", "postgres.md", "sqlite.md"]);
   for (const file of readdirSync(dir)) {
     const text = readFileSync(new URL(file, dir), "utf8");
-    assert.match(text, /^### \w+/, `${file} starts with its heading, to sit under the project's part`);
-    assert.match(text, /\*\*(Table|Collection) names\.\*\* <Singular or plural: pick one\.>/, `${file} asks the project to pick`);
+    assert.match(text, /^### \w+/, `${file} starts with its heading, to sit under the database's own`);
+    assert.doesNotMatch(text, /wf:local|<Singular or plural/, `${file} is the kit's: the project's choices are in its own part`);
     for (const line of text.split("\n")) assert.ok(line.split(/\s+/).length <= 60, `${file}: ${line.slice(0, 40)}`);
   }
   const standards = readFileSync(new URL("../docs/workflow/data-standards.md", import.meta.url), "utf8");
+  assert.match(standards, /^<!-- wf:engines -->$/m, "where sync writes the engines' conventions");
   assert.match(standards, /^<!-- wf:local data -->$/m, "the project's part, which docs sync keeps");
   for (const id of ["DATA-NAME", "DATA-KEY", "DATA-TYPE", "DATA-NULL", "DATA-FK", "DATA-CHECK", "DATA-MIGRATE"]) assert.match(standards, new RegExp(`\\*\\*${id}\\.\\*\\*`));
 });

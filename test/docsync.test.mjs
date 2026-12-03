@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -181,4 +181,92 @@ test("a project's own performance rules move with their slot from code-standards
   // A project that syncs only code-standards keeps the part flagged, so it is not lost.
   const only = merge(DEFAULTS, { docs: { synced: ["code-standards"] } });
   assert.match(planDocs(only, read).orphans.join(), /a part for performance/);
+});
+
+/** The fixture with a kit doc that holds the database's conventions, two engines, and one language. */
+function withParts() {
+  const at = fixture();
+  writeFileSync(join(at.kit, "workflow", "data.md"), "# Data\n\n## The database's own\n\n<!-- wf:engines -->\n\n## This project's\n\n<!-- wf:local data -->\n");
+  mkdirSync(join(at.kit, "data-engines"));
+  writeFileSync(join(at.kit, "data-engines", "pg.md"), "### Pg\n\n- **PG-KEY.** Keys are identities.\n");
+  writeFileSync(join(at.kit, "data-engines", "lite.md"), "### Lite\n\n- **LITE-FK.** Foreign keys on.\n");
+  mkdirSync(join(at.kit, "languages"));
+  writeFileSync(join(at.kit, "languages", "rust.md"), "# Rust\n\n- **RS-ERR.** No unwrap.\n\n<!-- wf:local rust -->\n");
+  return at;
+}
+const using = (given) => merge(DEFAULTS, { docs: { synced: ["data"] }, ...given });
+
+test("the database's conventions are the kit's, written from review.dataEngines on every sync", () => {
+  const { root, kit } = withParts();
+  const config = using({ review: { dataEngines: ["pg", "lite"] } });
+  const read = (p) => readFileSync(join(root, p), "utf8");
+  syncDocs(root, config, kit);
+  assert.match(read("docs/workflow/data.md"), /## The database's own\n\n### Pg\n\n- \*\*PG-KEY\.\*\* Keys are identities\.\n\n### Lite\n\n- \*\*LITE-FK\.\*\* Foreign keys on\.\n\n## This project's/);
+  writeFileSync(join(kit, "data-engines", "pg.md"), "### Pg\n\n- **PG-KEY.** Keys are identities, never serial.\n");
+  assert.deepEqual(docProblems(config, fromDisk(root), kit).filter((p) => p.startsWith("docs/workflow/data.md")), [
+    "docs/workflow/data.md: differs from the kit outside its wf:local parts; change the kit, or run wf docs sync",
+  ], "a kit fix reaches the project at its next sync");
+  syncDocs(root, config, kit);
+  assert.match(read("docs/workflow/data.md"), /never serial/);
+  syncDocs(root, using({}), kit);
+  assert.match(read("docs/workflow/data.md"), /## The database's own\n\nNo database is named yet: `review\.dataEngines` lists the project's, such as `postgres`, and `wf docs sync` writes its conventions here\.\n/);
+  assert.deepEqual(planDocs(using({ review: { dataEngines: ["nope"] } }), fromDisk(root), kit).unknown, [
+    ".workflow/config.json: review.dataEngines names nope, which the kit has no conventions for; it has lite, pg",
+  ]);
+});
+
+test("a project part that repeats a rule the kit's text now holds stops sync, naming the rule", () => {
+  const { root, kit } = withParts();
+  const config = using({ review: { dataEngines: ["pg"] } });
+  syncDocs(root, using({}), kit);
+  const file = join(root, "docs/workflow/data.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("<!-- wf:local data -->\n", "<!-- wf:local data -->\n- **Table names.** Plural.\n- **PG-KEY.** Keys are identities.\n- PG-KEY is ours to keep.\n"));
+  assert.deepEqual(planDocs(config, fromDisk(root), kit).orphans, [
+    "docs/workflow/data.md: its data part repeats PG-KEY, which the kit's text now holds; delete it from the part",
+  ]);
+  assert.throws(() => syncDocs(root, config, kit), /repeats PG-KEY/);
+});
+
+test("a language's rubric is synced for each language in review.languages, with its project part kept", () => {
+  const { root, kit } = withParts();
+  const config = using({ review: { languages: { rust: ["**/*.rs"] } } });
+  const file = "docs/workflow/languages/rust.md";
+  syncDocs(root, config, kit);
+  const text = readFileSync(join(root, file), "utf8");
+  assert.match(text, /^<!-- From the freeorbit-workflow kit's docs\/languages\/rust\.md\./);
+  writeFileSync(join(root, file), text.replace("<!-- wf:local rust -->\n", "<!-- wf:local rust -->\n- **RS-OURS.** Ours.\n"));
+  assert.deepEqual(syncDocs(root, config, kit).filter((f) => f === file), []);
+  assert.match(readFileSync(join(root, file), "utf8"), /RS-OURS/);
+  assert.equal(planDocs(using({}), fromDisk(root), kit).docs.has(file), false, "a language not set is not synced");
+  assert.equal(planDocs(merge(DEFAULTS, { docs: { synced: [] }, review: { languages: { rust: ["**/*.rs"] } } }), fromDisk(root), kit).docs.has(file), false, "nor when the project takes no kit docs");
+  assert.deepEqual(planDocs(using({ review: { languages: { cobol: ["**/*.cob"] } } }), fromDisk(root), kit).unknown, [
+    ".workflow/config.json: review.languages names cobol, which the kit has no rubric for; it has rust",
+  ]);
+});
+
+test("sync neither reads nor writes through a link that leads out of the project", () => {
+  const { root, kit } = withParts();
+  const config = using({ review: { languages: { rust: ["**/*.rs"] } } });
+  const outside = join(root, "..", "outside.md");
+  writeFileSync(outside, "<!-- wf:local rust -->\nsomeone's file\n<!-- /wf:local rust -->\n");
+  mkdirSync(join(root, "docs/workflow/languages"), { recursive: true });
+  symlinkSync(outside, join(root, "docs/workflow/languages/rust.md"));
+  assert.throws(() => planDocs(config, fromDisk(root), kit), /docs\/workflow\/languages\/rust\.md leads out of the project/);
+  assert.throws(() => syncDocs(root, config, kit), /leads out of the project/);
+  assert.equal(readFileSync(outside, "utf8"), "<!-- wf:local rust -->\nsomeone's file\n<!-- /wf:local rust -->\n", "left as it was");
+  const away = mkdtempSync(join(tmpdir(), "wf-away-"));
+  const linked = fixture();
+  symlinkSync(away, join(linked.root, "docs/workflow/languages"));
+  assert.throws(() => syncDocs(linked.root, merge(DEFAULTS, { docs: { synced: ["steps"] }, review: { languages: { rust: ["**/*.rs"] } } }), kit), /leads out of the project/, "nor through a linked folder");
+  assert.deepEqual(readdirSync(away), [], "nothing written there");
+});
+
+test("the docs index lists each language rubric sync writes, so doc:check finds a row for it", () => {
+  const { root, kit } = withParts();
+  writeFileSync(join(kit, "languages", "rust.md"), "# Rust standards\n\n<!-- wf:local rust -->\n");
+  writeFileSync(join(root, "docs/README.md"), "# Docs\n\n<!-- wf:index workflow -->\n<!-- /wf:index workflow -->\n");
+  const config = using({ review: { languages: { rust: ["**/*.rs"] } } });
+  syncDocs(root, config, kit);
+  assert.match(readFileSync(join(root, "docs/README.md"), "utf8"), /\| \[workflow\/languages\/rust\.md\]\(workflow\/languages\/rust\.md\) \| Rust standards: the rules that sharpen the generic ones, for the files review\.languages names\. \|/);
+  assert.deepEqual(docProblems(config, fromDisk(root), kit).filter((p) => p.startsWith("docs/README.md")), []);
 });

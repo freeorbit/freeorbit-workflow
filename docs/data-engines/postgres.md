@@ -1,8 +1,7 @@
 ### Postgres
 
-The project's database is Postgres. These hold beside the general data rules (from the kit's templates/data-engines/postgres.md).
+The project's database is Postgres. These hold beside the general data rules (from the kit's docs/data-engines/postgres.md).
 
-- **Table names.** <Singular or plural: pick one.>
 - **PG-IDENTITY.** A key is `bigint generated always as identity`, or `uuid` from `uuidv7()`; never `serial` or `bigserial`.
 - **PG-TYPES.** An instant is `timestamptz`, text is `text`, and JSON is `jsonb`.
   - Never `timestamp` without a zone, `timetz`, `char(n)`, the `money` type, or `json`, unless the data model says why.
