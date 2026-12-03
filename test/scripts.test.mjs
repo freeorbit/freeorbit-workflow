@@ -23,8 +23,8 @@ test("cargo's and node's test counts are read, and no count is null", () => {
 
 test("the quick run leaves out the slow steps, and a line says what happened", () => {
   const steps = [{ name: "lint", command: "x" }, { name: "rust tests", command: "y", slow: true }];
-  assert.deepEqual(chosen(steps, []).map((s) => s.name), ["lint"]);
-  assert.equal(chosen(steps, ["--all"]).length, 2);
+  assert.deepEqual(chosen(steps, false).map((s) => s.name), ["lint"]);
+  assert.equal(chosen(steps, true).length, 2);
   assert.equal(line("build", true, 4, null), "ok   build (4s)");
   assert.equal(line("rust tests", false, 90, 12), "FAIL rust tests (90s, 12 passed)");
   assert.equal(logName("rust tests"), "rust-tests.log");
@@ -160,11 +160,11 @@ test("wf hooks with an unknown hook prints its usage and exits 2", () => {
 
 test("a step with paths runs only when the branch changes a matching file, or with --all", () => {
   const step = { name: "release tests", command: "r", paths: ["scripts/release/**", "release.config.json"] };
-  assert.equal(skipReason(step, [], ["scripts/release/check.mjs"]), null);
-  assert.equal(skipReason(step, [], ["src/app.ts"]), "no change to scripts/release/**, release.config.json");
-  assert.equal(skipReason(step, ["--all"], ["src/app.ts"]), null);
-  assert.equal(skipReason(step, [], null), null);
-  assert.equal(skipReason({ name: "lint", command: "l" }, [], []), null);
+  assert.equal(skipReason(step, false, ["scripts/release/check.mjs"]), null);
+  assert.equal(skipReason(step, false, ["src/app.ts"]), "no change to scripts/release/**, release.config.json");
+  assert.equal(skipReason(step, true, ["src/app.ts"]), null);
+  assert.equal(skipReason(step, false, null), null);
+  assert.equal(skipReason({ name: "lint", command: "l" }, false, []), null);
 });
 
 test("wf check prints a skipped path step as SKIP, and runs it when the base is unknown", () => {

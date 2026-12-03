@@ -29,6 +29,8 @@ Open a private security advisory on this repository (Security, then "Report a vu
   - `wf ai:sync` writes them as Read deny rules for every Claude Code session and OpenCode agent.
   - The guard denies them to the kit's blind agents on Read, Grep, and Glob, and refuses a blind agent's Grep over a folder that holds one unless a glob or a type leaves it out.
   - The deny rules do not cover a shell: a main session that runs `cat .env` reads it. A token in `.env`, as `wf board` and the team server allow for local runs, is as safe as the session's shell; the environment, or CI's secrets, keep it from the session's files.
+- **Generated workflows.** Config text never changes a generated workflow's shape. Group names, packages, and paths are checked; each command and setup item is one line of text; and a group job's run lines are quoted.
+  - The required `check` passes only when each group passed, or skipped because the pull request changed none of its files: names read whole, a move as both its paths, and a change to the config, the workflow, or the packages counting for every group.
 - **Where an agent's limits hold.** The blind agents' limits on what they read, search, and run are enforced by the guard, a Claude Code hook. OpenCode runs no such hook: there an agent's prompt and its tool list, with the secret deny rules, are its only limits.
 
 ## The team server

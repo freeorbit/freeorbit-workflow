@@ -43,6 +43,26 @@ What GitHub itself holds depends on the plan, set by `github` in `.workflow/conf
 - **Public, or a paid plan.** GitHub can hold them too: `npx wf github ruleset` prints the ruleset to apply.
 - **Files.** `npx wf github sync` writes the pull request and issue templates, CODEOWNERS from the people and their roles, the check workflow, and Dependabot, each when its switch is on. `npx wf github check` fails when one drifts.
 
+## The check on a pull request
+
+With `github.checkWorkflow` on, `npx wf github sync` writes `.github/workflows/check.yml`, which runs `github.check.command`, such as `npx wf check`, on each pull request. In CI, `wf check` shows each step's output as it runs, after the step's name, so a step that hangs names itself.
+
+A check that grows splits into groups, which run as parallel jobs:
+
+- **A step's group.** A step in `check.steps` names its group, such as `"group": "web"`. A step with none runs in `rest`, so a new step is never left out, and each step runs in exactly one job.
+- **One required check.** A last job named `check` needs every group, and passes only when each did, so the ruleset's one required check stays as it was.
+- **Untouched groups skip.** A group whose quick steps all have `paths` waits on a first job that lists the files the pull request changes, and skips before its setup when none match. A docs-only pull request then runs only its groups with no `paths`. `check` counts such a skip as passing, and any other skip as a failure.
+  - A change to `.workflow/config.json`, the check workflow, `package.json`, or a lockfile runs every group. A moved file counts at both its paths.
+- **A group's own setup.** `github.check.groups.<name>` holds `setup`, shell steps only that job runs; `apt`, system packages that job installs, with no service restarts after; and `timeout`, in minutes.
+  - `aptCache: true` keeps the downloaded packages, keyed on the runner's image and the list. It saves only the download, and a pull request's cache serves only that pull request, so it pays only for large packages pushed to often.
+- **Time limits and pushes.** With groups, each job stops after `github.check.timeout` minutes, 20 by default, and a newer push cancels the run still going. A job reads history only when a step in its group has `paths`: the pull request's merge commit and its base, which is what `wf check` compares on a pull request.
+- **What the kit refuses.** A group of only slow steps, which `npx wf check` would leave out after installing its setup; a setting a group does not take; and a command or setup line of more than one line.
+- **Choosing groups.** `npx wf check --list-groups` names each group with its steps and how long they took last. A group of about the same length as the others, and one for each toolchain, keeps the slowest job short.
+- **A database for a step.** A step can start PostgreSQL with `docker compose` on GitHub's runners. Inside a job `container:`, its paths and network differ from the runner's, so the kit runs no job in a container.
+- **A stuck test.** Give each test runner its own limit, so one stuck test fails by name inside its step: `node --test --test-timeout=<ms>`, Vitest's or Jest's `testTimeout`, pytest-timeout's `--timeout`, nextest's `slow-timeout` with `terminate-after`, and Playwright's `timeout`. `cargo test` has none.
+
+`npx wf doctor` warns when a project wrote its own `check.yml` while `github.checkWorkflow` is off, and fails when the kit's has drifted from the config. Why it works this way, and what was weighed, is in the kit's `docs/design/check-groups.md`.
+
 The append-only logs carry `merge=union` in `.gitattributes`, from `docs.union`, so rows added on two branches both land. GitHub's own merge ignores it, so a pull request behind `main` shows a conflict there; the `pull-request` skill rebases it locally, which resolves the rows, before it merges.
 
 A question that waits on someone who holds a role is one of these:
