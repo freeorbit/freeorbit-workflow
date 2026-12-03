@@ -10,9 +10,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
+import { SETS_EVERY_STEP } from "../lib/checkgroups.mjs";
+import { runChecks } from "../lib/checks.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { syncGithub } from "../lib/setup/github.mjs";
+import { changedFiles } from "../lib/tracks.mjs";
 
 const STEPS = [
   { name: "docs", command: "a" },
@@ -134,6 +137,23 @@ test("a change the plain file list would hide still touches its group: a name gi
     ["and a lockfile", pullRequest(["pnpm-lock.yaml"]), { web: "true", api: "true" }],
   ];
   for (const [what, root, want] of rows) assert.deepEqual(outputs(text, root), want, what);
+});
+
+// A group run for the config, then skipping every step inside wf check, would pass the one pull request that most needs its setup proven.
+test("a file that sets every step runs each group's job and, inside it, each of its steps", () => {
+  const config = using();
+  const text = workflow(config);
+  for (const file of SETS_EVERY_STEP) {
+    const root = pullRequest([file]);
+    assert.deepEqual(outputs(text, root), { web: "true", api: "true" }, `${file}: every group's job runs`);
+    for (const group of ["web", "api"]) {
+      const ran = [];
+      const run = (command) => (ran.push(command), { status: 0, stdout: "" });
+      const changes = () => changedFiles(root, "main", { GITHUB_EVENT_NAME: "pull_request" });
+      assert.equal(runChecks(root, config, ["--group", group], () => {}, run, changes), 0);
+      assert.deepEqual(ran, group === "web" ? ["b", "c"] : ["d"], `${file}: the ${group} job runs its steps`);
+    }
+  }
 });
 
 test("a grep that fails, not one that finds nothing, runs the group", () => {

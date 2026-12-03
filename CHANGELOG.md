@@ -4,6 +4,14 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.35.0: a change to the check's setup runs its steps
+
+A pull request that changed only the config or the check workflow ran every group's job, as v1.34.0 meant, but `wf check` inside each job matched its steps' `paths` against the files alone and skipped them all, so the run that should prove the groups' setup tested nothing in them and passed (2026-12-03).
+
+- **Every step for the setup**: a change to `.workflow/config.json`, the check workflow, the root `package.json`, or a lockfile runs each step with `paths`, in `wf check` on a branch and in each group's job, from the one list the changes job reads. `wf check` names the file it ran a step for.
+- **Node in a job**: `docs/workflow/branches.md` says where a setup line puts another Node: a folder of its own, added to `$GITHUB_PATH`, not over the runner's.
+- **Upgrading**: pin the tag. Nothing in a project changes, and `check.yml` does not drift.
+
 ## v1.34.0: fast, parallel pull-request checks
 
 The check workflow ran every step in one job, one after another, so a large pull request took ten minutes, and a step that hung showed nothing for twenty more (2026-12-03).

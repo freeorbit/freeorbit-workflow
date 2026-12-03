@@ -165,9 +165,11 @@ test("a step with paths runs only when the branch changes a matching file, or wi
   assert.equal(skipReason(step, true, ["src/app.ts"]), null);
   assert.equal(skipReason(step, false, null), null);
   assert.equal(skipReason({ name: "lint", command: "l" }, false, []), null);
+  for (const file of [".workflow/config.json", ".github/workflows/check.yml", "package.json", "Cargo.lock"]) assert.equal(skipReason(step, false, ["src/app.ts", file]), null, `${file} sets every step`);
+  assert.equal(skipReason(step, false, ["apps/web/package.json"]), "no change to scripts/release/**, release.config.json", "only the root's packages set every step");
 });
 
-test("wf check prints a skipped path step as SKIP, and runs it when the base is unknown", () => {
+test("wf check prints a skipped path step as SKIP, and runs it when the base is unknown or a file that sets every step changed", () => {
   const root = mkdtempSync(join(tmpdir(), "wf-check-paths-"));
   const steps = [{ name: "lint", command: "lint" }, { name: "infra", command: "infra", paths: ["infra/**"] }];
   const config = merge(DEFAULTS, { check: { steps } });
@@ -182,6 +184,11 @@ test("wf check prints a skipped path step as SKIP, and runs it when the base is 
   runChecks(root, config, [], (l) => out.push(l), run, () => null);
   assert.deepEqual(ran, ["lint", "infra"]);
   assert.ok(out.some((l) => /^infra: runs, since the base main cannot be found/.test(l)));
+  ran.length = 0;
+  out.length = 0;
+  runChecks(root, config, [], (l) => out.push(l), run, () => ["docs/a.md", "pnpm-lock.yaml"]);
+  assert.deepEqual(ran, ["lint", "infra"]);
+  assert.ok(out.includes("infra: runs, since pnpm-lock.yaml changed, which can change what every step runs"));
   ran.length = 0;
   let looked = false;
   runChecks(root, config, ["--all"], () => {}, run, () => ((looked = true), []));
