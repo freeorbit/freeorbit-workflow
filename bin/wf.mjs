@@ -11,6 +11,7 @@
 //   wf choose <review | screens | chunk | release | e2e>   a launch page's spec for a choice point, from the project's state, for wf ask page -
 //   wf ledger <ledger.py arguments>         change the review ledger; migrate moves an older one
 //   wf docs sync       write the kit's workflow docs into the project, with its local parts
+//   wf docs languages  the review.languages this project's files suggest
 //   wf testdata <route|stale|covered|index|journeys|e2e-files|refresh-close> <area> ...   the project's test-data steps
 //   wf id <ID> [--all]                 where an ID is defined, and every place that cites it
 //   wf id --clashes [--no-fetch]       the IDs this branch adds that main or an open branch adds too
@@ -122,6 +123,7 @@ const commands = {
   async scan(args) {
     const { install } = await import("../lib/setup/hooks.mjs");
     const { didNotRun, performanceLine, scan } = await import("../lib/review.mjs");
+    const { languageLine } = await import("../lib/languages.mjs");
     const [mode, since] = args;
     const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
     const performance = value("--performance");
@@ -134,6 +136,7 @@ const commands = {
     const result = await scan(root, config, { mode, since: mode === "diff" ? since : undefined, light: args.includes("--light"), performance });
     if (mode === "diff") console.log(`Scope: ${result.scope.length} files, in .cache/review-scan/scope.txt.${result.deps ? " A dependency file changed, so the deps scans ran." : ""}`);
     console.log(performanceLine(performance ? { ...config.review, performance: performance === "on" ? "always" : "off" } : config.review, result.performance));
+    console.log(languageLine(config, result.languages));
     // The verify pass runs in the skill; the scan says whether this run asked for it, so the skill reads one line.
     const verify = args.includes("--verify") ? true : args.includes("--no-verify") ? false : config.review.verify;
     console.log(`Verify pass: ${verify ? "on" : "off"}${args.includes("--verify") || args.includes("--no-verify") ? ", asked for this run" : ", from review.verify"}.`);
@@ -158,8 +161,16 @@ const commands = {
 
   async docs([sub]) {
     const { syncDocs } = await import("../lib/docs/docsync.mjs");
+    if (sub === "languages") {
+      const { detectLanguages } = await import("../lib/languages.mjs");
+      const { config, tracked, files } = project();
+      const found = detectLanguages(tracked, files);
+      console.log(`review.languages, from this project's files:\n${JSON.stringify(found, null, 2)}`);
+      console.log(Object.keys(config.review.languages).length ? `Set now: ${Object.keys(config.review.languages).join(", ")}.` : "Not set yet: narrow the globs to where each language's code is, set review.languages in .workflow/config.json, then run wf docs sync.");
+      return 0;
+    }
     if (sub !== "sync") {
-      console.log("Usage: wf docs sync");
+      console.log("Usage: wf docs sync | wf docs languages");
       return 2;
     }
     const root = projectRoot();

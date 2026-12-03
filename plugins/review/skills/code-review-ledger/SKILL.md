@@ -48,6 +48,8 @@ It empties `.cache/review-scan`, writes `scope.txt`, runs the `every` scans, the
 
 Its `Performance pass:` line says whether the performance pass runs, from `review.performance`. Its `Verify pass:` line says whether step 3 verifies. With `deep`, the default, it runs on every deep or full run, and on a light run whose changes touch a hot path's Files in the `review.hotPaths` doc. When it runs, the scan writes `hot-paths.txt`, the paths the pass walks, and runs the `perf` scans. A non-zero exit means "found something" as often as "failed": read the output before treating it as a failure.
 
+Its `Language rubrics:` line names the rubric of each language in `review.languages` that the scope touches, and the scan writes `languages.txt`, the files each covers. Every pass reads them.
+
 - **Nothing in scope** and no dependency file changed: say "No new findings", close the run as in step 6, and stop.
 - **Code in a repo the scope list does not reach:** copy those files into `.cache/review-scan` now, after the scan has emptied it, so the agent can read them.
 - **A scanner missing:** name it, give the install command from the project's tools doc, and stop. Do not install it.
@@ -62,7 +64,7 @@ Run the `code-reviewer` agent once for each pass, in parallel: security, structu
 Mode: security | structure | performance
 Scope: full | <the lines of scope.txt>
 Diff: .cache/review-scan/changes.diff
-Scanner output: .cache/review-scan, files: <file names; structure mode: the structure scan files; performance mode: hot-paths.txt and the perf scan files>
+Scanner output: .cache/review-scan, files: <file names; languages.txt when written; structure mode: the structure scan files; performance mode: hot-paths.txt and the perf scan files>
 Ledger: <logs.ledger>
 Closed: <logs.ledgerClosed>
 Closed details: <logs.ledgerClosedDetails>
@@ -70,6 +72,7 @@ Decisions: <logs.decisions>
 Rubric: <review.rubric>
 Performance rubric: <review.performanceRubric; performance mode only>
 Data rubric: <review.dataRubric; structure mode only>
+Language rubrics: <the scan's Language rubrics line's docs>
 Threat model: <review.threatModel>
 Hot paths: <review.hotPaths>
 Reads: <review.reads>, and each `<area docs>/data-model.md` that exists, for CS-DATA
@@ -89,6 +92,7 @@ Mode: verify
 Rubric: <review.rubric>
 Performance rubric: <review.performanceRubric, when a draft is a PERF- finding>
 Data rubric: <review.dataRubric, when a draft is a DATA- finding>
+Language rubrics: <the language rubric of each draft that cites one of its rules>
 Drafts:
 <the merged drafts, as the agent wrote them>
 ```
