@@ -169,6 +169,9 @@ test("a step with paths runs only when the branch changes a matching file, or wi
   assert.equal(skipReason(step, false, ["apps/web/package.json"]), "no change to scripts/release/**, release.config.json", "only the root's packages set every step");
 });
 
+// No event, as on a laptop, whatever event the CI that runs these tests is on.
+const NO_EVENT = {};
+
 test("wf check prints a skipped path step as SKIP, and runs it when the base is unknown or a file that sets every step changed", () => {
   const root = mkdtempSync(join(tmpdir(), "wf-check-paths-"));
   const steps = [{ name: "lint", command: "lint" }, { name: "infra", command: "infra", paths: ["infra/**"] }];
@@ -176,22 +179,22 @@ test("wf check prints a skipped path step as SKIP, and runs it when the base is 
   const ran = [];
   const run = (command) => (ran.push(command), { status: 0, stdout: "" });
   const out = [];
-  assert.equal(runChecks(root, config, [], (l) => out.push(l), run, () => ["src/a.ts"]), 0);
+  assert.equal(runChecks(root, config, [], (l) => out.push(l), run, () => ["src/a.ts"], NO_EVENT), 0);
   assert.deepEqual(ran, ["lint"]);
   assert.ok(out.includes("SKIP infra: no change to infra/**"));
   ran.length = 0;
   out.length = 0;
-  runChecks(root, config, [], (l) => out.push(l), run, () => null);
+  runChecks(root, config, [], (l) => out.push(l), run, () => null, NO_EVENT);
   assert.deepEqual(ran, ["lint", "infra"]);
   assert.ok(out.some((l) => /^infra: runs, since the base main cannot be found/.test(l)));
   ran.length = 0;
   out.length = 0;
-  runChecks(root, config, [], (l) => out.push(l), run, () => ["docs/a.md", "pnpm-lock.yaml"]);
+  runChecks(root, config, [], (l) => out.push(l), run, () => ["docs/a.md", "pnpm-lock.yaml"], NO_EVENT);
   assert.deepEqual(ran, ["lint", "infra"]);
   assert.ok(out.includes("infra: runs, since pnpm-lock.yaml changed, which can change what every step runs"));
   ran.length = 0;
   let looked = false;
-  runChecks(root, config, ["--all"], () => {}, run, () => ((looked = true), []));
+  runChecks(root, config, ["--all"], () => {}, run, () => ((looked = true), []), NO_EVENT);
   assert.deepEqual(ran, ["lint", "infra"]);
   assert.equal(looked, false);
 });

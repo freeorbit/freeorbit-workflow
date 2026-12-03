@@ -4,6 +4,16 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.36.0: a Rust build cache, saved on main
+
+A check group's Rust job compiled every dependency on each run: on one Tauri project, 3 min 15 s of a 5 min 39 s job, 78% of it third-party crates (2026-12-03).
+
+- **`cache: ["cargo"]`** on a group in `github.check.groups` keeps that group's Rust build with `Swatinem/rust-cache`, pinned by commit, after the group's packages and setup and before its steps. Each group's job keys its own cache. It is for a Cargo workspace at the project's root.
+- **Saved on the base branch**: with a cache in any group, the check workflow also runs on each push to `design.base`, where every group and each quick step in it runs, `paths` or not, and the caches are saved. A pull request only reads them. Each push is its own concurrency group, so none cancels another; a newer push to a pull request still cancels that pull request's run.
+- **Cost**: every merge runs the check once more on the base branch, which checks the merged code and costs Actions minutes on a private repository. An `aptCache` is then saved there too, and serves each pull request.
+- **Refused**: a cache the kit does not know; with a cache, a `design.base` a push trigger would read as more than one branch; and a cargo cache with no `Cargo.toml` at the project's root.
+- **Upgrading**: nothing changes unless a group sets `cache`. To use it, add `"cache": ["cargo"]` to each Rust group in `github.check.groups`, run `npx wf github sync`, and merge; the first push to the base saves the caches, and pull requests after it read them.
+
 ## v1.35.0: a change to the check's setup runs its steps
 
 A pull request that changed only the config or the check workflow ran every group's job, as v1.34.0 meant, but `wf check` inside each job matched its steps' `paths` against the files alone and skipped them all, so the run that should prove the groups' setup tested nothing in them and passed (2026-12-03).

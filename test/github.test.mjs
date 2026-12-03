@@ -251,6 +251,31 @@ test("with check groups, the workflow runs a job for each group, and one job nam
   assert.match(uncached, /apt-get install --yes --no-install-recommends qpdf\n/);
 });
 
+// A pull request's own cache serves only that pull request, so a cache is saved on the base branch, which every pull request reads.
+test("a group's cargo cache is brought back on a pull request and saved only by a push to the base branch", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-github-cargo-"));
+  const steps = { check: { steps: [{ name: "docs", command: "a" }, { name: "lint", command: "b", group: "lint", paths: ["src/**"] }, { name: "tests", command: "c", group: "tests", paths: ["src/**"] }] } };
+  const cached = config({ ...GROUPED, check: { ...GROUPED.check, groups: { lint: { apt: ["libssl-dev"], setup: ["rustup component add clippy"], cache: ["cargo"] }, tests: { cache: ["cargo"] } } } }, steps);
+  assert.deepEqual(syncGithub(root, cached, { write: true }).problems, ["github.check.groups: lint, tests keep a cargo cache, which is for a Cargo workspace at the project's root, and there is no Cargo.toml there"], "with no workspace at the root, the cache would find nothing and only say so in its log");
+  writeFileSync(join(root, "Cargo.toml"), "[workspace]\n");
+  assert.deepEqual(syncGithub(root, cached, { write: true }).problems, []);
+  const text = readFileSync(join(root, ".github/workflows/check.yml"), "utf8");
+  const job = (id) => text.split(new RegExp(`^  ${id}:\\n`, "m"))[1]?.split(/^ {2}\S/m)[0] ?? "";
+  assert.match(text, /^on:\n {2}pull_request:\n {2}push:\n {4}branches: \["main"\]\npermissions:/m, "a push to the base branch runs it, to save the caches");
+  assert.match(text, /^concurrency:\n {2}group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}\n {2}cancel-in-progress: true$/m, "each push to the base is its own group, so none is cancelled or left waiting; a pull request's newer push still cancels its run");
+  const lint = job("group-lint");
+  assert.match(lint, /- run: "rustup component add clippy"\n {6}- name: Bring back the Rust build\n {8}uses: Swatinem\/rust-cache@[0-9a-f]{40} # v\d+\.\d+\.\d+\n {8}with:\n(?: {10}#.*\n)* {10}save-if: \$\{\{ github\.event_name == 'push' \}\}\n(?: {10}#.*\n)* {10}cache-bin: false\n {6}- run: "npx wf check --group lint"\n$/, "after the toolchain and its setup, before the steps, saved only on a push");
+  assert.ok(lint.indexOf("apt-get install") < lint.indexOf("rust-cache"), "after the system packages too");
+  assert.match(job("group-tests"), /rust-cache@/);
+  assert.doesNotMatch(job("group-rest"), /rust-cache/, "only a group that asks keeps a cache");
+  assert.doesNotMatch(lint, /shared-key|key:/, "each group's job keys its own cache, by its job id, so clippy's build and the tests' do not overwrite each other");
+  const plain = config(GROUPED, STEPS);
+  syncGithub(root, plain, { write: true });
+  const uncached = readFileSync(join(root, ".github/workflows/check.yml"), "utf8");
+  assert.match(uncached, /^on:\n {2}pull_request:\npermissions:/m, "with no cache, a pull request alone runs it, as before");
+  assert.match(uncached, /^ {2}group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event\.pull_request\.number \|\| github\.ref \}\}\n {2}cancel-in-progress: true$/m);
+});
+
 test("sync refuses check groups that drifted from the steps, and writes nothing", () => {
   const root = mkdtempSync(join(tmpdir(), "wf-github-drift-"));
   const drifted = config({ ...GROUPED, check: { ...GROUPED.check, groups: { ...GROUPED.check.groups, gone: {} } } }, STEPS);

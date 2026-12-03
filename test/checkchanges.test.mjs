@@ -30,6 +30,7 @@ const using = (steps = STEPS, command = "npx wf check") => merge(DEFAULTS, { che
 /** The workflow sync writes for a config. */
 function workflow(config) {
   const root = mkdtempSync(join(tmpdir(), "wf-changes-"));
+  writeFileSync(join(root, "Cargo.toml"), "[workspace]\n");
   assert.deepEqual(syncGithub(root, config, { write: true }).problems, []);
   return readFileSync(join(root, ".github/workflows/check.yml"), "utf8");
 }
@@ -90,10 +91,10 @@ function pullRequest(files, { base = [], moves = [] } = {}) {
 }
 
 /** The changes job's outputs for a pull request that changes `files`, run as the job runs it; `path` puts other programs first. */
-function outputs(text, root, path = "") {
+function outputs(text, root, path = "", event = "pull_request") {
   const out = join(mkdtempSync(join(tmpdir(), "wf-out-")), "output");
   writeFileSync(out, "");
-  const run = spawnSync("bash", ["-e", "-c", script(text, "Name the groups this pull request touches")], { cwd: root, encoding: "utf8", env: { ...process.env, PATH: `${path}${process.env.PATH}`, GITHUB_OUTPUT: out, RUNNER_TEMP: dirname(out) } });
+  const run = spawnSync("bash", ["-e", "-c", script(text, "Name the groups this pull request touches")], { cwd: root, encoding: "utf8", env: { ...process.env, PATH: `${path}${process.env.PATH}`, GITHUB_OUTPUT: out, RUNNER_TEMP: dirname(out), GITHUB_EVENT_NAME: event } });
   assert.equal(run.status, 0, run.stderr);
   assert.doesNotMatch(run.stderr, /grep/, "grep reads each pattern without a warning");
   return Object.fromEntries(readFileSync(out, "utf8").trim().split("\n").map((line) => line.split("=")));
@@ -150,10 +151,29 @@ test("a file that sets every step runs each group's job and, inside it, each of 
       const ran = [];
       const run = (command) => (ran.push(command), { status: 0, stdout: "" });
       const changes = () => changedFiles(root, "main", { GITHUB_EVENT_NAME: "pull_request" });
-      assert.equal(runChecks(root, config, ["--group", group], () => {}, run, changes), 0);
+      assert.equal(runChecks(root, config, ["--group", group], () => {}, run, changes, {}), 0);
       assert.deepEqual(ran, group === "web" ? ["b", "c"] : ["d"], `${file}: the ${group} job runs its steps`);
     }
   }
+});
+
+// A push to the base saves each group's cache, so each group runs, and each of its steps, whatever the push changed.
+test("with a cache, a push to the base runs every group and every step in it", () => {
+  const config = merge(using(), { github: { check: { groups: { web: { cache: ["cargo"] } } } } });
+  const text = workflow(config);
+  const root = pullRequest(["docs/a.md"]);
+  assert.deepEqual(outputs(text, root), { web: "false", api: "false" }, "a pull request that touches neither skips both");
+  assert.deepEqual(outputs(text, root, "", "push"), { web: "true", api: "true" }, "a push runs both");
+  const ran = [];
+  const out = [];
+  const run = (command) => (ran.push(command), { status: 0, stdout: "" });
+  assert.equal(runChecks(root, config, ["--group", "web"], (l) => out.push(l), run, null, { GITHUB_EVENT_NAME: "push" }), 0);
+  assert.deepEqual(ran, ["b", "c"]);
+  assert.ok(out.includes("web: runs, since a push to the base branch runs every step, so each group's cache is saved whole"), out.join("\n"));
+  ran.length = 0;
+  const changes = () => changedFiles(root, "main", {});
+  runChecks(root, using(), ["--group", "web"], () => {}, run, changes, { GITHUB_EVENT_NAME: "push" });
+  assert.deepEqual(ran, [], "with no cache, a push is read as any branch is, from what it changed");
 });
 
 test("a grep that fails, not one that finds nothing, runs the group", () => {
