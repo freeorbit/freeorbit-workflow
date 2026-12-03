@@ -112,8 +112,12 @@ test("changed files are the branch's commits and untracked files, and null with 
   writeFileSync(join(root, "app.rs"), "fn main() {}\n");
   git("add", "."); git("commit", "-qm", "change");
   writeFileSync(join(root, "new.md"), "n\n");
-  assert.deepEqual(changedFiles(root, "main").sort(), ["app.rs", "new.md"]);
-  assert.equal(changedFiles(root, "trunk"), null);
+  assert.deepEqual(changedFiles(root, "main", {}).sort(), ["app.rs", "new.md"]);
+  assert.equal(changedFiles(root, "trunk", {}), null);
+  writeFileSync(join(root, "café.md"), "c\n");
+  git("mv", "a.md", "moved.md");
+  git("add", "."); git("commit", "-qm", "more");
+  assert.deepEqual(changedFiles(root, "main", {}).sort(), ["a.md", "app.rs", "café.md", "moved.md", "new.md"], "a name as it is, and a move as both its paths");
   const out = [];
   runTrack(root, merge(DEFAULTS, { design: { base: "trunk" } }), "done", ["quick"], { wf: () => ({ status: 0 }) }, (line) => out.push(line));
   assert.ok(out.some((line) => line.includes("cannot find the merge base")));
@@ -226,4 +230,23 @@ test("wf done checks the IDs the branch adds: a pass says its notes, a clash nam
   assert.equal(gate("Could not fetch origin, so this checked the branches as last fetched.\nNo ID this branch adds is taken on main or on an open branch.\n", 0), "OK   no ID this branch adds is taken on main or an open branch: Could not fetch origin, so this checked the branches as last fetched.");
   assert.equal(gate("D-GM-156: also new on origin/uplink/37s\n1 ID clashes: renumber them here to the next ones free on every branch, then run this again.\n", 1), "FAIL no ID this branch adds is taken on main or an open branch: D-GM-156: also new on origin/uplink/37s; renumber them to the next ones free on every branch");
   assert.match(gate("", 1, "Error: git grep failed: fatal: bad object\n"), /^FAIL .*: `wf id --clashes` could not check: Error: git grep failed: fatal: bad object$/);
+});
+
+test("on a pull request in CI, the changed files are those its merge commit adds to the base, with no history before them", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-tracks-pr-"));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: root, stdio: "pipe" });
+  git("init", "-q", "-b", "main");
+  writeFileSync(join(root, "a.md"), "a\n");
+  git("add", "."); git("commit", "-qm", "base");
+  git("checkout", "-qb", "core/x");
+  writeFileSync(join(root, "app.rs"), "fn main() {}\n");
+  git("add", "."); git("commit", "-qm", "change");
+  git("checkout", "-q", "main");
+  writeFileSync(join(root, "b.md"), "b\n");
+  git("add", "."); git("commit", "-qm", "main moved on");
+  git("merge", "-q", "--no-ff", "-m", "merge", "core/x");
+  const pr = { GITHUB_EVENT_NAME: "pull_request" };
+  assert.deepEqual(changedFiles(root, "trunk", pr), ["app.rs"], "no base branch is needed");
+  git("checkout", "-q", "HEAD^1");
+  assert.equal(changedFiles(root, "trunk", pr), null, "a commit that is not a merge has no pull request to read");
 });

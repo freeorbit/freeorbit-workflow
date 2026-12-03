@@ -4,6 +4,31 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.34.0: fast, parallel pull-request checks
+
+The check workflow ran every step in one job, one after another, so a large pull request took ten minutes, and a step that hung showed nothing for twenty more (2026-12-03).
+
+- **Groups**: a step in `check.steps` names its `group`; a step with none runs in `rest`. The check workflow then runs a job for each group, side by side, and a last job named `check`, the one the ruleset requires, passes only when every group did. A project with no groups keeps its one job, unchanged.
+- **Untouched groups skip**: a group whose quick steps all have `paths` waits on a first job that lists what the pull request changes, and skips before its setup when none match, so a docs-only pull request runs only the groups with no `paths`. `check` passes such a skip and fails any other.
+  - A change to the config, the workflow, `package.json`, or a lockfile runs every group.
+- **What changed, read whole**: `wf check` and the changes job list a name git would quote as it is, and a moved file at both its paths, where before a name past ASCII or a move out of a folder could miss its step.
+  - On a pull request in CI, `wf check` compares the merge commit with its base, so a group's job reads two commits.
+- **A group's own setup**: `github.check.groups.<name>` holds `setup`, `apt` (system packages, with service restarts held off), `aptCache` (keeps their downloads, keyed on the runner's image and the list; off by default, since it saves only the download), and `timeout`.
+- **Time limits and pushes**: with groups, each job stops after `github.check.timeout` minutes, 20 by default, and a newer push cancels the run still going.
+- **`wf check`**: `--group <name>` runs one group, and `--list-groups` names each with how long its steps took last. In CI, each step's output shows as it runs, after the step's name, so a step that hangs names itself. `--help` prints the usage, and a flag it does not take is refused.
+- **`wf doctor`** warns of a hand-written `check.yml` while `github.checkWorkflow` is off, and fails when the kit's has drifted from the config.
+- **Refused now**: a config key named `__proto__`, `constructor`, or `prototype`, anywhere, which could slip settings past the kit's checks; a check command or setup line holding a line break, which could add a key to a workflow; and a check group of only slow steps.
+- **Not changed**: a project with no groups keeps its one job as it was, with no time limit and no cancelling, so its `check.yml` does not drift. One group, even `rest` alone in `github.check.groups`, gives it both.
+
+### Moving a hand-written check workflow onto groups
+
+A project that wrote its own parallel `check.yml`, with a script that runs one group of its steps, does these in one commit:
+
+1. **Groups.** Give each step in `check.steps` the group its script named, as `"group": "web"`. Leave the steps the script ran in its catch-all group with none: they run in `rest`.
+2. **Setup.** Move what only one job installed into `github.check.groups.<name>`: system packages into `apt` (with `aptCache: true` to keep a cache of them, as before), other shell steps into `setup`, and a longer time limit into `timeout`. Shared setup, such as the package install, stays in `github.check.setup`.
+3. **The files.** Delete the hand-written `check.yml`, the group script and its test, and an install script's cache handling if only the workflow used it. Turn `github.checkWorkflow` on and run `npx wf github sync`.
+4. **Check.** Run `npx wf check --list-groups`, `npx wf github check`, and `npx wf doctor`. The required check is still `check`, so the ruleset does not change. A decision that recorded the hand-written workflow is superseded.
+
 ## v1.33.0: standards for each language, and the database's kept current
 
 The code standards were one set for every language, and a database's conventions were copied into a project once, so a kit fix never reached it (2026-12-03).

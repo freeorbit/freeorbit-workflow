@@ -368,9 +368,15 @@ const commands = {
   },
 
   async check(args) {
-    const { runChecks } = await import("../lib/checks.mjs");
+    const { runChecks, usageFor, withCI } = await import("../lib/checks.mjs");
+    // Usage needs no project, so --help, or a flag wf check does not take, is answered anywhere.
+    const usage = usageFor(args);
+    if (usage) {
+      console.log(usage.text);
+      return usage.code;
+    }
     const root = projectRoot();
-    return runChecks(root, loadConfig(root), args);
+    return runChecks(root, loadConfig(root), withCI(args));
   },
 
   async hooks([hook]) {
