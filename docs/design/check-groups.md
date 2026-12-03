@@ -11,7 +11,7 @@ One pull request touching 124 files ran every check step in one job: about 10 mi
 - **A job per group.** A step's `group` puts it in one job; a step with none runs in `rest`. A last job named `check` needs them all.
 - **Untouched groups skip.** A first `changes` job lists what the pull request's merge commit changes against its base and names each group whose quick steps all have `paths` as touched or not. An untouched group skips before checkout and setup.
   - The list is read whole: `-c core.quotePath=false diff --name-only --no-renames -z`, since git quotes a name with a byte past ASCII, which no pattern then matches, and a move shows only its new path.
-  - A change to the config, the check workflow, `package.json`, or a lockfile counts for every group. A grep that fails, not one that finds nothing, and a missing base, run every group.
+  - A change to the config, the check workflow, `package.json`, or a lockfile counts for every group, and `wf check` runs each step with `paths` for it too, from the same list, so the pull request that changes a group's setup runs that group's steps. A grep that fails, not one that finds nothing, and a missing base, run every group.
   - The globs become `grep -E` patterns, each escaped character written as a bracket expression, such as `[.]`, since GNU grep 3.8 warns of a stray backslash.
 - **The same list in the group.** On a pull request, `wf check` compares the merge commit with its first parent, as the changes job does, so a group's job reads two commits, not the whole history.
 - **Run lines quoted.** A group job's run lines are double-quoted YAML, so a setup line such as `'` cannot swallow the next line, and `a: b` stays a command.
