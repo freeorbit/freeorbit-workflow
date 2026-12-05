@@ -50,7 +50,7 @@ Several people answer one page at once (decided 2026-11-25): one shared answer p
 - **Under each question**: who answered it and when, Assign to (the team's, to a person who sees the page; the inbox marks it for them, and the person who assigned it is told when someone else answers), Discuss (lines anyone on the page adds; `@name` tells that person), and Link (a link to the question).
 - **The ready check**: Mark my part done, with who is done and who is still to go.
 - **What happened**, in the ⋯ menu: the page's last 200 answers, lines, assigns, dones, and sends, with who and when.
-- **Kept with the page**, in `ask/<id>/collab.json`: threads, assigns, dones, who sent it, and what happened. Both files go when the page is published again with other questions, and the open pages are told to reload.
+- **Kept with the page**, in `ask/<id>/collab.json`: threads, assigns, dones, who sent it, and what happened. When the page is published again with other questions, `collab.json` goes, the open pages are told to reload, and the shared answers are kept to what the new page still asks, each with who gave it; a page published for other people than before starts empty.
 - **Anyone on the page may change or clear any answer**, a client too: one shared answer means the last change wins, whoever makes it. What happened says who did it, and each answer says who gave it.
 - **Kept to size.** An event says only what changed. The files are written a second after a change, a second's changes at once, and at a stop. A page no one has open leaves memory once more than 100 are kept. The limits are SECURITY.md's.
 - **Not in this version**: votes, and email when a person is assigned or named.
