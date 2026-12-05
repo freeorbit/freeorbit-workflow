@@ -588,6 +588,52 @@ test("Ask for more asks the agent in place; its reply shows under the question, 
   assert.deepEqual(await chosen("q1"), ["b"], "the answers given stay");
 });
 
+test("a page the agent builds again keeps the draft: answers it still asks come along, an option that is gone drops", async () => {
+  const raw = choices(3);
+  const { view, spec } = await openPage(raw);
+  await click(`#q-q1 [data-id="b"]`);
+  await click(`#q-q2 [data-id="a"]`);
+  await click(`#q-q3 [data-id="b"]`);
+  await until(`Object.keys(localStorage).some((k) => k.endsWith(":${spec.id}:${spec.hash}"))`, "the draft to be kept");
+  // The agent answers an ask by building the page again: q1 reworded, q3 without the option picked, and a new q4.
+  const next = structuredClone(raw);
+  next.questions[0].text = `${next.questions[0].text} (said again)`;
+  next.questions[2].options = next.questions[2].options.filter((o) => o.id !== "b");
+  next.questions[2].recommended = "a";
+  next.questions.push({ ...structuredClone(raw.questions[0]), id: "q4" });
+  const built = buildPage(dirname(dirname(view)), view, next, KIT_KINDS);
+  assert.notEqual(built.spec.hash, spec.hash);
+  await js(`(location.reload(), null)`);
+  await until(`document.querySelector("#q-q4") && document.querySelector('#q-q1 [aria-checked="true"]')`, "the newer page, with the draft");
+  assert.deepEqual(await chosen("q1"), ["b"]);
+  assert.deepEqual(await chosen("q2"), ["a"]);
+  assert.deepEqual(await chosen("q3"), [], "an option that is gone is not picked");
+  assert.deepEqual(await chosen("q4"), []);
+  assert.match(await js(`[...document.querySelectorAll(".notice")].map((n) => n.textContent).join(" | ")`), /Kept your answers from the page before/);
+  assert.deepEqual(await js(`Object.keys(localStorage).filter((k) => k.includes(":${spec.id}:")).map((k) => k.split(":").pop())`), [built.spec.hash], "the older draft is gone");
+});
+
+test("a page built again after a send starts from the answers sent, and an exported page carries no draft", async () => {
+  const raw = choices(2);
+  const { view, spec, sent } = await openPage(raw);
+  await click(`#q-q1 [data-id="c"]`);
+  await click(`#q-q2 [data-id="a"]`);
+  await press("Enter", { ctrl: true });
+  await until(`!document.querySelector(".receipt").hidden`, "the receipt");
+  assert.deepEqual(sent().answers.q1, { choice: "c" });
+  const next = structuredClone(raw);
+  next.questions.push({ ...structuredClone(raw.questions[0]), id: "q3" });
+  buildPage(dirname(dirname(view)), view, next, KIT_KINDS);
+  await js(`(location.reload(), null)`);
+  await until(`document.querySelector("#q-q3") && document.querySelector('#q-q1 [aria-checked="true"]')`, "the newer page, with the answers sent");
+  assert.deepEqual(await chosen("q1"), ["c"]);
+  // With no project's key, as an exported page has, a draft under the same id is another page's.
+  assert.equal(await js(`(() => { localStorage.setItem("wf-ask::${spec.id}:000000000000", JSON.stringify({ at: new Date().toISOString(), answers: { q2: { choice: "a" } } })); return Object.keys(localStorage).filter((k) => k.startsWith("wf-ask::")).length; })()`), 1);
+  await js(`(location.reload(), null)`);
+  await until(`document.querySelector("#q-q3")`, "the page again");
+  assert.equal(await js(`Object.keys(localStorage).filter((k) => k.startsWith("wf-ask::")).length`), 1, "a keyless draft is left alone");
+});
+
 test("a proposed option comes back as one to pick, and is sent", async () => {
   const { view, spec, sent } = await openPage(choices(1), { before: agentWaits });
   await until(`!document.querySelector(".waitpill").hidden`, "the page to know an agent waits");

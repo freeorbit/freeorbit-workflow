@@ -233,8 +233,34 @@ test("an open stream ends when its person is revoked or the page is built for ot
     assert.ok(await kenLive.ended());
     const stale = await call(s.port, "/__ask/atlas/answer/pick", { method: "POST", headers: { Cookie: ken.cookie, "X-WF-Token": (await call(s.port, "/atlas/ask/pick/", { headers: { Cookie: ken.cookie } })).text.match(/name="wf-token" content="([^"]+)"/)[1] }, body: { hash: spec.hash, question: "q1", value: { choice: "b" } } });
     assert.equal(stale.status, 409);
+    // The answer being made comes along to the changed page, with who gave it.
+    const data = JSON.parse((await call(s.port, "/atlas/ask/pick/", { headers: { Cookie: ken.cookie } })).text.match(/<script type="application\/json" id="ask-data">([\s\S]*?)<\/script>/)[1]);
+    assert.deepEqual(data.working.answers, { q1: { choice: "a" } });
+    assert.deepEqual(data.working.by, { q1: "ken" });
   } finally {
     COLLAB_LIMITS.recheckMs = recheck;
+    await s.close();
+  }
+});
+
+test("a page published again carries the shared answers only for the same people, and only what a save would take", async () => {
+  const { s, ken, post } = await team();
+  try {
+    const build = (more) => { const root = mkdtempSync(join(tmpdir(), "wf-collab-proj-")); return buildPage(root, join(root, ".cache/view"), { ...raw, ...more }, KIT_KINDS).spec; };
+    const put = (spec) => call(s.port, "/__team/api/atlas/pick", { method: "PUT", headers: { Authorization: `Bearer ${ken.token}` }, body: { spec, pictures: {} } });
+    const working = async () => JSON.parse((await call(s.port, "/atlas/ask/pick/", { headers: { Cookie: ken.cookie } })).text.match(/<script type="application\/json" id="ask-data">([\s\S]*?)<\/script>/)[1]).working;
+    await post(ken, "answer", { question: "q1", value: { choice: "b", note: "between us" } });
+    await post(ken, "answer", { question: "q2", value: { choice: "a" } });
+    // q2 becomes a follow-up of an answer q1 does not have: carried alone it would pass, with the page's answers it is not asked.
+    const followUp = build({ questions: raw.questions.map((q) => (q.id === "q2" ? { ...q, showIf: { question: "q1", is: ["a"] } } : q)) });
+    assert.equal((await put(followUp)).status, 200);
+    assert.deepEqual((await working()).answers, { q1: { choice: "b", note: "between us" } });
+    const tokenNow = (await call(s.port, "/atlas/ask/pick/", { headers: { Cookie: ken.cookie } })).text.match(/name="wf-token" content="([^"]+)"/)[1];
+    assert.equal((await call(s.port, "/__ask/atlas/answer/pick", { method: "POST", headers: { Cookie: ken.cookie, "X-WF-Token": tokenNow }, body: { hash: followUp.hash, question: "q1", value: { choice: "a" } } })).status, 200, "a save on the carried page is taken");
+    // Now for the client: what the team answered among itself does not come along.
+    assert.equal((await put(build({ for: ["client"] }))).status, 200);
+    assert.deepEqual(await working(), { answers: {}, by: {}, at: {} });
+  } finally {
     await s.close();
   }
 });

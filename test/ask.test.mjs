@@ -453,6 +453,35 @@ function answerSteps() {
   return sandbox.window.wfAskState;
 }
 
+test("a draft carried to a page built again keeps what each question still takes, and drops only what is gone", () => {
+  const S = answerSteps();
+  const opts = (...ids) => ids.map((id) => ({ id }));
+  const q = (id, type, more = {}) => ({ id, type, options: [], rows: [], edits: [], fields: [], owners: [], pictures: [], ...more });
+  const rows = [
+    ["a choice still offered stays, with its note", q("q", "one", { options: opts("a", "b") }), { choice: "a", note: "n" }, { choice: "a", note: "n" }],
+    ["a choice no longer offered drops, its note stays", q("q", "one", { options: opts("b") }), { choice: "a", note: "n" }, { note: "n" }],
+    ["of many, the ones still offered", q("q", "many", { options: opts("a", "c") }), { choice: ["a", "b", "c"] }, { choice: ["a", "c"] }],
+    ["Something else with its words, where it is still offered", q("q", "one", { options: opts("a"), other: true }), { choice: "other", other: "mine" }, { choice: "other", other: "mine" }],
+    ["Something else drops where it is not", q("q", "one", { options: opts("a") }), { choice: "other", other: "mine" }, undefined],
+    ["an order of the same items", q("q", "rank", { options: opts("a", "b") }), { order: ["b", "a"] }, { order: ["b", "a"] }],
+    ["an order of other items drops", q("q", "rank", { options: opts("a", "b", "c") }), { order: ["b", "a"] }, undefined],
+    ["text", q("q", "text"), { text: "words" }, { text: "words" }],
+    ["a number on the scale", q("q", "scale", { scale: { min: 1, max: 5, step: 1 } }), { number: 4 }, { number: 4 }],
+    ["a number off the scale drops", q("q", "scale", { scale: { min: 1, max: 3, step: 1 } }), { number: 4 }, undefined],
+    ["a grid keeps the rows and options still there", q("q", "grid", { options: opts("a"), rows: opts("r1", "r2") }), { rows: { r1: "a", r2: "b", r3: "a" } }, { rows: { r1: "a" } }],
+    ["edits still there", q("q", "edits", { edits: opts("e1") }), { edits: { e1: "accept", e2: "reject" } }, { edits: { e1: "accept" } }],
+    ["a form keeps the fields that still fit", q("q", "form", { fields: [{ id: "f1", kind: "short" }, { id: "f2", kind: "number", max: 3 }] }), { fields: { f1: "x", f2: 9, f3: "gone" } }, { fields: { f1: "x" } }],
+    ["a question of another type now keeps only the note", q("q", "text"), { choice: "a", note: "n" }, { note: "n" }],
+    ["You decide, where it is offered", q("q", "one", { options: opts("a"), defer: true }), { decide: "later", for: "designer" }, { decide: "later", for: "designer" }],
+    ["You decide drops where it is not", q("q", "one", { options: opts("a") }), { decide: "agent" }, undefined],
+    ["an owner still offered, and pins on pictures still there", q("q", "one", { options: opts("a"), owners: ["ken"], pins: true, pictures: [{}] }), { owner: "ken", pins: [{ picture: 0, x: 1, y: 1 }, { picture: 1, x: 1, y: 1 }] }, { owner: "ken", pins: [{ picture: 0, x: 1, y: 1 }] }],
+    ["an owner gone, pins not taken, and a reply to the agent drop", q("q", "one", { options: opts("a") }), { owner: "ana", pins: [{ picture: 0, x: 1, y: 1 }], reply: "ok" }, undefined],
+    ["what is not an answer drops", q("q", "one", { options: opts("a") }), "a", undefined],
+  ];
+  for (const [what, question, then, want] of rows) assert.deepEqual(JSON.parse(JSON.stringify(S.carry({ q: then, gone: { choice: "a" } }, [question]))).q, want, what);
+  assert.deepEqual(JSON.parse(JSON.stringify(S.carry({ gone: { choice: "a" } }, [q("q", "text")]))), {}, "a question no longer asked");
+});
+
 test("a question's own controls, the bulk actions, and the send panel make the same change", () => {
   const S = answerSteps();
   const { spec } = normalize(example("naming"));

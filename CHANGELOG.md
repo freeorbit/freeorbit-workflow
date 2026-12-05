@@ -4,6 +4,18 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.36.1: an ask page built again keeps the answers not yet sent
+
+A person who asked for more on an ask page lost every answer they had picked when the agent answered by building the page again: the draft was kept under the page's hash, so the newer page started empty, though its notice said the answers were kept (2026-12-05).
+
+- **A page built again** starts from the draft of the page before it, kept to what it still asks: an answer stays where its question is still there and still takes it, and an option, a row, or a field that is gone drops only itself. The page says so, with Discard. With no draft, as after a Send, it starts from the answers last sent.
+  - A question whose id changed is a new question, and starts empty. A reply to the agent's reply is not carried.
+  - An exported page carries no draft from another page.
+- **On a team server**, a page published again with other questions starts from the shared answers it still asks, each with who gave it, checked as a save is. A page published for other people than before (another `for`) starts empty, so what the team answered among itself does not reach a client.
+- **Inside the kit**: the team server's publish step is its own file, `lib/team/publish.mjs`.
+
+No change to a project's files.
+
 ## v1.36.0: a Rust build cache, saved on main
 
 A check group's Rust job compiled every dependency on each run: on one Tauri project, 3 min 15 s of a 5 min 39 s job, 78% of it third-party crates (2026-12-03).
