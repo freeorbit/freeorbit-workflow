@@ -97,14 +97,16 @@ test("a reply under a question asks again: the page waits for a send after it", 
   assert.match(checkAnswers(spec, { id: spec.id, hash: spec.hash, answers: { q1: { reply: 3 } } }, KIT_KINDS).problems.join(), /reply is text/);
 });
 
-test("the page asked again keeps its replies; a changed page drops them and says what changed", () => {
+test("the page asked again keeps its replies; a changed page keeps those under the questions it still asks, and says what changed", () => {
   const { root, view, spec } = built();
   addReply(view, spec, "q1", "Sure?");
+  addReply(view, spec, "q2", "And this?");
   buildPage(root, view, page(), KIT_KINDS);
   assert.ok(readReplies(view, spec.id).q1, "the same page keeps them");
   const next = page({ questions: [choice("q1", { text: "Pick q1, now?" }), choice("q3")] });
   const { spec: now } = buildPage(root, view, next, KIT_KINDS);
-  assert.deepEqual(readReplies(view, spec.id), {}, "a changed page starts without them");
+  assert.deepEqual(Object.entries(readReplies(view, spec.id)).map(([q, said]) => [q, said.map((r) => r.text)]), [["q1", ["Sure?"]]], "a changed page keeps the replies under a question still asked, and drops those under one that is gone");
+  assert.match(readFileSync(join(view, "ask", spec.id, "index.html"), "utf8"), /"replied":\["q1"\]/, "the page is told where, for the person's reply to them");
   assert.deepEqual(now.changes.added, ["q3"]);
   assert.deepEqual(now.changes.removed, [{ id: "q2", text: "Pick q2?" }]);
   assert.deepEqual(now.changes.changed, [{ id: "q1", what: ["the question"] }]);
@@ -112,6 +114,13 @@ test("the page asked again keeps its replies; a changed page drops them and says
   assert.ok(Date.parse(now.changes.since) <= Date.now());
   assert.deepEqual(buildPage(root, view, next, KIT_KINDS).spec.changes, now.changes, "asked again as it was, it says the same");
   assert.equal(buildPage(root, view, { ...page({ questions: [choice("q9")] }), off: ["changes"] }, KIT_KINDS).spec.changes, undefined, "changes turn off");
+  // For other people, or with replies off, the agent's replies do not come along.
+  for (const [what, more] of [["for the client", { for: ["client"] }], ["replies off", { off: ["replies"] }]]) {
+    const again = built();
+    addReply(again.view, again.spec, "q1", "Sure?");
+    buildPage(again.root, again.view, { ...page(), ...more }, KIT_KINDS);
+    assert.deepEqual(readReplies(again.view, again.spec.id), {}, what);
+  }
   // What each change is about.
   const a = normalize(page()).spec;
   const what = (q2) => changesSince(a, normalize(page({ questions: [choice("q1"), q2] })).spec, "")?.changed[0]?.what;

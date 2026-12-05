@@ -4,6 +4,17 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.36.2: an ask page built again keeps the replies under its questions
+
+v1.36.1 carried a person's answers to a page built again, but not their reply to the agent's reply under a question: the agent's replies were dropped with the page before, so a reply had nothing left to answer (2026-12-05).
+
+- **The agent's replies stay** under each question the page still asks, by its id; those under a question that is gone go with it. Before, a changed page dropped them all.
+- **The person's reply comes along** with their answers, in a draft, in the answers last sent, and in a team server's shared answers.
+- **For the same people only**: a page built again for other people than before (another `for`), or with replies turned off, keeps none of the agent's replies, on this machine, in an export, and on a team server. A person's reply is carried only under a question whose replies were kept, so none is sent unseen.
+- **Not changed**: the asks for more and the agent's answers to them still go on a changed page, with any option they added; an option to keep is written in the spec.
+
+No change to a project's files.
+
 ## v1.36.1: an ask page built again keeps the answers not yet sent
 
 A person who asked for more on an ask page lost every answer they had picked when the agent answered by building the page again: the draft was kept under the page's hash, so the newer page started empty, though its notice said the answers were kept (2026-12-05).

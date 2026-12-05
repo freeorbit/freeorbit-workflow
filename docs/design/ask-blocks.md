@@ -132,7 +132,7 @@ Phase 4 lets a page say more between builds. Each is a file the CLI writes and t
 | The agent's more: blocks and added options, and which asks `wf ask wait` told | `wf ask more`, `wf ask wait` | `ask/<id>/more.json` | `more` |
 | Details written at build, under a question or the page | the spec's `more` | the spec | — |
 
-- **Asking again.** A reply, or more from the agent, asks again, as building does: answers count only when sent after the latest of the build, the last reply, and the last more. A changed page drops the replies, the asks, and the more, which were about the page before.
+- **Asking again.** A reply, or more from the agent, asks again, as building does: answers count only when sent after the latest of the build, the last reply, and the last more. A changed page drops the asks and the more, which were about the page before, and keeps the agent's replies under the questions it still asks, with the person's reply to them, when it is for the same people (the same `for`) and replies are on.
 - **Asking for more.** `wf ask wait` wakes the agent once for each ask, and marks it told. A reply answers the asks told; one that came after waits for its own. An option the agent adds keeps the page's hash, so the answers to it stay; the server checks an answer against the spec with them (`withMore`).
 - **A note alone** answers a question (`inNote` in `lib/ask/browser/state.js`), unless a grid, a sort, edits, or a form has something placed.
 - **The status template.** A page with no questions is a status page: nothing to answer, no footer, and Status in the inbox.

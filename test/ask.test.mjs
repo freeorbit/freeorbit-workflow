@@ -475,11 +475,13 @@ test("a draft carried to a page built again keeps what each question still takes
     ["You decide, where it is offered", q("q", "one", { options: opts("a"), defer: true }), { decide: "later", for: "designer" }, { decide: "later", for: "designer" }],
     ["You decide drops where it is not", q("q", "one", { options: opts("a") }), { decide: "agent" }, undefined],
     ["an owner still offered, and pins on pictures still there", q("q", "one", { options: opts("a"), owners: ["ken"], pins: true, pictures: [{}] }), { owner: "ken", pins: [{ picture: 0, x: 1, y: 1 }, { picture: 1, x: 1, y: 1 }] }, { owner: "ken", pins: [{ picture: 0, x: 1, y: 1 }] }],
-    ["an owner gone, pins not taken, and a reply to the agent drop", q("q", "one", { options: opts("a") }), { owner: "ana", pins: [{ picture: 0, x: 1, y: 1 }], reply: "ok" }, undefined],
+    ["an owner gone and pins not taken drop", q("q", "one", { options: opts("a") }), { owner: "ana", pins: [{ picture: 0, x: 1, y: 1 }] }, undefined],
+    ["a reply to the agent drops where the agent's replies were not kept", q("q", "one", { options: opts("a") }), { choice: "b", reply: "ok" }, undefined],
     ["what is not an answer drops", q("q", "one", { options: opts("a") }), "a", undefined],
   ];
   for (const [what, question, then, want] of rows) assert.deepEqual(JSON.parse(JSON.stringify(S.carry({ q: then, gone: { choice: "a" } }, [question]))).q, want, what);
   assert.deepEqual(JSON.parse(JSON.stringify(S.carry({ gone: { choice: "a" } }, [q("q", "text")]))), {}, "a question no longer asked");
+  assert.deepEqual(JSON.parse(JSON.stringify(S.carry({ q: { reply: "ok" }, r: { reply: "and here" } }, [q("q", "text"), q("r", "text")], ["q"]))), { q: { reply: "ok" } }, "a reply to the agent stays under a question whose replies were kept");
 });
 
 test("a question's own controls, the bulk actions, and the send panel make the same change", () => {
