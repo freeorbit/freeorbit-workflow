@@ -4,6 +4,26 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.39.0: a sample screen run, a short list the agent picks
+
+Before a deep run of hundreds of screens there was no way to look at a few and see whether the change moved anything. The design is `docs/design/screen-runs.md` (2026-12-06).
+
+Features:
+
+- **`wf screens --sample @<file>`** shoots a short list from the deep list. The file is one screen a line under `#` lines that say why; the agent writes it, and the kit checks it: at most `screens.sample` screens, 24 by default, each on the deep list.
+- **`wf choose screens --sample @<file>`** adds a Sample row to the choice page, with the pick and its reasons in a table under the runs. The page never recommends it.
+- **The run says what it found**: no sampled screen changed and how many were not shot, or that some changed and which wider run to make before accepting.
+- **The screen-review skill** picks a sample before the page when the deep list is over twice the cap.
+
+Decisions:
+
+- **A sample is a look, not the review.** Its accept marks the screens it shot, is not the chunk end's run, and clears no deferral; the screens it left stay due.
+- **A sample is its own list.** It takes no `--area`, does not shoot over a light, targeted, or deep run not yet accepted, and keeps no time as a measure. One with a screen that was not shot says nothing about the change.
+- **`wf choose <point>`** refuses words a point does not take, where before it dropped them.
+- **`wf choose` calls no model.** The pick is the agent's, in a file a person can read.
+
+`screens.sample` is a new setting with a default; no change to a project's files.
+
 ## v1.38.0: a targeted screen run, for a project whose scope module traces a change
 
 Between a light run and a deep one there was nothing: one changed rule in a shared file listed every screen that shows the file. The design is `docs/design/screen-runs.md` (2026-12-06).

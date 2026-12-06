@@ -17,7 +17,7 @@ description: >-
 
 This looks at screens against their frames. It does not test flows; for that, use the project's app-testing skill, `app-testing` or `web-app-testing`. It drives the app through `wf app`, and its settings are `screens` in `.workflow/config.json` (`npx wf config` prints them).
 
-Each kind of run says where its apps show and how many at once, in `screens.runs`: `review` for a chunk-end `--light`, `--targeted`, or `--deep` run, `build` for named screens, `--chunk`, or `--all`.
+Each kind of run says where its apps show and how many at once, in `screens.runs`: `review` for a chunk-end `--light`, `--targeted`, or `--deep` run and for a sample, `build` for named screens, `--chunk`, or `--all`.
 
 - `show` is `screen` (one app on the person's screen, to watch), `virtual` (each app on its own KWin virtual display, off it), `headless` (a web app's browser with no window), or `auto` (headless for a web app, virtual for any other). `--show` overrides it for one run.
 - `jobs` is the most apps at once with `virtual` or `headless`, held to the number of cores; `--jobs` overrides it for one run. `screen` is always one app.
@@ -108,6 +108,11 @@ After the code review and the fixes for its findings, when UI files or frames ch
 1. **Rebuild the app**, so the pictures are of the fixed code. With `app.build` set, `wf screens` builds it itself before it shoots; with `app.sources`, it refuses a binary older than what it is built from.
 2. **Scope.** Run `npx wf screens scope`. Both lists empty: stop here, unless a backend change altered words on a screen; then run those screens by name.
 3. **Ask the designer** on the choice page: `npx wf choose screens | npx wf ask page -`, then the `ask-page` skill's steps.
+   - **Pick a sample first** when the deep list is over twice `screens.sample`, so the page offers a quick look beside the long run:
+     - Read `scope`'s shared files and the diff, and group the deep list (`scope --names deep`) by what the change could move: a layout, a component, an area.
+     - Write `.cache/screens/sample.txt`, one screen a line, a few from each group, under a `#` line that says why that group. Stay within `screens.sample`.
+     - Build the page with `npx wf choose screens --sample @.cache/screens/sample.txt | npx wf ask page -`. It stops, saying what is wrong, when a name is not on the deep list or the file is over the cap.
+   - The page shows the pick in a table under the runs. It never recommends the sample; say in your note when you would start with it, and why.
    - The page shows both lists' counts and times, how many only shared code reaches, how many were never accepted or lost their mark, and whether the code review covers HEAD. Each run, light, targeted where there is one, deep, or defer, shows its command; where the apps show, the areas, and the pictures the project sets are options.
    - A light run with no screens is not offered; the page says there is none.
    - A targeted run is offered when the module traced the change to fewer screens than the deep list. The page recommends it in place of a deep run that shared code alone asks for, unless a file is untraced or a screen waits for an accept.
@@ -116,10 +121,12 @@ After the code review and the fixes for its findings, when UI files or frames ch
    - Before a deep run, check how much of the usage limit is left. A time is reckoned from the last light, targeted, or deep run on this computer, kept in `.cache/screens/times.json`; until one of ten screens or more shoots every screen here, taking Default alone, the page says the time is a guess.
    - Defer runs `npx wf screens --defer` and shoots nothing. The lists keep growing until a run.
    - With no browser pane, ask in the chat with the same runs and options.
+   - A sample is a look, not the review. Its run ends by saying whether a sampled screen changed: when one did, run the wider run it names before accepting anything. Its accept marks only what it shot, is not the chunk end's run, and clears no deferral, so ask again for the run that is.
+     - It takes no `--area`, and does not shoot over a light, targeted, or deep run not yet accepted. A sample with a screen that failed or could not be reached is not whole, and says nothing about the change.
 4. **Run** the command the page returns, `Command:` at the head of its answers, such as `npx wf screens --light`. Do not ask which pictures: both take Default. Only when the designer asks for other pictures, name every viewport to take, such as `--wide --narrow`, and add `--stress` for the stress look.
-   - `--chunk N`, `--all`, and names check just those screens; accepting them moves their marks. These, and `--area` alone, refuse while a light, targeted, or deep run is not yet accepted, since they would replace it as the run to accept: accept what was read first, then shoot. `--replace` drops the run.
+   - `--chunk N`, `--all`, and names check just those screens; accepting them moves their marks. These, and `--area` alone, refuse while a light, targeted, or deep run, or a sample, is not yet accepted, since they would replace it as the run to accept: accept what was read first, then shoot. `--replace` drops the run.
    - `--area <id>` narrows any run to that area's screens, such as `--deep --area uplink`; several are joined by commas, and `scope --area <id>` shows that part of each list. Use it when the designer asks for one area. Its accept marks that area's screens; elsewhere, only pictures nothing has reached since their marks move with it.
-   - `--light`, `--targeted`, and `--deep` refuse until the code review ledger has reviewed or deferred at HEAD. `--force` is for a run the designer asks for outside chunk end.
+   - `--light`, `--targeted`, `--deep`, and `--sample` refuse until the code review ledger has reviewed or deferred at HEAD. `--force` is for a run the designer asks for outside chunk end.
 5. **Triage.** Run `npx wf screens --brief`. It writes the listed screens into briefs of up to 24 pictures each, so 24 screens at one picture a screen, and prints the reader's model. Start one `screen-reader` agent a brief, all at once, on that model, each with the prompt `Brief: <path>` and nothing else. Each returns one line a screen: `same`, `differs`, `fault`, or `could not read`.
 6. **Look.** Read in full every pair a reader flagged, every *frame changed* pair, and every picture a reader could not read. Enlarge a doubtful spot: crop and scale into `.cache/view/`, since the image reader caches by path.
 
