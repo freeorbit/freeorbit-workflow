@@ -2,7 +2,7 @@
 
 Two more runs for the chunk-end screen review, for when shared code reaches most screens. Written on 2026-12-06 from the kit's code and one project's scope module and logs; no run was timed for it.
 
-The page's part is built (v1.37.0), and the targeted run in the kit (v1.38.0), where it waits for a project's module to trace a change. The sample run is a proposal.
+The page's part is built (v1.37.0), and the targeted run in the kit (v1.38.0), where it waits for a project's module to trace a change. The sample run is built (v1.39.0).
 
 ## What a project met
 
@@ -30,7 +30,7 @@ The three runs stay as they are. Two more are offered when they can do something
 |---|---|---|---|
 | Light | Screens a change reaches in one place | The scope module | What it shot |
 | Targeted, built | The light list, and deep screens the changed part reaches | The scope module | What it shot |
-| Sample, new | A short list, a few from each group | The agent, checked by the kit | What it shot |
+| Sample, built | A short list, a few from each group | The agent, checked by the kit | What it shot |
 | Deep | Every screen due | The scope module | What it shot |
 | Defer | Nothing | — | Nothing |
 
@@ -57,14 +57,20 @@ A list the project's module gives when it can place the change inside a shared f
 
 A short list the agent picks, to look at something soon.
 
-- **Who picks.** The agent, in the screen-review skill, before it builds the page. It reads `wf screens scope` and the diff, and groups the deep list by what the change could move: a layout, a component, an area.
-- **What it writes.** A file of names, a few from each group, with one line of reason for each group. The cap is `screens.sample`, 24 by default.
-- **What the kit checks.** `npx wf choose screens --sample @<file>` adds the row only when every name is on the deep list and the count is within the cap. `wf choose` itself calls no model.
-- **The page shows the pick.** The groups, their reasons, and the names sit under the row, so the person reads what will be shot and can ask for others before sending.
-- **The command.** `npx wf screens --sample @<file>`. It is a review run: it shows where `screens.runs.review` says, where a run by name shows on the person's screen.
+- **Who picks.** The agent, in the screen-review skill, before it builds the page, when the deep list is over twice the cap. It reads `wf screens scope` and the diff, and groups the deep list by what the change could move: a layout, a component, an area.
+- **What it writes.** `.cache/screens/sample.txt`: one screen a line, under `#` lines that each say why the names below were picked. The cap is `screens.sample`, 24 by default.
+- **What the kit checks.** `npx wf choose screens --sample @<file>` and the run both stop, saying what is wrong, unless the file names a screen, no more than the cap, and each is on the deep list. `wf choose` itself calls no model.
+  - The path is a plain one inside the project, since it sits in the command the page returns. A link out of the project, or a file over 64 KB, is not read.
+  - A line that is no screen of the project is counted and never said back, so a file named by mistake, such as one that holds a secret, is not printed by the check that refuses it.
+- **The page shows the pick.** A table under the runs has a row for each screen, with its group's reason on the first, so the person reads all of what will be shot and can ask for others before sending.
+- **The command.** `npx wf screens --sample @<file>`. It is a review run: it waits for the code review, and shows where `screens.runs.review` says, where a run by name shows on the person's screen.
 - **What the result says.**
   - No sampled picture changed: the run says so, and that the rest of the deep list is still due.
-  - Any changed: the run recommends deep, or targeted when there is one, before anything is accepted.
+  - Any changed: the run says to run deep, or targeted when there is one, before anything is accepted.
+  - A screen failed to shoot, or could not be reached: the sample is not whole, and says nothing yet.
+  - Only a deep run takes every screen left. A targeted run, where there is one, is named as the next look.
+- **Its own list.** It takes no `--area`, which would shoot part of it. It does not shoot over a light, targeted, or deep run not yet accepted, as a run by name does not. Its time is not kept as a measure: a few screens are mostly the apps starting.
+- **Not the chunk end's run.** An accept marks the screens it shot. It is not the last run and clears no deferral, since the review the chunk end asks for has not happened.
 - **Never the kit's recommendation.** The page recommends light, targeted, or deep, each from a list. The agent may recommend a sample in its note, with its reason.
 
 ## The page
@@ -94,7 +100,7 @@ Questions the build needs answered first.
 
 - **The sample's cap.** 24 is a guess at two minutes of shooting. The measured seconds a screen should set it.
 - **Targeted with untraced files.** Built as offered with its warning, and not recommended. Whether it should be held back until the module can place every change is still open.
-- **A sample and a deferral.** Whether a clean sample followed by defer should count as a deferral, which the page reports and the next chunk end sees.
+- **A sample and a deferral.** Built so that it does: a sample clears no deferral, and a defer after a clean sample counts, since the deep list is as long as it was. Whether a clean sample should soften that is still open.
 
 ## Order to build
 
@@ -102,4 +108,4 @@ Each step is useful without the next.
 
 1. The page: the dead row, the split count, and measured times. The kit alone. Built in v1.37.0.
 2. Targeted: the contract, the run, and the row in the kit, built in v1.38.0; then the trace in a project's module, not written yet.
-3. Sample: the skill's step, the check in `wf choose`, the run, and the result's words.
+3. Sample: the skill's step, the check in `wf choose`, the run, and the result's words. Built in v1.39.0.

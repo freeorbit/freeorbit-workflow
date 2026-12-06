@@ -15,8 +15,9 @@ import { dueLists, leftByLight, LOST_WHY, NEVER_WHY, untilAccepted } from "../li
 import { keepTime } from "../lib/screens/times.mjs";
 import { screensSpec } from "../lib/choose/screens.mjs";
 import { briefs } from "../lib/screens/briefs.mjs";
-import { areasOf, inAreas, migrate } from "../lib/screens/context.mjs";
-import { acceptNames, screens, takenBy, whereRuns, why } from "../lib/screens/run.mjs";
+import { acceptNames, takenBy } from "../lib/screens/accept.mjs";
+import { areasOf, inAreas, migrate, why } from "../lib/screens/context.mjs";
+import { screens, whereRuns } from "../lib/screens/run.mjs";
 import { displayApart, jobsFor, lookStep, sessionSteps, showFor, shotsFor, shotsProblem, splitScreens, startArgs, stepWord } from "../lib/screens/shoot.mjs";
 import { words } from "../lib/app/page.mjs";
 import { afterAccept, afterDefer, fromV1, markOf, readState, recordDir, statePath, writeState } from "../lib/screens/state.mjs";
