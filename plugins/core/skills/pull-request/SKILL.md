@@ -25,7 +25,7 @@ Then run `npx wf id --clashes`. It lists each ID this branch adds, such as a dec
 
 ## One pull request
 
-Open one pull request for the branch, ready for review. If the branch has more than one topic, the body lists each. Do not split unless asked.
+Open one pull request for the branch, ready for review. If the branch has more than one topic, the body lists each, under the format's labels when they are of more than one kind. Do not split unless asked.
 
 ## Title and body
 

@@ -1,7 +1,9 @@
 ---
 name: commit
 description: >-
-  Commits changes with an area-first subject and an ID-first body. Commits at
+  Commits changes with an area-first subject and an ID-first body, grouped
+  under the format's fixed labels, such as Decisions, Features, and Fixes,
+  when it mixes kinds. Commits at
   once when a person asks and the git identity is theirs; otherwise proposes
   the message and waits for a yes. Use whenever a commit is mentioned or the
   agent is about to commit.

@@ -12,8 +12,11 @@ import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { chunkStatus, chunkStories, coverage, gateProblems, parseReach, parseScreens, reachCounts, reachLine, screensFiles, unreached } from "../lib/screens/list.mjs";
 import { storiesIn } from "../lib/docs/shape.mjs";
 import { dueLists, leftByLight, LOST_WHY, NEVER_WHY, untilAccepted } from "../lib/screens/due.mjs";
+import { keepTime } from "../lib/screens/times.mjs";
 import { screensSpec } from "../lib/choose/screens.mjs";
-import { acceptNames, areasOf, briefs, inAreas, migrate, screens, takenBy, whereRuns, why } from "../lib/screens/run.mjs";
+import { briefs } from "../lib/screens/briefs.mjs";
+import { areasOf, inAreas, migrate } from "../lib/screens/context.mjs";
+import { acceptNames, screens, takenBy, whereRuns, why } from "../lib/screens/run.mjs";
 import { displayApart, jobsFor, lookStep, sessionSteps, showFor, shotsFor, shotsProblem, splitScreens, startArgs, stepWord } from "../lib/screens/shoot.mjs";
 import { words } from "../lib/app/page.mjs";
 import { afterAccept, afterDefer, fromV1, markOf, readState, recordDir, statePath, writeState } from "../lib/screens/state.mjs";
@@ -806,6 +809,19 @@ test("a screen never accepted stays due through a deferral and a squash merge, a
   assert.doesNotMatch(page.why, /shared code/);
   const stats = Object.fromEntries(page.blocks.find((block) => block.type === "stats").items.map((item) => [item.label, item.value]));
   assert.deepEqual([stats["Never accepted"], stats["Only through shared code"]], ["1", "0"]);
+  // A light run with no screens would shoot nothing, so it is not offered, and no option names it.
+  assert.deepEqual(page.runs.map((run) => run.id), ["deep", "defer"]);
+  assert.match(page.intro, /so there is no light run/);
+  assert.ok(page.modifiers.every((m) => !m.runs.includes("light")));
+  // No run was timed here, so the time says it is a guess; once one is, the page reckons from it.
+  assert.equal(stats["The times"], "a guess");
+  assert.match(page.runs[0].time, /^about 1 min, a guess$/);
+  assert.match(await say("scope"), /The times are a guess of 3 s a screen; no review run was timed here yet\./);
+  keepTime(root, { screens: 310, ms: 310 * 5400, jobs: 3, show: "virtual" });
+  const timed = await screensSpec(root, config);
+  assert.equal(timed.runs[0].time, "about 1 min");
+  assert.equal(Object.fromEntries(timed.blocks.find((block) => block.type === "stats").items.map((item) => [item.label, item.value]))["The times"], "5.4 s a screen");
+  assert.match(await say("scope"), /The times are as the last review run went: 5\.4 s a screen, 3 at once\./);
 
   // An accept of another screen does not settle it.
   const latest = join(root, ".cache/screens/latest");

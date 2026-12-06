@@ -106,8 +106,10 @@ After the code review and the fixes for its findings, when UI files or frames ch
 2. **Scope.** Run `npx wf screens scope`. Both lists empty: stop here, unless a backend change altered words on a screen; then run those screens by name.
 3. **Ask the designer** on the choice page: `npx wf choose screens | npx wf ask page -`, then the `ask-page` skill's steps.
    - The page shows both lists' counts and times, how many only shared code reaches, how many were never accepted or lost their mark, and whether the code review covers HEAD. Each run, light, deep, or defer, shows its command; where the apps show, the areas, and the pictures the project sets are options.
+   - A light run with no screens is not offered; the page says there is none.
+   - Shared code shows as two counts with their files: what every screen shows, such as the shell or the tokens, and what several places import, whose screens are a shorter list. `scope` prints both.
    - It recommends light; deep when the light list is empty and the deep one is not, or when a light run would leave at least as many screens as it takes, through shared code or as never accepted.
-   - Before a deep run, check how much of the usage limit is left; the times are estimates.
+   - Before a deep run, check how much of the usage limit is left. A time is reckoned from the last light or deep run on this computer, kept in `.cache/screens/times.json`; until one of ten screens or more shoots every screen here, taking Default alone, the page says the time is a guess.
    - Defer runs `npx wf screens --defer` and shoots nothing. Both lists keep growing until a run.
    - With no browser pane, ask in the chat with the same runs and options.
 4. **Run** the command the page returns, `Command:` at the head of its answers, such as `npx wf screens --light`. Do not ask which pictures: both take Default. Only when the designer asks for other pictures, name every viewport to take, such as `--wide --narrow`, and add `--stress` for the stress look.
