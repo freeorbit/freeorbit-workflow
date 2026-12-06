@@ -1,6 +1,8 @@
 # Screen runs between light and deep
 
-Two more runs for the chunk-end screen review, for when shared code reaches most screens. The page's part is built (v1.37.0); the two runs are a proposal. Written on 2026-12-06 from the kit's code and one project's scope module and logs; no run was timed for it.
+Two more runs for the chunk-end screen review, for when shared code reaches most screens. Written on 2026-12-06 from the kit's code and one project's scope module and logs; no run was timed for it.
+
+The page's part is built (v1.37.0), and the targeted run in the kit (v1.38.0), where it waits for a project's module to trace a change. The sample run is a proposal.
 
 ## What a project met
 
@@ -27,7 +29,7 @@ The three runs stay as they are. Two more are offered when they can do something
 | Run | Shoots | Who names the screens | An accept marks |
 |---|---|---|---|
 | Light | Screens a change reaches in one place | The scope module | What it shot |
-| Targeted, new | Deep screens the changed part reaches | The scope module | What it shot |
+| Targeted, built | The light list, and deep screens the changed part reaches | The scope module | What it shot |
 | Sample, new | A short list, a few from each group | The agent, checked by the kit | What it shot |
 | Deep | Every screen due | The scope module | What it shot |
 | Defer | Nothing | — | Nothing |
@@ -38,9 +40,13 @@ The three runs stay as they are. Two more are offered when they can do something
 
 A list the project's module gives when it can place the change inside a shared file.
 
-- **The contract.** `lists()` may also give `targeted`, a map of screen to why, each screen on the deep list, and `untraced`, the changed files it could not narrow. A module that gives neither changes nothing.
-- **When the row shows.** Only when `targeted` is smaller than the deep list. With files in `untraced`, the row names them and says a targeted run does not cover them.
-- **The command.** `npx wf screens --targeted`, shown and shot as a review run, with the same options as light and deep.
+- **The contract.** `lists()` may also give `targeted`, a map like `deep` of the screens on its deep list that the changed part reaches, and `untraced`, the changed files it could not narrow. A module that gives neither changes nothing.
+  - `lists()` is given `trace`: true when the kit will read the two, for a targeted run, `scope`, and the page. A light or deep run and an accept pass false, so the module traces nothing for them.
+  - The kit takes a screen from `targeted` only when the module's own lists have it as due, so a trace can leave a screen out and never add one.
+- **What the run takes.** The light list and those screens. A screen left out of an accept, and one never accepted, are on the deep list only, as they are for a light run.
+- **When the row shows.** When the list is longer than the light one and shorter than the deep one. With files in `untraced`, the row names them and says a targeted run does not cover them.
+- **When it is recommended.** In place of a deep run that shared code alone asks for, when no file is untraced and no screen waits for an accept or was left out of one. With an untraced file the page offers it and recommends deep.
+- **The command.** `npx wf screens --targeted`, shown and shot as a review run, with the same options as light and deep. Accepted, it is the chunk-end run and clears a deferral, as a light run does. `scope --names targeted` lists its screens.
 - **How a module might trace**, for the project above:
   - A stylesheet: the custom properties and class selectors in the changed lines, then the files that use each, then their screens through the import graph it already builds.
   - A script: the exported names the changed lines sit in, then the files that import those names. The module already follows named imports through re-exports.
@@ -68,7 +74,7 @@ Three changes to the page, apart from the new rows. These are built.
 - **A row that can do nothing is not offered.** With no screens on the light list, the page has no Light row, and its first line says why.
 - **The shared count is split.** "Every screen shows it" and "Several places import it" are two tiles, each with its files, and `scope` prints both. A file several places import shows how many screens it reaches, the widest first, since one file is often behind most of a long list.
   - A file is every screen's when it reaches each of the project's screens. Screens marked at different commits can leave it short of that, and it then counts as several places'.
-- **Times are measured.** A light or deep run keeps its seconds a screen, its jobs, and where it showed in `.cache/screens/times.json`. The page reckons from the last one, and says "a guess" until there is one.
+- **Times are measured.** A light, targeted, or deep run keeps its seconds a screen, its jobs, and where it showed in `.cache/screens/times.json`. The page reckons from the last one, and says "a guess" until there is one.
   - Only a run of ten screens or more that took Default alone and shot every screen is kept. A failed run stops early or waits out timeouts, and more pictures a screen is another pace.
   - The file is this checkout's, not the shared record's: a time is a fact about one computer.
 
@@ -87,7 +93,7 @@ Each of these was considered and left out of the proposal.
 Questions the build needs answered first.
 
 - **The sample's cap.** 24 is a guess at two minutes of shooting. The measured seconds a screen should set it.
-- **Targeted with untraced files.** Whether the row should still be offered, with its warning, or held back until the module can place every change.
+- **Targeted with untraced files.** Built as offered with its warning, and not recommended. Whether it should be held back until the module can place every change is still open.
 - **A sample and a deferral.** Whether a clean sample followed by defer should count as a deferral, which the page reports and the next chunk end sees.
 
 ## Order to build
@@ -95,5 +101,5 @@ Questions the build needs answered first.
 Each step is useful without the next.
 
 1. The page: the dead row, the split count, and measured times. The kit alone. Built in v1.37.0.
-2. Targeted: the contract, the run, and the row in the kit, then the trace in a project's module.
+2. Targeted: the contract, the run, and the row in the kit, built in v1.38.0; then the trace in a project's module, not written yet.
 3. Sample: the skill's step, the check in `wf choose`, the run, and the result's words.

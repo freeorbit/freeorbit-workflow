@@ -17,7 +17,7 @@ description: >-
 
 This looks at screens against their frames. It does not test flows; for that, use the project's app-testing skill, `app-testing` or `web-app-testing`. It drives the app through `wf app`, and its settings are `screens` in `.workflow/config.json` (`npx wf config` prints them).
 
-Each kind of run says where its apps show and how many at once, in `screens.runs`: `review` for a chunk-end `--light` or `--deep` run, `build` for named screens, `--chunk`, or `--all`.
+Each kind of run says where its apps show and how many at once, in `screens.runs`: `review` for a chunk-end `--light`, `--targeted`, or `--deep` run, `build` for named screens, `--chunk`, or `--all`.
 
 - `show` is `screen` (one app on the person's screen, to watch), `virtual` (each app on its own KWin virtual display, off it), `headless` (a web app's browser with no window), or `auto` (headless for a web app, virtual for any other). `--show` overrides it for one run.
 - `jobs` is the most apps at once with `virtual` or `headless`, held to the number of cores; `--jobs` overrides it for one run. `screen` is always one app.
@@ -86,6 +86,9 @@ A screen is listed to read when its app pictures **or its frame** changed since 
   - An accept drops a snapshot no mark names once it is 14 days old. To drop them all, `git for-each-ref --format='%(refname)' refs/wf/screens/ | xargs -n1 git update-ref -d`; the screens marked there show due again.
   - The project's `screens.scope` module must count the working tree and untracked files in what changed since a mark, as `git diff --name-only <mark>` plus `git ls-files --others --exclude-standard` does.
 - **Light**: screens a changed file reaches in one place only, such as its own page, its route, or its frame.
+- **Targeted**: the light list, and the deep screens the changed part of a shared file reaches, such as the pages that use the one class that changed. Only a project whose `screens.scope` module gives `targeted` has it.
+  - The rest of the deep list stays due: a run marks what it shot, and no screen is cleared on a trace's word.
+  - Files the module could not narrow are `untraced`, and a targeted run does not cover what they reach; `scope` and the page name them.
 - **Deep**: every screen due, with those a changed file reaches in more than one place, such as a shared component, the shell, the tokens, or the shared frame styles. A light run takes its screens off this list too.
 - An accept and a defer lock the record. A second one waits, and says so after two seconds; it takes over only a lock over a minute old, left by a run that died, and otherwise gives up after 70 seconds having written nothing, to be run again.
 - The state lives on this computer in the main checkout's `.cache/screens/state.json`, with the accepted pictures. Every worktree reads and writes that one record, so a run accepted in a worktree counts everywhere and outlives it.
@@ -105,17 +108,18 @@ After the code review and the fixes for its findings, when UI files or frames ch
 1. **Rebuild the app**, so the pictures are of the fixed code. With `app.build` set, `wf screens` builds it itself before it shoots; with `app.sources`, it refuses a binary older than what it is built from.
 2. **Scope.** Run `npx wf screens scope`. Both lists empty: stop here, unless a backend change altered words on a screen; then run those screens by name.
 3. **Ask the designer** on the choice page: `npx wf choose screens | npx wf ask page -`, then the `ask-page` skill's steps.
-   - The page shows both lists' counts and times, how many only shared code reaches, how many were never accepted or lost their mark, and whether the code review covers HEAD. Each run, light, deep, or defer, shows its command; where the apps show, the areas, and the pictures the project sets are options.
+   - The page shows both lists' counts and times, how many only shared code reaches, how many were never accepted or lost their mark, and whether the code review covers HEAD. Each run, light, targeted where there is one, deep, or defer, shows its command; where the apps show, the areas, and the pictures the project sets are options.
    - A light run with no screens is not offered; the page says there is none.
+   - A targeted run is offered when the module traced the change to fewer screens than the deep list. The page recommends it in place of a deep run that shared code alone asks for, unless a file is untraced or a screen waits for an accept.
    - Shared code shows as two counts with their files: what every screen shows, such as the shell or the tokens, and what several places import, whose screens are a shorter list. `scope` prints both.
    - It recommends light; deep when the light list is empty and the deep one is not, or when a light run would leave at least as many screens as it takes, through shared code or as never accepted.
-   - Before a deep run, check how much of the usage limit is left. A time is reckoned from the last light or deep run on this computer, kept in `.cache/screens/times.json`; until one of ten screens or more shoots every screen here, taking Default alone, the page says the time is a guess.
-   - Defer runs `npx wf screens --defer` and shoots nothing. Both lists keep growing until a run.
+   - Before a deep run, check how much of the usage limit is left. A time is reckoned from the last light, targeted, or deep run on this computer, kept in `.cache/screens/times.json`; until one of ten screens or more shoots every screen here, taking Default alone, the page says the time is a guess.
+   - Defer runs `npx wf screens --defer` and shoots nothing. The lists keep growing until a run.
    - With no browser pane, ask in the chat with the same runs and options.
 4. **Run** the command the page returns, `Command:` at the head of its answers, such as `npx wf screens --light`. Do not ask which pictures: both take Default. Only when the designer asks for other pictures, name every viewport to take, such as `--wide --narrow`, and add `--stress` for the stress look.
-   - `--chunk N`, `--all`, and names check just those screens; accepting them moves their marks. These, and `--area` alone, refuse while a light or deep run is not yet accepted, since they would replace it as the run to accept: accept what was read first, then shoot. `--replace` drops the run.
+   - `--chunk N`, `--all`, and names check just those screens; accepting them moves their marks. These, and `--area` alone, refuse while a light, targeted, or deep run is not yet accepted, since they would replace it as the run to accept: accept what was read first, then shoot. `--replace` drops the run.
    - `--area <id>` narrows any run to that area's screens, such as `--deep --area uplink`; several are joined by commas, and `scope --area <id>` shows that part of each list. Use it when the designer asks for one area. Its accept marks that area's screens; elsewhere, only pictures nothing has reached since their marks move with it.
-   - `--light` and `--deep` refuse until the code review ledger has reviewed or deferred at HEAD. `--force` is for a run the designer asks for outside chunk end.
+   - `--light`, `--targeted`, and `--deep` refuse until the code review ledger has reviewed or deferred at HEAD. `--force` is for a run the designer asks for outside chunk end.
 5. **Triage.** Run `npx wf screens --brief`. It writes the listed screens into briefs of up to 24 pictures each, so 24 screens at one picture a screen, and prints the reader's model. Start one `screen-reader` agent a brief, all at once, on that model, each with the prompt `Brief: <path>` and nothing else. Each returns one line a screen: `same`, `differs`, `fault`, or `could not read`.
 6. **Look.** Read in full every pair a reader flagged, every *frame changed* pair, and every picture a reader could not read. Enlarge a doubtful spot: crop and scale into `.cache/view/`, since the image reader caches by path.
 
@@ -137,11 +141,11 @@ After the code review and the fixes for its findings, when UI files or frames ch
      - A screen left out stays so until an accept takes its Default. An accept on a branch that does not list it or cannot reach it, one that leaves it out again, and one of only its Narrow or Stress pictures do not clear it; it shows as held only where it can be shot. An accept that takes its Default clears it on any branch, so on a branch without the fault name it in `--except`.
      - Each screen left out goes in the fix chunk or the open questions log, as step 7 says.
      - The screens taken are marked; the changed screens left out keep their marks, so they stay listed to read and due until an accept takes them, from this run or a named run.
-   - Each picture taken is marked at the commit the run was shot at. A screen that did not shoot keeps its mark and stays due until accepted; one the run could not reach is marked, since it was looked at. A light or deep run also clears any deferral.
+   - Each picture taken is marked at the commit the run was shot at. A screen that did not shoot keeps its mark and stays due until accepted; one the run could not reach is marked, since it was looked at. A light, targeted, or deep run also clears any deferral.
    - Accepted hashes stay on this computer, in the main checkout, so on a new computer every screen is new.
 10. **Stage the built pictures.** While the board shows built screens, the accept copies each screen's Default picture to `design.built`. Commit those with the chunk, so the board shows them once the story is Built.
 
-The designer can also ask for a review at any time. Ask the same question, light or deep, without defer. `npx wf screens --sheets` puts the listed pictures six to a sheet, for a quick look by hand.
+The designer can also ask for a review at any time. Ask the same question, light, targeted, or deep, without defer. `npx wf screens --sheets` puts the listed pictures six to a sheet, for a quick look by hand.
 
 ## Do not
 
