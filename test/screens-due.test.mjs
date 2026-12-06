@@ -1,0 +1,123 @@
+// The screen review's lists and times as plain rules, and the choice page
+// and `scope` lines made from them: what shared code is, and how long a run
+// takes (docs/design/screen-runs.md). The runs themselves are in screens.test.mjs.
+
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { screensSpec } from "../lib/choose/screens.mjs";
+import { merge } from "../lib/config/config.mjs";
+import { DEFAULTS } from "../lib/config/defaults.mjs";
+import { leftByLight, NEVER_WHY, sharedSplit } from "../lib/screens/due.mjs";
+import { screens } from "../lib/screens/run.mjs";
+import { recordDir, statePath, writeState } from "../lib/screens/state.mjs";
+import { keepTime, minutesFor, paceOf, paceWords, readTimes } from "../lib/screens/times.mjs";
+
+test("shared code is split into what every screen shows and what several places import", () => {
+  const names = ["a", "b", "c", "d", "e"];
+  // The shell reaches all five; the card, three of them; one is on the light list, and one only waits.
+  const deep = new Map([["a", ["shell.tsx", "card.tsx"]], ["b", ["shell.tsx", "card.tsx"]], ["c", ["shell.tsx", "card.tsx", "c.tsx"]], ["d", ["shell.tsx"]], ["e", ["shell.tsx", NEVER_WHY]]]);
+  const light = new Map([["c", ["c.tsx"]]]);
+  assert.deepEqual(sharedSplit(light, deep, names.length), { every: { screens: 2, files: ["shell.tsx"] }, several: { screens: 2, files: ["card.tsx"], reach: 3, reachOf: { "card.tsx": 3 } } }, "the two add up to what only shared code reaches, and a run of the card's screens would take three");
+  assert.equal(leftByLight(light, deep).shared, 4);
+  // A file that reaches the only screens due, but not every screen of the project, is several places'.
+  assert.deepEqual(sharedSplit(new Map(), new Map([["a", ["card.tsx"]], ["b", ["card.tsx"]]]), 5), { every: { screens: 0, files: [] }, several: { screens: 2, files: ["card.tsx"], reach: 2, reachOf: { "card.tsx": 2 } } });
+  assert.deepEqual(Object.entries(sharedSplit(new Map(), new Map([["a", ["narrow.tsx", "wide.tsx"]], ["b", ["wide.tsx"]], ["c", ["wide.tsx"]]]), 9).several.reachOf), [["wide.tsx", 3], ["narrow.tsx", 1]], "the file that reaches most comes first");
+  assert.deepEqual(sharedSplit(new Map(), new Map([["a", [NEVER_WHY]], ["b", ["x.tsx", "left out of an accept"]]]), 2), { every: { screens: 0, files: [] }, several: { screens: 0, files: [], reach: 0, reachOf: {} } }, "a screen that only waits, or was left out of an accept, is neither");
+});
+
+test("a review run's time is kept only from a run that says how long the next takes", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-screens-times-"));
+  const run = { screens: 310, ms: 310 * 5400, jobs: 3, show: "virtual", now: new Date("2026-12-06T10:00:00Z") };
+  assert.deepEqual(paceOf(readTimes(root)), { seconds: 3, measured: false });
+  assert.equal(minutesFor(419, paceOf(readTimes(root))), 21);
+  const none = [
+    ["a short run, mostly the apps starting", { ...run, screens: 4, ms: 60_000 }],
+    ["a run with a screen that failed, which stops early or waits out a timeout", { ...run, ms: 30_000, failed: 310 }],
+    ["one failed screen", { ...run, failed: 1 }],
+    ["a run that took more than Default, at another pace", { ...run, shots: ["wide-default", "wide-stress"] }],
+    ["a run of another picture", { ...run, shots: ["narrow-default"] }],
+    ["a run that took no time", { ...run, ms: 0 }],
+  ];
+  for (const [what, each] of none) {
+    assert.equal(keepTime(root, each), null, what);
+    assert.deepEqual(readTimes(root), {}, what);
+  }
+  assert.deepEqual(keepTime(root, run), { seconds: 5.4, jobs: 3, show: "virtual", screens: 310, at: "2026-12-06T10:00:00.000Z" });
+  const pace = paceOf(readTimes(root));
+  assert.deepEqual(pace, { seconds: 5.4, measured: true, jobs: 3, show: "virtual", screens: 310 });
+  assert.equal(minutesFor(419, pace), 38);
+  assert.equal(minutesFor(0, pace), 0);
+  assert.equal(paceWords(pace), "as the last review run went: 5.4 s a screen, 3 at once");
+  // A folder where the file should be: the time is not kept, and the run goes on.
+  const blocked = mkdtempSync(join(tmpdir(), "wf-screens-times-"));
+  mkdirSync(join(blocked, ".cache/screens/times.json"), { recursive: true });
+  assert.equal(keepTime(blocked, run), null);
+});
+
+test("a kept time is read as text from outside: only what the kit writes is used or shown", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-screens-times-"));
+  mkdirSync(join(root, ".cache/screens"), { recursive: true });
+  const read = (text) => {
+    writeFileSync(join(root, ".cache/screens/times.json"), text);
+    return paceOf(readTimes(root));
+  };
+  const guess = { seconds: 3, measured: false };
+  for (const text of ["not json", "[]", "{}", '{"review":null}', '{"review":{"seconds":"5"}}', '{"review":{"seconds":0}}', '{"review":{"seconds":-2}}', '{"review":{"seconds":99999}}']) assert.deepEqual(read(text), guess, text);
+  const odd = read(JSON.stringify({ review: { seconds: 1.2345678901234567, jobs: "4\u001b[31m at once; run this", show: "everywhere", screens: -1 } }));
+  assert.deepEqual(odd, { seconds: 1.2, measured: true, jobs: undefined, show: undefined, screens: undefined }, "the seconds rounded, and the rest dropped");
+  assert.equal(paceWords(odd), "as the last review run went: 1.2 s a screen");
+  assert.equal(read('{"review":{"seconds":5,"jobs":17}}').jobs, undefined, "more apps at once than a run takes");
+});
+
+test("the choice page and scope say which shared files reach every screen and which only some, the widest first", async () => {
+  const top = realpathSync(mkdtempSync(join(tmpdir(), "wf-shared-")));
+  const root = join(top, "work");
+  const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  git(top, "init", "-q", "--bare", "-b", "main", "origin.git");
+  git(top, "clone", "-q", join(top, "origin.git"), root);
+  const config = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }, { id: "up", prefix: "UP", docs: "docs/up" }], screens: { scope: "scope.mjs" } });
+  const names = ["a", "b", "c", "d"];
+  mkdirSync(join(root, "docs/app/design"), { recursive: true });
+  writeFileSync(join(root, "docs/app/design/screens.md"), `| Screen | Stories | Reach | Shows |\n| --- | --- | --- | --- |\n${names.map((name) => `| \`${name}\` | X-1 | \`s › go #/\` | it |\n`).join("")}`);
+  writeFileSync(join(root, ".gitignore"), ".cache/\n");
+  // The shell reaches every screen, the card three of them, and the badge one of those; nothing is reached in one place only.
+  writeFileSync(join(root, "scope.mjs"), 'export const lists = ({ screens }) => ({ light: new Map(), deep: new Map(screens.map((s) => [s.name, ["src/shell/Shell.tsx", ...(s.name === "d" ? [] : ["src/kit/Card.tsx"]), ...(s.name === "a" ? ["src/kit/Badge.tsx"] : [])]])) });\n');
+  git(root, "add", ".");
+  git(root, "commit", "-qm", "one");
+  git(root, "push", "-q", "origin", "main");
+  mkdirSync(recordDir(root), { recursive: true });
+  const head = git(root, "rev-parse", "HEAD");
+  writeFileSync(join(recordDir(root), "accepted.json"), JSON.stringify(Object.fromEntries(names.map((name) => [name, { "wide-default": "h" }]))));
+  writeState({ version: 2, marks: Object.fromEntries(names.map((name) => [name, { "wide-default": head }])), last: null, deferred: { count: 0, at: null } }, statePath(root));
+  const say = async (...args) => {
+    const lines = [];
+    const log = console.log;
+    console.log = (line) => lines.push(String(line));
+    try {
+      await screens(root, config, args);
+    } finally {
+      console.log = log;
+    }
+    return lines.join("\n");
+  };
+
+  const page = await screensSpec(root, config);
+  const tiles = Object.fromEntries(page.blocks.find((block) => block.type === "stats").items.map((item) => [item.label, [item.value, item.note]]));
+  assert.deepEqual(tiles["Every screen shows it"], ["1", "Shell.tsx"], "d, which only the shell reaches");
+  assert.deepEqual(tiles["Several places import it"], ["3", "Card.tsx (3), Badge.tsx (1)"], "the file that reaches most is named first, with how many");
+  assert.equal(tiles["Only through shared code"], undefined, "the one count gives way to the two");
+  assert.deepEqual(page.runs.map((run) => run.id), ["deep", "defer"]);
+  assert.match(page.intro, /The light list is empty, so there is no light run\./);
+
+  const scope = await say("scope");
+  assert.match(scope, /^ {2}every screen shows: src\/shell\/Shell\.tsx$/m);
+  assert.match(scope, /^ {2}several places import, 3 screens in all: src\/kit\/Card\.tsx \(3\), src\/kit\/Badge\.tsx \(1\)$/m);
+  assert.doesNotMatch(scope, /reached through/);
+  // Under --area the files are still reckoned over every area, and the lines say so.
+  assert.match(await say("scope", "--area", "app"), /^ {2}every screen shows, over every area: src\/shell\/Shell\.tsx$/m);
+});

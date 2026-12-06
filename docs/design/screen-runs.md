@@ -1,0 +1,99 @@
+# Screen runs between light and deep
+
+Two more runs for the chunk-end screen review, for when shared code reaches most screens. The page's part is built (v1.37.0); the two runs are a proposal. Written on 2026-12-06 from the kit's code and one project's scope module and logs; no run was timed for it.
+
+## What a project met
+
+The choice page offered nothing between no screens and all of them.
+
+- **The page.** Light: 0 screens. Deep: 419 screens, 418 of them only through shared code, about 21 min. Defer, already used once.
+- **Why the light list was empty.** The project's `screens.scope` module reads imports by file. A file that pages in more than one place import is deep, and the shell, the tokens, the app's own styles, and the shared frame styles reach every screen.
+- **One changed rule reaches all.** The module knows which file changed, not which part of it, so one token or one class in a shared file lists every screen that shows the file.
+- **What a deep run costs.** The project's log has two deep runs of 310 screens lost at about 35 min together, 100 screens shot again in about 12 min, and 45 in about 4 min.
+- **The page's time is not measured.** It is 3 seconds a screen, whatever `screens.runs.review.jobs` says, so the 21 min above is a guess. The log's runs took 5 to 7 seconds a screen.
+- **Reading follows shooting.** A run lists a screen to read only when a picture's hash changed since its accept. A shared change that moves nothing costs machine time alone; one that moves every screen also costs a reader for each.
+
+## What the three runs cannot say
+
+Light, deep, and defer leave two questions the page cannot answer.
+
+- **"Shared" is two cases under one count.** A file several pages import has a true list of screens, often short. A file every screen shows has no list but all of them. The page shows one number for both.
+- **Nothing is quick and still looks.** Deep looks at everything, and defer looks at nothing. A person who wants to know in two minutes whether the change broke anything has no run to pick.
+
+## The runs proposed
+
+The three runs stay as they are. Two more are offered when they can do something.
+
+| Run | Shoots | Who names the screens | An accept marks |
+|---|---|---|---|
+| Light | Screens a change reaches in one place | The scope module | What it shot |
+| Targeted, new | Deep screens the changed part reaches | The scope module | What it shot |
+| Sample, new | A short list, a few from each group | The agent, checked by the kit | What it shot |
+| Deep | Every screen due | The scope module | What it shot |
+| Defer | Nothing | — | Nothing |
+
+- **One rule for marks.** Every run marks only the screens it shot, as a light run does today. A screen no run shot stays due on the deep list, so no screen is cleared on a trace's or a model's word alone.
+
+### Targeted
+
+A list the project's module gives when it can place the change inside a shared file.
+
+- **The contract.** `lists()` may also give `targeted`, a map of screen to why, each screen on the deep list, and `untraced`, the changed files it could not narrow. A module that gives neither changes nothing.
+- **When the row shows.** Only when `targeted` is smaller than the deep list. With files in `untraced`, the row names them and says a targeted run does not cover them.
+- **The command.** `npx wf screens --targeted`, shown and shot as a review run, with the same options as light and deep.
+- **How a module might trace**, for the project above:
+  - A stylesheet: the custom properties and class selectors in the changed lines, then the files that use each, then their screens through the import graph it already builds.
+  - A script: the exported names the changed lines sit in, then the files that import those names. The module already follows named imports through re-exports.
+  - Changed lines in no named thing, such as a reset, an element selector, or a helper every export calls, put the file in `untraced`.
+- **What it can miss.** A class name built at run time, and a style a parent hands down to a child it does not name. This is why the screens it leaves out stay due.
+
+### Sample
+
+A short list the agent picks, to look at something soon.
+
+- **Who picks.** The agent, in the screen-review skill, before it builds the page. It reads `wf screens scope` and the diff, and groups the deep list by what the change could move: a layout, a component, an area.
+- **What it writes.** A file of names, a few from each group, with one line of reason for each group. The cap is `screens.sample`, 24 by default.
+- **What the kit checks.** `npx wf choose screens --sample @<file>` adds the row only when every name is on the deep list and the count is within the cap. `wf choose` itself calls no model.
+- **The page shows the pick.** The groups, their reasons, and the names sit under the row, so the person reads what will be shot and can ask for others before sending.
+- **The command.** `npx wf screens --sample @<file>`. It is a review run: it shows where `screens.runs.review` says, where a run by name shows on the person's screen.
+- **What the result says.**
+  - No sampled picture changed: the run says so, and that the rest of the deep list is still due.
+  - Any changed: the run recommends deep, or targeted when there is one, before anything is accepted.
+- **Never the kit's recommendation.** The page recommends light, targeted, or deep, each from a list. The agent may recommend a sample in its note, with its reason.
+
+## The page
+
+Three changes to the page, apart from the new rows. These are built.
+
+- **A row that can do nothing is not offered.** With no screens on the light list, the page has no Light row, and its first line says why.
+- **The shared count is split.** "Every screen shows it" and "Several places import it" are two tiles, each with its files, and `scope` prints both. A file several places import shows how many screens it reaches, the widest first, since one file is often behind most of a long list.
+  - A file is every screen's when it reaches each of the project's screens. Screens marked at different commits can leave it short of that, and it then counts as several places'.
+- **Times are measured.** A light or deep run keeps its seconds a screen, its jobs, and where it showed in `.cache/screens/times.json`. The page reckons from the last one, and says "a guess" until there is one.
+  - Only a run of ten screens or more that took Default alone and shot every screen is kept. A failed run stops early or waits out timeouts, and more pictures a screen is another pace.
+  - The file is this checkout's, not the shared record's: a time is a fact about one computer.
+
+## What was weighed
+
+Each of these was considered and left out of the proposal.
+
+- **Marking the screens a trace leaves out.** It would empty the deep list at once. A wrong trace would then hide a change for good, with nothing to say a screen was never looked at.
+- **A clean sample clearing the deep list.** A sample is evidence, not a list of what the change reaches, so the same objection holds.
+- **The model picking inside `wf choose`.** The kit's commands give the same answer for the same project. The pick is the agent's, written to a file a person can read.
+- **More jobs, to make deep quick.** The project's log has a deep run at 4 jobs losing two screens to first-load timeouts, and 3 jobs shooting all 310. More at once is not free.
+- **A looser picture compare.** Counting a picture as unchanged within a few pixels would cut the reading, not the shooting, and belongs to a proposal of its own.
+
+## Open
+
+Questions the build needs answered first.
+
+- **The sample's cap.** 24 is a guess at two minutes of shooting. The measured seconds a screen should set it.
+- **Targeted with untraced files.** Whether the row should still be offered, with its warning, or held back until the module can place every change.
+- **A sample and a deferral.** Whether a clean sample followed by defer should count as a deferral, which the page reports and the next chunk end sees.
+
+## Order to build
+
+Each step is useful without the next.
+
+1. The page: the dead row, the split count, and measured times. The kit alone. Built in v1.37.0.
+2. Targeted: the contract, the run, and the row in the kit, then the trace in a project's module.
+3. Sample: the skill's step, the check in `wf choose`, the run, and the result's words.

@@ -4,6 +4,20 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.37.0: the screen review's choice page says what shared code is, and how long a run takes
+
+A project's page offered Light with 0 screens, Deep with 419 at "about 21 min", and Defer: nothing between, one count for all shared code, and a time that was 3 seconds a screen whatever the run (2026-12-06). The design, with two more runs proposed, is `docs/design/screen-runs.md`.
+
+- **A light run with no screens is not offered.** The page says there is none, where before it showed a row that would shoot nothing.
+- **Shared code is two counts**, each with its files: "Every screen shows it", such as a shell or the tokens, and "Several places import it", whose screens are a shorter list. `wf screens scope` prints both, and how many screens each file of the second kind reaches, the widest first.
+- **Times are measured.** A light or deep run of ten screens or more, taking Default alone and shooting every screen, keeps its seconds a screen in `.cache/screens/times.json`. The page and `scope` reckon from the last one on this computer; until there is one, each time says it is a guess.
+- **`wf screens scope`** no longer prints `reached through:`; the two lines above name the same files.
+- **Not changed**: which screens are due, what a run shoots, and what an accept marks.
+- **Commit messages in sections.** A commit or pull request body that mixes kinds groups its bullets under a fixed list of labels, in a set order, so a reader sees how the change divides: `Breaking:`, `Decisions:`, `Features:`, `Changes:`, `Security:`, `Performance:`, `Fixes:`, `Refactors:`, `Tests:`, `Docs:`, `Tooling:`, and `Other:`.
+  - A body of one kind stays a plain list, and a topic that fits two labels goes under the earlier one. The `commit` skill's `message-format.md` has the rule.
+
+No change to a project's files. `.cache` is already ignored. Commits already made keep their form.
+
 ## v1.36.2: an ask page built again keeps the replies under its questions
 
 v1.36.1 carried a person's answers to a page built again, but not their reply to the agent's reply under a question: the agent's replies were dropped with the page before, so a reply had nothing left to answer (2026-12-05).
