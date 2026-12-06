@@ -634,6 +634,68 @@ test("a page built again after a send starts from the answers sent, and an expor
   assert.equal(await js(`Object.keys(localStorage).filter((k) => k.startsWith("wf-ask::")).length`), 1, "a keyless draft is left alone");
 });
 
+test("the list of questions beside the page closes and opens, by its button or B, and stays as it was left", async () => {
+  await openPage(choices(3), { width: 1400 });
+  const display = (selector) => js(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).display`);
+  const state = () => js(`[document.documentElement.dataset.rail, document.querySelector(".rail-btn").getAttribute("aria-expanded"), document.querySelector(".rail-btn").getAttribute("aria-label")]`);
+  const columns = () => js(`getComputedStyle(document.querySelector(".shell")).gridTemplateColumns.split(" ").length`);
+  assert.notEqual(await display("nav.rail"), "none", "open on a wide window, as it starts");
+  assert.notEqual(await display(".rail-btn"), "none");
+  assert.deepEqual(await state(), ["open", "true", "Hide the list of questions"]);
+  assert.equal(await columns(), 2);
+  const wide = await js(`document.querySelector("main.content").getBoundingClientRect().left`);
+
+  // Toggling draws nothing of the look again: the charts' redraw and the other listeners do not run.
+  await js(`(window.__looked = 0, window.wfLook.onChange(() => { window.__looked += 1; }), null)`);
+  await press("b");
+  assert.equal(await js(`window.__looked`), 0, "the list changes only the layout");
+  assert.equal(await js(`JSON.parse(localStorage.getItem("wf-ask:look")).rail`), "closed", "and is kept");
+  assert.equal(await display("nav.rail"), "none");
+  assert.deepEqual(await state(), ["closed", "false", "Show the list of questions"]);
+  assert.equal(await columns(), 1, "the page takes the column the list had");
+  assert.notEqual(await js(`document.querySelector("main.content").getBoundingClientRect().left`), wide);
+  // The count in the header still opens the same list, so closing it loses no way to a question.
+  await click("header .pill.num");
+  assert.equal(await js(`document.querySelectorAll(".pop .outline a").length`), 3);
+  await press("Escape");
+  // Answering goes on as before.
+  await press("2");
+  assert.deepEqual(await chosen("q1"), ["b"]);
+
+  // It stays closed on a reload, and the button opens it again.
+  await js(`(location.reload(), null)`);
+  await until("document.querySelector('footer.commit') !== null && document.documentElement.dataset.rail === 'closed'", "the page again, with the list still closed");
+  assert.equal(await display("nav.rail"), "none");
+  await click(".rail-btn");
+  assert.notEqual(await display("nav.rail"), "none");
+  assert.deepEqual(await state(), ["open", "true", "Hide the list of questions"]);
+  // Reset settings opens it, as it puts every other choice back.
+  await press("b");
+  await js(`(window.wfLook.reset(), null)`);
+  assert.deepEqual(await state(), ["open", "true", "Hide the list of questions"]);
+  assert.equal(await js(`"rail" in window.wfLook.look`), false, "kept only once it is chosen, so a look from before it is unchanged");
+});
+
+test("the button for the list of questions shows only where the list can: not on a narrow window, nor a page with no list", async () => {
+  await openPage(choices(3), { width: 1000 });
+  const display = (selector) => js(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).display`);
+  assert.equal(await display(".rail-btn"), "none", "a narrow window has no list beside the page");
+  assert.equal(await display("nav.rail"), "none");
+  await press("b");
+  assert.equal(await js(`document.documentElement.dataset.rail`), "closed", "the key still keeps the choice, for a wider window");
+  // A page that has no list: no button, and B leaves the choice alone.
+  const none = [["its outline off", { ...choices(2), off: ["outline"] }], ["a launch page", example("launch")], ["a table", example("testdata")], ["a review's pages", example("frame-review")]];
+  for (const [what, raw] of none) {
+    await openPage(raw, { width: 1400 });
+    assert.equal(await js(`"norail" in document.documentElement.dataset`), true, what);
+    assert.equal(await display(".rail-btn"), "none", `${what}: no button`);
+    const before = await js(`document.documentElement.dataset.rail`);
+    await js(`(document.body.focus(), null)`);
+    await press("b");
+    assert.equal(await js(`document.documentElement.dataset.rail`), before, `${what}: B does nothing`);
+  }
+});
+
 test("a proposed option comes back as one to pick, and is sent", async () => {
   const { view, spec, sent } = await openPage(choices(1), { before: agentWaits });
   await until(`!document.querySelector(".waitpill").hidden`, "the page to know an agent waits");

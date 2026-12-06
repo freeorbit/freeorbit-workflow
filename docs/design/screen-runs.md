@@ -107,5 +107,5 @@ Questions the build needs answered first.
 Each step is useful without the next.
 
 1. The page: the dead row, the split count, and measured times. The kit alone. Built in v1.37.0.
-2. Targeted: the contract, the run, and the row in the kit, built in v1.38.0; then the trace in a project's module, not written yet.
+2. Targeted: the contract, the run, and the row in the kit, built in v1.38.0; then the trace in a project's module, not written yet. The changelog's v1.40.0 entry has the steps for a project's agent, with a first real run of each.
 3. Sample: the skill's step, the check in `wf choose`, the run, and the result's words. Built in v1.39.0.

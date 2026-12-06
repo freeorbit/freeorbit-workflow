@@ -4,6 +4,7 @@ What the person sees and uses. Nothing here is set in a spec; read it when they 
 
 Every template shares one layout: a header with the title, who asked, the draft state, the other asks, and the progress; a column of questions; and a footer whose one primary button is Send.
 
+- **The list of questions.** On a wide window the questions are listed beside the page, each with whether it is answered. The button at the left of the header, or B, closes it so the page takes the room, and opens it again; the choice is kept for every ask page. The count in the header opens the same list at any width.
 - **Keys.** J and K move between questions, 1–9 pick, R takes the recommendation, D and L are You decide and Later, N is a note, A asks the agent for more, Enter goes to the next open question, X selects, Ctrl+K opens the command list, Ctrl+Z undoes, and ? lists them all.
 - **Reviews.** A compare opens on Swipe. A paged template shows one frame with a filmstrip; 1–4 give a verdict and move on. C is comment mode for pins, M the compare view, Z zoom, and F (Expand) shows the pictures in the whole window, where Fit is as big as the screen; Esc closes it. Past Fit, drag a picture to move around it. A wide picture, table, or diff scrolls in its own box, never the page.
 - **Many at once.** Take all recommendations, or select questions or rows and give them one answer. Every change can be undone, from the toast or Ctrl+Z.
