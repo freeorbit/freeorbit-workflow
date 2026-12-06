@@ -4,6 +4,31 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.40.0: the list of questions closes, and what a project does to use the targeted and sample runs
+
+Two things. On an ask page, the list of questions beside the page took a fifth of a wide window with no way to put it away. And v1.38.0 and v1.39.0 added two screen runs and left two things to each project: the trace a targeted run needs, and a first real run of each, since the kit's tests shoot no app (2026-12-06).
+
+Features:
+
+- **The list of questions closes.** A button at the left of an ask page's header, or B, hides the list beside the page, and the page takes its column. It opens the same way.
+  - The choice is kept with the person's other settings, so every ask page opens as they left it; Reset settings opens it again.
+  - The count in the header still opens the same list, closed or not. The button shows only where the list does: a wide window, on a page that has one.
+
+What a project does:
+
+- **To upgrade**, have the project's agent do these, in a chunk of their own or at the next chunk end. Each is done once.
+- **1. Write the trace** in the project's `screens.scope` module, so `lists()` also gives `targeted` and `untraced`. `docs/design/screen-runs.md` in the kit has the contract.
+  - Trace only when `lists()` is given `trace: true`; a light or deep run and an accept pass false.
+  - For each changed file on the deep list that reaches screens in more than one place, find the changed part: in a stylesheet, the custom properties and class selectors in the changed lines; in a script, the exported names the changed lines sit in.
+  - `targeted` is a map like `deep`, of the screens that use those parts, each with the files that put it there.
+  - A file whose changed lines are in no named thing, such as a reset, an element selector, or a helper every export calls, goes in `untraced`, and its screens stay out of `targeted`. When unsure, untraced: a trace may leave a screen out, and the kit never clears one on its word.
+  - Give the module's own tests a case for each: a changed class traced to its screens, and a file that cannot be traced.
+- **2. Check the trace** on a real change to a shared file: `npx wf screens scope` prints a `Targeted:` line with fewer screens than `Deep:`, and `npx wf screens scope --names targeted` lists screens that do show the changed part.
+- **3. Shoot one targeted run** at the next chunk end whose page offers it, and read its pictures. Then run `npx wf screens --deep` once and compare: a screen the deep run lists as changed that the targeted run left out is a hole in the trace. Mend the module, or put that file in `untraced`.
+- **4. Shoot one sample run** the first time the deep list is over twice `screens.sample`: the screen-review skill's step 3 picks it. Check that its closing line matches what the pictures show, and that its accept left the other screens due.
+- **5. Record what happened** in the project's efficiency log: how many screens each run took against the deep list, and anything the kit said that was wrong. A wrong word or a wrong list is a kit bug to report.
+- **Freeorbit**: its module is `tools/design/screen-scope.mjs`, which reads imports by file and already follows named imports through re-exports; steps 1 to 5 are all to do. A project with no `screens.scope` skips 1 to 3.
+
 ## v1.39.0: a sample screen run, a short list the agent picks
 
 Before a deep run of hundreds of screens there was no way to look at a few and see whether the change moved anything. The design is `docs/design/screen-runs.md` (2026-12-06).
@@ -22,7 +47,7 @@ Decisions:
 - **`wf choose <point>`** refuses words a point does not take, where before it dropped them.
 - **`wf choose` calls no model.** The pick is the agent's, in a file a person can read.
 
-`screens.sample` is a new setting with a default; no change to a project's files.
+`screens.sample` is a new setting with a default; no change to a project's files. A first real sample run is still to shoot in each project: v1.40.0 has the steps.
 
 ## v1.38.0: a targeted screen run, for a project whose scope module traces a change
 
@@ -39,7 +64,7 @@ Decisions:
 
 - **A run marks what it shot.** The screens a targeted run leaves stay due for a deep run; none is cleared on a trace's word.
 
-To use it, a project's scope module gives the two lists; until it does, nothing changes, and `--targeted` says what is missing. No change to a project's files.
+To use it, a project's scope module gives the two lists; until it does, nothing changes, and `--targeted` says what is missing. No change to a project's files. v1.40.0 has the steps for writing the trace.
 
 ## v1.37.0: the screen review's choice page says what shared code is, and how long a run takes
 
