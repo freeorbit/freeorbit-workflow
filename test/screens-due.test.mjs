@@ -4,16 +4,17 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { screensSpec } from "../lib/choose/screens.mjs";
+import { screensAdvice, screensSpec } from "../lib/choose/screens.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { leftByLight, NEVER_WHY, sharedSplit } from "../lib/screens/due.mjs";
-import { screens } from "../lib/screens/run.mjs";
+import { dueLists, leftByLight, NEVER_WHY, sharedSplit } from "../lib/screens/due.mjs";
+import { runContext } from "../lib/screens/context.mjs";
+import { screens, unacceptedReview } from "../lib/screens/run.mjs";
 import { recordDir, statePath, writeState } from "../lib/screens/state.mjs";
 import { keepTime, minutesFor, paceOf, paceWords, readTimes } from "../lib/screens/times.mjs";
 
@@ -120,4 +121,121 @@ test("the choice page and scope say which shared files reach every screen and wh
   assert.doesNotMatch(scope, /reached through/);
   // Under --area the files are still reckoned over every area, and the lines say so.
   assert.match(await say("scope", "--area", "app"), /^ {2}every screen shows, over every area: src\/shell\/Shell\.tsx$/m);
+});
+
+test("the targeted list is the light list and the deep screens the module says the changed part reaches, and null with no such module", async () => {
+  const names = ["a", "b", "c", "d", "held"];
+  const light = new Map([["a", ["a.tsx"]]]);
+  const deep = new Map([["b", ["card.css"]], ["c", ["card.css"]], ["d", ["tokens.css"]], ["held", ["card.css"]]]);
+  const lists = (more) => dueLists(names, { marks: {}, pending: ["held"] }, ["wide-default"], async () => ({ light, deep, ...more }));
+  const plain = await lists({});
+  assert.equal(plain.targeted, null, "a module that gives none has no targeted list");
+  assert.deepEqual(plain.untraced, []);
+  // The module placed the change in card.css on b alone, could not narrow tokens.css, and names a screen that is not due.
+  const traced = await lists({ targeted: new Map([["b", ["card.css"]], ["held", ["card.css"]], ["stray", ["card.css"]]]), untraced: ["tokens.css", 7] });
+  assert.deepEqual([...traced.targeted], [["a", ["a.tsx"]], ["b", ["card.css"]]], "the light list first; a screen the module does not list as due is never added, and one left out of an accept stays on the deep list only");
+  assert.deepEqual(traced.untraced, ["tokens.css"]);
+  assert.deepEqual([...traced.deep.keys()].sort(), ["a", "b", "c", "d", "held"], "the deep list is as it was");
+  assert.deepEqual([...(await lists({ targeted: new Map() })).targeted.keys()], ["a"], "a trace that reaches nothing leaves the light list");
+  assert.equal((await lists({ targeted: [["b", ["card.css"]]] })).targeted, null, "a list that is not a map is no list");
+});
+
+test("a targeted run is recommended only when it stands in for a deep run that shared code alone asks for", () => {
+  const rows = [
+    ["traced to fewer screens", { light: 0, deep: 419, targeted: 12 }, "targeted", /^Shared code reaches 419 screens by file; the parts that changed show on 12\. A targeted run takes those, and leaves 407 screens due for a deep run\.$/],
+    ["with a light list too, counted apart from shared code's", { light: 3, deep: 312, targeted: 40 }, "targeted", /Shared code reaches 309 screens by file; the parts that changed show on 37\. A targeted run takes those and the light list, and leaves 272 screens due/],
+    ["screens left out of an accept, which only a deep run takes", { light: 0, deep: 10, shared: 4, waiting: 0, targeted: 2 }, "deep", /shared code reached screens on the deep list/],
+    ["a list no longer than the light one", { light: 3, deep: 312, targeted: 3 }, "deep", /Shared code alone/],
+    ["a file it could not trace", { light: 0, deep: 419, targeted: 12, untraced: 1 }, "deep", /shared code reached/],
+    ["a screen that waits for an accept, which only a deep run takes", { light: 0, deep: 419, waiting: 5, targeted: 12 }, "deep", /never accepted/],
+    ["no list from the module", { light: 0, deep: 419 }, "deep", /shared code reached/],
+    ["a list as long as the deep one", { light: 0, deep: 9, targeted: 9 }, "deep", /shared code reached/],
+    ["a light run was the advice", { light: 9, deep: 11, targeted: 10 }, "light", /one place/],
+    ["nothing due", { light: 0, deep: 0, targeted: 0 }, "defer", /nothing to shoot/],
+  ];
+  for (const [what, state, run, says] of rows) {
+    const advice = screensAdvice(state);
+    assert.equal(advice.run, run, what);
+    assert.match(advice.why, says, what);
+  }
+});
+
+test("a project whose module traces a change gets a targeted run: on the page, in scope, and marked as a chunk-end run when accepted", async () => {
+  const top = realpathSync(mkdtempSync(join(tmpdir(), "wf-targeted-")));
+  const root = join(top, "work");
+  const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  git(top, "init", "-q", "--bare", "-b", "main", "origin.git");
+  git(top, "clone", "-q", join(top, "origin.git"), root);
+  const config = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], screens: { scope: "scope.mjs" } });
+  const names = ["a", "b", "c", "d"];
+  mkdirSync(join(root, "docs/app/design"), { recursive: true });
+  writeFileSync(join(root, "docs/app/design/screens.md"), `| Screen | Stories | Reach | Shows |\n| --- | --- | --- | --- |\n${names.map((name) => `| \`${name}\` | X-1 | \`s › go #/\` | it |\n`).join("")}`);
+  writeFileSync(join(root, ".gitignore"), ".cache/\nmode\n");
+  // The tokens reach every screen by file. The module, by what `mode` says, gives no trace, places the change on a and b, or cannot place it.
+  // It traces only when asked to (`trace`), and says so, which an accept or a deep run must take as no list.
+  writeFileSync(
+    join(root, "scope.mjs"),
+    'import { existsSync, readFileSync } from "node:fs";\nimport { join } from "node:path";\nexport const lists = ({ root, screens, trace }) => {\n  const mode = existsSync(join(root, "mode")) ? readFileSync(join(root, "mode"), "utf8") : "";\n  const deep = new Map(screens.map((s) => [s.name, ["src/tokens.css"]]));\n  if (!mode) return { light: new Map(), deep };\n  if (!trace) return { light: new Map(), deep, targeted: "not asked" };\n  return { light: new Map(), deep, targeted: new Map([["a", ["src/tokens.css"]], ["b", ["src/tokens.css"]]]), untraced: mode === "untraced" ? ["src/reset.css"] : [] };\n};\n',
+  );
+  git(root, "add", ".");
+  git(root, "commit", "-qm", "one");
+  git(root, "push", "-q", "origin", "main");
+  mkdirSync(recordDir(root), { recursive: true });
+  const head = git(root, "rev-parse", "HEAD");
+  writeFileSync(join(recordDir(root), "accepted.json"), JSON.stringify(Object.fromEntries(names.map((name) => [name, { "wide-default": "h" }]))));
+  writeState({ version: 2, marks: Object.fromEntries(names.map((name) => [name, { "wide-default": head }])), last: null, deferred: { count: 1, at: head.slice(0, 7) } }, statePath(root));
+  const say = async (...args) => {
+    const lines = [];
+    const log = console.log;
+    console.log = (line) => lines.push(String(line));
+    try {
+      await screens(root, config, args);
+    } finally {
+      console.log = log;
+    }
+    return lines.join("\n");
+  };
+  const row = (page, id) => page.runs.find((run) => run.id === id);
+
+  // No trace: no targeted run anywhere, and asking for one says what the module would have to give.
+  const plain = await screensSpec(root, config);
+  assert.deepEqual(plain.runs.map((run) => run.id), ["deep", "defer"]);
+  assert.doesNotMatch(await say("scope"), /Targeted/);
+  await assert.rejects(say("scope", "--names", "targeted"), /gives no targeted list, so there is no targeted run/);
+  await assert.rejects(say("--targeted", "--force"), /gives no targeted list, so there is no targeted run/);
+
+  // Traced to two of the four: offered, recommended, and its command is the run.
+  writeFileSync(join(root, "mode"), "traced");
+  const page = await screensSpec(root, config);
+  assert.deepEqual(page.runs.map((run) => run.id), ["targeted", "deep", "defer"]);
+  assert.equal(row(page, "targeted").command, "npx wf screens --targeted");
+  assert.match(row(page, "targeted").why, /^2 screens: the light list, and where the changed part of shared code shows; leaves 2 due$/);
+  assert.equal(page.recommended, "targeted");
+  assert.match(page.why, /4 screens by file; the parts that changed show on 2\./);
+  assert.ok(page.modifiers.every((m) => m.runs.includes("targeted")), "where the apps show and the rest are its options too");
+  assert.equal(await say("scope", "--names", "targeted"), "a\nb");
+  assert.match(await say("scope"), /^Targeted: 2 screens, 2 of them where the changed part of shared code shows, about 1 min for Default; it leaves 2 for a deep run\.$/m);
+
+  // A file it could not place: still offered, with what it does not cover, and deep is the advice.
+  writeFileSync(join(root, "mode"), "untraced");
+  const partly = await screensSpec(root, config);
+  assert.match(row(partly, "targeted").why, /leaves 2 due, and does not cover reset\.css$/);
+  assert.equal(partly.recommended, "deep");
+  const tiles = Object.fromEntries(partly.blocks.find((block) => block.type === "stats").items.map((item) => [item.label, item.note]));
+  assert.equal(tiles.Targeted, "not traced: reset.css");
+  assert.match(await say("scope"), /^ {2}not traced, so a targeted run does not cover what they reach: src\/reset\.css$/m);
+
+  // Accepted, a targeted run marks what it shot and counts as the chunk-end run; the screens it left stay due.
+  writeFileSync(join(root, "mode"), "traced");
+  const latest = join(root, ".cache/screens/latest");
+  mkdirSync(latest, { recursive: true });
+  writeFileSync(join(latest, "hashes.json"), JSON.stringify({ a: { "wide-default": "h" }, b: { "wide-default": "h2" } }));
+  writeFileSync(join(latest, "run.json"), JSON.stringify({ mode: "targeted", shots: ["wide-default"], at: head, failed: 0, unreached: [] }));
+  assert.deepEqual(unacceptedReview(runContext(root, config)), { mode: "targeted", count: 2 }, "not shot over by a run by name");
+  assert.match(await say("--accept"), /Marked 2 screens at .{7}, and the targeted run as the last at/);
+  const state = JSON.parse(readFileSync(statePath(root), "utf8"));
+  assert.deepEqual(state.deferred, { count: 0, at: null }, "a chunk-end run clears the deferral");
+  assert.equal(await say("scope", "--names", "deep"), "a\nb\nc\nd", "the module still lists every screen at this mark, so nothing was cleared on the trace's word");
+  assert.ok(!existsSync(join(latest, "run.json")));
+  rmSync(top, { recursive: true, force: true });
 });

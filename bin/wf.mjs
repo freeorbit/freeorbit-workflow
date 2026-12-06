@@ -45,7 +45,7 @@
 //   wf init <answers.json>   set up a new project from the workflow-init skill's answers
 //   wf doctor         whether the project's set-up is whole
 //   wf team <serve | invite | revoke | members>   the team server, and an admin's invites on it
-//   wf screens <--light | --deep | names | scope | --brief | --accept | ...>   the screen check
+//   wf screens <--light | --targeted | --deep | names | scope | --brief | --accept | ...>   the screen check
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

@@ -4,6 +4,23 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.38.0: a targeted screen run, for a project whose scope module traces a change
+
+Between a light run and a deep one there was nothing: one changed rule in a shared file listed every screen that shows the file. The design is `docs/design/screen-runs.md` (2026-12-06).
+
+Features:
+
+- **`wf screens --targeted`** shoots the light list and the deep screens the changed part of a shared file reaches. It is a chunk-end run like the other two: it waits for the code review, shows as `screens.runs.review` says, and its accept clears a deferral.
+- **A project's module says which.** `lists()` in `screens.scope` may also give `targeted`, a map like `deep`, and `untraced`, the changed files it could not narrow. A screen is taken only when the module's own lists have it as due. `lists()` is given `trace`, true when the kit will read the two, so a module traces nothing for a light or deep run or an accept.
+- **The choice page** offers Targeted when the list is shorter than the deep one, and recommends it in place of a deep run that shared code alone asks for. With an untraced file it names the file and recommends deep.
+- **`wf screens scope`** prints the targeted list's count, what it leaves, and the untraced files; `--names targeted` lists its screens.
+
+Decisions:
+
+- **A run marks what it shot.** The screens a targeted run leaves stay due for a deep run; none is cleared on a trace's word.
+
+To use it, a project's scope module gives the two lists; until it does, nothing changes, and `--targeted` says what is missing. No change to a project's files.
+
 ## v1.37.0: the screen review's choice page says what shared code is, and how long a run takes
 
 A project's page offered Light with 0 screens, Deep with 419 at "about 21 min", and Defer: nothing between, one count for all shared code, and a time that was 3 seconds a screen whatever the run (2026-12-06). The design, with two more runs proposed, is `docs/design/screen-runs.md`.
