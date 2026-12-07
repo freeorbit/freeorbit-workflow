@@ -94,4 +94,6 @@ test("a row with no chunk header above it is stray", () => {
 test("a date after today is found, and today or earlier is not", () => {
   const text = "| 2026-11-08 | ok |\n| 2026-11-09 | slip |\nOn 2025-12-31 and 2026-11-07.";
   assert.deepEqual(futureDates(text, "2026-11-08"), [{ line: 2, date: "2026-11-09" }]);
+  const revisit = "- **Q-012.** Raised 2026-11-09. Revisit when: 2027-02-01, after the pilot.\n  - Revisit when: the client's 2027-03-01 deadline moves.";
+  assert.deepEqual(futureDates(revisit, "2026-11-08"), [{ line: 1, date: "2026-11-09" }], "a Revisit trigger may name a date to come; the line's own dates may not");
 });

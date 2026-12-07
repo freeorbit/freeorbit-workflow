@@ -44,8 +44,11 @@ export const WEB_DOMAINS = [
  * as deny rules for Claude Code's settings and OpenCode's agents (W-11).
  */
 export const SECRET_GLOBS = [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "id_rsa*", "id_ed25519*", "id_ecdsa*", ".npmrc", ".netrc", ".git-credentials", ".pgpass", "credentials.json"];
-// A command that chains, pipes, redirects, or substitutes could run anything.
-const SHELL_META = /[;&|`<>\n\r]|\$\(/;
+// A line break is refused anywhere; the shell's other syntax, outside quotes, by shellWords.
+const LINE_BREAK = /[\n\r]/;
+// A command that chains, pipes, or redirects could run anything. Inside single quotes the shell reads none of these.
+const CHAINS = new Set([";", "&", "|", "<", ">"]);
+const CHAINS_WHY = "it chains, pipes, redirects, or substitutes; run one command at a time";
 
 // Each pattern is made a RegExp once, as a folder search tests every file against each of them.
 const globs = new Map();
@@ -261,7 +264,8 @@ export function shellWords(text) {
       if (i + 1 >= text.length) return "it ends in a backslash";
       i += 1;
       word += text[i];
-    } else if (EXPANDS.has(c)) return `the shell would expand its ${c}; quote it, or name the path in full`;
+    } else if (CHAINS.has(c) || (c === "$" && text[i + 1] === "(") || c === "`") return CHAINS_WHY;
+    else if (EXPANDS.has(c)) return `the shell would expand its ${c}; quote it, or name the path in full`;
     else word += c;
   }
   if (word !== null) out.push(word);
@@ -281,7 +285,7 @@ const FLAGS = {
 /** Whether a Bash command is one the e2e tester may run, or why not. `search` is the folders it may search. */
 export function e2eCommand(command, root, search = [".cache/e2e"]) {
   const text = String(command ?? "").trim();
-  if (SHELL_META.test(text)) return "it chains, pipes, redirects, or substitutes; run one command at a time";
+  if (LINE_BREAK.test(text)) return CHAINS_WHY;
   const words = shellWords(text);
   if (typeof words === "string") return words;
   const [first, ...rest] = words;

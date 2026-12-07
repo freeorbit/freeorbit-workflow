@@ -36,7 +36,10 @@ Every row in every area's screen list (`<area docs>/design/screens.md`) is a scr
 
 - **Frame tables** hold design frames. A Reach opens the closest scenario on the frame's state.
 - **Unreached frames.** `none, <chunk>: <reason>` means no scenario reaches that state yet, names the open chunk that will, and says what it needs. `cannot: <reason>` is a state run steps cannot hold at all, such as a hover.
-- **The gate.** `npx wf screens --gate <chunk>` lists each frame showing the chunk's stories that is not reached and does not wait on a later chunk. It runs at chunk start, to ask the designer, and at chunk end, before the code review.
+- **The gate.** `npx wf screens --gate <chunk>` lists each frame showing the chunk's stories that has no plan to be reached.
+  - At chunk end, before the code review, a frame fails when it is not reached and does not wait on a later chunk.
+  - At chunk start, `--gate <chunk> --start` lets a frame wait on this chunk, which is where it gets reached.
+  - At both, a frame with no Reach fails.
 - **"Screens with no frame"** holds test states no frame draws. They are checked for faults and against their last accepted pictures.
 - `npx wf screens --check` belongs in the project's checks. It fails on a frame row with no Reach, a Reach naming no scenario, a scenario on no row, and a `none` with no chunk or a done one. A new frame or scenario gets its row in the same change.
 
@@ -45,7 +48,7 @@ Every row in every area's screen list (`<area docs>/design/screens.md`) is a scr
 | When | Who | What |
 | --- | --- | --- |
 | A frame is drawn (Step 2) | Whoever draws it, in the same change | Its row gets a Reach, usually `none, <chunk>: <reason>`, since no scenario holds the state yet. The `design-frames` skill says so. |
-| Chunk start | The agent runs the gate; the designer decides | `--gate <chunk>` lists this chunk's frames nothing reaches. Each is reached in this chunk, or waits on a later chunk with the designer's yes. |
+| Chunk start | The agent runs the gate; the designer decides | `--gate <chunk> --start` lists this chunk's frames with no Reach or no chunk to reach them. Each is reached in this chunk, or waits on a later chunk with the designer's yes. |
 | A scenario is built | The developer, in the same change | It becomes the Reach of each frame whose state it holds, or a row under "Screens with no frame". The `design-test-data` skill says so. |
 | A screen renders | The developer | Write the Reach's run steps and check them with `npx wf screens <screen>` before building the next screen. |
 | Every check | `npx wf screens --check` | Fails a row with no Reach, a Reach naming no scenario, a scenario on no row, a `none` with no chunk, or one waiting on a done chunk. |

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { globRegex, loadConfig, matcher, merge, project, unknownKeys } from "../lib/config/config.mjs";
+import { globRegex, loadConfig, logGlobs, matcher, merge, project, unknownKeys } from "../lib/config/config.mjs";
 import { DEFAULTS, REASONS } from "../lib/config/defaults.mjs";
 import { latestToday, problems } from "../lib/docs/check.mjs";
 import { growth, status } from "../lib/docs/facts.mjs";
@@ -177,4 +177,29 @@ test("a config key that names an object's own machinery is refused, never merged
   spawnSync("mkdir", ["-p", join(root, ".workflow")]);
   writeFileSync(join(root, ".workflow/config.json"), JSON.stringify(given).replace('"groups":{', '"groups":{"__proto__":{},'));
   assert.throws(() => loadConfig(root), /unknown key github\.check\.groups\.__proto__/);
+});
+
+test("a setting of a few words refuses a word it does not take, as the schema lists them", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-choices-"));
+  mkdirSync(join(root, ".workflow"));
+  for (const [key, bad] of [["app.kind", "Web"], ["app.runner", "systemd-run"], ["design.source", "figma"], ["release.notes", "GitHub"], ["testdata.untagged", "Fail"]]) {
+    const [top, leaf] = key.split(".");
+    writeFileSync(join(root, ".workflow/config.json"), JSON.stringify({ [top]: { [leaf]: bad } }));
+    assert.throws(() => loadConfig(root), new RegExp(key.replace(".", "\\.")), key);
+  }
+});
+
+test("the log lists follow a log the project moves, and a retired key still loads", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-logs-"));
+  mkdirSync(join(root, ".workflow"));
+  writeFileSync(join(root, ".workflow/config.json"), JSON.stringify({ logs: { e2eRuns: "notes/e2e.md", decisions: "notes/decisions" }, board: { show: { analysisSamples: true } } }));
+  const config = loadConfig(root);
+  assert.ok(config.docs.union.includes("notes/e2e.md") && config.docs.union.includes("notes/decisions/**"), "merged by union where it is now");
+  assert.ok(config.docs.written.includes("notes/e2e.md") && config.docs.written.includes("notes/decisions/**"), "its dates are checked where it is now");
+  assert.ok(!config.docs.written.includes("notes/**"), "and only its own: the docs beside it keep theirs");
+  assert.equal(config.board.show.analysisSamples, true, "a retired key loads and does nothing");
+  writeFileSync(join(root, ".workflow/config.json"), JSON.stringify({ docs: { union: ["mine.md"] } }));
+  assert.deepEqual(loadConfig(root).docs.union, ["mine.md"], "a list the project sets is its own");
+  const plain = merge(DEFAULTS, {});
+  assert.deepEqual(logGlobs(plain), { union: plain.docs.union, history: plain.docs.history, written: plain.docs.written }, "the defaults are the kit's lists as written");
 });

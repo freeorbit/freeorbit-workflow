@@ -320,3 +320,18 @@ test("acquireLock: a lock dated ahead of the clock is waited for, as before", as
   utimesSync(lock, later, later);
   await assert.rejects(acquireLock(lock, { waitMs: 0 }), /held by another start/);
 });
+
+test("wf app with no command, or one it does not know, is a usage error, as every other command's is", async () => {
+  const { runApp } = await import("../lib/app/driver.mjs");
+  const { merge } = await import("../lib/config/config.mjs");
+  const { DEFAULTS } = await import("../lib/config/defaults.mjs");
+  const config = merge(DEFAULTS, { app: { kind: "web", name: "t", web: { url: "http://127.0.0.1:5173" } } });
+  const said = console.log;
+  console.log = () => {};
+  try {
+    assert.equal(await runApp("/tmp", config, []), 2);
+    assert.equal(await runApp("/tmp", config, ["nope"]), 2);
+  } finally {
+    console.log = said;
+  }
+});

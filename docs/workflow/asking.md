@@ -1,6 +1,6 @@
 # Asking
 
-When an agent asks before choosing, whom it asks, when it does not, and how it asks. The short rule is in [AGENTS.md](../../AGENTS.md).
+When an agent asks before choosing, whom it asks, when it does not, and how it asks. The short rule is in [AGENTS.md]({{path:/AGENTS.md}}).
 
 ## When to ask
 
@@ -28,7 +28,7 @@ Look first. Ask before writing the plan or the code that depends on the answer w
 
 ## How to ask
 
-How to ask, and how to show a visual question, are in [AGENTS.md](../../AGENTS.md) in full. They apply at a moment when nothing else would load them, so they are always on. Without the question tool or a browser pane, ask in the message.
+How to ask, and how to show a visual question, are in [AGENTS.md]({{path:/AGENTS.md}}) in full. They apply at a moment when nothing else would load them, so they are always on. Without the question tool or a browser pane, ask in the message.
 
 ## Ask pages
 

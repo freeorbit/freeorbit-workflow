@@ -41,7 +41,7 @@ The three runs stay as they are. Two more are offered when they can do something
 A list the project's module gives when it can place the change inside a shared file.
 
 - **The contract.** `lists()` may also give `targeted`, a map like `deep` of the screens on its deep list that the changed part reaches, and `untraced`, the changed files it could not narrow. A module that gives neither changes nothing.
-  - `lists()` is given `trace`: true when the kit will read the two, for a targeted run, `scope`, and the page. A light or deep run and an accept pass false, so the module traces nothing for them.
+  - `lists()` is given `trace`: true when the kit will read the two, for a targeted run, a sample run (whose closing line says what to run next), `scope`, and the page. A light or deep run and an accept pass false, so the module traces nothing for them.
   - The kit takes a screen from `targeted` only when the module's own lists have it as due, so a trace can leave a screen out and never add one.
 - **What the run takes.** The light list and those screens. A screen left out of an accept, and one never accepted, are on the deep list only, as they are for a light run.
 - **When the row shows.** When the list is longer than the light one and shorter than the deep one. With files in `untraced`, the row names them and says a targeted run does not cover them.

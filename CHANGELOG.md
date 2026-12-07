@@ -4,6 +4,40 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.42.0: commands, IDs, the screen gate, and the config hold what the docs say
+
+A read of the code against the docs found commands and checks that did less, or other, than the docs said (2026-12-07).
+
+Fixes:
+
+- **A command that deletes or writes refuses a word it does not take.** `wf disk --help`, or a mistyped `--dry`, ran the clean; `wf docs sync` and `wf ai:sync` ignored extra words too. Each now says what it takes and exits 2. `wf app` with no command or an unknown one also exits 2, as every other command's usage error does.
+- **IDs count on.** An area's 100th story, `GM-100`, read as a review finding, and `Q-1000` and `D-GM-1000` as nothing the logs took. Stories and acceptance lines take two digits or more, questions and decisions three or more, across the logs, the checks, and the client board, so a sync knows `Q-1000` was posted. `wf id` knows a lane, `CH-01-fe`.
+- **The screen gate tells chunk start from chunk end.** `wf ready chunk` failed a frame waiting on the chunk it starts, which is the plan. It now runs `wf screens --gate <chunk> --start`, where such a frame passes; `wf done` still fails it. A frame with no Reach passed both; now it fails both.
+- **The e2e tester's app steps may hold JavaScript.** The guard refused the e2e skill's own clock step, since `=>` reads as a redirect. It now reads shell syntax outside quotes only; inside single quotes the shell reads nothing, and a line break is still refused anywhere.
+- **`wf tools` and `wf doctor` find the browser the kit runs**: Chrome, Ubuntu's `chromium-browser`, macOS's app, or `design.browser`, not only `chromium` on the PATH.
+- **A setting of a few words refuses a word it does not take**: `app.kind`, `app.runner`, `design.source`, `release.notes`, and `testdata.untagged`. A typo such as `"Web"` silently ran as Tauri. The schema lists each one's words.
+- **The log lists follow a moved log.** `docs.union`, `docs.history`, and `docs.written`, unless the project sets them, now name the logs where `logs.*` and `buildOrder.*` keep them, so a moved log keeps its merge by union and its checks. A moved log is named itself, so the docs beside it keep their own dates.
+- **The synced docs' links follow the config.** A link to a log, the docs index, or `AGENTS.md` is written from the paths the config names, so a project that moves `docs.workflow` or a log gets links that work.
+- **A question's Revisit trigger may name a date to come.** doc:check failed `Revisit when: 2027-02-01` as a date after today; the rest of the line's dates are still checked.
+- **A Claude-only project is not told of OpenCode files.** `wf ai:sync` printed OpenCode counts where none were written.
+- **OpenCode gets `/workflow-doctor`**: a skill whose description says it is run as `/<its name>` gets a command, as one run only by hand did. The board-feedback skill names its agent `feedback-reader`, as OpenCode does.
+- **A new project with the release plugin gets the `release` scope**, which the release skill's prepare branch is named with.
+- **`wf docs sync` no longer needs `release.changelog`**, which a project with `release.notes: "github"` may leave empty.
+- **The editor's schema shows a retired key as retired**, not as an error.
+
+Changes:
+
+- **`board.show.analysisSamples` is retired.** No code read it. A config that sets it still loads, and it does nothing.
+
+Docs:
+
+- `ids.md` says a number counts on past its digits, and a chunk's lane is a chunk ID. `writing-docs.md` says a log's dates may not be after today, but for a Revisit trigger. `screen-runs.md` says a sample run asks for the trace. `ai-tools.md` lists each OpenCode command.
+
+What a project does:
+
+- **Every project**, `npx wf docs sync`, then `npx wf doc:check`.
+- **A config with one of the five word settings misspelt** now stops with its name; write one of the words the error lists.
+
 ## v1.41.0: the team server and the guard hold what SECURITY.md promises
 
 A read of the code against SECURITY.md and the design docs found the team server and the blind agents' guard doing less than the docs said (2026-12-07).

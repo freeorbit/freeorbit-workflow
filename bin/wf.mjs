@@ -52,6 +52,23 @@ import { join } from "node:path";
 
 import { loadConfig, project, projectRoot } from "../lib/config/config.mjs";
 
+/** What ai:sync and ai:check say of OpenCode's files: their counts, or that the project does not use OpenCode. */
+function openCodeLine(config, counts, changed) {
+  if (!config.ai.tools.includes("opencode")) return "OpenCode is not in ai.tools, so no OpenCode files are kept; the Claude Code settings are in step.";
+  return `OpenCode is in step (${counts.agents} agents, ${counts.commands} commands${changed === undefined ? "" : `, ${changed} updated`}).`;
+}
+
+/**
+ * The arguments a command does not take, said with its usage, or null. A command that deletes or writes files does
+ * not run on a word it does not know, such as --help or a mistyped --dry-run.
+ */
+function strayArgs(args, takes, usage) {
+  const stray = args.find((arg) => !takes(arg));
+  if (stray === undefined) return null;
+  console.log(`${stray} is not something this command takes.\nUsage: ${usage}`);
+  return 2;
+}
+
 const commands = {
   async "doc:find"([query, ...paths]) {
     const { findEntries } = await import("../lib/docs/shape.mjs");
@@ -100,15 +117,20 @@ const commands = {
     return 0;
   },
 
-  async "ai:sync"() {
+  async "ai:sync"(args) {
+    const stray = strayArgs(args, () => false, "wf ai:sync");
+    if (stray) return stray;
     const { reconcile } = await import("../lib/setup/ai.mjs");
-    const { problems, changed, counts } = await reconcile(projectRoot(), { write: true });
+    const root = projectRoot();
+    const { problems, changed, counts } = await reconcile(root, { write: true });
     for (const problem of problems) console.error(problem);
-    console.log(`OpenCode is in step (${counts.agents} agents, ${counts.commands} commands, ${changed} updated).`);
+    console.log(openCodeLine(loadConfig(root), counts, changed));
     return problems.length ? 1 : 0;
   },
 
-  async "ai:check"() {
+  async "ai:check"(args) {
+    const stray = strayArgs(args, () => false, "wf ai:check");
+    if (stray) return stray;
     const { reconcile } = await import("../lib/setup/ai.mjs");
     const { problems, counts } = await reconcile(projectRoot());
     for (const problem of problems) console.error(problem);
@@ -116,7 +138,7 @@ const commands = {
       console.error("Run wf ai:sync.");
       return 1;
     }
-    console.log(`OpenCode is in step (${counts.agents} agents, ${counts.commands} commands).`);
+    console.log(openCodeLine(loadConfig(projectRoot()), counts));
     return 0;
   },
 
@@ -159,7 +181,9 @@ const commands = {
     return ledger(root, loadConfig(root), args);
   },
 
-  async docs([sub]) {
+  async docs([sub, ...rest]) {
+    const stray = strayArgs(rest, () => false, "wf docs sync | wf docs languages");
+    if (stray) return stray;
     const { syncDocs } = await import("../lib/docs/docsync.mjs");
     if (sub === "languages") {
       const { detectLanguages } = await import("../lib/languages.mjs");
@@ -402,6 +426,8 @@ const commands = {
   },
 
   async disk(args) {
+    const stray = strayArgs(args, (arg) => arg === "--dry-run" || /^\d+$/.test(arg), "wf disk [--dry-run] [GB]");
+    if (stray) return stray;
     const { diskCheck } = await import("../lib/disk.mjs");
     const root = projectRoot();
     const dryRun = args.includes("--dry-run");

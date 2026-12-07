@@ -173,3 +173,25 @@ test("the project's files leave out one deleted but not staged, name each symbol
   assert.deepEqual([...links].sort(), ["link.md", "near.md"]);
   rmSync(root, { recursive: true, force: true });
 });
+
+test("a story past 99, a question past 999, a decision past 999, and a lane are each their own kind", async () => {
+  const { kindOf, storyPattern } = await import("../lib/ids.mjs");
+  const config = { areas: [{ id: "uplink", prefix: "GM" }] };
+  const kinds = { "GM-99": "story", "GM-100": "story", "GM-100.3": "acceptance", "Q-999": "question", "Q-1000": "question", "D-GM-1001": "decision", "CH-01-fe": "chunk", "CH-38h2": "chunk", "SEC-083": "finding", "GM-1": "finding" };
+  for (const [id, kind] of Object.entries(kinds)) assert.equal(kindOf(id, config), kind, id);
+  assert.deepEqual([..."GM-99 then GM-100, not R-GM-101".matchAll(storyPattern(["GM"]))].map((m) => m[0]), ["GM-99", "GM-100"]);
+  const { ID } = await import("../lib/logs/questions.mjs");
+  assert.ok(ID.test("Q-1000"), "the 1000th question is one the log takes");
+});
+
+test("the board and the questions log take a question past Q-999 and a story past GM-99", async () => {
+  const { askedQuestion } = await import("../lib/board/voice.mjs");
+  assert.equal(askedQuestion("Logged as an open question (Q-1000)."), "Q-1000", "so a sync knows Q-1000 was posted");
+  const { readFileSync } = await import("node:fs");
+  // No pattern of a story, question, or decision ID is left at a fixed width anywhere in the kit's code.
+  const { execFileSync } = await import("node:child_process");
+  const files = execFileSync("git", ["ls-files", "lib", "bin", "plugins"], { cwd: new URL("..", import.meta.url).pathname, encoding: "utf8" }).split("\n").filter((f) => f.endsWith(".mjs"));
+  const fixed = /Q-\\d\{3\}(?!,)|D-\[A-Z\]\+-\\d\{3\}(?!,)|\)-\\\\d\{2\}(?![,0-9])/;
+  const left = files.filter((f) => fixed.test(readFileSync(new URL(`../${f}`, import.meta.url), "utf8")));
+  assert.deepEqual(left, [], "each counts on past its digits");
+});

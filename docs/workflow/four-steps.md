@@ -23,7 +23,7 @@ Screens and interaction for the stories from Step 1, drawn as frames that the de
 
 Where code lives, how the parts talk, and the tech stack. Open questions from Step 1 get answered here, or get an explicit "still open" with a reason.
 
-- Step 3 ends by adding the area's chunks to [build-order.md](../log/build-order.md), following [Making or updating an area's order](build-order.md#making-or-updating-an-areas-order).
+- Step 3 ends by adding the area's chunks to [build-order.md]({{path:buildOrder.file}}), following [Making or updating an area's order](build-order.md#making-or-updating-an-areas-order).
 - It lists each outside thing the stories need, such as a server, a model, a sign-in, a file picker, or another computer, and the chunk whose stand-in lets a scenario reach those screens.
 
 Each area also designs its data in Step 3, before any chunk builds it, in its own `data-model.md` from the kit's `templates/data-model.md`, beside `architecture.md`.
@@ -55,7 +55,7 @@ It drafts the hot-paths doc beside it, from the kit's `templates/hot-paths.md`, 
 
 ### Step 4. Implementation
 
-Build what Step 2 and Step 3 describe, in the order from [build-order.md](../log/build-order.md). Stories are the acceptance check. Each chunk opens with the [chunk-start check](#chunk-start), and checks the stories against the frames again while it builds.
+Build what Step 2 and Step 3 describe, in the order from [build-order.md]({{path:buildOrder.file}}). Stories are the acceptance check. Each chunk opens with the [chunk-start check](#chunk-start), and checks the stories against the frames again while it builds.
 
 ## Per area
 
@@ -108,7 +108,7 @@ A chunk split into lanes runs chunk start and end once per lane, as in [build-or
 - Put any story added or changed since the last chunk start into the [build order](build-order.md#making-or-updating-an-areas-order): an existing chunk or a new row. Move this chunk's row to In progress.
 - If the chunk builds on an outside service, make one real call first and read that service's rules for clients. A stand-in proves only what it was told. The chunk that first uses an outside thing also builds its stand-in, so a scenario can reach the screens behind it. A test-only stub is not enough.
 - With the testdata plugin, run `npx wf testdata stale <area> --chunks <this>,<next>`, and refresh each story it lists with the `design-test-data` skill.
-- With the design plugin's screen review, run `npx wf screens --gate <this>`. It lists each frame showing this chunk's stories that no Reach opens. Each one is reached in this chunk, or, with the designer's yes in the questions below, waits on a later chunk named in its Reach.
+- With the design plugin's screen review, run `npx wf screens --gate <this> --start`, as `wf ready chunk` does. It fails a frame of this chunk's stories with no Reach, or `none` naming no chunk. A frame waiting on this chunk is reached in it; one waiting on a later chunk needs the designer's yes below.
 - Read the status's `Revisit` lines. Each untied question whose trigger may now hold goes to its role in the questions below, and one that holds moves under this chunk's heading. Give a trigger to each question under `No revisit trigger`, or ask its role for one.
 
 <!-- wf:local chunk-start -->
@@ -137,7 +137,7 @@ Before the commit proposal, in this order. The parts below say how.
 The `code-review-ledger` skill runs in diff mode.
 
 - The reviewer picks a deep or light run, or defers it to a later run, which then reviews every deferred chunk at once. A light run is logged in the ledger, and the next deep run covers it.
-- It runs the scans and the read-only `code-reviewer` agent, writes its findings to [the ledger](../log/review/findings.md), and asks the reviewer once to accept, defer, or reject each new one.
+- It runs the scans and the read-only `code-reviewer` agent, writes its findings to [the ledger]({{path:logs.ledger}}), and asks the reviewer once to accept, defer, or reject each new one.
 - The rubrics are [code-standards.md](code-standards.md), [data-standards.md](data-standards.md), and [performance-standards.md](performance-standards.md). The reviewer can also ask for a full review at any time.
 
 ### Acceptance lines proven
@@ -170,7 +170,7 @@ With the design plugin's screen review, a chunk that changed UI files or frames 
 
 ### The row, the sign-off, and the pull request
 
-Move the chunk's row in [build-order.md](../log/build-order.md#chunks): to Waiting if something about the chunk is left to check, or to [chunks-done.md](../log/chunks-done.md) if not.
+Move the chunk's row in [build-order.md]({{path:buildOrder.file}}#chunks): to Waiting if something about the chunk is left to check, or to [chunks-done.md]({{path:buildOrder.done}}) if not.
 
 - A row moved to the done list gets a Detail of only the date it was built and its pull request, such as `Built 2026-11-26, #297`. Its note in the area's file shrinks to one line.
 - It also gets its "For the client" sentence: what the client can now do, in plain words, with no ids, such as "You can sign in with your work email and password." The client's board posts it when the chunk's stories are built.
@@ -179,7 +179,7 @@ Move the chunk's row in [build-order.md](../log/build-order.md#chunks): to Waiti
 
 After the commit, propose the chunk's pull request with the `pull-request` skill. It is squash-merged on the owner's yes, as in [branches.md](branches.md).
 
-If the chunk wasted real effort, add a row to [efficiency-log.md](../log/efficiency-log.md). No waste, no row.
+If the chunk wasted real effort, add a row to [efficiency-log.md]({{path:logs.efficiencyLog}}). No waste, no row.
 
 ## Check stories against frames
 
@@ -198,8 +198,8 @@ When the check finds a drift, stop the part of the chunk that depends on it.
 - Suggest one fix and say why: draw a frame, change the story, or drop the element. Do not settle it by building a guess.
 - Work that does not depend on it can go on.
 
-Log the open drift in [open-questions.md](../log/open-questions.md) until it is answered. Once it is, the fix goes back through Step 1 or Step 2, then the chunk continues.
+Log the open drift in [open-questions.md]({{path:logs.openQuestions}}) until it is answered. Once it is, the fix goes back through Step 1 or Step 2, then the chunk continues.
 
 ## What to do with an idea that arrives early
 
-If a tech choice, a library, or a behavior shows up during Step 1 or Step 2, write it in [open-questions.md](../log/open-questions.md). Do not treat it as decided. Agreed decisions go in the decisions log (`wf decision add`).
+If a tech choice, a library, or a behavior shows up during Step 1 or Step 2, write it in [open-questions.md]({{path:logs.openQuestions}}). Do not treat it as decided. Agreed decisions go in the decisions log (`wf decision add`).
