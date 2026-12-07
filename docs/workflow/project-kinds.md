@@ -1,6 +1,6 @@
 # Project kinds
 
-What a project is decides where its rules come from, and so which test-data layers and steps it needs. The kind is `kind` in `.workflow/config.json`, `app` by default, and an area can set its own: a domain product's sign-in area is an app.
+What a project is decides where its rules come from, and so which test-data layers and steps it needs. The kind is `kind` in `.workflow/config.json`, `app` by default, and an area can set its own: a domain product's sign-in area is an app. A kind that is not in the table below fails `npx wf doc:check`.
 
 <!-- wf:local intro -->
 

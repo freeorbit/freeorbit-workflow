@@ -56,7 +56,7 @@ Efficiency that leads to our outcome is how we work, in every chat and every tas
   - `npx wf id <ID>` says what an ID is, where it is defined, and every line that cites it, in docs and code. The patterns are in [ids.md]({{docs.workflow}}/ids.md).
   - `npx wf doc:find <ID, date, or heading> [path]` prints each section, row, or bullet that starts with it. Grep for a word inside an entry.
   - A log in `docs/log/`: never read one whole. The one exception is the efficiency log, read whole at its check.
-  - Any other doc: read it whole when you need how it fits together (a review, a design change, a debug that crosses sections), or you would search it three or more times. Above about 50 KB, read by section.
+  - Any other doc: read it whole when you need how it fits together (a review, a design change, a debug that crosses sections), or you would search it three or more times. Over about 15 KB, which `npx wf doc:facts growth` lists, read by section.
   - For where the work stands, run `npx wf doc:facts`.
 - **Docs.** One topic per file. [writing-docs.md]({{docs.workflow}}/writing-docs.md) has the formats. After adding a doc, add its row to `{{docs.index}}`.
 - **Status.** When a step starts or finishes, replace the area's cell in the Areas table in `build-order.md` with one line: what is in progress and what is next.

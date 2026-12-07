@@ -3,7 +3,7 @@
 
 What this area keeps, how it is shaped, and what removes it. The first build chunk writes the schema and its migrations from this, and the code review checks them against it and the project's data standards. It is a design, not the SQL.
 
-An area that keeps nothing of its own says so in one line instead of the sections below, such as "This area stores nothing: it reads the document register's tables through its API."
+An area that keeps nothing of its own says so in one line with the words "stores nothing" instead of the sections below, such as "This area stores nothing: it reads the document register's tables through its API."
 
 ## At a glance
 

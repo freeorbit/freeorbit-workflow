@@ -1,6 +1,6 @@
 # Board sync design
 
-How the kit will show a project's stories on a monday.com board for its client, before any `wf board` code exists. The kit's developers read it; the parts a project needs move into a workflow doc as each is built.
+How the kit shows a project's stories on a monday.com board for its client: the design `wf board` was built from, from v0.32.0, kept current with it. The kit's developers read it; the steps to turn it on are under Token and where sync runs, below.
 
 ## Direction
 
@@ -262,7 +262,7 @@ A step's ID is its own, `W-<prefix>-<nn>` (the owner's call, 2026-11-20), in the
 
 ## Config
 
-An optional `board` section; a project without it has no board commands.
+The `board` section, which every config has; with `board.boardId` empty, the `wf board` commands refuse to run.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -273,7 +273,7 @@ An optional `board` section; a project without it has no board commands.
 | `board.apiVersion` | `"2026-10"` | The monday API version every call sends |
 | `board.branch` | `"main"` | The branch whose pushes run the board-sync workflow |
 | `board.environment` | `"board"` | The GitHub Environment holding the token, limited to `board.branch` |
-| `board.columns` | the six above | Each field's column id on the board, filled by `wf board setup` |
+| `board.columns` | the story's ten and a work item's five | Each field's column id on the board, which `wf board setup` checks and never writes |
 | `board.titles` | the titles above | Each column's title, which `wf board setup --create` gives it. A board from monday's project template already has a Status, so its own is titled another way, such as "Story status" |
 | `board.statuses` | the six above | Each status's label text on the board. The last, `done`, is "Built" |
 | `board.columns.clientReview`, `board.titles.clientReview` | `"client_review"`, `"Client review"` | The Client review column, never synced |

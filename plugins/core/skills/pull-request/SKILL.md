@@ -2,14 +2,14 @@
 name: pull-request
 description: >-
   Proposes a pull request and waits for a yes before pushing or opening it,
-  then squash-merges it on the owner's second yes. Title and body follow the
+  then squash-merges it on a second yes from whoever holds the merge. Title and body follow the
   commit message format. Use when a pull request, PR, or merge is mentioned,
   and at chunk end after the commit.
 ---
 
 # Pull request
 
-Who says yes is in **Who decides** in `AGENTS.md`: the merge is the owner's.
+Who says yes is in **Who decides** in `AGENTS.md`: the merge is the role `decisions.merge` names, the owner by default.
 
 Propose the pull request once. This proposal is the only ask.
 
@@ -47,7 +47,7 @@ The pull request lands as one squashed commit, so its title and body are what `m
 - Before asking to merge, run `npx wf signoffs`. While it lists an open question, a chunk's open-questions row or a `needs <role>:` line in the body, do not propose the merge: name each question and who holds its role. In a solo project it never lists one.
 - A repository admin may merge past open chunk questions. Only when the owner asks, or when you ask and they say yes, name each question it skips and ask for the reason in chat, then run `npx wf signoffs --bypass "<reason>"`. Never bypass on your own, and never type the bypass line into the body by hand.
 - After opening it, ask once whether to merge. A yes to open is not a yes to merge.
-- On the owner's yes, from the main checkout, since `gh` cannot delete a branch checked out in a worktree:
+- On the yes of whoever holds the merge, from the main checkout, since `gh` cannot delete a branch checked out in a worktree:
   1. `gh pr merge <number> --squash`.
   2. `git push origin --delete <branch>`.
   3. `git worktree remove <worktree>`, if the branch had one.

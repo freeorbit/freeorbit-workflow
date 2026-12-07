@@ -117,7 +117,7 @@ A line no test can prove has a row in the area's proof table, in any of its test
 - `walked <chunk>`, such as `walked 37d`: the owner signed it off there, so a later chunk sharing its story never asks again.
 - A later chunk's id, such as `CH-14`, when that chunk's code is what can prove it. The main agent sets that, with the reviewer's yes.
 - A rule's ID, such as `R-GM-27`, when one test of that rule covers the line in every state, as "the step finishes with AI off" is. The line is proven once a test cites the rule.
-- `wf doc:check` fails a row that names no acceptance line.
+- `wf doc:check` fails a row that names no acceptance line, and a By that is none of the above.
 
 A rule that holds everywhere, such as nothing reaching a log, gets one test across every state, citing the rule's ID.
 
@@ -138,7 +138,7 @@ One row for each class of one input: a field, a file format, a header, a request
 | Input | Class | Values | Expect | Stories | Rules |
 | --- | --- | --- | --- | --- | --- |
 | `new-address` | Blanks at the edges | Two leading spaces; a trailing tab; U+00A0 and U+3000 around it | Trimmed, then accepted | GM-06 | R-GM-112 |
-| `new-address` | A domain no mail reaches | `mara@192.0.2.10`, `mara@localhost`, `mara@box.local` | Refused, with why | GM-06 | R-113 |
+| `new-address` | A domain no mail reaches | `mara@192.0.2.10`, `mara@localhost`, `mara@box.local` | Refused, with why | GM-06 | R-GM-113 |
 ```
 
 - **Input.** The input's id, in backticks. A format's input lives in `formats.md`, shared by every flow that reads it; a field only one flow has lives in that flow's file.

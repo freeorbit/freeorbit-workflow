@@ -12,13 +12,14 @@ How each area's stories are put in the order they are built, chunk by chunk. The
 ## Status
 
 - **Areas.** Each area has a row in the log's Areas table and its own file from its Step 1.
+  - The row's first cell is the area's id from the config, and the table has an Architecture column; doc:check reads both, such as for past Step 3.
   - A cell starts with one of the words in `buildOrder.stepWords`, then the date. `npx wf doc:check` holds each cell to those words.
   - The rest is one line: what is in progress, what is next, and what it waits on, if anything, such as `In progress 2026-11-26: CH-40 done; next CH-41, then CH-42`.
   - Update the cell when a step starts or finishes. The new line replaces the old one, and is not added to it.
-- **Chunks.** A row sits in one of the groups in `buildOrder.groups`, and `npx wf doc:check` holds it there.
+- **Chunks.** A row sits in one of the groups in `buildOrder.groups`, its Status the group's heading word for word, and `npx wf doc:check` holds it there.
   - A chunk is In progress from its chunk start.
   - It is Waiting when it is built and something about the chunk itself is left to check, named in its detail.
-  - It is done when nothing is, and its row moves to [the done list]({{path:buildOrder.done}}) with what it delivered.
+  - It is done when nothing is, and its row moves to [the done list]({{path:buildOrder.done}}) with what it delivered. There its Status says `Done`, its For the client cell is one plain sentence, at most `docs.cellWords` words, and no row sits outside the table.
   - A check that waits on something outside, such as a real provider, stays in [open-questions.md]({{path:logs.openQuestions}}), and does not hold a chunk at Waiting.
 
 <!-- wf:local status -->

@@ -29,7 +29,7 @@ A branch is `<scope>/<slug>`, such as `app/chunk-21-scan` or `workflow/branch-ru
 1. **Start.** From an up-to-date `main`: `git switch main && git pull --ff-only && git switch -c <scope>/<slug>`.
 2. **Commit** on the branch, following the `commit` skill.
 3. **Propose the pull request** with the `pull-request` skill, once the project's full check passes. One yes covers the push and opening it.
-4. **Merge** on the owner's own yes in chat, a second one after the yes to open. The steps are in the `pull-request` skill. They run from the main checkout, because `gh` cannot delete a branch checked out in a worktree.
+4. **Merge** on the own yes in chat of whoever holds `decisions.merge`, the owner by default, a second one after the yes to open. The steps are in the `pull-request` skill. They run from the main checkout, because `gh` cannot delete a branch checked out in a worktree.
 
 ## On GitHub
 

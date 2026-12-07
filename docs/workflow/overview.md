@@ -17,7 +17,7 @@ flowchart LR
     client["Client, a guest on the board"]
   end
   subgraph sessions ["Agent sessions: Claude Code or OpenCode"]
-    skills["Skills: ask-page, commit, pull-request, code-review-ledger, screen-review, design-frames, design-test-data, e2e-test, release, board-feedback"]
+    skills["Skills: ask-page, commit, pull-request, code-review-ledger, screen-review, design-frames, design-test-data, e2e-test, release, board-feedback, app-testing"]
     agents["Blind agents: code-reviewer, screen-reader, test-data-designer, e2e-tester, feedback-reader"]
     guard["Guard hook, in Claude Code only: what each blind agent may read and run"]
   end
@@ -44,7 +44,7 @@ flowchart LR
   board -- "wf board feedback" --> wf
 ```
 
-- `.workflow/config.json` drives everything. `npx wf config` prints the project's settings over the kit's defaults, each with its reason, and [config.md](config.md) lists them.
+- `.workflow/config.json` drives everything. `npx wf config` prints the project's settings over the kit's defaults, and [config.md](config.md) says what each does, its default, and why.
 - The skills call `wf` for anything that can be counted or checked, so a model judges facts instead of re-deriving them.
 - A blind agent sees only what its prompt allows, so its finding is not shaped by the code or the frame it checks. In Claude Code the guard hook enforces that; OpenCode runs no hooks, so there its prompt is the limit.
 
@@ -52,12 +52,12 @@ flowchart LR
 
 | Plugin | What it adds | Detail |
 | --- | --- | --- |
-| core | The guard, the ask-page, commit, pull-request, doc-find, handoff, handoff-resume, workflow-init, workflow-doctor, and board-feedback skills | [ai-tools.md](ai-tools.md), [branches.md](branches.md) |
+| core | The guard, the ask-page, commit, pull-request, doc-find, handoff, handoff-resume, workflow-init, workflow-doctor, and board-feedback skills, and the `feedback-reader` agent | [ai-tools.md](ai-tools.md), [branches.md](branches.md) |
 | review | The `code-review-ledger` skill and the read-only `code-reviewer` agent, with the findings ledger | [code-standards.md](code-standards.md), [performance-standards.md](performance-standards.md), [data-standards.md](data-standards.md) |
 | design | Frames as HTML or exported PNG, their review pictures, and the screen review with the `screen-reader` agent | [four-steps.md](four-steps.md#step-2-design-frames) |
 | testdata | The `test-data-designer` agent and a seeded generator, so development never uses real personal data | [test-data-process.md](test-data-process.md) |
 | e2e | The `e2e-tester` agent, which follows the stories through the running app | [test-data-process.md](test-data-process.md) |
-| stack-web, stack-tauri-rust | How `wf app` drives a web app, or a Tauri and Rust app | [tools.md](tools.md) |
+| stack-web, stack-tauri-rust | How `wf app` drives a web app, with the `web-app-testing` skill, or a Tauri and Rust app, with `app-testing` and `disk-check` for Rust build leftovers | [tools.md](tools.md) |
 | release | The release skill and the project's release commands | [releasing.md](releasing.md) |
 
 ## An area's four steps
@@ -138,7 +138,7 @@ flowchart LR
 | Moment | Commands |
 | --- | --- |
 | Setting up | `wf init`, `wf doctor`, `wf tools`, `wf hooks install`, `wf docs sync`, `wf ai:sync`, `wf github sync` |
-| Finding things | `wf doc:find`, `wf doc:facts`, `wf config`, `wf roles` |
+| Finding things | `wf doc:find`, `wf doc:facts`, `wf config`, `wf roles`, `wf choose` |
 | Starting work | `wf ready <track>`, `wf screens --gate`, `wf question add`, `wf decision add` |
 | Building | `wf app`, `wf try`, `wf testdata`, `wf design render`, `wf check` |
 | Ending a chunk | `wf scan`, `wf ledger`, `wf screens`, `wf done <track>`, `wf signoffs` |

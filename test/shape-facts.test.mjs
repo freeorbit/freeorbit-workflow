@@ -39,4 +39,6 @@ test("the efficiency check is due after five chunks built since the last one", (
   assert.deepEqual(efficiencyDue(efficiency, rows, 5), { last: "2026-11-02", since: 1, due: false });
   assert.equal(efficiencyDue(efficiency, Array(5).fill("| x | Built 2026-11-04 |"), 5).due, true);
   assert.equal(efficiencyDue("", rows, 5).last, "never");
+  const newestFirst = "## Check\n\n| Date | Result |\n| --- | --- |\n| 2026-11-02 | b |\n| 2026-11-01 | a |\n";
+  assert.equal(efficiencyDue(newestFirst, rows, 5).last, "2026-11-02", "the latest check, whichever order the rows are in");
 });

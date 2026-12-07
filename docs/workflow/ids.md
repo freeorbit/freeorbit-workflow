@@ -1,6 +1,8 @@
 # IDs
 
-Every ID the workflow makes, its pattern, and where it is defined. An ID is unique across the whole app, never reused, and never renumbered. The patterns live in one table in the kit's code (`lib/ids.mjs`), which `wf doc:check`, `wf testdata`, and `wf id` all read.
+Every ID the workflow makes, its pattern, and where it is defined. An ID is unique across the whole app, never reused, and never renumbered.
+
+The patterns are in one table in the kit's code (`lib/ids.mjs`), which `wf id`, `wf doc:check`, and `wf testdata` read; the decisions and questions logs keep their own, and a kit test holds every pattern open-ended in its digits.
 
 <!-- wf:local intro -->
 

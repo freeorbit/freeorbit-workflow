@@ -22,7 +22,7 @@ A person reads a doc by skimming. An agent reads it by searching. Both need shor
 
 - **Lead.** The first line under a heading says what the section is for, in one sentence.
 - **Short blocks.** A paragraph is three sentences or fewer. A bullet is one idea, about 40 words.
-- **Limit.** `npx wf doc:check` fails a paragraph or bullet over 60 words. Code and headings do not count.
+- **Limit.** `npx wf doc:check` fails a paragraph or bullet over 60 words. Code and headings do not count, nor do the logs and research notes `docs.notHeld` lists.
 - **Table cells.** A cell over 30 words is split into a short lead and `<br>• ` bullets, each at most 15 words, since a cell holds no real list. `doc:check` fails a longer cell or bullet.
 - **Split a long bullet.** Keep the bold name and the rule on the first line. Put each detail in a sub-bullet under it.
 - **Tables** hold anything compared across the same columns, such as options, tools, or states.
@@ -129,11 +129,22 @@ The append-only records live in `docs/log/`. They grow every chunk, so nobody re
 
 `npx wf doc:find` prints an entry by what it starts with, and `npx wf doc:facts` reports a log that has outgrown its line.
 
+## What doc:check holds
+
+Besides the shapes above, `npx wf doc:check` fails what would leave a reader lost.
+
+- **Links.** A link to a file or heading that is not there.
+- **The index.** A doc with no row in the docs index; a folder's README with a row covers the files it links.
+- **IDs.** A story ID that no story defines, outside code.
+
 ## Decisions and open questions
 
 Where each note goes is the table in [AGENTS.md]({{path:/AGENTS.md}}).
 
-- A decision is a dated row with the reason, under its topic.
+- A decision is a dated row with the reason, under its topic, and `npx wf decision add` writes it.
+  - Each file's IDs are `D-<its prefix>-<nnn>`, each once, newest on top by date, then ID.
+  - A row in the live file says `active`; `npx wf decision supersede` moves the rest to the closed file, where each says `superseded by <ID>`, `moved to <ID>`, or `reversed`.
+  - Decision and Why are each at most `docs.cellWords` words. A doc cites a decision by its ID, never by `decided <date>`, and doc:check fails an ID no file defines.
 - An open question is a row in the table under the chunk it blocks, or under "Not tied to a chunk yet". `npx wf question add` gives it the next ID.
 
 ```markdown
@@ -149,7 +160,7 @@ Where each note goes is the table in [AGENTS.md]({{path:/AGENTS.md}}).
 - **ID.** `Q-NNN`, one counter across the open and resolved logs, never reused.
 - **Needs.** The role that answers it, from `roles`, or `client`, which the client's board asks on its story's item. A row under a chunk's heading is an open sign-off for `npx wf signoffs` until it moves out, except a `client` one, which never holds a merge.
 - **From.** Who raised it: a role, `client (<channel>)`, or `team (<channel>)` for a teammate's comment on a board.
-- **Story.** The story IDs it touches, or `none`. **Raised** is the date.
+- **Story.** The story IDs it touches, work items' IDs such as `W-APP-07`, or `none`. **Raised** is the date.
 - **Detail.** The Question cell is one short sentence. More goes in one bullet per ID under the table, `- **Q-012.** ...`, with sub-bullets if needed.
 - **Revisit.** An untied question blocks nothing, so its detail says when to ask it again: a `Revisit when: ...` line on its bullet or a sub-bullet, or `--revisit "<when>"` on `npx wf question add`. `npx wf doc:facts status` lists each trigger for chunk start and the code review, and names the untied questions with none.
 - **Answered.** In the same pass, the answer goes in the decisions log, and `npx wf question resolve <ID> "<D-IDs or none: why>"` moves the row to the resolved log with the date. Nothing ticked stays in the open log, and `npx wf doc:check` fails one.

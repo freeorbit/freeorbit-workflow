@@ -14,7 +14,7 @@ description: >-
 
 Test changes yourself before handing back, and say what you checked. Do not ask the user to run the app for something this skill can check.
 
-Read the project's app-testing doc first, `app.doc` in `.workflow/config.json` (`npx wf config` prints it). It has the project's checks, how its servers start, its test data and how to seed it, and stubs for outside services. `app.kind` is `web`, and `app.web` names the address Chromium opens and the servers behind it. Commands run from the repo root, and use systemd user units, or detached processes where there is no user systemd such as on macOS (`app.runner`), and `/tmp`, so they run outside a sandbox.
+Read the project's app-testing doc first, `app.doc` in `.workflow/config.json` (`npx wf config` prints it). It has the project's checks, how its servers start, its test data and how to seed it, and stubs for outside services. `app.kind` is `web`, `app.name` is set, and `app.web` names the address Chromium opens (`app.web.url`, which `wf app` needs) and the servers behind it. Commands run from the repo root, and use systemd user units, or detached processes where there is no user systemd such as on macOS (`app.runner`), and `/tmp`, so they run outside a sandbox.
 
 ## 1. Checks
 
