@@ -19,7 +19,7 @@ flowchart LR
   subgraph sessions ["Agent sessions: Claude Code or OpenCode"]
     skills["Skills: ask-page, commit, pull-request, code-review-ledger, screen-review, design-frames, design-test-data, e2e-test, release, board-feedback"]
     agents["Blind agents: code-reviewer, screen-reader, test-data-designer, e2e-tester, feedback-reader"]
-    guard["Guard hook: what each blind agent may read and run"]
+    guard["Guard hook, in Claude Code only: what each blind agent may read and run"]
   end
   wf["npx wf: checks, logs, IDs, app driver, screens, GitHub files, board"]
   subgraph repo ["Project repo"]
@@ -46,7 +46,7 @@ flowchart LR
 
 - `.workflow/config.json` drives everything. `npx wf config` prints the project's settings over the kit's defaults, each with its reason, and [config.md](config.md) lists them.
 - The skills call `wf` for anything that can be counted or checked, so a model judges facts instead of re-deriving them.
-- A blind agent sees only what its prompt allows, so its finding is not shaped by the code or the frame it checks. The guard hook enforces that.
+- A blind agent sees only what its prompt allows, so its finding is not shaped by the code or the frame it checks. In Claude Code the guard hook enforces that; OpenCode runs no hooks, so there its prompt is the limit.
 
 ## The plugins
 

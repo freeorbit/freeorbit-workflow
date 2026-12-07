@@ -126,12 +126,12 @@ Any host that runs a container with HTTPS ingress and a persistent volume, such 
 
 Today's promise, "the ask-pages server listens on `127.0.0.1` only", stays for `wf view serve`. The team server makes its own:
 
-- **HTTPS only**, by the host's ingress or a TLS proxy; plain HTTP is refused.
+- **HTTPS only**, by the host's ingress or a TLS proxy. `wf team serve` refuses a `WF_TEAM_ORIGIN` that is not `https://`, and its sign-in cookie is `Secure`, so a browser sends it only over HTTPS.
 - **Every request is signed in**: a session cookie (`Secure`, `HttpOnly`, `SameSite=Lax`) for a browser, a bearer token for the kit. A page's token still binds its writes to that page, and writes need the server's own origin.
 - **Each person sees only their projects**, and the client only their pages, checked on every request, not only in the inbox.
 - **Limits**: bodies and pictures by size, asks and sends by rate per person, and links by age.
 - **A log** of each sign-in, invite, publish, answer, and revoke, kept on the share.
-- **What the agent writes** is already drawn safely: no HTML from a string, links only to `https:` or `mailto:` (v1.19.0). Pictures are copied in and served from the server, never fetched.
+- **What the agent writes** is already drawn safely: no HTML from a string, links only to `https:` or `mailto:` (v1.19.0). Pictures are copied in and served from the server, never fetched. They are the only files of a page the server serves: the spec, the team, and where the page came from stay the server's (v1.41.0).
 
 ## Phases
 

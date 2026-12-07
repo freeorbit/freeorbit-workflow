@@ -47,7 +47,13 @@ export const SECRET_GLOBS = [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx
 // A command that chains, pipes, redirects, or substitutes could run anything.
 const SHELL_META = /[;&|`<>\n\r]|\$\(/;
 
+// Each pattern is made a RegExp once, as a folder search tests every file against each of them.
+const globs = new Map();
 const glob = (pattern) => {
+  if (!globs.has(pattern)) globs.set(pattern, globRegex(pattern));
+  return globs.get(pattern);
+};
+function globRegex(pattern) {
   let out = "";
   for (let i = 0; i < pattern.length; i += 1) {
     const c = pattern[i];
@@ -58,7 +64,14 @@ const glob = (pattern) => {
     else out += c.replace(/[.+^${}()|[\]\\?]/g, "\\$&");
   }
   return new RegExp(`^${out}$`);
+}
+// The plan is matched without case: on a volume that ignores it, such as macOS's, User-Stories.md opens user-stories.md.
+const planGlob = (pattern) => {
+  const key = `i:${pattern}`;
+  if (!globs.has(key)) globs.set(key, new RegExp(glob(pattern).source, "i"));
+  return globs.get(key);
 };
+const isPlan = (notRead, path) => Boolean(notRead?.some((pattern) => planGlob(pattern).test(path)));
 
 /** Whether a path's file name is one SECRET_GLOBS names. */
 export function isSecret(path) {
@@ -165,6 +178,22 @@ export function patternProblem(pattern) {
   return null;
 }
 
+/**
+ * The product plan, as globs from the project root: the stories, the flows, the frames and their pictures, the
+ * test-data specs, and research notes, from the config with the kit's defaults where it sets none.
+ */
+function planFiles(config, docs) {
+  const design = config.design ?? {};
+  return [
+    ...(config.stories?.files ?? ["docs/app/user-stories.md", "docs/plugins/*/user-stories.md"]),
+    "**/user-stories.md", "**/user-flows.md",
+    ...docs(["test-data/**"]),
+    `${design.frames ?? "docs/design/frames"}/**`,
+    `${design.review ?? "docs/design/review"}/**`,
+    "docs/research/**",
+  ];
+}
+
 /** What each agent may read, as globs from the project root, and whether it may search a folder. */
 export function policies(config) {
   const areas = (config.areas ?? []).filter((area) => area.docs);
@@ -185,7 +214,8 @@ export function policies(config) {
       web: "any",
     },
     "screen-reader": { read: [".cache/screens/**"], search: [], bash: false, web: false },
-    "code-reviewer": { read: ["**"], search: ["**"], bash: false, web: config.review?.webDomains?.length ? config.review.webDomains : WEB_DOMAINS },
+    // It judges the code against the rubric, never against the plan, so the plan's files are not among what it reads.
+    "code-reviewer": { read: ["**"], notRead: planFiles(config, docs), search: ["**"], bash: false, web: config.review?.webDomains?.length ? config.review.webDomains : WEB_DOMAINS },
     // It reads outside text, the board's comments, so it holds no other tool (SEC-MODEL): one file, and nothing else.
     "feedback-reader": { read: [FEEDBACK_FILE], search: [], bash: false, web: false, tools: ["Read"] },
   };
@@ -284,12 +314,32 @@ export function e2eCommand(command, root, search = [".cache/e2e"]) {
  * lists there, tracked or not, less what it ignores, as ripgrep reads them.
  * A Grep `glob` narrows them; a `type` reads only that language's files.
  */
-export function secretsUnder(root, folder, { glob: pattern, type } = {}, list = (dir) => execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", dir || "."], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean)) {
+const gitFiles = (root) => (dir) => execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", dir || "."], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean);
+export function secretsUnder(root, folder, { glob: pattern, type } = {}, list = gitFiles(root)) {
   if (type) return [];
-  const found = list(folder).filter((path) => isSecret(path));
+  return narrowed(list(folder).filter((path) => isSecret(path)), pattern);
+}
+
+/**
+ * The files `found` a Grep `glob` leaves in: each name matched as ripgrep matches a glob with no slash. A glob that
+ * starts with ! is one ripgrep reads as "leave these out", so it leaves in every file it does not name.
+ */
+function narrowed(found, pattern) {
   if (!pattern) return found;
-  const names = braces(String(pattern)).map((alt) => searchGlob(alt.split("/").pop()));
-  return found.filter((path) => names.some((name) => name.test(path.split("/").pop())));
+  const text = String(pattern);
+  const out = text.startsWith("!");
+  const names = braces(out ? text.slice(1) : text).map((alt) => searchGlob(alt.split("/").pop()));
+  const named = (path) => names.some((name) => name.test(path.split("/").pop()));
+  return found.filter((path) => named(path) !== out);
+}
+
+// A Grep `type` reads one language's files; the plan is Markdown, HTML, and pictures, which these types read.
+const PLAN_TYPES = { md: ["md", "markdown", "mdx"], markdown: ["md", "markdown", "mdx"], html: ["html", "htm"] };
+/** The plan's files a search of `folder` would print lines from, as secretsUnder finds secret ones. */
+export function planUnder(root, folder, { glob: pattern, type } = {}, notRead = [], list = gitFiles(root)) {
+  const plan = list(folder).filter((path) => isPlan(notRead, path));
+  if (type) return plan.filter((path) => (PLAN_TYPES[type] ?? [type]).includes(path.split(".").pop().toLowerCase()));
+  return narrowed(plan, pattern);
 }
 
 /**
@@ -310,6 +360,7 @@ function pathCheck(root, given) {
 function readCall(args, root, policy, deny) {
   const { path, why } = pathCheck(root, args.file_path);
   if (why) return deny(why);
+  if (isPlan(policy.notRead, path)) return deny(`${path} is the product plan, which it judges the code without`);
   return policy.read.some((pattern) => glob(pattern).test(path)) ? null : deny(`${path} is not among what it may read`);
 }
 
@@ -321,11 +372,17 @@ function searchCall(tool, args, root, policy, deny) {
   if (pattern) return deny(pattern);
   // A Grep over a folder prints lines from every file in it, a secret one too (SB-7).
   if (tool === "Grep" && statSync(join(root, path), { throwIfNoEntry: false })?.isDirectory()) {
-    const secret = secretsUnder(root, path, args)[0];
+    // One listing of the folder serves both checks.
+    const files = gitFiles(root)(path);
+    const listed = () => files;
+    const secret = secretsUnder(root, path, args, listed)[0];
     if (secret) return deny(`${path || "the project"} holds ${secret}, which may hold a secret; search it with a glob or a type that leaves such files out`);
+    const plan = policy.notRead?.length ? planUnder(root, path, args, policy.notRead, listed)[0] : null;
+    if (plan) return deny(`${path || "the project"} holds ${plan}, the product plan; search it with a glob or a type that leaves the plan out, such as *.rs`);
   }
   // Searching one file it may read shows nothing reading it would not, such as the Risk lines in user-stories.md.
   const check = (at) => {
+    if (tool === "Grep" && isPlan(policy.notRead, at)) return deny(`${at} is the product plan, which it judges the code without`);
     const readable = policy.read.some((each) => glob(each).test(at));
     const ok = readable || policy.search.some((dir) => dir === "**" || at === dir || at.startsWith(`${dir}/`));
     return ok ? null : deny(`search only in ${policy.search.join(", ") || "nothing"}, or in one file it may read, with that as the path`);
@@ -356,6 +413,16 @@ function fetchCall(args, policy, deny) {
   return ok ? null : deny(`${host} is not an advisory or official source it may fetch`);
 }
 
+/** WebSearch: with a list of hosts, a search names its allowed_domains, each one of them; with "any", any search. */
+function searchWeb(args, policy, deny) {
+  if (!policy.web) return deny("it searches nothing on the web");
+  if (policy.web === "any") return null;
+  const given = Array.isArray(args.allowed_domains) ? args.allowed_domains.map((d) => String(d).toLowerCase()) : [];
+  if (!given.length) return deny(`a search names its sources in allowed_domains, from ${policy.web.join(", ")}`);
+  const off = given.find((d) => !policy.web.some((domain) => d === domain || d.endsWith(`.${domain}`)));
+  return off ? deny(`${off} is not an advisory or official source it may search`) : null;
+}
+
 /** Why a guarded agent's tool call is denied, or null: each tool's own check, chosen here. */
 export function decide(input, root, config) {
   const name = agentName(input);
@@ -375,7 +442,7 @@ export function decide(input, root, config) {
     return why ? deny(why) : null;
   }
   if (tool === "WebFetch") return fetchCall(args, policy, deny);
-  if (tool === "WebSearch") return policy.web ? null : deny("it searches nothing on the web");
+  if (tool === "WebSearch") return searchWeb(args, policy, deny);
   return null;
 }
 

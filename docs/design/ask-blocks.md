@@ -4,7 +4,7 @@ How an ask page grows from a list of questions into a page made of parts: text, 
 
 ## Direction
 
-A page is still data only. The kit draws every block, and a spec can neither bring its own HTML or script nor name a file to read.
+A page is still data only. The kit draws every block, and a spec can bring no HTML or script of its own. A `code`, `pictures`, or `erd` block names a file or folder the kit reads as it builds the page, only inside the project, and the page holds what was read, never the path to read again.
 
 - **Blocks.** A spec may list `blocks`, in order, beside or around its questions. A `questions` block places the template's questions; with none, they come after the blocks.
 - **Sections.** `sections` groups blocks under headings, each its own card.
