@@ -4,6 +4,25 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.43.1: wf app db reads only its own throwaway data, and the untested commands have tests
+
+Tests written for the commands that had none found two faults (2026-12-07).
+
+Fixes:
+
+- **`wf app db` reads only the throwaway data a start wrote.** It took the data folder from `state.json` in `/tmp/<app.name>-agent` without checking the folder was this user's, so on a shared machine another account could make that folder first and point `db` at any SQLite file. It now refuses a state folder that is a link or another account's, as a start already did, and reads only the throwaway data folder.
+- **`wf scan` refuses `--performance` with no value**, which ran the scan as if it were not given.
+
+Tests:
+
+- `wf signoffs --bypass` end to end, with a stand-in `gh`: the line it adds to the pull request's body, and a refusal that leaves the body alone.
+- `wf app`'s commands that need no page, with a stand-in runner: `stop`, `status`, `mem`, `logs`, `db`, `reset`, and each page command's usage error.
+- The CLI's own argument handling for `scan`, `decision`, `id`, `docs`, `github`, and `config`.
+
+What a project does:
+
+- Nothing.
+
 ## v1.43.0: the docs say what the code does
 
 A read of the docs against the code found statements that were wrong, and rules the checks enforce that no doc wrote down (2026-12-07).
