@@ -4,6 +4,30 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.43.0: the docs say what the code does
+
+A read of the docs against the code found statements that were wrong, and rules the checks enforce that no doc wrote down (2026-12-07).
+
+Changes:
+
+- **Node 24 or later.** `package.json` asked for 22, while the kit reads migrations with Node 24's SQLite and the docs already said 24.
+- **The efficiency check counts from its latest row**, whichever order the rows are in; it took the bottom row.
+
+Docs:
+
+- **The README's commands** list every subcommand and flag the code takes, `wf choose` among them, and the install steps turn on the branch hooks. `wf config` prints the settings as JSON; `config.md` says why.
+- **The marketplace** lists each plugin at its own version and description, and a test holds them to each plugin's `plugin.json` and the package. The core and review plugins' descriptions name what they hold.
+- **The workflow docs** say: a large doc is about 15 KB, as `growth.largeDoc` is; the merge is `decisions.merge`'s; the hot-paths check is there only with `review.hotPaths` set; a quick change stays outside `tracks.notQuick`; where an efficiency check is recorded; and the four tools `wf app` and the ask pages also call.
+- **Rules doc:check enforced but no doc stated**: the decisions log's shape, the Areas, chunk, and done-list tables, a proof table's By values, the links, the index, and story IDs, and an unknown project kind.
+- **Settings**: `design.base` is the project's base branch, `review.web` is the reviewer's web sources, and `github.check.timeout`, `app.kind`, and `hooks.blindness` give their reasons. The app skills and the screen review name the settings their commands need.
+- **The skills**: a deferred review goes on with chunk end; a defect is a fault in work already built; the e2e prompt uses `DS-` IDs; the review runs its three passes in OpenCode; the screen review lists its targeted and sample runs. The overview names the stack skills and the feedback reader.
+- **The design docs** for board sync, ask blocks, and screen runs say what is built.
+
+What a project does:
+
+- **Every project**, `npx wf docs sync`.
+- **On Node 22**, move to Node 24.
+
 ## v1.42.0: commands, IDs, the screen gate, and the config hold what the docs say
 
 A read of the code against the docs found commands and checks that did less, or other, than the docs said (2026-12-07).

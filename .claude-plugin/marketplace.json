@@ -7,50 +7,50 @@
     {
       "name": "core",
       "source": "./plugins/core",
-      "description": "Commit, pull request, handoff, and doc-find skills; the wf docs, roles, and OpenCode scripts; and the guard that keeps blind agents blind.",
-      "version": "0.39.0"
+      "description": "Commit, pull request, handoff, handoff-resume, ask-page, doc-find, workflow-init, workflow-doctor, and board-feedback skills; the guard that keeps the blind agents blind; and the feedback-reader agent.",
+      "version": "1.43.0"
     },
     {
       "name": "review",
       "source": "./plugins/review",
-      "version": "0.39.0",
-      "description": "Read-only code review with scans, a reviewer and verify agent, and a findings ledger."
+      "version": "1.43.0",
+      "description": "Read-only code review: the project's scans, the blind code-reviewer agent with its verify mode, and a findings ledger."
     },
     {
       "name": "testdata",
       "source": "./plugins/testdata",
-      "version": "0.39.0",
-      "description": "Synthetic test data from a blind designer agent and the project's seeded generator."
+      "version": "1.43.0",
+      "description": "Synthetic test data: a blind designer agent writes the spec from stories and flows, and the project's seeded generator writes the data."
     },
     {
       "name": "design",
       "source": "./plugins/design",
-      "version": "0.39.0",
-      "description": "HTML design frames rendered to review PNGs, a frame checker, storyboards, annotated question sheets, and the screen review with a screen-reader agent."
+      "version": "1.43.0",
+      "description": "HTML design frames: draw, render, and check them, keep a storyboard per area, send annotated pictures with visual questions, and review the app's screens against them with a blind screen-reader agent."
     },
     {
       "name": "stack-tauri-rust",
       "source": "./plugins/stack-tauri-rust",
-      "version": "0.39.0",
-      "description": "Tauri app driver under a memory cap, and a disk check for Rust build leftovers."
+      "version": "1.43.0",
+      "description": "The Tauri and Rust stack adapter: an app driver under a memory cap where systemd runs it through WebKit's inspector, and a disk check that cleans only build and test leftovers."
     },
     {
       "name": "stack-web",
       "source": "./plugins/stack-web",
-      "version": "0.39.0",
-      "description": "Web app driver: the project's servers and a headless Chromium under a memory cap."
+      "version": "1.43.0",
+      "description": "The web stack adapter: starts the project's servers and a headless Chromium under a memory cap where systemd runs them, and drives the page through Chromium's debugging protocol."
     },
     {
       "name": "e2e",
       "source": "./plugins/e2e",
-      "version": "0.39.0",
-      "description": "A blind tester agent walks the test-data journeys through the app; replayed drafts go in the review ledger."
+      "version": "1.43.0",
+      "description": "End-to-end tests as a user would run them: a blind tester agent walks the test-data journeys through the running app, and each draft is replayed before it goes in the review ledger."
     },
     {
       "name": "release",
       "source": "./plugins/release",
-      "version": "0.39.0",
-      "description": "Releases on the release role's command, through the project's release commands and workflows, a yes before each step."
+      "version": "1.43.0",
+      "description": "Pre-releases and stable releases on the release role's command: version, checks, a prepare pull request for the kinds release.prepare names, notes from commits and stories in the changelog or on the GitHub Release, tag, and whichever of build, sign, publish, and the runbook's after-tag step the project has, with a yes before each step."
     }
   ]
 }

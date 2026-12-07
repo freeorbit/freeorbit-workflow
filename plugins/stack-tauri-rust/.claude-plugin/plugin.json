@@ -1,5 +1,5 @@
 {
   "name": "stack-tauri-rust",
-  "version": "1.42.0",
-  "description": "The Tauri and Rust stack adapter: an app driver under a memory cap through WebKit's inspector, and a disk check that cleans only build and test leftovers."
+  "version": "1.43.0",
+  "description": "The Tauri and Rust stack adapter: an app driver under a memory cap where systemd runs it through WebKit's inspector, and a disk check that cleans only build and test leftovers."
 }

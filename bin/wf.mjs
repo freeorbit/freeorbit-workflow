@@ -3,7 +3,7 @@
 //   wf doc:find <ID, date, or heading> [file or folder ...]
 //   wf doc:facts [status | growth]
 //   wf doc:check
-//   wf config          the project's settings over the defaults, with reasons
+//   wf config          the project's settings over the defaults, as JSON; docs/workflow/config.md says why
 //   wf roles [--write] the Who decides block, or write it into AGENTS.md
 //   wf ai:sync         OpenCode agents, commands, and skill paths from the project and the kit
 //   wf ai:check        fail if any of those is out of step
@@ -25,18 +25,18 @@
 //   wf testdata prune <area> [--all] [--write]   check rows no code cites, out of the spec
 //   wf testdata merge <folder> [--write]           a flow area's folder as one file, every row kept
 //   wf testdata fold <file> <sibling> [--write]    a small file into a sibling in its folder
-//   wf ask <templates | example | fields | page | wait | answers | record | export | import | live | reply | history> ...   ask a person on a page beside the chat
+//   wf ask <templates | example | fields | page | open | wait | answers | record | export | import | live | reply | more | history | model-check> ...   ask a person on a page beside the chat
 //   wf view <serve | stop | setup | notify>   the ask-pages server, which serves .cache/view and takes an ask page's answers
 //   wf design <render | check | storyboard | annotate> ...   design frames, their pictures, and question sheets
-//   wf app <start | run | stop | ...>   drive the project's app, Tauri or web, under a memory cap
-//   wf try [scenario] [--keep] [--dry-run] [--files]   open the app yourself at a test scenario
+//   wf app <start | run | stop | ...>   drive the project's app, Tauri or web, under a memory cap where systemd runs it
+//   wf try [scenario | set] [--<answer> <value>] [--keep] [--dry-run] [--files]   open the app yourself at a test scenario
 //   wf disk [--dry-run] [GB]            clean only leftovers: each run, or only below GB free
 //   wf github <sync | check | ruleset>   the .github files from the github config, and the ruleset to apply
 //   wf board <setup [--create] | plan | sync | feedback [--json | --brief] | drafts <file> | reply <id> <Q-ID ...|--noted|--answered <Q-ID>>>   the client's monday.com board
 //   wf signoffs [--bypass "<reason>"]   the questions this branch still waits on, or an admin's bypass of them
 //   wf decision add <file> "<decision>" "<why>" | supersede <ID> [<ID> ...] <by ID>   the decisions log
 //   wf question add <chunk | none> "<question>" <needs> "<from>" [story IDs ...] [--revisit "<when>"] | resolve <Q-ID> "<decision>"   the open questions log; with a team server, inbox | pull | publish <Q-ID>
-//   wf release <next | check | set | verify> ...   the project's release commands
+//   wf release <next | check | set | verify | <step>> ...   the project's release commands
 //   wf ready <quick | chunk | area> [chunk]   what a track needs before work starts
 //   wf done <quick | chunk | area> [chunk]    what a track needs before its pull request
 //   wf tools          what this computer has of tools.md, and whether the branch hooks are on
@@ -45,7 +45,7 @@
 //   wf init <answers.json>   set up a new project from the workflow-init skill's answers
 //   wf doctor         whether the project's set-up is whole
 //   wf team <serve | invite | revoke | members>   the team server, and an admin's invites on it
-//   wf screens <--light | --targeted | --deep | --sample @<file> | names | scope | --brief | --accept | ...>   the screen check
+//   wf screens <--light | --targeted | --deep | --sample @<file> | <screen> ... | scope | --brief | --accept | ...>   the screen check
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

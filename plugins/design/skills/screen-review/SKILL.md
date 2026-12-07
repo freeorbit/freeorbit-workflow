@@ -2,7 +2,9 @@
 name: screen-review
 description: >-
   The one screen check. A run is light (screens one change reaches on its
-  own), deep (also screens reached through shared code), or deferred, and
+  own), targeted (those a traced change to shared code reaches), deep (also
+  screens reached through shared code), a sample the agent picks, or
+  deferred, and
   takes Default: the app's window beside its frame, as a new install shows it.
   It takes Narrow (the whole page) and the Stress look only when asked, in a
   project that sets them. A blind screen-reader
@@ -41,7 +43,7 @@ Every row in every area's screen list (`<area docs>/design/screens.md`) is a scr
   - At chunk start, `--gate <chunk> --start` lets a frame wait on this chunk, which is where it gets reached.
   - At both, a frame with no Reach fails.
 - **"Screens with no frame"** holds test states no frame draws. They are checked for faults and against their last accepted pictures.
-- `npx wf screens --check` belongs in the project's checks. It fails on a frame row with no Reach, a Reach naming no scenario, a scenario on no row, and a `none` with no chunk or a done one. A new frame or scenario gets its row in the same change.
+- `npx wf screens --check` belongs in the project's checks, and needs `screens.scenarios`, a command that prints the scenario names. It fails on a frame row with no Reach, a Reach naming no scenario, a scenario on no row, and a `none` with no chunk or a done one. A new frame or scenario gets its row in the same change.
 
 ## Who writes the Reach, and when
 

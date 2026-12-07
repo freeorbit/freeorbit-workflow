@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -57,4 +57,17 @@ test("the doctor fails on wrong installs and lists each fix under its line, and 
   assert.ok(failed.lines.some((line) => line.includes("claude plugin install e2e@freeorbit-workflow --scope project")));
   assert.equal(step(mkdtempSync(join(tmpdir(), "wf-none-"))).status, "SKIP");
   assert.equal(step(join(fixtures, "v2"), merge(DEFAULTS, { ai: { tools: ["opencode"] } })).note, "ai.tools has no claude");
+});
+
+test("the marketplace lists each plugin at its own version and description, and the package's version", () => {
+  const at = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
+  const { version } = at("package.json");
+  for (const entry of at(".claude-plugin/marketplace.json").plugins) {
+    const own = at(`${entry.source.slice(2)}/.claude-plugin/plugin.json`);
+    assert.equal(entry.version, own.version, `${entry.name}'s version`);
+    assert.equal(own.version, version, `${entry.name} is released with the package`);
+    assert.equal(entry.description, own.description, `${entry.name}'s description`);
+  }
+  const folders = readdirSync(new URL("../plugins/", import.meta.url)).filter((name) => existsSync(new URL(`../plugins/${name}/.claude-plugin/plugin.json`, import.meta.url)));
+  assert.deepEqual(at(".claude-plugin/marketplace.json").plugins.map((entry) => entry.name).sort(), folders.sort(), "every plugin is in the marketplace");
 });

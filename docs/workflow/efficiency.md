@@ -47,7 +47,9 @@ The evidence is in [efficiency-log.md]({{path:logs.efficiencyLog}}), with its ru
 
 ## Check
 
-Every 5 chunks, or when the owner asks, read the log against the signals, and run `npx wf doc:facts growth` for what the instructions and docs cost to load. Mark what held, drop what did not help, and update the hypothesis or the rule. Keep the check short, because it is held to the same standard.
+Every `efficiency.checkEvery` chunks, 5 by default, or when the owner asks, read the log against the signals, and run `npx wf doc:facts growth` for what the instructions and docs cost to load. Mark what held, drop what did not help, and update the hypothesis or the rule. Keep the check short, because it is held to the same standard.
+
+Record it as a row that starts with its date, `| 2026-12-07 | ... |`, in this section's part below; `npx wf doc:facts status` counts chunks from the last one.
 
 To shrink AGENTS.md, move out only what fails the test in [writing-docs.md](writing-docs.md#what-stays-in-agentsmd).
 

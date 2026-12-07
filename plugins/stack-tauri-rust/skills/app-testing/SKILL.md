@@ -14,7 +14,7 @@ description: >-
 
 Test changes yourself before handing back, and say what you checked. Do not ask the user to run the app for something this skill can check.
 
-Read the project's app-testing doc first, `app.doc` in `.workflow/config.json` (`npx wf config` prints it). It has the project's checks and when to run each, how to build the app, its test data and scenarios, any test services, and stubs for what the driver cannot drive. Commands run from the repo root. Commands that start, read, or stop the app use systemd user units, `/tmp`, and the build folder, so they run outside a sandbox.
+Read the project's app-testing doc first, `app.doc` in `.workflow/config.json` (`npx wf config` prints it). It has the project's checks and when to run each, how to build the app, its test data and scenarios, any test services, and stubs for what the driver cannot drive. `wf app` needs `app.name`, `app.binary` (the debug build), and `app.bundleId` set, and says which is missing. Commands run from the repo root. Commands that start, read, or stop the app use systemd user units, `/tmp`, and the build folder, so they run outside a sandbox.
 
 ## 1. Checks
 

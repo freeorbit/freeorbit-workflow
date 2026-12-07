@@ -24,6 +24,10 @@ What the workflow kit's own commands call. A plugin the project does not use nee
 | `magick` | ImageMagick: the design plugin's question sheets, and the screen review's contact sheets and crops. | optional | all | No sheet is made; read the pictures one at a time. |
 | `systemd-run` | `wf app`: starts the servers and the app as user units, under a memory cap. | optional | linux | `wf app` runs them as process groups instead, with the time limit and no memory cap, as on macOS. |
 | `kwin_wayland` | A screen run set to `virtual` (`screens.runs`): each app on its own virtual display. | optional | linux | One app at a time, on the user's screen. |
+| `sqlite3` | `wf app db` on a SQLite database in the throwaway data. | optional | all | Read the database with another tool. |
+| `psql` | `wf app db` on a PostgreSQL database `app.databases` names. | optional | all | Query it with another client. |
+| `journalctl` | `wf app logs`, from the app's systemd unit. | optional | linux | `wf app logs` shows nothing; the app still runs. |
+| `notify-send` | The ask pages' desktop notices on Linux, and `wf view notify`. macOS uses `terminal-notifier` or `osascript`. | optional | linux | The page falls back to the browser's notices. |
 | `opencode` | The second agent tool, in [ai-tools.md](ai-tools.md). | optional | all | Use Claude Code. |
 
 ### This project's

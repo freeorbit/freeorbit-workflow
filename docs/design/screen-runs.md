@@ -63,7 +63,7 @@ A short list the agent picks, to look at something soon.
   - The path is a plain one inside the project, since it sits in the command the page returns. A link out of the project, or a file over 64 KB, is not read.
   - A line that is no screen of the project is counted and never said back, so a file named by mistake, such as one that holds a secret, is not printed by the check that refuses it.
 - **The page shows the pick.** A table under the runs has a row for each screen, with its group's reason on the first, so the person reads all of what will be shot and can ask for others before sending.
-- **The command.** `npx wf screens --sample @<file>`. It is a review run: it waits for the code review, and shows where `screens.runs.review` says, where a run by name shows on the person's screen.
+- **The command.** `npx wf screens --sample @<file>`. It is a review run: it waits for the code review, and shows where `screens.runs.review` says, headless for a web app and on virtual displays otherwise by default, as a run by name follows `screens.runs.build`.
 - **What the result says.**
   - No sampled picture changed: the run says so, and that the rest of the deep list is still due.
   - Any changed: the run says to run deep, or targeted when there is one, before anything is accepted.

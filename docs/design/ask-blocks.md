@@ -32,7 +32,7 @@ A block is one object with a `type`; the page draws them in order.
 ```
 
 - **Section.** `title` and `blocks`, optional `note`. A spec with plain `blocks` has one untitled section.
-- **Limits.** At most 60 blocks and 500 table rows a page, and 4,000 characters in a text block, so a page stays readable.
+- **Limits.** At most 60 blocks a page and 500 rows a table, and 4,000 characters in a text block, so a page stays readable.
 
 ## Blocks
 
@@ -51,6 +51,7 @@ Phase 1 built the first four, phase 2 the richer answers below, and phase 3 the 
 | `diagram` | Boxes and arrows from nodes and links, laid out by the kit | SVG, Mermaid | 3 |
 | `timeline` | Events along a line, done and next | Markdown | 3 |
 | `board` | Cards in columns, read only | Markdown | 3 |
+| `pictures` | Up to 12 pictures from the project, copied in at build, side by side, each with a label and opening full size | — | 5 |
 
 ## Sources
 
@@ -59,8 +60,8 @@ A source is a name the kit knows and reads at `wf ask page`, never a path; its r
 | Source | Rows |
 | --- | --- |
 | `open-questions` | The open questions log: ID, question, needs, from, story, raised |
-| `decisions` | Every decisions file's rows: ID, decision, why, date; `filter` names one file |
-| `ledger` | The review ledger's open findings: ID, severity, status, title |
+| `decisions` | Every decisions file's rows: ID, decision, why, date, status; `filter` names one file |
+| `ledger` | The review ledger's open findings: ID, severity, status, title, where |
 
 A source the project lacks gives an empty table that says so, not an error.
 
@@ -106,7 +107,7 @@ Phase 3 draws charts, diagrams, timelines, and boards on the page, as SVG built 
 
 ## Data models
 
-An `erd` block, and the `datamodel` template built on it, show a data model before it is built, so the person reviews tables, keys, and links as a picture with a few pointed questions, not as prose (decided 2026-12-02, phases 1 and 2; phase 3 below is next).
+An `erd` block, and the `datamodel` template built on it, show a data model before it is built, so the person reviews tables, keys, and links as a picture with a few pointed questions, not as prose (phases 1 and 2 from 2026-12-02; phase 3, the queries and lifecycle, built in v1.29.0).
 
 - **From the real schema.** `migrations` names folders of `.sql` files in the project; the kit runs them, the folders in the order given and each folder's files in name order, in an in-memory SQLite database (`node:sqlite`, no dependency) and reads back the tables, columns, keys, defaults, unique and other indexes, and each foreign key's ON DELETE. `proposed` names the files, or `sql` gives the statements, that are the change: the kit reads the schema before and after them and marks what is added, changed, or dropped, down to each column and index. Nothing is written to any database, a folder or a file is read only inside the project, as a code block reads one, and an authorizer refuses ATTACH, VACUUM INTO, recursion, big blobs, and extensions, so a migration cannot reach a file; the migrations run in a process of their own, stopped after 15 seconds and held to 256 MB of SQLite's memory, so none hangs the build. On a Node without the authorizer, migrations are not read. A model from migrations is held to the same limits as one the spec lists, so the team server takes the page too. A table or a column gone and another come with the same shape is a rename, not data lost; a foreign key of several columns is drawn from its first; a virtual table, such as a full-text index, is left out and said. The migrations are read and run once a page, however many blocks read them, and a datamodel page keeps its model once, on the spec, its erd blocks naming it. A project on another database lists its `tables` in the spec instead.
 - **Drawn as cards.** Each table a card of its columns, keys marked, an empty-able column with `?`, and a link for each foreign key from its column to the column it names: a crow's foot at the many end, a bar at the one; one to one when the column is unique on its own or the whole primary key. Tables pointed at stand left. All tables, only the changes and what they link to, or one table and its links; a click opens a table whole below, with its notes, indexes, sample rows, and its checks. Export as SVG, Mermaid `erDiagram`, or Markdown.
@@ -128,6 +129,8 @@ Phase 4 lets a page say more between builds. Each is a file the CLI writes and t
 | What changed since the page was last asked | `wf ask page` | the spec's `changes` | `changes` |
 | Steps: one section at a time | the spec's `steps` | — | — |
 | The waiting count in the tab, and a notification | the page | the browser | `tabcount`, `notify` |
+| How long the agent has waited, in the header's pill | the agent's wait | — | `waiting` |
+| The page's motion, which also follows the computer's reduced-motion setting | the page | the person's settings | `motion` |
 | The person's asks for more on a question or the page, and options they propose | the server, from the page | `ask/<id>/asks.json` | `more` |
 | The agent's more: blocks and added options, and which asks `wf ask wait` told | `wf ask more`, `wf ask wait` | `ask/<id>/more.json` | `more` |
 | Details written at build, under a question or the page | the spec's `more` | the spec | — |

@@ -29,7 +29,7 @@ Deferred: none. | Deferred: <n> times, last at <short HEAD> on <date>.
   - **The page shows** the backlog since `Last reviewed`, the light runs waiting, the deferrals, and the hot paths touched. Each run, light, deep, full, or defer, shows what it covers and its command; the performance and verify passes are options. It recommends light, or deep when two or more light runs are waiting, and full when nothing was reviewed yet.
   - **Its answer is a command.** Run it as step 1 says; `Command:` heads the answers. Recommend deep yourself in a note when the change is mostly in a repo the scope list does not reach.
   - **Before a deep run**, check how much of the usage limit is left, and call any cost or time you give an estimate.
-  - **Defer:** the command is `npx wf ledger defer --at <short HEAD>`; run it, then go on to the commit proposal. The ledger edit is committed with the chunk, as step 6 says.
+  - **Defer:** the command is `npx wf ledger defer --at <short HEAD>`; run it, then go on with chunk end's next steps in `four-steps.md`, such as the screen review and `wf done chunk`, before the commit proposal. The ledger edit is committed with the chunk, as step 6 says.
   - With no browser pane, ask in the chat with the same runs and options.
 
 ## 1. Scan
@@ -56,7 +56,7 @@ Its `Language rubrics:` line names the rubric of each language in `review.langua
 
 ## 2. Review
 
-Models come from `review.models`. In Claude Code, pass them to each subagent. In OpenCode, run both review passes on the session model; with `review.verify` on, verify on an available fully qualified `provider/model` different from it, and if there is none, ask rather than verifying with the same model, and record the run as light.
+Models come from `review.models`. In Claude Code, pass them to each subagent. In OpenCode, run each review pass, security, structure, and performance, on the session model; with `review.verify` on, verify on an available fully qualified `provider/model` different from it, and if there is none, ask rather than verifying with the same model, and record the run as light.
 
 Run the `code-reviewer` agent once for each pass, in parallel: security, structure, and performance when the scan's line says it runs. The prompt holds only these lines, naming each scanner file, because search tools can skip a gitignored folder. Add nothing of your own about the code:
 
