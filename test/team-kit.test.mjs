@@ -115,6 +115,7 @@ test("with a team server: page publishes, wait wakes on an ask and on answers, a
 test("wf team: an admin invites and revokes from their kit; serve starts from the host's settings", async () => {
   const { runTeam, serveSettings } = await import("../lib/team/command.mjs");
   assert.throws(() => serveSettings({}), /WF_TEAM_ORIGIN/);
+  assert.throws(() => serveSettings({ WF_TEAM_ORIGIN: "http://asks.example.com", WF_TEAM_ADMIN_TOKEN: "c".repeat(40) }), /plain HTTP is refused/);
   assert.throws(() => serveSettings({ WF_TEAM_ORIGIN: "https://asks.example.com" }), /WF_TEAM_ADMIN_TOKEN/);
   assert.deepEqual(serveSettings({ WF_TEAM_ORIGIN: "https://asks.example.com", WF_TEAM_ADMIN_TOKEN: "c".repeat(40), PORT: "9000" }), { origin: "https://asks.example.com", dir: "/data", port: 9000, adminToken: "c".repeat(40) });
   const port = await freePort();

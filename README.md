@@ -40,7 +40,7 @@ For how the plugins, the `wf` command, the docs, GitHub, the app, and the client
 
 ## Guards
 
-The core plugin's PreToolUse hook keeps the blind agents (`e2e-tester`, `test-data-designer`, `screen-reader`, `code-reviewer`, `feedback-reader`) to what their prompts allow: what each may read and search, the tester's few commands, the feedback reader's one file and no other tool, and the reviewer's advisory hosts (`review.webDomains`). A crash in the hook blocks the call: it exits 2, which blocks on any Claude Code build, and `onFailure: block` covers a hook that never starts. Each blind agent also starts without the project's CLAUDE.md. `hooks.blindness: false` turns it off. A guard needs a logged failure or an accepted audit item behind it (W-18).
+The core plugin's PreToolUse hook keeps the blind agents (`e2e-tester`, `test-data-designer`, `screen-reader`, `code-reviewer`, `feedback-reader`) to what their prompts allow: what each may read and search, the tester's few commands, the feedback reader's one file and no other tool, and the reviewer's advisory hosts for its fetches and searches (`review.webDomains`) and the product plan it never reads. A crash in the hook blocks the call: it exits 2, which blocks on any Claude Code build, and `onFailure: block` covers a hook that never starts. Each blind agent also starts without the project's CLAUDE.md. `hooks.blindness: false` turns it off. A guard needs a logged failure or an accepted audit item behind it (W-18).
 
 `node scripts/smoke.mjs` runs a new project's first hour end to end with this checkout: init, the checks, the hooks, a question sheet, and the web driver. CI runs it on Linux and macOS.
 

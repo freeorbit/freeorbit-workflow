@@ -4,6 +4,36 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.41.0: the team server and the guard hold what SECURITY.md promises
+
+A read of the code against SECURITY.md and the design docs found the team server and the blind agents' guard doing less than the docs said (2026-12-07).
+
+Fixes:
+
+- **A team server keeps a page's own files to itself.** A client could fetch the files kept beside a page they see, such as `spec.json`, `team.json`, and `origin.json`, and read the team's repository, branch, commit, and session, the pull request, and every role with its people's names.
+  - Now a page's file is served only as one of its pictures, `ask/<id>/p/<file>`, to a person who sees the page; the page itself is drawn for each person, as before.
+  - A client's page is drawn without the team's roles, as an exported page is, so it has no Later picker. A member's page is unchanged.
+- **A browser's write names the team server's Origin.** One with no Origin header passed as the server's own; now it is refused. The kit's own calls carry its token on routes that read no Origin, and the server on this machine is unchanged.
+- **A published page is held to the kit's limits.** The team server took up to 60 blocks in each of 60 sections; now at most 60 in a page's sections, counted as the kit counts them, 20 in each list of details, each list and text within the kit's largest, each picture the page's own, and the whole page at most 4 MB, over twenty times the largest a real project has made. A launch page's details are checked as other blocks.
+- **A page's spec is read and checked once per publish.** Each answer, status, and reply made the server read and check the whole spec again; now only a spec written since does.
+- **Sign-in tries no longer hold up the team's changes.** One table counted both; past 5,000 keys every new one was refused, so about 240 addresses trying names could hold up every member's changes. Tries now have a table of their own, of 100,000 keys, about 4,500 addresses' worth a minute; a flood past that still makes a new sign-in wait a minute, but never a signed-in person's change.
+- **`wf team serve` refuses plain HTTP.** Its sign-in cookie is `Secure`, so a `WF_TEAM_ORIGIN` that is not `https://` is refused at the start instead of failing at the first sign-in.
+- **The code reviewer never reads the product plan.** Its prompt said so, but the guard let it read everything. Now the guard refuses its Read and Grep of the stories, flows, frames and their pictures, test-data specs, and `docs/research/`, and a Grep of a folder that holds them needs a glob or a type that leaves them out, such as `*.rs`. A Glob, which lists only names, is not limited. The plan's names match in any case, as a macOS volume opens them.
+- **A glob that leaves files out is read as one.** A Grep `glob` that starts with `!`, such as `!*.lock`, is ripgrep's "leave these out", but the guard read it as "only these", so a blind agent's folder search with one reached secret files. It now counts every file the glob does not name.
+- **The reviewer's web searches keep to its sources.** Only its fetches were held to `review.webDomains`; now a search names them in `allowed_domains` too, and one that names another host, or none, is refused.
+
+Docs:
+
+- SECURITY.md says what a team server receives (who asked a page, its pull request, the team's names), the `gh` calls with a team server, what `wf board` sends, the state folder's other names, and another app instance's run folder. It says the apt cache is saved by any run and kept to the pull request that saved it.
+- The overview says the guard runs in Claude Code only, and `ask-blocks.md` says which blocks read files, and that only inside the project.
+
+What a project does:
+
+- **With a team server**, build its image again from this version and deploy it. Until then, a client can still read those files, and the server still serves plain HTTP.
+  - A kept page past the new limits is no longer served, and the server's log names it with why: `<project>/<id> is not served: ...`. Build and publish it again from the kit.
+- **With the review plugin**, nothing: the reviewer's prompt says how to search the web and the project's code, and the guard says why when it refuses. A Grep over the whole project in a review now names a glob or a type.
+- **Every project**, `npx wf docs sync`, for the overview.
+
 ## v1.40.0: the list of questions closes, and what a project does to use the targeted and sample runs
 
 Two things. On an ask page, the list of questions beside the page took a fifth of a wide window with no way to put it away. And v1.38.0 and v1.39.0 added two screen runs and left two things to each project: the trace a targeted run needs, and a first real run of each, since the kit's tests shoot no app (2026-12-06).

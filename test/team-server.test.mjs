@@ -3,7 +3,7 @@
 // the server starts again (docs/design/team-server.md).
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { request as httpRequest } from "node:http";
@@ -187,6 +187,9 @@ test("a client sees and answers only the pages for them; answers keep who gave t
     assert.equal((await send(sam.cookie, { q2: { choice: "a" } })).status, 200);
     const cross = await s.call("/__ask/atlas/answers/for-glen", { method: "POST", cookie: glen.cookie, from: "https://evil.test", headers: { "X-WF-Token": "x" }, body: {} });
     assert.equal(cross.status, 403, "another site's page cannot send as them");
+    const bare = await s.call("/__ask/atlas/answers/for-glen", { method: "POST", cookie: glen.cookie, from: null, headers: { "X-WF-Token": await tokenOf(glen.cookie, "for-glen") }, body: { id: "for-glen", hash: state.hash, answers: { q1: { choice: "a" } } } });
+    assert.equal(bare.status, 403, "a write with no Origin is not from the server's own pages");
+    assert.equal((await s.call("/__team/login", { method: "POST", from: null, body: { name: "glen", password: PASSWORD } })).status, 403, "nor is a sign-in");
   } finally {
     await s.close();
   }
@@ -198,6 +201,52 @@ test("a client sees and answers only the pages for them; answers keep who gave t
     assert.equal((await s.call("/__team/me", { cookie: glen.cookie })).status, 200, "sign-ins outlast a restart");
     assert.equal((await s.call("/__team/revoke", { method: "POST", token: ADMIN, body: { name: "glen" } })).status, 200);
     assert.equal((await s.call("/__team/me", { cookie: glen.cookie })).status, 401);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a page's own files stay on the server: a client gets its page and pictures, never the team's work or roster", async () => {
+  const s = await server();
+  try {
+    const sam = await s.enroll({ name: "sam", role: "designer", projects: ["atlas"] });
+    const glen = await s.enroll({ name: "glen", client: true, projects: ["atlas"] });
+    const root = mkdtempSync(join(tmpdir(), "wf-team-kit-"));
+    const { spec } = buildPage(root, join(root, ".cache/view"), page("for-glen", { for: ["client"] }), KIT_KINDS);
+    spec.asker = { project: "Atlas", repo: "https://github.com/acme/atlas-private", branch: "secret-branch", commit: "abcdef1", session: "session-1234" };
+    await s.call("/__team/api/atlas", { method: "PUT", token: sam.token, body: { name: "Atlas", kinds: KIT_KINDS } });
+    const res = await s.call("/__team/api/atlas/for-glen", { method: "PUT", token: sam.token, body: {
+      spec, pictures: { "p/1.png": Buffer.from("not really a png").toString("base64") },
+      team: [{ role: "owner", names: ["Ana Hidden"] }, { role: "designer", names: ["sam"] }], origin: { pr: "42", prState: "open" },
+    } });
+    assert.equal(res.status, 200);
+    const secret = /atlas-private|secret-branch|session-1234|abcdef1|Ana Hidden|"pr"/;
+    for (const who of [glen, sam]) {
+      for (const file of ["spec.json", "team.json", "origin.json", "working.json", "collab.json"]) {
+        const got = await s.call(`/atlas/ask/for-glen/${file}`, { cookie: who.cookie });
+        assert.equal(got.status, 404, `${file} is the server's, not a file to fetch`);
+      }
+      assert.equal((await s.call("/atlas/ask/for-glen/p/1.png", { cookie: who.cookie })).status, 200, "a page's pictures are served");
+    }
+    const client = await (await s.call("/atlas/ask/for-glen/", { cookie: glen.cookie })).text();
+    assert.doesNotMatch(client, secret, "a client's page holds none of the team's work or roster");
+    const member = await (await s.call("/atlas/ask/for-glen/", { cookie: sam.cookie })).text();
+    assert.match(member, /Ana Hidden/, "the team's page still lists who a Later answer can go to");
+  } finally {
+    await s.close();
+  }
+});
+
+test("a kept page this server's check refuses is not served, and its log says which and why", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "wf-team-"));
+  const view = join(dir, "projects", "atlas");
+  mkdirSync(join(view, "ask", "old"), { recursive: true });
+  writeFileSync(join(view, "project.json"), JSON.stringify({ name: "Atlas" }));
+  writeFileSync(join(view, "ask", "old", "spec.json"), JSON.stringify({ id: "old", hash: "0123456789ab", title: "old", questions: [], sections: [{ title: "", note: "", blocks: Array.from({ length: 61 }, () => ({ type: "text", title: "", note: "", html: "x" })) }] }));
+  const lines = [];
+  const s = await teamServe({ dir, origin: "http://asks.test", port: 0, host: "127.0.0.1", adminToken: ADMIN, secureCookie: false, log: (line) => lines.push(line) });
+  try {
+    assert.ok(lines.some((line) => /atlas\/old is not served: its sections hold blocks the page draws/.test(line)), lines.join("\n"));
   } finally {
     await s.close();
   }
@@ -330,4 +379,7 @@ test("a sign-in in flight when a new password is set does not survive it, and th
   assert.equal(allow("n:sam", 3), false);
   for (let i = 0; i < 6000; i++) allow(`k${i}`, 3);
   assert.equal(allow("n:sam", 3), false, "a flood of other keys does not reset one in its minute");
+  const small = limiter(() => now, 10);
+  for (let i = 0; i < 10; i++) small(`t${i}`, 3);
+  assert.equal(small("one more", 3), false, "past its keys, a table refuses a new one");
 });

@@ -40,11 +40,11 @@ Only what the prompt names, and:
 - The ledger. Read its Summary, which ends at the `## Open` heading. Search for one ID when you need a finding's details, and never read the file in full. Verify mode does not read the ledger.
 - The closed summary: one row per finding closed as rejected, accepted-risk, or accepted-cost, each linking to its details in a file of the closed details folder. Verified and superseded findings are not kept. Search the summary for a file path or a few title words, then search the linked file for that one ID. Never read either in full.
 - The diff file, the scope list, and the scanner output folder the prompt names, including any files copied into that folder for review.
-- On the web, only the sources Web names.
+- On the web, only the sources Web names. A search names them in `allowed_domains`; the guard refuses one that does not.
 
 ## What you must not read
 
-The product plan: stories, flows, design frames, test-data specs, and research notes. Nothing outside the repo except the web sources above. You judge the code against the rubric, not against the plan.
+The product plan: stories, flows, design frames, test-data specs, and research notes; the guard refuses each, and a search of a folder that holds them needs a glob or a type that leaves them out, such as `*.rs`. Nothing outside the repo except the web sources above. You judge the code against the rubric, not against the plan.
 
 In diff scope with no diff file, read the changed files and what they call or are called by, as far as you need to check a finding. With a diff file, start from it. Open a whole file, or what it calls or is called by, only as far as you need to check a finding. A file in the scope list that is missing from the diff is new and untracked, so read it. Do not sweep the whole repo.
 

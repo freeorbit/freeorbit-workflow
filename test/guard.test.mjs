@@ -161,10 +161,43 @@ test("the designer, the screen reader, and the reviewer each keep to their own",
   assert.match(call("code-reviewer", "Glob", { pattern: "*", path: "/p/keys/id_ed25519" }), /secret/);
   assert.match(call("code-reviewer", "Read", { file_path: "/p/certs/server.p12" }), /secret/);
   assert.equal(call("code-reviewer", "Grep", { pattern: "unsafe", path: "/p/crates" }), null);
-  assert.equal(call("code-reviewer", "WebSearch", { query: "RUSTSEC-2026-0387" }), null);
+  assert.match(call("code-reviewer", "WebSearch", { query: "RUSTSEC-2026-0387" }), /names its sources in allowed_domains/);
+  assert.equal(call("code-reviewer", "WebSearch", { query: "RUSTSEC-2026-0387", allowed_domains: ["osv.dev", "rustsec.org"] }), null);
+  assert.match(call("code-reviewer", "WebSearch", { query: "x", allowed_domains: ["osv.dev", "evil.example"] }), /evil\.example is not an advisory/);
+  assert.equal(call("test-data-designer", "WebSearch", { query: "RFC 5322 local part" }), null, "a designer may search anywhere");
   assert.equal(call("code-reviewer", "WebFetch", { url: "https://osv.dev/vulnerability/RUSTSEC-2026-0387" }), null);
   assert.equal(call("code-reviewer", "WebFetch", { url: "https://api.github.com/advisories" }), null);
   assert.match(call("code-reviewer", "WebFetch", { url: "https://evil.example/x" }), /not an advisory/);
+});
+
+test("the reviewer never reads the product plan: stories, flows, frames, test-data specs, research", () => {
+  const config = { ...CONFIG, stories: { files: ["docs/app/user-stories.md"] }, design: { frames: "design/frames", review: "design/review" } };
+  const as = (tool, input) => decide({ agent_type: "review:code-reviewer", tool_name: tool, tool_input: input }, ROOT, config);
+  for (const path of ["docs/app/user-stories.md", "docs/plugins/uplink/user-flows.md", "docs/plugins/uplink/test-data/core.md", "design/frames/app/home/home.html", "design/review/app/home/home.png", "docs/research/market.md"]) {
+    assert.match(as("Read", { file_path: `/p/${path}` }), /product plan/, path);
+    assert.match(as("Grep", { pattern: "x", path: `/p/${path}` }), /product plan/, path);
+  }
+  for (const path of ["crates/core/src/lib.rs", "docs/app/threat-model.md", "docs/workflow/code-standards.md"]) assert.equal(as("Read", { file_path: `/p/${path}` }), null, path);
+  assert.equal(as("Glob", { pattern: "**/user-stories.md" }), null, "a list of names shows none of the plan's words");
+  assert.match(as("Read", { file_path: "/p/docs/APP/User-Stories.md" }), /product plan/, "in any case");
+});
+
+test("a reviewer's search of a folder leaves the plan's files out, as it does a secret one", async () => {
+  const { planUnder, secretsUnder } = await import("../plugins/core/hooks/guard.mjs");
+  const files = ["src/a.rs", "docs/app/user-stories.md", "docs/app/hot-paths.md", "design/frames/app/x.html"];
+  const notRead = ["docs/app/user-stories.md", "design/frames/**"];
+  const list = (dir) => files.filter((f) => !dir || dir === "." || f.startsWith(`${dir}/`));
+  assert.deepEqual(planUnder("/p", "", {}, notRead, list), ["docs/app/user-stories.md", "design/frames/app/x.html"]);
+  assert.deepEqual(planUnder("/p", "", { glob: "*.rs" }, notRead, list), []);
+  assert.deepEqual(planUnder("/p", "", { type: "rust" }, notRead, list), []);
+  assert.deepEqual(planUnder("/p", "", { type: "md" }, notRead, list), ["docs/app/user-stories.md"]);
+  assert.deepEqual(planUnder("/p", "docs/app", { glob: "*.md" }, notRead, list), ["docs/app/user-stories.md"]);
+  // ripgrep reads a glob that starts with ! as "leave these out": it leaves in every other file.
+  assert.deepEqual(planUnder("/p", "", { glob: "!*.rs" }, notRead, list), ["docs/app/user-stories.md", "design/frames/app/x.html"]);
+  assert.deepEqual(planUnder("/p", "", { glob: "!*.{md,html}" }, notRead, list), []);
+  assert.deepEqual(secretsUnder("/p", "", { glob: "!*.lock" }, () => ["src/a.rs", "credentials.json"]), ["credentials.json"]);
+  assert.deepEqual(secretsUnder("/p", "", { glob: "!*.json" }, () => ["src/a.rs", "credentials.json"]), []);
+  assert.deepEqual(planUnder("/p", "", {}, notRead, () => ["docs/app/User-Stories.md"]), ["docs/app/User-Stories.md"], "a case-blind volume opens it by any case");
 });
 
 test("as a hook it denies with a reason, passes others silently, and a crash exits non-zero for onFailure", () => {

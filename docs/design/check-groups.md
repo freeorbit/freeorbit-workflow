@@ -36,7 +36,7 @@ One pull request touching 124 files ran every check step in one job: about 10 mi
 
 - **An apt cache.** Keeping the downloaded `.deb` files saves only the download; unpacking and install scripts still run. The runners' mirror is in the same cloud, so the download is likely under a quarter of the install. It is `aptCache: true` per group, off by default.
 - **Where a cache is seen.** A cache saved by a pull request serves only that pull request's later runs, so its first run is cold unless `main` saved one. A cache worth keeping is saved on pushes to `main` and only restored on pull requests.
-  - That also keeps a pull request from writing a build that another reads: only a push to the base saves one.
+  - That also keeps a pull request from writing a build that another reads: only a push to the base saves one. The apt cache is saved by any run; a pull request's serves that pull request alone.
 - **Rust settings measured and left as they are.** `CARGO_INCREMENTAL` is already off in CI, LLD is the default linker since Rust 1.90, and `debug = false` for dependencies saved about 6% of a cold build, not worth losing their line tables.
 - **A pnpm store cache.** The one project measured installs its packages in 2 to 3 seconds, so `actions/setup-node`'s `cache: pnpm` would save little. It waits for a project where the install is slow.
 - **A prebuilt image.** A job `container:` with the tools already in it is the one option likely to remove most of a 2-minute install. It needs a workflow that builds the image and a pin by digest, and inside it, `docker compose` paths and networks differ from the runner's.
