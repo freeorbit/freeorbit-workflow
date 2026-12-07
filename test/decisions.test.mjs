@@ -55,6 +55,10 @@ test("doc:check holds IDs, order, status, length, and citations", () => {
   assert.ok(!decisionProblems(longForm, matcher(longForm.config.docs.history)).some((problem) => /words, over/.test(problem)));
   const moved = { config: config(), tracked: ["docs/log/decisions-closed/uplink.md"], files: () => `${emptyFile(file, true)}| D-GM-003 | 2026-11-07 | Moved. | Why. | moved to D-ST-009 |\n` };
   assert.deepEqual(decisionProblems(moved, matcher(moved.config.docs.history)), []);
+  // A synced kit doc names decisions as examples in its own text; only its project parts are checked.
+  const kitDoc = { config: config(), tracked: ["docs/workflow/ids.md"], files: () => "Such as D-GM-101.\n\n<!-- wf:local intro -->\nOurs is D-GM-102.\n<!-- /wf:local intro -->\n" };
+  const cited = decisionProblems(kitDoc, matcher(kitDoc.config.docs.history)).filter((problem) => problem.includes("no decision"));
+  assert.deepEqual(cited, ["docs/workflow/ids.md: no decision D-GM-102"]);
 });
 
 test("supersede keeps the closed file newest on top, and moves several IDs or none", () => {

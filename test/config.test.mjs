@@ -85,6 +85,15 @@ test("doc:check finds a broken link, an unindexed doc, a long block, a missing s
   ]);
 });
 
+test("doc:check finds a missing story only in a synced kit doc's project parts", async () => {
+  const root = scratch({
+    ".workflow/config.json": '{"areas":[{"id":"xy","prefix":"XY"}]}',
+    "docs/workflow/ids.md": "# IDs\n\nSuch as XY-99.\n\n<!-- wf:local intro -->\nOurs is XY-08.\n<!-- /wf:local intro -->\n",
+  });
+  const found = (await problems(project(root), "2026-11-08")).filter((problem) => problem.includes("no story"));
+  assert.deepEqual(found, ["docs/workflow/ids.md: no story XY-08"]);
+});
+
 test("an extension adds its checks and status lines", async () => {
   const root = scratch({
     ".workflow/config.json": '{"extensions":["ext.mjs"],"docs":{"synced":[]}}',
