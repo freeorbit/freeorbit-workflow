@@ -407,7 +407,7 @@ test("wf board feedback --brief writes the comments for the reader, and drafts c
   const kept = JSON.parse(written["/project/.cache/board/feedback.json"]);
   assert.equal(kept.pending[0].text, "Should the lockout message say how long is left?");
   assert.doesNotMatch(out.join("\n"), /lockout|Dana/, "the session sees no guest's words");
-  assert.equal(JSON.parse(out.pop()).reader, "core:feedback-reader");
+  assert.equal(JSON.parse(out.pop()).reader, "feedback-reader");
   assert.equal(await runBoard(context, ["feedback", "--brief", "--json"], io), 2);
 
   const drafts = [

@@ -158,6 +158,22 @@ test("wf hooks with an unknown hook prints its usage and exits 2", () => {
   assert.match(result.stdout, /Usage: wf hooks <install \| pre-commit \| pre-push>/);
 });
 
+test("a command that deletes or writes files refuses an argument it does not take, and does nothing", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-stray-"));
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  mkdirSync(join(root, ".workflow"));
+  writeFileSync(join(root, ".workflow/config.json"), JSON.stringify({ project: "P", ai: { tools: ["claude"] }, disk: { leftovers: ["junk"] } }));
+  mkdirSync(join(root, "junk"));
+  const wf = (...args) => spawnSync(process.execPath, [new URL("../bin/wf.mjs", import.meta.url).pathname, ...args], { cwd: root, encoding: "utf8" });
+  for (const args of [["disk", "--help"], ["disk", "--dry"], ["docs", "sync", "--check"], ["ai:sync", "--help"], ["ai:check", "-v"]]) {
+    const result = wf(...args);
+    assert.equal(result.status, 2, args.join(" "));
+    assert.match(result.stdout, /is not something this command takes\.\nUsage: wf /, args.join(" "));
+  }
+  assert.ok(statSync(join(root, "junk")).isDirectory(), "wf disk --help removed nothing");
+  assert.match(wf("ai:sync").stdout, /OpenCode is not in ai\.tools/, "a Claude-only project is not told of OpenCode files");
+});
+
 test("a step with paths runs only when the branch changes a matching file, or with --all", () => {
   const step = { name: "release tests", command: "r", paths: ["scripts/release/**", "release.config.json"] };
   assert.equal(skipReason(step, false, ["scripts/release/check.mjs"]), null);
@@ -203,4 +219,15 @@ test("wf loads only the config statically, and each command imports its own modu
   const source = readFileSync(new URL("../bin/wf.mjs", import.meta.url), "utf8");
   const statics = [...source.matchAll(/^import .* from "(\.\.\/lib\/[^"]+)";$/gm)].map((m) => m[1]);
   assert.deepEqual(statics, ["../lib/config/config.mjs"]);
+});
+
+test("wf tools finds the browser as the kit runs it: Chrome under another name, or design.browser", async () => {
+  const { toolFinder } = await import("../lib/setup/tools.mjs");
+  const plain = merge(DEFAULTS, {});
+  assert.equal(toolFinder(plain, (name) => name === "google-chrome")("chromium"), true, "Chrome counts");
+  assert.equal(toolFinder(plain, (name) => name === "chromium-browser")("chromium"), true, "Ubuntu's name counts");
+  assert.equal(toolFinder(merge(DEFAULTS, { design: { browser: process.execPath } }), () => false)("chromium"), true, "the browser the config names, where it is");
+  assert.equal(toolFinder(merge(DEFAULTS, { design: { browser: "/opt/no-such/brave" } }), () => false)("chromium"), false, "a path that is not there is not a browser");
+  assert.equal(toolFinder(merge(DEFAULTS, { design: { browser: "brave" } }), (name) => name === "brave")("chromium"), true, "a program on the PATH");
+  assert.equal(toolFinder(plain, () => false)("magick"), false, "any other tool is its own name");
 });

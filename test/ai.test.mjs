@@ -110,9 +110,10 @@ test("sync writes agents from the project and the kit, commands for manual skill
   const { root, kit } = await fixture(t, {
     projectAgents: { "sample-agent.md": source },
     kitAgents: { "kit-agent.md": source.replace("name: sample-agent", "name: kit-agent") },
-    kitSkills: { handoff: manual },
+    kitSkills: { handoff: manual, doctor: "---\nname: doctor\ndescription: Checks set-up. Use when someone invokes /doctor, or after an upgrade.\n---\n\nBody.\n", plain: "---\nname: plain\ndescription: Writes a /doctor note.\n---\n\nBody.\n" },
   });
   const first = await reconcile(root, { write: true, kitRoot: kit });
+  assert.deepEqual((await readdir(path.join(root, ".opencode/commands"))).sort(), ["doctor.md", "handoff.md"], "a skill run as /<its name> gets a command too, and one that names another's does not");
   assert.deepEqual(first.problems, []);
   assert.deepEqual((await readdir(path.join(root, ".opencode/agents"))).sort(), ["kit-agent.md", "sample-agent.md"]);
   assert.match(await readFile(path.join(root, ".opencode/commands/handoff.md"), "utf8"), /Load the `handoff` skill/);

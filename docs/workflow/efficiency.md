@@ -1,6 +1,6 @@
 # Efficiency
 
-Efficiency that leads to our outcome is how we work. It is a hypothesis, so we test it and change it. The short rule is in [AGENTS.md](../../AGENTS.md). This file holds the test.
+Efficiency that leads to our outcome is how we work. It is a hypothesis, so we test it and change it. The short rule is in [AGENTS.md]({{path:/AGENTS.md}}). This file holds the test.
 
 ## Hypothesis
 
@@ -43,7 +43,7 @@ Run independent work at once when it saves more than it costs. Before you split 
 
 ## Log
 
-The evidence is in [efficiency-log.md](../log/efficiency-log.md), with its rules for adding a row and for growth.
+The evidence is in [efficiency-log.md]({{path:logs.efficiencyLog}}), with its rules for adding a row and for growth.
 
 ## Check
 

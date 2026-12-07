@@ -274,6 +274,19 @@ test("the counts and the gate see frames only, and a later chunk passes the gate
   assert.deepEqual(gateProblems(rows, "35h", ["GM-01", "GM-02"]), []);
 });
 
+test("at chunk start a frame waiting on this chunk is the plan; a frame with no Reach, or none naming no chunk, fails at either end", () => {
+  const rows = [
+    { name: "mine", framed: true, stories: ["GM-01"], reach: "none, 35i: built here" },
+    { name: "blank", framed: true, stories: ["GM-01"], reach: "" },
+    { name: "unowned", framed: true, stories: ["GM-02"], reach: "none" },
+    { name: "later", framed: true, stories: ["GM-02"], reach: "none, 35j: needs files" },
+  ];
+  const names = (problems) => problems.map((line) => line.split(" ")[0]);
+  assert.deepEqual(names(gateProblems(rows, "35i", ["GM-01", "GM-02"], { start: true })), ["blank", "unowned"]);
+  assert.deepEqual(names(gateProblems(rows, "35i", ["GM-01", "GM-02"])), ["mine", "blank", "unowned"]);
+  assert.match(gateProblems(rows, "35i", ["GM-01"])[1], /blank shows GM-01 and has no Reach/);
+});
+
 test("a story range in a chunk row is each story in it", () => {
   assert.deepEqual(storiesIn("GM-19 to GM-21"), ["GM-19", "GM-20", "GM-21"]);
   assert.deepEqual(storiesIn("APP-05"), ["APP-05"]);

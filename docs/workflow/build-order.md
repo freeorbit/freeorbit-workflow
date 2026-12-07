@@ -1,6 +1,6 @@
 # Build order
 
-How each area's stories are put in the order they are built, chunk by chunk. The order itself, with its status tables, is in [the build order log](../log/build-order.md), and each area's chunk notes are in its own file beside it.
+How each area's stories are put in the order they are built, chunk by chunk. The order itself, with its status tables, is in [the build order log]({{path:buildOrder.file}}), and each area's chunk notes are in its own file beside it.
 
 - **Chunk:** one small piece of the build. A few whole stories, built, tested, reviewed, and committed together. It ends with every check passing, and leaves pieces the next chunks reuse.
   - Its row starts with three cells: **Chunk**, its id, such as `CH-01`; **Title**, a short name, such as `Sign-in contract`; and **Who**, the role that owns it, such as `developer:frontend`, from the roles in `.workflow/config.json`.
@@ -18,8 +18,8 @@ How each area's stories are put in the order they are built, chunk by chunk. The
 - **Chunks.** A row sits in one of the groups in `buildOrder.groups`, and `npx wf doc:check` holds it there.
   - A chunk is In progress from its chunk start.
   - It is Waiting when it is built and something about the chunk itself is left to check, named in its detail.
-  - It is done when nothing is, and its row moves to [the done list](../log/chunks-done.md) with what it delivered.
-  - A check that waits on something outside, such as a real provider, stays in [open-questions.md](../log/open-questions.md), and does not hold a chunk at Waiting.
+  - It is done when nothing is, and its row moves to [the done list]({{path:buildOrder.done}}) with what it delivered.
+  - A check that waits on something outside, such as a real provider, stays in [open-questions.md]({{path:logs.openQuestions}}), and does not hold a chunk at Waiting.
 
 <!-- wf:local status -->
 

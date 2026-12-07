@@ -27,7 +27,7 @@ Run `npx --no wf board feedback --brief`. It needs the token in the variable `bo
 
 ## 2. Draft, by the reader
 
-Start the `core:feedback-reader` agent with the prompt `Draft .cache/board/feedback.json.` and nothing else. It reads only that file; the core plugin's guard refuses it any other file and every other tool. It returns a JSON array, one draft a comment:
+Start the `feedback-reader` agent with the prompt `Draft .cache/board/feedback.json.` and nothing else. It reads only that file; the core plugin's guard refuses it any other file and every other tool. It returns a JSON array, one draft a comment:
 
 - **question.** One to three questions, each one short sentence of at most 30 words in the team's words, with its Needs role from `decisions` for its kind (never `client`), its story, and `defect` when it is a fault in work under way.
 - **note.** Thanks, small talk, or something already answered. It gets the bot's short "noted" reply, so it stops showing as new.

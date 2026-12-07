@@ -38,8 +38,12 @@ test("the e2e tester runs only the app driver, the config, and looks at the app'
   for (const command of ["npx wf config", "npx wf app start --fresh --scenario gmail-fresh --size 800x560", `npx wf app run 'click "I added it"' 'expect Done'`, "ls -la .cache/e2e/run", "head .cache/e2e/run/requests.csv"]) {
     assert.equal(e2eCommand(command, ROOT), null, command);
   }
-  for (const command of ["npx wf app db app", "npx wf app logs", "npx wf app start --real", "cat src/main.rs", "npx wf app text; cat src/main.rs", "ls src", "npx wf app run 'eval $(cat x)'", "npx wf app text > out.txt"]) {
+  for (const command of ["npx wf app db app", "npx wf app logs", "npx wf app start --real", "cat src/main.rs", "npx wf app text; cat src/main.rs", "ls src", "npx wf app run \"eval $(cat x)\"", "npx wf app run eval $(cat x)", "npx wf app text > out.txt", "npx wf app text; cat x", "npx wf app text 'a'; cat x", "npx wf app text 'a\nb'"]) {
     assert.notEqual(e2eCommand(command, ROOT), null, command);
+  }
+  // Inside single quotes the shell reads nothing, so an app step's JavaScript may hold =>, <, |, or ;, as the e2e skill's clock step does.
+  for (const command of [`npx wf app eval 'fetch("/api/dev/clock", { method: "POST", body: JSON.stringify({ seconds: 86400 }) }).then((r) => r.json())'`, "npx wf app eval 'a < b && c | d; e'", `npx wf app run "click > Next"`]) {
+    assert.equal(e2eCommand(command, ROOT), null, command);
   }
   assert.match(call("e2e-tester", "WebFetch", { url: "https://example.com" }), /fetches nothing/);
   assert.match(call("e2e-tester", "WebSearch", { query: "freeorbit source" }), /searches nothing/);

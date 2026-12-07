@@ -270,3 +270,14 @@ test("the docs index lists each language rubric sync writes, so doc:check finds 
   assert.match(readFileSync(join(root, "docs/README.md"), "utf8"), /\| \[workflow\/languages\/rust\.md\]\(workflow\/languages\/rust\.md\) \| Rust standards: the rules that sharpen the generic ones, for the files review\.languages names\. \|/);
   assert.deepEqual(docProblems(config, fromDisk(root), kit).filter((p) => p.startsWith("docs/README.md")), []);
 });
+
+test("a kit doc's links follow the paths the config names, from where the doc is written", async () => {
+  const { fill } = await import("../lib/docs/docsync.mjs");
+  const { merge } = await import("../lib/config/config.mjs");
+  const { DEFAULTS } = await import("../lib/config/defaults.mjs");
+  const text = "See [the log]({{path:logs.openQuestions}}), [the order]({{path:buildOrder.file}}#chunks), and [AGENTS.md]({{path:/AGENTS.md}}).";
+  assert.equal(fill(text, merge(DEFAULTS, {}), "docs/workflow/x.md"), "See [the log](../log/open-questions.md), [the order](../log/build-order.md#chunks), and [AGENTS.md](../../AGENTS.md).");
+  const moved = merge(DEFAULTS, { logs: { openQuestions: "notes/questions.md" } });
+  assert.equal(fill(text, moved, "handbook/process/x.md"), "See [the log](../../notes/questions.md), [the order](../../docs/log/build-order.md#chunks), and [AGENTS.md](../../AGENTS.md).");
+  assert.throws(() => fill("[x]({{path:logs.nothing}})", moved, "docs/workflow/x.md"), /does not set/);
+});

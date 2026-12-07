@@ -83,6 +83,13 @@ test("wf done chunk needs the review at HEAD, the full check, and the screen gat
   assert.equal(gate.code, 1);
 });
 
+test("wf ready chunk runs the screen gate for chunk start, where a frame waiting on this chunk is the plan", () => {
+  const config = merge(DEFAULTS, { screens: { scope: "tools/design/screen-scope.mjs" } });
+  const stub = io({ texts: { [config.logs.ledger]: LEDGER } });
+  run(config, "ready", ["chunk", "35i"], stub);
+  assert.ok(stub.ran.includes("npx wf screens --gate 35i --start"), stub.ran.join("\n"));
+});
+
 test("an unknown track prints the usage", () => {
   assert.equal(run(merge(DEFAULTS, {}), "ready", ["huge"], io()).code, 2);
 });

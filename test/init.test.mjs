@@ -181,3 +181,8 @@ test("a bad launch.json stops init before anything is written", () => {
   assert.equal(existsSync(join(root, ".workflow")), false);
   assert.equal(existsSync(join(root, "docs")), false);
 });
+
+test("a project with the release plugin gets the release scope its prepare branch is named with", () => {
+  assert.ok(configFrom({ ...ANSWERS, plugins: ["core", "release"] }).scopes.includes("release"));
+  assert.ok(!configFrom({ ...ANSWERS, plugins: ["core"] }).scopes.includes("release"));
+});

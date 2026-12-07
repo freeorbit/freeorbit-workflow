@@ -4,7 +4,7 @@ How to write the project's docs so later steps can rely on them.
 
 ## One topic per file
 
-Put new material in the file that already owns that topic. The index is [docs/README.md](../README.md). Do not append notes to raw research exports under `docs/research/`. Add a new research file, or summarize into an existing one and say what you added.
+Put new material in the file that already owns that topic. The index is [docs/README.md]({{path:docs.index}}). Do not append notes to raw research exports under `docs/research/`. Add a new research file, or summarize into an existing one and say what you added.
 
 ## What stays in AGENTS.md
 
@@ -125,12 +125,13 @@ The append-only records live in `docs/log/`. They grow every chunk, so nobody re
 - A section heading is the ID or the symptom, as someone would search for it.
 - A script that cuts a log matches a heading as a whole line (`^## Open$`), because `## Open` is also inside `### Open`.
 - What is settled moves to its own file, as closed findings and resolved questions do, so the live file stays the size of what is left to do.
+- A date in a log or a workflow doc says when something was written, so `npx wf doc:check` fails one after today. Only a question's `Revisit when:` trigger may name a date to come.
 
 `npx wf doc:find` prints an entry by what it starts with, and `npx wf doc:facts` reports a log that has outgrown its line.
 
 ## Decisions and open questions
 
-Where each note goes is the table in [AGENTS.md](../../AGENTS.md).
+Where each note goes is the table in [AGENTS.md]({{path:/AGENTS.md}}).
 
 - A decision is a dated row with the reason, under its topic.
 - An open question is a row in the table under the chunk it blocks, or under "Not tied to a chunk yet". `npx wf question add` gives it the next ID.

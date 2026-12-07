@@ -50,11 +50,11 @@ The workflow comes from the `freeorbit-workflow` kit, a public MIT repo installe
 
 Keep skill instructions portable. Both tools load `name`, `description`, and `disable-model-invocation`; Claude-specific frontmatter or behavior needs an explicit compatibility check before it is relied on.
 
-Claude Code exposes a project skill as `/<skill-name>`. OpenCode can load it with `@<skill-id>`, the ID OpenCode derives from the path (the folder name for `.claude/skills/<name>/SKILL.md`). These OpenCode wrappers provide the slash commands used directly in this repo:
+Claude Code exposes a project skill as `/<skill-name>`. OpenCode can load it with `@<skill-id>`, the ID OpenCode derives from the path (the folder name for `.claude/skills/<name>/SKILL.md`). `wf ai:sync` writes an OpenCode slash command for each skill that has `disable-model-invocation`, or whose description says it is run as `/<its name>`:
 
-- `/handoff` writes a handoff.
-- `/release` makes a release. Its skill has `disable-model-invocation`, so the command is the way in.
-- `/handoff-resume` resumes one. The longer name avoids replacing either tool's built-in session-resume command.
+- `/handoff` writes a handoff, and `/handoff-resume` resumes one. The longer name avoids replacing either tool's built-in session-resume command.
+- `/release`, `/workflow-init`, `/board-feedback`, and `/e2e-test` run only by hand: each skill has `disable-model-invocation`, so the command is the way in.
+- `/workflow-doctor` checks a project's set-up; the model may also run it after a kit upgrade.
 
 Other skills do not need command wrappers.
 
