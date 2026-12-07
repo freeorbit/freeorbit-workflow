@@ -281,3 +281,16 @@ test("a kit doc's links follow the paths the config names, from where the doc is
   assert.equal(fill(text, moved, "handbook/process/x.md"), "See [the log](../../notes/questions.md), [the order](../../docs/log/build-order.md#chunks), and [AGENTS.md](../../AGENTS.md).");
   assert.throws(() => fill("[x]({{path:logs.nothing}})", moved, "docs/workflow/x.md"), /does not set/);
 });
+
+test("sync holds each synced doc, the root ones too, to the kit, and checks find the project's IDs only in its parts", async () => {
+  const { ownText, syncedFiles } = await import("../lib/docs/docsync.mjs");
+  const { merge } = await import("../lib/config/config.mjs");
+  const { DEFAULTS } = await import("../lib/config/defaults.mjs");
+  const synced = syncedFiles(merge(DEFAULTS, {}));
+  for (const file of ["docs/workflow/ids.md", "AGENTS.md", "CLAUDE.md"]) assert.ok(synced.has(file), file);
+  assert.ok(!synced.has("docs/workflow/development.md"), "a project's own doc beside the kit's is not");
+  assert.equal(syncedFiles(merge(DEFAULTS, { docs: { synced: [] } })).size, 0, "a project that takes no kit docs may edit each");
+  const doc = "<!-- From the kit. -->\n# IDs\n\nSuch as GM-07.\n\n<!-- wf:local intro -->\nOur GM-12 is first.\n<!-- /wf:local intro -->\n";
+  assert.equal(ownText("docs/workflow/ids.md", doc, synced), "Our GM-12 is first.");
+  assert.equal(ownText("docs/app/notes.md", doc, synced), doc);
+});

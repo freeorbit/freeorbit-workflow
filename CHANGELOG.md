@@ -4,6 +4,19 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.43.2: a kit doc's example IDs no longer fail a project's docs check
+
+Freeorbit's move to v1.43.1 failed its docs check: `ids.md`'s new example, `GM-100` following `GM-99`, named stories Freeorbit does not have, and a synced kit doc cannot be changed in the project (2026-12-07).
+
+Fixes:
+
+- **A synced kit doc is checked for story and decision IDs only in its project parts.** The kit's own text names IDs as examples, such as `GM-07` and `D-GM-101`, which a project with that prefix may not have. Which docs are the kit's is sync's own list, `AGENTS.md` and `CLAUDE.md` among them, so a project's own doc in the same folder is checked whole. The `ids.md` example is also written without one.
+- **An OpenCode command passes its skill's arguments.** A skill with an `argument-hint` gets the words typed after its command, as `$ARGUMENTS`; v1.42.0's generated command dropped them.
+
+What a project does:
+
+- **Every project**, `npx wf docs sync`; with OpenCode, `npx wf ai:sync`.
+
 ## v1.43.1: wf app db reads only its own throwaway data, and the untested commands have tests
 
 Tests written for the commands that had none found two faults (2026-12-07).

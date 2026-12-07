@@ -190,3 +190,11 @@ test("with no kit plugin named every plugin syncs, a bad settings file stops syn
   await writeFile(path.join(root, ".claude/settings.json"), "{ not json");
   await assert.rejects(reconcile(root, { kitRoot: kit }), /settings.json is not valid JSON/);
 });
+
+test("a skill that takes arguments passes them to its OpenCode command", async () => {
+  const { parseSkill, renderCommand } = await import("../lib/setup/ai.mjs");
+  const skill = parseSkill("---\nname: make-files\ndescription: Makes files. Use when someone invokes /make-files.\nargument-hint: \"<area> [--all]\"\n---\n\nBody.\n");
+  assert.equal(skill.argumentHint, "<area> [--all]");
+  assert.match(renderCommand("make-files", skill.description, skill.argumentHint), /The arguments \(<area> \[--all\]\): \$ARGUMENTS\n$/);
+  assert.doesNotMatch(renderCommand("handoff", "Writes a handoff."), /\$ARGUMENTS/, "a skill that takes none gets the command as before");
+});
