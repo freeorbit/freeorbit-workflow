@@ -149,7 +149,7 @@ const commands = {
     const [mode, since] = args;
     const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
     const performance = value("--performance");
-    if (!["full", "diff"].includes(mode) || (mode === "diff" && (!since || since.startsWith("--"))) || (performance && !["on", "off"].includes(performance))) {
+    if (!["full", "diff"].includes(mode) || (mode === "diff" && (!since || since.startsWith("--"))) || (args.includes("--performance") && !["on", "off"].includes(performance))) {
       console.log("Usage: wf scan full | wf scan diff <since> [--light] [--performance on|off] [--verify | --no-verify]");
       return 2;
     }
