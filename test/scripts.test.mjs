@@ -137,6 +137,9 @@ test("hooks.chain runs the project's runner after the kit's check passes, with g
   chmodSync(join(root, ".husky", "pre-commit"), 0o755);
   assert.deepEqual(chained(root, husky, "pre-commit"), [join(root, ".husky", "pre-commit"), []]);
   assert.equal(chained(root, husky, "pre-push"), null);
+  // On Windows sh runs the script, by its #! line, as git runs a hook there.
+  const onWindows = chained(root, husky, "pre-commit", ["x"], "", "win32");
+  assert.deepEqual(onWindows[1], ["-c", '"$0" "$@"', join(root, ".husky", "pre-commit"), "x"]);
   assert.equal(chained(root, config, "pre-commit"), null);
   // A chained folder that is not there stops the hook, so a typo cannot turn the project's checks off.
   assert.deepEqual(runHook(root, merge(config, { hooks: { chain: ".huskey" } }), "pre-commit", { branch: "app/x", run }), { code: 1, lines: ["hooks.chain names .huskey, which is not in the project. Fix the name, or empty hooks.chain."] });

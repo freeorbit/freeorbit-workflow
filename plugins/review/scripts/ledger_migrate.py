@@ -80,7 +80,7 @@ def rebase(text, old_dir, new_dir, moved):
 
 def tracked(pattern):
     """The tracked files that match a git pathspec."""
-    result = subprocess.run(["git", "ls-files", "-z", "--", pattern], capture_output=True, text=True, check=False)
+    result = subprocess.run(["git", "ls-files", "-z", "--", pattern], capture_output=True, text=True, encoding="utf-8", check=False)
     return [path for path in result.stdout.split("\0") if path]
 
 
@@ -102,7 +102,7 @@ def main():
     if Path(details).exists() and any(Path(details).iterdir()):
         sys.exit(f"{details} is not empty; nothing moved.")
 
-    summary, blocks = split_closed(Path(old_closed).read_text())
+    summary, blocks = split_closed(Path(old_closed).read_text(encoding="utf-8"))
     fallback = period_of(args.date or date.today().isoformat(), args.period)
     undated = [finding for finding, block in blocks if not filed_under(block, args.period)]
     home = {finding: filed_under(block, args.period) or fallback for finding, block in blocks}
@@ -132,7 +132,7 @@ def main():
         closed.files[name] = add_detail(closed.files.get(name) or details_file(name, closed.back), "Details", block)
     summary = rebase(summary, os.path.dirname(old_closed), os.path.dirname(new_closed), moved)
     closed.summary = re.sub(ANCHOR, to_finding(closed.link), summary)
-    ledger = rebase(Path(old_ledger).read_text(), os.path.dirname(old_ledger), os.path.dirname(new_ledger), moved)
+    ledger = rebase(Path(old_ledger).read_text(encoding="utf-8"), os.path.dirname(old_ledger), os.path.dirname(new_ledger), moved)
 
     found = problems(ledger, closed)
     if found:
@@ -143,27 +143,27 @@ def main():
         # A link may lead out of the project, so it is never read or written through.
         if path in (old_ledger, old_closed) or Path(path).is_symlink():
             continue
-        text = Path(path).read_text()
+        text = Path(path).read_text(encoding="utf-8")
         new = rebase(text, os.path.dirname(path), os.path.dirname(path), moved)
         if new != text:
-            Path(path).write_text(new)
+            Path(path).write_text(new, encoding="utf-8", newline="\n")
             others.append(path)
 
     for old in {old_ledger, old_closed} - {new_ledger, new_closed}:
         os.remove(old)
     for path, text in [(new_ledger, ledger), (new_closed, closed.summary)]:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        Path(path).write_text(text)
+        Path(path).write_text(text, encoding="utf-8", newline="\n")
     Path(details).mkdir(parents=True, exist_ok=True)
     for name, text in closed.files.items():
-        Path(details, f"{name}.md").write_text(text)
+        Path(details, f"{name}.md").write_text(text, encoding="utf-8", newline="\n")
 
     print(f"Moved the ledger to {new_ledger}, the closed summary to {new_closed}, and {len(blocks)} findings' details into {len(closed.files)} files in {details}, by {args.period}.")
     if undated:
         print(f"{len(undated)} findings had no date and went under {fallback}: {', '.join(undated)}")
     if others:
         print("Links rewritten in: " + ", ".join(others))
-    named = subprocess.run(["git", "grep", "-l", "-F", "-e", old_ledger, "-e", old_closed, "--", ":!*.md"], capture_output=True, text=True, check=False).stdout.split()
+    named = subprocess.run(["git", "grep", "-l", "-F", "-e", old_ledger, "-e", old_closed, "--", ":!*.md"], capture_output=True, text=True, encoding="utf-8", check=False).stdout.split()
     if named:
         print("These still name an old path; change them by hand: " + ", ".join(named))
 

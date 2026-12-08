@@ -254,3 +254,13 @@ test("an answer from a team server is noted under its question: under its detail
   assert.equal(questionRows(text).length, 2, "the rows stay open");
   assert.throws(() => noteAnswer(root, config(), "Q-009", "x"), /Q-009 is not in/);
 });
+
+test("a questions log checked out with Windows line endings takes a new question under its own heading, not a second one", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-questions-"));
+  mkdirSync(join(root, "docs/log"), { recursive: true });
+  writeFileSync(join(root, OPEN), fixture("open.md").replace(/\n/g, "\r\n"));
+  writeFileSync(join(root, RESOLVED), fixture("resolved.md").replace(/\n/g, "\r\n"));
+  assert.equal(addQuestion(root, config(), { chunk: "none", question: "Can a client add a risk?", needs: "owner", from: "owner", date: "2026-11-15" }), "Q-015");
+  const text = readFileSync(join(root, OPEN), "utf8");
+  assert.equal(text.split("\n").filter((line) => line.replace(/\r$/, "") === "## Not tied to a chunk yet").length, 1);
+});

@@ -1,0 +1,3 @@
+# Every text file checks out with \n line endings, on Windows too, where Git otherwise writes \r\n:
+# the kit reads its own docs and templates, and writes them into projects, byte for byte.
+* text=auto eol=lf

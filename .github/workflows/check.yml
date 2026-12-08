@@ -46,3 +46,23 @@ jobs:
       - run: brew install imagemagick
       - run: npm test
       - run: node scripts/smoke.mjs
+
+  # A team member on Windows: the core, which runs there (docs/design/existing-repos.md), with Git for Windows' sh and the py launcher.
+  # wf app, screens, try, and design render stay Linux and macOS, so their tests do not run here.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: npm run test:core
+      - run: py -3 -I plugins/review/scripts/ledger_test.py
+      - run: py -3 -I plugins/review/scripts/scan_test.py
+      - run: py -3 -I plugins/review/scripts/perf_scan_test.py

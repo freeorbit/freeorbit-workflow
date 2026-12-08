@@ -101,10 +101,10 @@ def main():
     if not build.is_dir():
         sys.exit(f"{build} is not a folder; build the project first, then name the folder the build writes")
     files = measure(build)
-    last = json.loads(keep.read_text()) if keep.exists() else None
-    (folder / "bundle-size.txt").write_text("\n".join(report(files, last)) + "\n", encoding="utf-8")
+    last = json.loads(keep.read_text(encoding="utf-8")) if keep.exists() else None
+    (folder / "bundle-size.txt").write_text("\n".join(report(files, last)) + "\n", encoding="utf-8", newline="\n")
     keep.parent.mkdir(parents=True, exist_ok=True)
-    keep.write_text(json.dumps(files, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    keep.write_text(json.dumps(files, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

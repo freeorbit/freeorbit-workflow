@@ -189,7 +189,7 @@ def main():
     folder = Path(sys.argv[1])
     paths = tracked()
     if len(sys.argv) > 2 and sys.argv[2]:
-        keep = set(Path(sys.argv[2]).read_text().split())
+        keep = set(Path(sys.argv[2]).read_text(encoding="utf-8").split())
         paths = [path for path in paths if path in keep]
     keys = ["loops", "blocking", "whole", "polls", "fanout", "layout", "lifecycle", "sql"]
     report = {key: [] for key in keys}
@@ -214,7 +214,7 @@ def main():
         "lifecycle": "Listeners, timers, and observers set up with no matching take-down in the file (PERF-LIFECYCLE)",
         "sql": "Queries that read every column, and paging by offset (PERF-IPC, PERF-BOUND)",
     }
-    with open(folder / "perf-scan.txt", "w", encoding="utf-8") as out:
+    with open(folder / "perf-scan.txt", "w", encoding="utf-8", newline="\n") as out:
         out.write("Places to look, not findings: judge each against the hot-paths doc's data sizes.\n\n")
         for key in keys:
             out.write(f"## {titles[key]}: {len(report[key])}\n")

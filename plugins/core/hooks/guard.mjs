@@ -15,7 +15,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join, normalize, relative } from "node:path";
+import nodePath, { dirname, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** The agents this guards, by name without the plugin prefix. */
@@ -78,7 +78,8 @@ const isPlan = (notRead, path) => Boolean(notRead?.some((pattern) => planGlob(pa
 
 /** Whether a path's file name is one SECRET_GLOBS names. */
 export function isSecret(path) {
-  const name = String(path ?? "").split("/").pop();
+  // A Windows path names its file after a \\ as well as a /.
+  const name = String(path ?? "").split(/[\\/]/).pop();
   return SECRET_GLOBS.some((pattern) => glob(pattern).test(name));
 }
 
@@ -88,11 +89,16 @@ export function agentName(input) {
   return typeof type === "string" && type ? type.split(":").pop() : null;
 }
 
-/** A tool path as a path inside the project, or null when it is outside. */
-export function inside(root, path) {
+/**
+ * A tool path as a path inside the project, with / between its parts on every
+ * platform, since every pattern the guard holds a path to is written with /;
+ * or null when it is outside. `p` is node:path, or path.win32 in a test.
+ */
+export function inside(root, path, p = nodePath) {
   if (typeof path !== "string" || !path) return null;
-  const rel = normalize(relative(root, isAbsolute(path) ? path : join(root, path)));
-  return rel.startsWith("..") || isAbsolute(rel) ? null : rel === "." ? "" : rel;
+  const rel = p.normalize(p.relative(root, p.isAbsolute(path) ? path : p.join(root, path)));
+  if (rel.startsWith("..") || p.isAbsolute(rel)) return null;
+  return rel === "." ? "" : rel.split(p.sep).join("/");
 }
 
 const realRoot = (root) => {
@@ -460,7 +466,7 @@ export function decide(input, root, config) {
  */
 export function rootOf(cwd, projectDir = "") {
   if (!projectDir) return cwd || process.cwd();
-  const real = (p) => { try { return realpathSync(p); } catch { return normalize(p); } };
+  const real = (p) => { try { return realpathSync(p); } catch { return nodePath.normalize(p); } };
   const project = real(projectDir);
   const repoGit = join(project, ".git");
   for (let dir = cwd ? real(cwd) : ""; dir; ) {

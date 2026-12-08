@@ -239,7 +239,7 @@ def remember(summary, findings, *texts):
 def add(args, ledger, closed):
     """Add new findings under Open."""
     today = args.date or date.today().isoformat()
-    for item in json.loads(Path(args.file).read_text()):
+    for item in json.loads(Path(args.file).read_text(encoding="utf-8")):
         finding = f"{item['prefix']}-{next_number(item['prefix'], ledger, closed.summary, *closed.files.values()):03d}"
         rows = {
             "Status": "proposed",
@@ -436,10 +436,10 @@ def problems(ledger, closed):
 
 def read_closed(summary_path, details_path, period="week"):
     """The closed summary and its details files."""
-    summary = summary_path.read_text()
+    summary = summary_path.read_text(encoding="utf-8")
     if re.search(r"^## Details$", summary, re.M):
         sys.exit(f"{summary_path} still holds the closed findings' details; run npx wf ledger migrate to move them into {details_path}.")
-    files = {path.stem: path.read_text() for path in sorted(details_path.glob("*.md")) if PERIOD_FILE.match(path.stem)} if details_path.is_dir() else {}
+    files = {path.stem: path.read_text(encoding="utf-8") for path in sorted(details_path.glob("*.md")) if PERIOD_FILE.match(path.stem)} if details_path.is_dir() else {}
     return Closed(summary, files, relative(details_path, summary_path.parent), relative(summary_path, details_path), period)
 
 
@@ -471,7 +471,7 @@ def main():
     commands.add_parser("prune")
     args = parser.parse_args()
     ledger_path, closed_path, details_path = Path(args.ledger), Path(args.closed), Path(args.details)
-    ledger, closed = ledger_path.read_text(), read_closed(closed_path, details_path, args.period)
+    ledger, closed = ledger_path.read_text(encoding="utf-8"), read_closed(closed_path, details_path, args.period)
     if args.command == "check":
         found = problems(ledger, closed)
         print("\n".join(found) or "The ledger is in step.")
@@ -492,18 +492,18 @@ def main():
         ledger = state(args, ledger)
     # A change that would put the files out of step is not written; problems
     # they already had are reported, and do not block a change.
-    had = set(problems(ledger_path.read_text(), read_closed(closed_path, details_path, args.period)))
+    had = set(problems(ledger_path.read_text(encoding="utf-8"), read_closed(closed_path, details_path, args.period)))
     found = problems(ledger, closed)
     new = [problem for problem in found if problem not in had]
     if new:
         sys.exit("Nothing written; the change would leave:\n" + "\n".join(new))
-    ledger_path.write_text(ledger)
-    closed_path.write_text(closed.summary)
+    ledger_path.write_text(ledger, encoding="utf-8", newline="\n")
+    closed_path.write_text(closed.summary, encoding="utf-8", newline="\n")
     for name, text in closed.files.items():
         path = details_path / f"{name}.md"
-        if not path.exists() or path.read_text() != text:
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
             details_path.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_text(text, encoding="utf-8", newline="\n")
     if found:
         sys.exit("\n".join(found))
 

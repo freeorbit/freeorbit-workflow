@@ -94,9 +94,9 @@ The performance pass's scans go under `review.scans.perf`, and run only when the
 
 ```json
 "perf": [
-  { "name": "perf-scan", "run": "python3 -I \"$KIT/plugins/review/scripts/perf-scan.py\" $SCAN $FILES" },
-  { "name": "perf-clippy", "run": "python3 -I \"$KIT/plugins/review/scripts/perf-clippy.py\" $SCAN $FILES > $SCAN/perf-clippy.err 2>&1" },
-  { "name": "bundle-size", "run": "pnpm build > $SCAN/build.txt 2>&1 && python3 -I \"$KIT/plugins/review/scripts/bundle-size.py\" $SCAN dist" }
+  { "name": "perf-scan", "run": "\"$PYTHON\" -I \"$KIT/plugins/review/scripts/perf-scan.py\" $SCAN $FILES" },
+  { "name": "perf-clippy", "run": "\"$PYTHON\" -I \"$KIT/plugins/review/scripts/perf-clippy.py\" $SCAN $FILES > $SCAN/perf-clippy.err 2>&1" },
+  { "name": "bundle-size", "run": "pnpm build > $SCAN/build.txt 2>&1 && \"$PYTHON\" -I \"$KIT/plugins/review/scripts/bundle-size.py\" $SCAN dist" }
 ]
 ```
 

@@ -5,7 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { agentName, decide, e2eCommand } from "../plugins/core/hooks/guard.mjs";
+import path from "node:path";
+
+import { agentName, decide, e2eCommand, inside, isSecret } from "../plugins/core/hooks/guard.mjs";
 
 const ROOT = "/p";
 const CONFIG = {
@@ -262,4 +264,15 @@ test("a blind agent's Grep over a folder that holds a secret file needs a glob o
     if (want === null) assert.equal(grep(input), null, why);
     else assert.match(grep(input), want, why);
   }
+});
+
+test("on Windows a tool path is held to the guard's / patterns: a plan file and a secret in a subfolder are found", () => {
+  const root = "C:\\work\\project";
+  assert.equal(inside(root, "C:\\work\\project\\docs\\app\\user-stories.md", path.win32), "docs/app/user-stories.md");
+  assert.equal(inside(root, "docs\\workflow\\a.md", path.win32), "docs/workflow/a.md");
+  assert.equal(inside(root, "C:\\work\\other\\x.md", path.win32), null);
+  assert.equal(inside(root, "D:\\x.md", path.win32), null);
+  assert.equal(isSecret("config\\.env"), true);
+  assert.equal(isSecret("sub/.npmrc"), true);
+  assert.equal(isSecret("docs\\a.md"), false);
 });

@@ -4,6 +4,34 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.45.0: the core runs on Windows
+
+Phase 2 of [existing-repos.md](docs/design/existing-repos.md): a team member on Windows runs the hooks, `wf check`, `wf doc:check`, `wf id`, the ledger, and the ask pages (2026-12-08). `wf app`, `screens`, `try`, and `design render` stay Linux and macOS.
+
+Features:
+
+- **One shell everywhere.** A project's commands, in `check.steps`, `tracks`, the scans, and the release, run in `sh`, and on Windows in Git for Windows' own `sh`, found beside git, never `cmd.exe`. `WF_SH` names another shell.
+- **Python 3 on Windows** is the `py` launcher's, and `WF_PYTHON` names another. The ledger's scripts read and write UTF-8 with `\n` line endings whatever the locale.
+- **Windows line endings.** The kit reads a project's docs and logs with `\r\n` as `\n`, through one reader, so a doc Git for Windows checked out is still in step with the kit, sync does not rewrite it, and a question or decision lands under its own heading.
+- **`$PYTHON` in a scan.** `review.scans` commands get `PYTHON`, the Python 3 the kit runs, and the README's examples use it, so a scan runs on Windows too.
+- **`wf ready` and `wf done` run the kit's own `wf`** with Node, not through `npx`, which Windows has only as `npx.cmd`.
+- **`wf tools` and `wf doctor` on Windows** find a program by its `.exe` or `.cmd` ending and Python by the `py` launcher, and do not ask for Chromium or ImageMagick, which only the Linux and macOS parts use (Runs on `unix` in `tools.md`).
+
+Security:
+
+- **The guard holds Windows paths.** A tool's path is turned to `/` before the guard's patterns judge it, so on Windows a blind agent cannot read the product plan or a secret file in a subfolder by its `\` path.
+- **Programs found on PATH alone on Windows.** `git`, `sh`, the `py` launcher, and a chained hook runner are found by full path, never in the project's folder, and Git for Windows' `sh` only beside a Git for Windows install, never at a drive's root.
+
+Tooling:
+
+- **A `windows` job** in the kit's CI runs the core's tests, `npm run test:core`, and the ledger's, on `windows-latest`.
+- **The kit's files check out with `\n`** on every platform (`.gitattributes`), since it copies its docs into projects byte for byte.
+
+What a project does:
+
+- **Every project**, `npx wf docs sync`.
+- **A team member on Windows** installs Git for Windows and Python 3.10 or later, with the `py` launcher.
+
 ## v1.44.0: an existing repository keeps its own branch names, subjects, hooks, and tracker refs
 
 Phase 1 of [existing-repos.md](docs/design/existing-repos.md): a project that already has a repository, with its own conventions, takes up the kit without renaming its history or breaking the tools that read it (2026-12-08). Every new setting is optional, and with none set nothing changes.

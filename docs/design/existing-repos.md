@@ -1,6 +1,6 @@
 # An existing repository on the kit
 
-How a project that already has a repository, with its own branch names, commit subjects, hooks, and tracker, takes up the kit, and how its team works on Windows. Written on 2026-12-08 from a read-only survey of a project that is adopting the kit. Phase 1 is built in v1.44.0; Windows, phase 2, is not yet. Projects made of several repositories are a separate design, in [multi-repo.md](multi-repo.md), on hold.
+How a project that already has a repository, with its own branch names, commit subjects, hooks, and tracker, takes up the kit, and how its team works on Windows. Written on 2026-12-08 from a read-only survey of a project that is adopting the kit. Phase 1 is built in v1.44.0, and Windows, phase 2, in v1.45.0. Projects made of several repositories are a separate design, in [multi-repo.md](multi-repo.md), on hold.
 
 ## Why
 
@@ -55,7 +55,11 @@ Some projects keep their work on a tracker, with each item's contract and accept
 
 A team member on Windows cannot run the hooks or the checks today.
 
-- **The core on Windows.** Config, `doc:check`, `id`, the hooks under Git for Windows' shell, `check`, the ledger, and `ask` run on Windows. A `windows-latest` job in the kit's CI holds that.
+- **The core on Windows.** Config, `doc:check`, `id`, the hooks under Git for Windows' shell, `check`, the ledger, and `ask` run on Windows. A `windows-latest` job in the kit's CI runs their tests (`npm run test:core`) and the ledger's.
+- **One shell everywhere.** A project's commands, in `check.steps`, `tracks`, the scans, and the release, run in a POSIX shell, so they mean the same on every machine: `sh` on Linux and macOS, and on Windows Git for Windows' own `sh`, found beside git, which every clone there has. Not `cmd.exe`. `WF_SH` names another.
+- **Python 3** is `python3`, or on Windows the `py` launcher's, and `WF_PYTHON` names another. The ledger's scripts read and write UTF-8 with `\n` line endings whatever the locale.
+- **Line endings.** Git for Windows checks text out with `\r\n`. The kit reads a project's files as `\n`, so a synced doc is still in step, and the kit's own files check out with `\n` (its `.gitattributes`), since it copies them into projects.
+- **Tools.** `wf tools` finds a program by its Windows ending, such as `.exe` or `.cmd`, and does not ask for a tool only the parts that stay Linux and macOS use (Runs on `unix`).
 - **Not on Windows.** `wf app`, `screens`, `try`, and `design render` stay Linux and macOS, as `tools.md` says.
 
 ## Setting up an existing repository
