@@ -184,6 +184,8 @@ METADATA = {
 }
 
 
+# The stand-in cargo is a script with no ending, which Windows cannot run by name, so there the runner's own cargo would answer.
+@unittest.skipIf(os.name == "nt", "Windows runs no stand-in cargo script by name")
 class DirectOutdated(unittest.TestCase):
     def run_script(self, answers, failing=()):
         """Run the script with a stand-in cargo that answers `cargo search` from `answers`."""

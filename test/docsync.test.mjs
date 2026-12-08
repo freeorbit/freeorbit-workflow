@@ -51,6 +51,15 @@ test("sync keeps a part edited in place, and check fails an edit outside the par
   ]);
 });
 
+test("a synced doc checked out with Windows line endings is in step, and sync leaves it alone", () => {
+  const { root, kit, config } = fixture();
+  syncDocs(root, config, kit);
+  const file = join(root, "docs/workflow/steps.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace(/\n/g, "\r\n"));
+  assert.deepEqual(docProblems(config, fromDisk(root), kit), []);
+  assert.deepEqual(syncDocs(root, config, kit), []);
+});
+
 test("a part whose slot the kit dropped stops sync, so its text is not lost", () => {
   const { root, kit, config } = fixture();
   writeFileSync(join(root, "docs/workflow/steps.md"), "<!-- wf:local gone -->\nKeep me.\n<!-- /wf:local gone -->\n");

@@ -90,8 +90,9 @@ test("an inbox line is read again only when its page's files change", () => {
   inbox(list, state);
   inbox(list, state);
   assert.equal(reads, 1, "the second poll reads nothing");
-  writeFileSync(join(dir, "ask", "pick", "spec.json"), JSON.stringify({ id: "pick", title: "Pick two", template: "decision", questions: [{ id: "q" }] }));
-  assert.equal(inbox(list, state)[0].title, "Pick two");
+  writeFileSync(join(dir, "ask", "pick", "spec.json"), JSON.stringify({ id: "pick", title: "Pick another", template: "decision", questions: [{ id: "q" }] }));
+  // A new size as well as a new time: Windows' file times can stand still for a few milliseconds.
+  assert.equal(inbox(list, state)[0].title, "Pick another");
   assert.equal(reads, 2);
 });
 

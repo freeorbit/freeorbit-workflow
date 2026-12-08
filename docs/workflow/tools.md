@@ -8,7 +8,7 @@ Every program the workflow and this project need outside their own lockfiles, wh
 
 ## The list
 
-Need is `required` for building and checking, `review` for the code review, or `optional`. Runs on is `all`, or `linux` for a tool that exists only there.
+Need is `required` for building and checking, `review` for the code review, or `optional`. Runs on is `all`; `unix` for Linux and macOS, where a part of the kit that does not run on Windows needs it; or `linux` for a tool that exists only there.
 
 ### The kit's
 
@@ -17,11 +17,11 @@ What the workflow kit's own commands call. A plugin the project does not use nee
 | Tool | What it is for | Need | Runs on | Without it |
 | --- | --- | --- | --- | --- |
 | `node` | Node 24 or later: every `wf` command. | required | all | Nothing in the kit runs. |
-| `git` | The repo. `wf doc:check` reads its file list, and the hooks and reviews read its history. | required | all | The docs check stops. |
-| `python3` | The review ledger and its scans, and their tests. | required | all | `wf ledger` and `wf scan` stop. |
+| `git` | The repo. `wf doc:check` reads its file list, and the hooks and reviews read its history. On Windows, Git for Windows, whose `sh` runs the project's commands and the hooks. | required | all | The docs check stops. |
+| `python3` | Python 3.10 or later: the review ledger and its scans, and their tests. On Windows it is the `py` launcher. | required | all | `wf ledger` and `wf scan` stop. |
 | `gh` | Pull requests, squash merges, `wf github`, and `wf signoffs` reading a pull request and confirming an admin's bypass. | optional | all | Open and merge pull requests on the website. |
-| `chromium` | The design plugin and the web driver: draws frames to PNG, checks them, and runs the web app. Chrome counts too, and on macOS the one in Applications is found. | required | all | No frame renders; set `design.browser` to a browser's program. |
-| `magick` | ImageMagick: the design plugin's question sheets, and the screen review's contact sheets and crops. | optional | all | No sheet is made; read the pictures one at a time. |
+| `chromium` | The design plugin and the web driver: draws frames to PNG, checks them, and runs the web app. Chrome counts too, and on macOS the one in Applications is found. | required | unix | No frame renders; set `design.browser` to a browser's program. |
+| `magick` | ImageMagick: the design plugin's question sheets, and the screen review's contact sheets and crops. | optional | unix | No sheet is made; read the pictures one at a time. |
 | `systemd-run` | `wf app`: starts the servers and the app as user units, under a memory cap. | optional | linux | `wf app` runs them as process groups instead, with the time limit and no memory cap, as on macOS. |
 | `kwin_wayland` | A screen run set to `virtual` (`screens.runs`): each app on its own virtual display. | optional | linux | One app at a time, on the user's screen. |
 | `sqlite3` | `wf app db` on a SQLite database in the throwaway data. | optional | all | Read the database with another tool. |

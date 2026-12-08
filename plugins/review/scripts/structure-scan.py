@@ -217,7 +217,7 @@ def main():
     folder = Path(sys.argv[1])
     paths = tracked()
     if len(sys.argv) > 2:
-        keep = set(Path(sys.argv[2]).read_text().split())
+        keep = set(Path(sys.argv[2]).read_text(encoding="utf-8").split())
         paths = [path for path in paths if path in keep]
     code = [path for path in paths if path.endswith(CODE) and Path(path).exists()]
     keys = ["size", "functions", "comments", "errors", "unwinds", "ui", "folders", "names", "same", "tests", "changed"]
@@ -244,7 +244,7 @@ def main():
         "tests": "Most tests in one file",
         "changed": "Most changed lately, read these first",
     }
-    with open(folder / "structure.txt", "w", encoding="utf-8") as out:
+    with open(folder / "structure.txt", "w", encoding="utf-8", newline="\n") as out:
         for key in keys:
             out.write(f"## {titles[key]}: {len(report[key])}\n")
             for line in report[key]:

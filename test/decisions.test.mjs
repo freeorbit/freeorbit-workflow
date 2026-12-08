@@ -74,3 +74,12 @@ test("supersede keeps the closed file newest on top, and moves several IDs or no
   assert.throws(() => supersedeAll(root, config(), ["D-GM-004", "D-GM-009"], "D-GM-010"), /D-GM-009 is not in/);
   assert.equal(readFileSync(join(root, "docs/log/decisions/uplink.md"), "utf8"), open, "a bad ID moves none");
 });
+
+test("a decisions file checked out with Windows line endings takes the next decision", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-decisions-"));
+  assert.equal(addDecision(root, config(), "uplink", "Copy over IMAP.", "Free plans have no IMAP.", "2026-11-06"), "D-GM-001");
+  const [file] = decisionFiles(config()).filter((each) => each.id === "uplink");
+  const full = join(root, file.path);
+  writeFileSync(full, readFileSync(full, "utf8").replace(/\n/g, "\r\n"));
+  assert.equal(addDecision(root, config(), "uplink", "Takeout is the everyday path.", "It needs no app password.", "2026-11-07"), "D-GM-002");
+});

@@ -80,9 +80,9 @@ def main():
     args = sys.argv[2:]
     from_stdin = "-" in args
     lists = [arg for arg in args if arg != "-" and arg]
-    keep = set(Path(lists[0]).read_text().split()) if lists else None
+    keep = set(Path(lists[0]).read_text(encoding="utf-8").split()) if lists else None
     found = places(sys.stdin.read() if from_stdin else clippy(), keep)
-    with open(folder / "perf-clippy.txt", "w", encoding="utf-8") as out:
+    with open(folder / "perf-clippy.txt", "w", encoding="utf-8", newline="\n") as out:
         out.write("Clippy's performance lints: measured facts, not findings. Judge each against the hot-paths doc.\n\n")
         if not found:
             out.write("None fired.\n")

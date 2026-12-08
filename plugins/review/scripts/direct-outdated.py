@@ -41,7 +41,7 @@ for name in sorted(direct):
     if latest not in direct[name]:
         behind.append(f"{name}\tlocked {','.join(sorted(direct[name]))}\tlatest {latest}")
 
-with open(f"{scan}/direct-outdated.txt", "w") as out:
+with open(f"{scan}/direct-outdated.txt", "w", encoding="utf-8", newline="\n") as out:
     out.write("# Direct deps behind the newest crates.io version (cargo metadata + cargo search)\n")
     out.write("\n".join(behind) + "\n")
     if failed:

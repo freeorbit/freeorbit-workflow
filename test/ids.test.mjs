@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { merge, project } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
@@ -175,7 +176,7 @@ test("wf id's lines: a second definition is flagged, citations past 15 are count
   assert.ok(!lines.some((l) => l.includes("\x1b")));
 });
 
-test("the project's files leave out one deleted but not staged, name each symbolic link, and list none that leads out", () => {
+test("the project's files leave out one deleted but not staged, name each symbolic link, and list none that leads out", { skip: process.platform === "win32" && "Windows makes no symbolic link without the right to, and Git for Windows checks one out as a plain file" }, () => {
   const root = mkdtempSync(join(tmpdir(), "wf-files-"));
   const git = (...args) => execFileSync("git", args, { cwd: root, stdio: "pipe" });
   git("init", "-q");
@@ -208,7 +209,7 @@ test("the board and the questions log take a question past Q-999 and a story pas
   const { readFileSync } = await import("node:fs");
   // No pattern of a story, question, or decision ID is left at a fixed width anywhere in the kit's code.
   const { execFileSync } = await import("node:child_process");
-  const files = execFileSync("git", ["ls-files", "lib", "bin", "plugins"], { cwd: new URL("..", import.meta.url).pathname, encoding: "utf8" }).split("\n").filter((f) => f.endsWith(".mjs"));
+  const files = execFileSync("git", ["ls-files", "lib", "bin", "plugins"], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" }).split("\n").filter((f) => f.endsWith(".mjs"));
   const fixed = /Q-\\d\{3\}(?!,)|D-\[A-Z\]\+-\\d\{3\}(?!,)|\)-\\\\d\{2\}(?![,0-9])/;
   const left = files.filter((f) => fixed.test(readFileSync(new URL(`../${f}`, import.meta.url), "utf8")));
   assert.deepEqual(left, [], "each counts on past its digits");

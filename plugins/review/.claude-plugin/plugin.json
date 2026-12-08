@@ -1,5 +1,5 @@
 {
   "name": "review",
-  "version": "1.44.0",
+  "version": "1.45.0",
   "description": "Read-only code review: the project's scans, the blind code-reviewer agent with its verify mode, and a findings ledger."
 }

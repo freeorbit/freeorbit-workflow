@@ -131,7 +131,8 @@ test("a change the plain file list would hide still touches its group: a name gi
   const text = workflow(using());
   const rows = [
     ["a name git would quote", pullRequest(["apps/web/café.ts"]), { web: "true", api: "false" }],
-    ["a tab in a name", pullRequest(["apps/api/a\tb.ts"]), { web: "false", api: "true" }],
+    // Windows allows no tab in a file name.
+    ...(process.platform === "win32" ? [] : [["a tab in a name", pullRequest(["apps/api/a\tb.ts"]), { web: "false", api: "true" }]]),
     ["a file moved out of a watched folder", pullRequest([], { base: ["apps/web/old.ts"], moves: [["apps/web/old.ts", "lib-old.ts"]] }), { web: "true", api: "false" }],
     ["the config alone runs every group", pullRequest([".workflow/config.json"]), { web: "true", api: "true" }],
     ["so does the check workflow", pullRequest([".github/workflows/check.yml"]), { web: "true", api: "true" }],
