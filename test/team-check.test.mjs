@@ -7,12 +7,13 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { buildPage } from "../lib/ask/page.mjs";
 import { KIT_KINDS } from "../lib/design/annotate.mjs";
 import { specProblem } from "../lib/team/check.mjs";
 
-const EXAMPLES = new URL("../plugins/core/skills/ask-page/examples/", import.meta.url).pathname;
+const EXAMPLES = fileURLToPath(new URL("../plugins/core/skills/ask-page/examples/", import.meta.url));
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
 /** The page an example builds, with a one-pixel stand-in for each picture it names. */

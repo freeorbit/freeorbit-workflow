@@ -30,6 +30,8 @@ test("with the block, a local rebase lands both branches' rows; without it, the 
     git(root, "init", "-q", "-b", "main");
     git(root, "config", "user.email", "t@example.com");
     git(root, "config", "user.name", "t");
+    // Git for Windows writes \r\n into the work tree by default; the rows are compared as written.
+    git(root, "config", "core.autocrlf", "false");
     mkdirSync(join(root, "docs/log"), { recursive: true });
     writeFileSync(join(root, "docs/log/e2e-runs.md"), "| Date | Row |\n| --- | --- |\n| 1 | base |\n");
     if (union) writeFileSync(join(root, ".gitattributes"), withUnion(null, config(["docs/log/e2e-runs.md"])));

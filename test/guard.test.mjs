@@ -112,7 +112,7 @@ test("the tester's commands cannot reach past their folders through expansion, f
   for (const command of allowed) assert.equal(e2eCommand(command, ROOT, [".cache/e2e", "docs/plugins/uplink/test-data"]), null, command);
 });
 
-test("the tester's paths are checked where they lead, and the designer's agents cannot search outside (SEC-082)", () => {
+test("the tester's paths are checked where they lead, and the designer's agents cannot search outside (SEC-082)", { skip: process.platform === "win32" && "Windows makes no symbolic link without the right to, and Git for Windows checks one out as a plain file" }, () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "wf-guard-links-")));
   mkdirSync(join(root, ".cache/e2e/run"), { recursive: true });
   mkdirSync(join(root, "src"));

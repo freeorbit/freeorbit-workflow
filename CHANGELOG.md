@@ -15,6 +15,9 @@ Features:
 - **Windows line endings.** The kit reads a project's docs and logs with `\r\n` as `\n`, through one reader, so a doc Git for Windows checked out is still in step with the kit, sync does not rewrite it, and a question or decision lands under its own heading.
 - **`$PYTHON` in a scan.** `review.scans` commands get `PYTHON`, the Python 3 the kit runs, and the README's examples use it, so a scan runs on Windows too.
 - **`wf ready` and `wf done` run the kit's own `wf`** with Node, not through `npx`, which Windows has only as `npx.cmd`.
+- **`doc:check` resolves a doc's links as project paths with `/`**, so on Windows a link in the index still counts as its row.
+- **An ask page's project key is the same however its folder is spelled**, such as Windows' short `RUNNER~1` and git's long name, so a page built from either opens at one address.
+- **`design.browser` given as a Windows path**, with `\`, is looked for as a file, not on PATH.
 - **`wf tools` and `wf doctor` on Windows** find a program by its `.exe` or `.cmd` ending and Python by the `py` launcher, and do not ask for Chromium or ImageMagick, which only the Linux and macOS parts use (Runs on `unix` in `tools.md`).
 
 Security:

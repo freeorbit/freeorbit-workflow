@@ -3,13 +3,14 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { doctorSteps } from "../lib/setup/doctor.mjs";
 import { enabledKitPlugins, entriesOf, installedPlugins, pluginReport } from "../lib/setup/plugins.mjs";
 
-const fixtures = new URL("./fixtures/claude/", import.meta.url).pathname;
+const fixtures = fileURLToPath(new URL("./fixtures/claude/", import.meta.url));
 const on = (...names) => ({ enabledPlugins: Object.fromEntries([...names.map((n) => [`${n}@freeorbit-workflow`, true]), ["other@elsewhere", true]]) });
 
 test("each plugin's installs are read from an array or a single entry, a missing scope being the user's", () => {

@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
@@ -79,7 +80,7 @@ test("wf init sets up a project whose docs check passes, and the doctor names wh
   const root = mkdtempSync(join(tmpdir(), "wf-init-e2e-"));
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
   writeFileSync(join(root, "answers.json"), JSON.stringify(ANSWERS));
-  const wf = new URL("../bin/wf.mjs", import.meta.url).pathname;
+  const wf = fileURLToPath(new URL("../bin/wf.mjs", import.meta.url));
   execFileSync(process.execPath, [wf, "init", "answers.json"], { cwd: root, encoding: "utf8" });
   assert.ok(existsSync(join(root, "AGENTS.md")) && existsSync(join(root, "CLAUDE.md")));
   assert.ok(!existsSync(join(root, ".opencode")));
@@ -137,7 +138,7 @@ test("init gives a docs check step, turns on the admin bypass for a sole reviewe
   const root = mkdtempSync(join(tmpdir(), "wf-init-gh-"));
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
   writeFileSync(join(root, "answers.json"), JSON.stringify({ ...ANSWERS, config: { ...ANSWERS.config, github: { prTemplate: true } } }));
-  execFileSync(process.execPath, [new URL("../bin/wf.mjs", import.meta.url).pathname, "init", "answers.json"], { cwd: root, encoding: "utf8" });
+  execFileSync(process.execPath, [fileURLToPath(new URL("../bin/wf.mjs", import.meta.url)), "init", "answers.json"], { cwd: root, encoding: "utf8" });
   assert.ok(existsSync(join(root, ".github/pull_request_template.md")));
 });
 
@@ -155,7 +156,7 @@ test("init fails when the GitHub files cannot be written, after saying what is w
   const root = mkdtempSync(join(tmpdir(), "wf-init-gh-bad-"));
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
   writeFileSync(join(root, "answers.json"), JSON.stringify({ ...ANSWERS, config: { ...ANSWERS.config, github: { checkWorkflow: true } } }));
-  const wf = new URL("../bin/wf.mjs", import.meta.url).pathname;
+  const wf = fileURLToPath(new URL("../bin/wf.mjs", import.meta.url));
   const result = spawnSync(process.execPath, [wf, "init", "answers.json"], { cwd: root, encoding: "utf8" });
   assert.match(result.stderr, /github.check.command is empty/);
   assert.equal(result.status, 1);

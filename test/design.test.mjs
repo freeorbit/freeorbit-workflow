@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
@@ -238,7 +239,7 @@ test("with design.source png, render has nothing to do, and check holds each pic
   };
   mkdirSync(join(root, "docs/design/review/app/sign-in"), { recursive: true });
   writeFileSync(join(root, "docs/design/review/app/sign-in/sign-in.png"), png(1440, 960));
-  const wf = new URL("../bin/wf.mjs", import.meta.url).pathname;
+  const wf = fileURLToPath(new URL("../bin/wf.mjs", import.meta.url));
   const run = (sub, ...more) => spawnSync(process.execPath, [wf, "design", sub, ...more], { cwd: root, encoding: "utf8" });
   assert.match(run("render").stdout, /nothing to render/);
   assert.match(run("check", "nope").stdout, /No frame matches nope/);

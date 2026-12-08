@@ -5,10 +5,12 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { chosen, line, logName, passed, runChecks, skipReason } from "../lib/checks.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
+import { shell } from "../lib/shell.mjs";
 import { chained, hooksLine, HOOKS_PATH, install, isProtected, nameProblem, pushProblems, runHook, scopesOf, shim } from "../lib/setup/hooks.mjs";
 import { report, runTools, toolRows } from "../lib/setup/tools.mjs";
 
@@ -133,9 +135,12 @@ test("hooks.chain runs the project's runner after the kit's check passes, with g
   mkdirSync(join(root, ".husky"));
   writeFileSync(join(root, ".husky", "pre-commit"), "exit 0\n");
   const husky = merge(config, { hooks: { chain: ".husky" } });
-  assert.deepEqual(chained(root, husky, "pre-commit"), ["sh", ["-e", join(root, ".husky", "pre-commit")]]);
-  chmodSync(join(root, ".husky", "pre-commit"), 0o755);
-  assert.deepEqual(chained(root, husky, "pre-commit"), [join(root, ".husky", "pre-commit"), []]);
+  assert.deepEqual(chained(root, husky, "pre-commit", [], "", "linux"), ["sh", ["-e", join(root, ".husky", "pre-commit")]]);
+  // An execute bit is Linux's and macOS's; Windows has none to set.
+  if (process.platform !== "win32") {
+    chmodSync(join(root, ".husky", "pre-commit"), 0o755);
+    assert.deepEqual(chained(root, husky, "pre-commit", [], "", "linux"), [join(root, ".husky", "pre-commit"), []]);
+  }
   assert.equal(chained(root, husky, "pre-push"), null);
   // On Windows sh runs the script, by its #! line, as git runs a hook there.
   const onWindows = chained(root, husky, "pre-commit", ["x"], "", "win32");
@@ -151,7 +156,8 @@ test("install writes runnable shims and points the clone at them", () => {
   install(root);
   assert.equal(execFileSync("git", ["config", "core.hooksPath"], { cwd: root, encoding: "utf8" }).trim(), HOOKS_PATH);
   assert.equal(readFileSync(join(root, HOOKS_PATH, "pre-push"), "utf8"), shim("pre-push"));
-  assert.ok(statSync(join(root, HOOKS_PATH, "pre-commit")).mode & 0o100);
+  // Windows has no execute bit; git runs a hook there through its own sh.
+  if (process.platform !== "win32") assert.ok(statSync(join(root, HOOKS_PATH, "pre-commit")).mode & 0o100);
   assert.match(shim("pre-commit"), /exec "\$wf" hooks pre-commit/);
   assert.deepEqual(install(mkdtempSync(join(tmpdir(), "wf-nogit-")), () => { throw new Error("not a repo"); }), ["not a git clone: hooks not installed"]);
 });
@@ -161,14 +167,16 @@ test("the shim runs the project's own wf from a path with spaces, and fails clos
   execFileSync("git", ["init", "-q"], { cwd: root });
   install(root);
   const hook = join(root, HOOKS_PATH, "pre-commit");
-  const missing = spawnSync(hook, { cwd: root, encoding: "utf8" });
+  // git runs a hook itself on Linux and macOS, and through Git for Windows' sh on Windows.
+  const runHookFile = () => (process.platform === "win32" ? spawnSync(shell(), [hook], { cwd: root, encoding: "utf8" }) : spawnSync(hook, { cwd: root, encoding: "utf8" }));
+  const missing = runHookFile();
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /the workflow kit is not installed/);
   mkdirSync(join(root, "node_modules/.bin"), { recursive: true });
   const bin = join(root, "node_modules/.bin/wf");
   writeFileSync(bin, '#!/bin/sh\necho "ran $*"\nexit 3\n');
   chmodSync(bin, 0o755);
-  const ran = spawnSync(hook, { cwd: root, encoding: "utf8" });
+  const ran = runHookFile();
   assert.equal(ran.stdout, "ran hooks pre-commit\n");
   assert.equal(ran.status, 3);
 });
@@ -206,7 +214,7 @@ test("check logs must stay inside the project", () => {
 });
 
 test("wf hooks with an unknown hook prints its usage and exits 2", () => {
-  const result = spawnSync(process.execPath, [new URL("../bin/wf.mjs", import.meta.url).pathname, "hooks", "post-merge"], { encoding: "utf8" });
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL("../bin/wf.mjs", import.meta.url)), "hooks", "post-merge"], { encoding: "utf8" });
   assert.equal(result.status, 2);
   assert.match(result.stdout, /Usage: wf hooks <install \| pre-commit \| pre-push>/);
 });
@@ -217,7 +225,7 @@ test("a command that deletes or writes files refuses an argument it does not tak
   mkdirSync(join(root, ".workflow"));
   writeFileSync(join(root, ".workflow/config.json"), JSON.stringify({ project: "P", ai: { tools: ["claude"] }, disk: { leftovers: ["junk"] } }));
   mkdirSync(join(root, "junk"));
-  const wf = (...args) => spawnSync(process.execPath, [new URL("../bin/wf.mjs", import.meta.url).pathname, ...args], { cwd: root, encoding: "utf8" });
+  const wf = (...args) => spawnSync(process.execPath, [fileURLToPath(new URL("../bin/wf.mjs", import.meta.url)), ...args], { cwd: root, encoding: "utf8" });
   for (const args of [["disk", "--help"], ["disk", "--dry"], ["docs", "sync", "--check"], ["ai:sync", "--help"], ["ai:check", "-v"]]) {
     const result = wf(...args);
     assert.equal(result.status, 2, args.join(" "));

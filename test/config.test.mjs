@@ -154,7 +154,7 @@ test("doc:check takes one index row for a folder's README, which stands for the 
   ]);
 });
 
-test("a link that leads out of the project is not listed and not read", () => {
+test("a link that leads out of the project is not listed and not read", { skip: process.platform === "win32" && "Windows makes no symbolic link without the right to, and Git for Windows checks one out as a plain file" }, () => {
   const root = mkdtempSync(join(tmpdir(), "wf-links-"));
   const outside = mkdtempSync(join(tmpdir(), "wf-outside-"));
   execFileSync("git", ["init", "-q"], { cwd: root });
