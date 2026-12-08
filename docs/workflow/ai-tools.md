@@ -10,6 +10,7 @@ Claude Code and OpenCode use the same project instructions, skills, and agent pr
 | Skills and supporting scripts | The kit's plugins, and `.claude/skills/` for the project's own | Claude Code loads the kit as plugins and `.claude/skills/` directly. OpenCode reads both through the `skills` paths in `opencode.json`. Do not copy skills to `.opencode/skills/`. |
 | Subagents | The kit's plugins, and `.claude/agents/` for the project's own | `npx wf ai:sync` generates native OpenCode agents in `.opencode/agents/` from both. |
 | Slash commands | A skill with `disable-model-invocation: true` | `npx wf ai:sync` generates a wrapper in `.opencode/commands/` that loads it. |
+| Codex skills | The kit's plugins | With `codex` in `ai.tools`, `npx wf ai:sync` writes a stub per kit skill in `.agents/skills/`, naming the kit's own file. The project's own skills there stay. |
 | Settings, permissions, hooks, and model providers | Tool-specific configuration | Keep these native; their schemas and behavior are not interchangeable. |
 | Current task handoff | Written from the current conversation | `.cache/agent-handoff.md` is local and gitignored. |
 
@@ -19,6 +20,8 @@ The generated files under `.opencode/agents/` are committed so a fresh checkout 
 npx wf ai:sync
 npx wf ai:check
 ```
+
+Codex's stubs are committed the same way, and only for a team with `codex` in `ai.tools`. Codex reads `AGENTS.md` directly.
 
 `ai:sync` is the kit's `wf ai:sync`. It also removes a generated file whose source is gone, and stops on a hand-written file it would replace. It refuses an agent defined both in `.claude/agents/` and in the kit, because Claude Code would quietly prefer the project copy. `ai:check` fails on any of these without writing.
 

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { globRegex, loadConfig, logGlobs, matcher, merge, project, unknownKeys } from "../lib/config/config.mjs";
+import { globRegex, loadConfig, logGlobs, matcher, merge, project, unknownKeys, valueProblems } from "../lib/config/config.mjs";
 import { DEFAULTS, REASONS } from "../lib/config/defaults.mjs";
 import { latestToday, problems } from "../lib/docs/check.mjs";
 import { growth, status } from "../lib/docs/facts.mjs";
@@ -211,4 +211,32 @@ test("the log lists follow a log the project moves, and a retired key still load
   assert.deepEqual(loadConfig(root).docs.union, ["mine.md"], "a list the project sets is its own");
   const plain = merge(DEFAULTS, {});
   assert.deepEqual(logGlobs(plain), { union: plain.docs.union, history: plain.docs.history, written: plain.docs.written }, "the defaults are the kit's lists as written");
+});
+
+test("an existing repository's settings are checked when the config loads: patterns compile, groups are known, the subject leads with one thing, and a chain stays in the project", () => {
+  const problems = (given) => valueProblems(merge(DEFAULTS, given), given);
+  assert.deepEqual(problems({ branches: { pattern: "^(?<user>[a-z]+)/(?<ref>\\d{10})-(?<slug>[a-z-]+)$" }, buildOrder: { ref: "\\d{10}" }, commits: { subject: "{ref}: " }, hooks: { chain: ".husky" } }), []);
+  assert.deepEqual(problems({ branches: { pattern: "^(?<who>[a-z]+)/(?<slug>.+)$" } }), ["branches.pattern names who; its groups are scope, user, ref, slug"]);
+  assert.deepEqual(problems({ branches: { pattern: "^(?<user>[a-z]+)/.+$" } }), ["branches.pattern needs a slug or a ref group, such as (?<slug>[a-z0-9-]+), so a branch says what it is for"]);
+  assert.match(problems({ branches: { pattern: "(?<slug>[a-z" } })[0], /branches\.pattern is not a valid pattern/);
+  assert.deepEqual(problems({ buildOrder: { ref: "\\d*" } }), ["buildOrder.ref matches an empty cell; make it match a ref only"]);
+  assert.deepEqual(problems({ buildOrder: { ref: "[A-Z]+-\\d+" } }), ["buildOrder.ref matches a chunk's ID, such as CH-01; make it match the tracker's refs only"]);
+  assert.deepEqual(problems({ areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], buildOrder: { ref: "(?:APP|RUM)-\\d+" } }), ["buildOrder.ref matches a story's ID, such as APP-01; make it match the tracker's refs only"]);
+  assert.deepEqual(problems({ commits: { subject: "{ref}: " } }), ["commits.subject leads with {ref}, but buildOrder.ref is empty, so no chunk has a ref to lead with"]);
+  assert.deepEqual(problems({ commits: { subject: "{scope} {ref}: " } }), ['commits.subject names one of {scope} or {ref}, such as "{scope}: ", not "{scope} {ref}: "']);
+  assert.deepEqual(problems({ hooks: { chain: "../elsewhere" } }), ['hooks.chain is "pre-commit", "lefthook", or a folder inside the project, not "../elsewhere"']);
+  assert.deepEqual(problems({ hooks: { chain: 3 } }), ["hooks.chain is text, not 3"]);
+});
+
+test("doc:check fails a Ref cell that is not a ref, and a ref two chunks claim; a chunk's lanes share one", async () => {
+  const head = "| Chunk | Title | Who | Ref | Status |\n| --- | --- | --- | --- | --- |\n";
+  const root = scratch({
+    ".workflow/config.json": '{"buildOrder":{"ref":"\\\\d{10}"},"docs":{"synced":[]}}',
+    "docs/log/build-order.md": `# Build order\n\n### Not started\n\n${head}| CH-12-fe | Home | developer | 2929080561 | Not started |\n| CH-12-be | Home API | developer | 2929080561 | Not started |\n| CH-13 | Export | developer | RUM-4 | Not started |\n| CH-14 | Ask | developer | 2929080561 | Not started |\n`,
+  });
+  const found = (await problems(project(root), "2026-11-08")).filter((problem) => problem.includes("Ref"));
+  assert.deepEqual(found, [
+    "docs/log/build-order.md: CH-13 has Ref RUM-4, which is not a ref by buildOrder.ref",
+    "docs/log/build-order.md: CH-14 and CH-12 both have Ref 2929080561; a ref names one chunk",
+  ]);
 });

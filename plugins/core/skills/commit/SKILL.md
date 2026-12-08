@@ -1,7 +1,8 @@
 ---
 name: commit
 description: >-
-  Commits changes with an area-first subject and an ID-first body, grouped
+  Commits changes with a scope-first subject, or the project's ref-first one,
+  and an ID-first body, grouped
   under the format's fixed labels, such as Decisions, Features, and Fixes,
   when it mixes kinds. Commits at
   once when a person asks and the git identity is theirs; otherwise proposes
@@ -27,7 +28,7 @@ Read the identity with `git config user.name` and `git config user.email`.
 
 Run `git branch --show-current`. Never commit on `main` or a `release/X.Y` line, even when asked.
 
-- Start a branch named `<scope>/<slug>` from the work, as the project's branch rules say, and commit there. Say the branch name with the message.
+- Start a branch named as the project's branch rules say, `<scope>/<slug>` unless `npx wf config branches.pattern` prints another form, and commit there. Say the branch name with the message.
 - Rename a branch that breaks the naming rule, such as `claude/…`, with `git branch -m` before committing.
 
 ## Read the diff

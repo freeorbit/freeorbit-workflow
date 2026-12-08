@@ -3,7 +3,7 @@
 //   wf doc:find <ID, date, or heading> [file or folder ...]
 //   wf doc:facts [status | growth]
 //   wf doc:check
-//   wf config          the project's settings over the defaults, as JSON; docs/workflow/config.md says why
+//   wf config [key]    the project's settings over the defaults, as JSON, or one by its dotted path; docs/workflow/config.md says why
 //   wf roles [--write] the Who decides block, or write it into AGENTS.md
 //   wf ai:sync         OpenCode agents, commands, and skill paths from the project and the kit
 //   wf ai:check        fail if any of those is out of step
@@ -52,10 +52,11 @@ import { join } from "node:path";
 
 import { loadConfig, project, projectRoot } from "../lib/config/config.mjs";
 
-/** What ai:sync and ai:check say of OpenCode's files: their counts, or that the project does not use OpenCode. */
+/** What ai:sync and ai:check say of OpenCode's and Codex's files: their counts, or that the project does not use them. */
 function openCodeLine(config, counts, changed) {
-  if (!config.ai.tools.includes("opencode")) return "OpenCode is not in ai.tools, so no OpenCode files are kept; the Claude Code settings are in step.";
-  return `OpenCode is in step (${counts.agents} agents, ${counts.commands} commands${changed === undefined ? "" : `, ${changed} updated`}).`;
+  const codex = config.ai.tools.includes("codex") ? ` Codex has a stub for each of ${counts.stubs} kit skills.` : "";
+  if (!config.ai.tools.includes("opencode")) return `OpenCode is not in ai.tools, so no OpenCode files are kept; the Claude Code settings are in step.${codex}`;
+  return `OpenCode is in step (${counts.agents} agents, ${counts.commands} commands${changed === undefined ? "" : `, ${changed} updated`}).${codex}`;
 }
 
 /**
@@ -347,7 +348,13 @@ const commands = {
     return runTrack(root, loadConfig(root), "done", args);
   },
 
-  async init([file]) {
+  async init([file, ...rest]) {
+    if (file === "--survey") {
+      const { survey, surveyLines } = await import("../lib/setup/survey.mjs");
+      const found = survey(projectRoot());
+      console.log(rest.includes("--json") ? JSON.stringify(found, null, 2) : surveyLines(found).join("\n"));
+      return 0;
+    }
     const { KIT_ROOT, reconcile } = await import("../lib/setup/ai.mjs");
     const { localToday } = await import("../lib/docs/check.mjs");
     const { syncGithub } = await import("../lib/setup/github.mjs");
@@ -355,7 +362,7 @@ const commands = {
     const { answerProblems, writeStarter } = await import("../lib/setup/init.mjs");
     const { syncDocs } = await import("../lib/docs/docsync.mjs");
     if (!file) {
-      console.log("Usage: wf init <answers.json>; the workflow-init skill writes the answers.");
+      console.log("Usage: wf init <answers.json>, which the workflow-init skill writes; or wf init --survey [--json], what an existing repository already does.");
       return 2;
     }
     const root = process.cwd();
@@ -403,7 +410,7 @@ const commands = {
     return runChecks(root, loadConfig(root), withCI(args));
   },
 
-  async hooks([hook]) {
+  async hooks([hook, ...args]) {
     const { install, runHook } = await import("../lib/setup/hooks.mjs");
     const root = projectRoot();
     if (hook === "install") {
@@ -414,7 +421,7 @@ const commands = {
       console.log("Usage: wf hooks <install | pre-commit | pre-push>");
       return 2;
     }
-    const { code, lines } = runHook(root, loadConfig(root), hook);
+    const { code, lines } = runHook(root, loadConfig(root), hook, { args });
     for (const line of lines) console.error(line);
     return code;
   },
@@ -436,8 +443,18 @@ const commands = {
     return diskCheck(root, config, { dryRun, minimum: number ? Number(number) : config.disk.minimumGb });
   },
 
-  async config() {
+  async config([key]) {
     const config = loadConfig(projectRoot());
+    // One setting by its dotted path, such as commits.subject, prints just its value, for a skill to read.
+    if (key) {
+      const value = key.split(".").reduce((at, part) => (at !== null && typeof at === "object" && Object.hasOwn(at, part) ? at[part] : undefined), config);
+      if (value === undefined) {
+        console.error(`wf config: no setting ${key}`);
+        return 1;
+      }
+      console.log(typeof value === "string" ? value : JSON.stringify(value, null, 2));
+      return 0;
+    }
     console.log(JSON.stringify(config, null, 2));
     console.log(`\nWhat each setting does, its default, and why: ${config.docs.workflow}/config.md, and on hover in an editor from .workflow/config.schema.json.`);
     return 0;

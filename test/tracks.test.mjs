@@ -67,6 +67,31 @@ test("wf ready chunk finds the row, and says when the chunk is already done", ()
   assert.ok(unnamed.out.some((line) => line.startsWith("ASK ")));
 });
 
+test("with buildOrder.ref, a chunk is named by its ref, or found from the pull request's title, then the branch", () => {
+  const config = merge(DEFAULTS, { buildOrder: { ref: "RUM-\\d+|\\d{9,12}" }, branches: { pattern: "^(?<user>[a-z]+)/(?<ref>RUM-\\d+|\\d{9,12})-(?<slug>[a-z0-9-]+)$" } });
+  const head = "| Chunk | Title | Who | Ref | Status |\n| --- | --- | --- | --- | --- |\n";
+  const texts = {
+    [config.buildOrder.file]: `${head}| CH-12 | Home | developer | 2929080561 | Not started |\n| CH-14-fe | Export | developer | RUM-699 | Not started |\n| CH-14-be | Export API | developer | RUM-699 | Not started |\n`,
+    [config.buildOrder.done]: `${head}| CH-03 | Sign-in | developer | 2900000001 | Done |\n`,
+  };
+  const byRef = run(config, "ready", ["chunk", "2929080561"], io({ texts }));
+  assert.equal(byRef.code, 0);
+  assert.equal(byRef.out[0], "Chunk: CH-12, from Ref 2929080561.");
+  // A ref on a done chunk names it, and the row check says it is done.
+  assert.ok(run(config, "ready", ["chunk", "2900000001"], io({ texts })).out.some((line) => line.includes("CH-03 is already done")));
+  const lanes = run(config, "ready", ["chunk", "RUM-699"], io({ texts }));
+  assert.equal(lanes.code, 1);
+  assert.match(lanes.out[0], /Ref RUM-699 is on CH-14-fe, CH-14-be; name the one/);
+  assert.match(run(config, "ready", ["chunk", "2911111111"], io({ texts })).out[0], /no chunk has Ref 2911111111/);
+  // Named by neither: the title's lead wins over the branch's ref.
+  const fromTitle = run(config, "ready", ["chunk"], { ...io({ texts, branch: "sumneet/2900000001-old" }), prTitle: () => "2929080561: the home page lists my brands" });
+  assert.equal(fromTitle.out[0], "Chunk: CH-12, from Ref 2929080561 in the pull request's title.");
+  const fromBranch = run(config, "ready", ["chunk"], { ...io({ texts, branch: "tom/2929080561-home" }), prTitle: () => "" });
+  assert.equal(fromBranch.out[0], "Chunk: CH-12, from Ref 2929080561 in the branch.");
+  // Without buildOrder.ref nothing changes: a bare number is an older chunk id, looked up as one.
+  assert.ok(run(merge(DEFAULTS, {}), "ready", ["chunk", "2929080561"], io({ texts })).out.some((line) => line.includes("no row for 2929080561")));
+});
+
 test("wf done chunk needs the review at HEAD, the full check, and the screen gate when there is a screen list", () => {
   const config = merge(DEFAULTS, { tracks: { fullCheck: "pnpm check --all" }, screens: { scope: "tools/design/screen-scope.mjs" } });
   const texts = { [config.logs.ledger]: LEDGER };
@@ -256,4 +281,15 @@ test("on a pull request in CI, the changed files are those its merge commit adds
   assert.deepEqual(changedFiles(root, "trunk", pr), ["app.rs"], "no base branch is needed");
   git("checkout", "-q", "HEAD^1");
   assert.equal(changedFiles(root, "trunk", pr), null, "a commit that is not a merge has no pull request to read");
+});
+
+test("a ref is read from a branch with no ref group, a part or a pair of parts at a time, and never when buildOrder.ref is empty", async () => {
+  const { refOf } = await import("../lib/refs.mjs");
+  const config = merge(DEFAULTS, { buildOrder: { ref: "RUM-\\d+|\\d{9,12}" } });
+  assert.equal(refOf({ branch: "tom/RUM-699-board-sync" }, config), "RUM-699");
+  assert.equal(refOf({ branch: "sumneet/2929080561-home" }, config), "2929080561");
+  assert.equal(refOf({ branch: "app/home-page" }, config), null);
+  assert.equal(refOf({ title: "RUM-12: x", branch: "tom/RUM-699-y" }, config), "RUM-12");
+  assert.equal(refOf({ title: "docs: x", branch: "tom/RUM-699-y" }, config), "RUM-699");
+  assert.equal(refOf({ branch: "tom/RUM-699-y" }, merge(DEFAULTS, {})), null);
 });

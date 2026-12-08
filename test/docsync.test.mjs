@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,6 +56,40 @@ test("a part whose slot the kit dropped stops sync, so its text is not lost", ()
   writeFileSync(join(root, "docs/workflow/steps.md"), "<!-- wf:local gone -->\nKeep me.\n<!-- /wf:local gone -->\n");
   assert.deepEqual(planDocs(config, fromDisk(root), kit).orphans, ["docs/workflow/steps.md: a part for gone, which the kit doc no longer has"]);
   assert.throws(() => syncDocs(root, config, kit), /a part for gone/);
+});
+
+test("a hand-written root file is kept in docs/archive before sync replaces it, once; one sync wrote is not", () => {
+  const { root, kit } = fixture();
+  mkdirSync(join(kit, "root"), { recursive: true });
+  writeFileSync(join(kit, "root", "AGENTS.md"), "# Rules\n\n<!-- wf:local notes -->\n");
+  const config = merge(DEFAULTS, { docs: { synced: ["steps", "root/AGENTS"] } });
+  const read = (p) => readFileSync(join(root, p), "utf8");
+  writeFileSync(join(root, "AGENTS.md"), "# Our own rules\n\nNever push to main.\n");
+  const changed = syncDocs(root, config, kit, { date: "2026-12-08" });
+  assert.ok(changed.includes("docs/archive/agent-rules-2026-12-08/AGENTS.md"));
+  assert.equal(read("docs/archive/agent-rules-2026-12-08/AGENTS.md"), "# Our own rules\n\nNever push to main.\n");
+  assert.match(read("AGENTS.md"), /<!-- wf:local notes -->/);
+  // Synced now, with a part edited in: never backed up again.
+  writeFileSync(join(root, "AGENTS.md"), read("AGENTS.md").replace("<!-- wf:local notes -->\n", "<!-- wf:local notes -->\nNever push to main.\n"));
+  assert.deepEqual(syncDocs(root, config, kit, { date: "2026-12-09" }), []);
+  // The same hand-written text again keeps one copy; a different one the same day takes -2.
+  writeFileSync(join(root, "AGENTS.md"), "# Our own rules\n\nNever push to main.\n");
+  assert.ok(!syncDocs(root, config, kit, { date: "2026-12-08" }).some((p) => p.startsWith("docs/archive")));
+  writeFileSync(join(root, "AGENTS.md"), "# Other rules\n");
+  assert.ok(syncDocs(root, config, kit, { date: "2026-12-08" }).includes("docs/archive/agent-rules-2026-12-08/AGENTS-2.md"));
+});
+
+test("a hand-written root file git ignores is kept in .cache, never in a folder that is committed", () => {
+  const { root, kit } = fixture();
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  mkdirSync(join(kit, "root"), { recursive: true });
+  writeFileSync(join(kit, "root", "CLAUDE.md"), "@AGENTS.md\n");
+  writeFileSync(join(root, ".gitignore"), "CLAUDE.md\n");
+  writeFileSync(join(root, "CLAUDE.md"), "My own notes.\n");
+  const config = merge(DEFAULTS, { docs: { synced: ["steps", "root/CLAUDE"] } });
+  const changed = syncDocs(root, config, kit, { date: "2026-12-08" });
+  assert.ok(changed.includes(".cache/agent-rules-2026-12-08/CLAUDE.md"));
+  assert.ok(!changed.some((p) => p.startsWith("docs/archive")));
 });
 
 test("the kit ships its workflow docs", () => {
