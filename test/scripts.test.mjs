@@ -135,9 +135,9 @@ test("hooks.chain runs the project's runner after the kit's check passes, with g
   mkdirSync(join(root, ".husky"));
   writeFileSync(join(root, ".husky", "pre-commit"), "exit 0\n");
   const husky = merge(config, { hooks: { chain: ".husky" } });
-  assert.deepEqual(chained(root, husky, "pre-commit", [], "", "linux"), ["sh", ["-e", join(root, ".husky", "pre-commit")]]);
-  // An execute bit is Linux's and macOS's; Windows has none to set.
+  // An execute bit is Linux's and macOS's; Windows has none to read or set, so the file is run either way there.
   if (process.platform !== "win32") {
+    assert.deepEqual(chained(root, husky, "pre-commit", [], "", "linux"), ["sh", ["-e", join(root, ".husky", "pre-commit")]]);
     chmodSync(join(root, ".husky", "pre-commit"), 0o755);
     assert.deepEqual(chained(root, husky, "pre-commit", [], "", "linux"), [join(root, ".husky", "pre-commit"), []]);
   }
