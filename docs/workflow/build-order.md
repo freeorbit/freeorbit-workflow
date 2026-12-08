@@ -5,6 +5,10 @@ How each area's stories are put in the order they are built, chunk by chunk. The
 - **Chunk:** one small piece of the build. A few whole stories, built, tested, reviewed, and committed together. It ends with every check passing, and leaves pieces the next chunks reuse.
   - Its row starts with three cells: **Chunk**, its id, such as `CH-01`; **Title**, a short name, such as `Sign-in contract`; and **Who**, the role that owns it, such as `developer:frontend`, from the roles in `.workflow/config.json`.
   - A chunk split from another takes a letter, such as `CH-01b`, and a lane adds its name, such as `CH-01-fe`.
+  - **A tracker's ref.** A project that tracks each piece of work on an outside tracker sets `buildOrder.ref` to the ref's pattern. Its build order and done list then take a Ref column after Who.
+    - A chunk keeps its `CH-` id, and its Ref cell names the tracker's item, such as `2929080561`. A chunk's lanes share it.
+    - `npx wf ready chunk` and `npx wf done chunk` take the ref as well as the id. With neither named, they read it from the pull request's title, then the branch.
+    - `npx wf doc:check` fails a Ref that is not a ref, or one two chunks claim.
 - **Area:** one part of the product, from `areas` in `.workflow/config.json`. Its order is made at the end of its Step 3 and refreshed at each chunk start.
 
 <!-- wf:local words -->

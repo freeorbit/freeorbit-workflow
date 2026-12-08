@@ -10,7 +10,9 @@ A topic is one reason. The change and the docs or tests that exist for that reas
 
 `scope: what changed`, in 72 characters or fewer, with no full stop.
 
+- **Lead.** `npx wf config commits.subject` says how a subject starts: `{scope}: ` by default, or `{ref}: ` for a project whose tools read a tracker's ref there, such as `2929080561: the home page lists my brands`.
 - **Scope.** The part the change touches most, one of `scopes` in `.workflow/config.json`.
+- **Ref.** The chunk's Ref cell in the build order, or the branch's ref when it has one. With no ref to lead with, such as a docs fix no tracker item covers, the subject leads with the scope.
 - **What changed.** Plain words starting with a verb, such as "add", "check", "fix", or "name". No commit type (`feat`, `fix`, `docs`), and no file names.
 
 ## Body

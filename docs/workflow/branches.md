@@ -23,6 +23,9 @@ A branch is `<scope>/<slug>`, such as `app/chunk-21-scan` or `workflow/branch-ru
 - **Slug.** Lowercase words joined by hyphens, 40 characters or fewer. It starts with the ID when there is one: `chunk-21`, `app-37`, `sec-043`.
 - **Release lines.** `release/X.Y`, such as `release/0.2`, is a release line, not work. Release tooling work goes under one of the project's scopes, such as `workflow/release-feed-notes`.
 - **Worktrees.** A branch an app or tool named for itself, such as Claude's `claude/…` or an Orca workspace's, is renamed before its first push: `git branch -m <scope>/<slug>`. The push hook refuses it until then and says so. Orca keeps the workspace, which it finds by its folder.
+- **A project's own names.** A repository whose tools read its own branch names sets `branches.pattern`, and the hooks hold that instead. `npx wf init --survey` reads the names it already uses.
+  - It is a pattern matched whole, with named groups `scope`, `user`, `ref`, and `slug`, such as `^(?<user>[a-z0-9-]+)/(?<ref>\d{9,12})-(?<slug>[a-z0-9-]+)$` for `sam/2929080561-home-page`.
+  - A `scope` group must still be one of the scopes, and a `slug` group keeps the slug's rules.
 
 ## The flow
 
@@ -38,8 +41,9 @@ What GitHub itself holds depends on the plan, set by `github` in `.workflow/conf
 - **Free and private.** No rulesets, so the git hooks and the `pull-request` skill hold the rules above.
 - **Hooks.** `npx wf hooks install` writes `.workflow/hooks/pre-commit` and `pre-push`, and points this clone's `core.hooksPath` at them.
   - The project's `prepare` script runs it after each install, and `npx wf tools` says when the hooks are off.
-  - They refuse a commit or push to a branch in `branches.protected`, and a push of a branch not named `<scope>/<slug>`, where the scope is one of `scopes` or an area's id.
+  - They refuse a commit or push to a branch in `branches.protected`, and a push of a branch not named `<scope>/<slug>`, where the scope is one of `scopes` or an area's id, or not named as `branches.pattern` says when it is set.
   - A new area or scope goes in the config before its first branch. Tags push as usual.
+  - **A runner the project already uses**, such as `pre-commit`, would stop running once `core.hooksPath` points at the kit. `hooks.chain` names it, `"pre-commit"`, `"lefthook"`, or a folder of hook scripts such as `".husky"`, and the kit's hooks run it after their own check passes, with git's arguments and input. Only the two hooks the kit writes chain.
 - **Public, or a paid plan.** GitHub can hold them too: `npx wf github ruleset` prints the ruleset to apply.
 - **Files.** `npx wf github sync` writes the pull request and issue templates, CODEOWNERS from the people and their roles, the check workflow, and Dependabot, each when its switch is on. `npx wf github check` fails when one drifts.
 

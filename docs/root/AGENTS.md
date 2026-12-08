@@ -49,7 +49,7 @@ Efficiency that leads to our outcome is how we work, in every chat and every tas
 <!-- wf:local data -->
 - **Code** follows [code-standards.md]({{docs.workflow}}/code-standards.md), code on a hot path [performance-standards.md]({{docs.workflow}}/performance-standards.md), and schemas, migrations, and data models [data-standards.md]({{docs.workflow}}/data-standards.md).
 <!-- wf:local design -->
-- **Branches.** Nothing is committed or pushed to `main`. Work goes on a `<scope>/<slug>` branch and lands by pull request, as in [branches.md]({{docs.workflow}}/branches.md).
+- **Branches.** Nothing is committed or pushed to `main`. Work goes on a branch named as [branches.md]({{docs.workflow}}/branches.md) says, `<scope>/<slug>` unless `branches.pattern` names another form, and lands by pull request.
 - **Commits** follow the `commit` skill, and pull requests the `pull-request` skill. One yes covers a pull request and the push it needs; a merge needs its own yes.
 - **Issues.** An issue that took real debugging gets an entry in [troubleshooting.md]({{logs.troubleshooting}}) in the same change, including one fixed by a workaround or left open. Search the log before debugging a symptom that looks familiar.
 - **Search before you read.** Find the entry, then read only that.

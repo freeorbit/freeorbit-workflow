@@ -35,6 +35,7 @@ A kind with an area in it carries the area's prefix from `areas` in `.workflow/c
 | decision | `D-<area or topic>-<nnn>` | `D-GM-101` | A decision, by area or topic | A decisions file's table |
 | question | `Q-<nnn>` | `Q-113` | An open question, or one settled | The open questions log, or the resolved one |
 | chunk | `CH-<n>`, with a letter for a split, and a lane's name after it | `CH-12`, `CH-12-fe` | One chunk of the build, or a lane of one | The build order |
+| ref | The tracker's, from `buildOrder.ref`, only when it is set | `2929080561` | An outside tracker's item, which a chunk carries | A chunk's Ref cell in the build order or the done list |
 | finding | `<LETTERS>-<n>` | `SEC-083` | A code review or E2E finding | The review ledger, or its closed file |
 
 - **Counting on.** `<nn>` is two digits or more and `<nnn>` three or more, so a story's hundredth number follows its ninety-ninth, and `Q-1000` follows `Q-999`.
@@ -44,6 +45,7 @@ A kind with an area in it carries the area's prefix from `areas` in `.workflow/c
 - **Acceptance lines.** A line's ID is its story and its place in the Acceptance list. A new line goes last, and a line taken out stays as `- Removed (<date>).`, so no other line's ID moves.
   - The decision behind a line is named in the area's `story-changes.md`, not in the line, so `wf id` on the decision still finds the line.
 - **Work items.** A step's ID is its own, kept when the step is renumbered, so its item on the board keeps the client's replies. A phase's comes from its number, so a new phase goes last. The plan doc's shape is in [writing-docs.md](writing-docs.md#plan-docs).
+- **Refs.** A ref is not the kit's: it is an outside tracker's, for a project that sets `buildOrder.ref`. It names a chunk through the chunk's Ref cell, and `wf id` finds it as it finds a kit ID.
 - **Checks.** A `C-` ID is from before v0.69.0, when the test-data designer wrote checks beside the stories. A test that cites one still names it; nothing new gets one.
 
 ## Old IDs

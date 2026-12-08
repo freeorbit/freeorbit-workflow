@@ -92,6 +92,24 @@ test("in an area's own docs an old ID is that area's, defined now or retired; in
   assert.ok(!found.texts.has("docs/workflow/test-data-formats.md"));
 });
 
+test("with buildOrder.ref, a tracker's ref is its own kind, before a finding's shape, defined by its chunk's row", () => {
+  const withRef = merge(DEFAULTS, { areas: AREAS, buildOrder: { ref: "RUM-\\d+|\\d{9,12}" } });
+  assert.equal(kindOf("2929080561", withRef), "ref");
+  assert.equal(kindOf("RUM-699", withRef), "ref");
+  assert.equal(kindOf("SEC-083", withRef), "finding");
+  assert.equal(kindOf("GM-07", withRef), "story");
+  assert.equal(kindOf("2929080561", config), "name");
+  const texts = {
+    [withRef.buildOrder.file]: "| Chunk | Title | Ref | Status |\n| --- | --- | --- | --- |\n| CH-12 | Home | 2929080561 | Not started |\n",
+    "docs/log/open-questions.md": "| Q-101 | Which brand first? | owner | 2929080561 |",
+  };
+  const found = findId({ config: withRef, tracked: Object.keys(texts), files: (path) => texts[path] ?? "" }, "2929080561");
+  assert.equal(found.kind, "ref");
+  assert.deepEqual(found.defined.map((d) => `${d.path}:${d.line}`), [`${withRef.buildOrder.file}:3`]);
+  assert.deepEqual(found.cited.map((c) => c.path), ["docs/log/open-questions.md"]);
+  for (const each of idKinds(withRef)) assert.equal(kindOf(each.example, withRef), each.kind, each.example);
+});
+
 test("a story ID inside another ID is not a story", () => {
   assert.deepEqual([...storyIds("GM-49, C-GM-50, R-GM-51, DS-GM-52, D-GM-101", ["GM"])], ["GM-49"]);
 });

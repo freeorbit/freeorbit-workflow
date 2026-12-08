@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { anchor, anchors, areaRows, chunkRows, futureDates, links, longBlocks, storyIds, strayRows } from "../lib/docs/shape.mjs";
+import { anchor, anchors, areaRows, chunkRows, futureDates, links, longBlocks, rowsByRef, storyIds, strayRows } from "../lib/docs/shape.mjs";
 
 test("links in code are not links", () => {
   const text = "See [a](a.md) and `[b](b.md)`.\n\n```\n[c](c.md)\n```\n";
@@ -32,15 +32,23 @@ test("a chunk row keeps its group and status, and other tables do not count", ()
     "| Tuta | The same |",
   ].join("\n");
   assert.deepEqual(chunkRows(text), [
-    { chunk: "7. Provider", group: "Waiting", status: "Waiting", stories: "GM-03", waitsOn: "", title: "", who: "", forClient: "" },
+    { chunk: "7. Provider", group: "Waiting", status: "Waiting", stories: "GM-03", waitsOn: "", title: "", who: "", forClient: "", ref: "" },
   ]);
 });
 
 test("a chunk row reads its id, Title, and Who cells", () => {
   const text = "### Not started\n\n| Chunk | Title | Who | Stories | Status | Waits on |\n| --- | --- | --- | --- | --- | --- |\n| CH-01-fe | Sign-in screen | developer:frontend | APP-01 | Not started | CH-01-contract |\n";
   assert.deepEqual(chunkRows(text), [
-    { chunk: "CH-01-fe", group: "Not started", status: "Not started", stories: "APP-01", waitsOn: "CH-01-contract", title: "Sign-in screen", who: "developer:frontend", forClient: "" },
+    { chunk: "CH-01-fe", group: "Not started", status: "Not started", stories: "APP-01", waitsOn: "CH-01-contract", title: "Sign-in screen", who: "developer:frontend", forClient: "", ref: "" },
   ]);
+});
+
+test("a chunk row reads its Ref cell, and a ref finds its chunk and lanes", () => {
+  const text = "### In progress\n\n| Chunk | Title | Who | Ref | Status |\n| --- | --- | --- | --- | --- |\n| CH-12-fe | Home page | developer | 2929080561 | In progress |\n| CH-12-be | Home API | developer | 2929080561 | In progress |\n| CH-13 | Export | developer | | In progress |\n";
+  assert.equal(chunkRows(text)[0].ref, "2929080561");
+  assert.equal(chunkRows(text)[2].ref, "");
+  assert.deepEqual(rowsByRef([text], "2929080561").map((row) => row.chunk), ["CH-12-fe", "CH-12-be"]);
+  assert.deepEqual(rowsByRef([text], ""), []);
 });
 
 test("only two-digit story IDs count", () => {

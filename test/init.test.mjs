@@ -186,3 +186,12 @@ test("a project with the release plugin gets the release scope its prepare branc
   assert.ok(configFrom({ ...ANSWERS, plugins: ["core", "release"] }).scopes.includes("release"));
   assert.ok(!configFrom({ ...ANSWERS, plugins: ["core"] }).scopes.includes("release"));
 });
+
+test("an existing repository's answers: a bad pattern stops init, codex is a tool, and a ref adds the done list's Ref column", () => {
+  const own = { ...ANSWERS, config: { ai: { tools: ["claude", "codex"] }, buildOrder: { ref: "\\d{10}" }, commits: { subject: "{ref}: " } } };
+  assert.deepEqual(answerProblems(own), []);
+  assert.deepEqual(answerProblems({ ...ANSWERS, config: { branches: { pattern: "^(?<slug>[a-z" } } }).map((p) => p.slice(0, 48)), ["answers: branches.pattern is not a valid pattern"]);
+  const config = merge(DEFAULTS, configFrom(own));
+  assert.match(starterFiles(config, own.plugins).get(config.buildOrder.done), /\| Chunk \| Title \| Who \| Ref \| Stories \|/);
+  assert.doesNotMatch(starterFiles(merge(DEFAULTS, configFrom(ANSWERS)), ANSWERS.plugins).get(config.buildOrder.done), /\| Ref \|/);
+});

@@ -155,6 +155,52 @@ test("a Claude Code only project gets the deny rules but no OpenCode files", asy
   assert.ok(JSON.parse(await readFile(path.join(root, ".claude/settings.json"), "utf8")).permissions.deny.length > 0);
 });
 
+test("Codex gets a stub per kit skill that points at the kit's file, keeps the project's own skills, and drops a stub whose skill is gone", async (t) => {
+  const { root, kit } = await fixture(t, { kitSkills: { handoff: manual, commit: "---\nname: commit\ndescription: >-\n  Commits changes.\n  Asks first.\n---\n" } });
+  const { existsSync } = await import("node:fs");
+  await mkdir(path.join(root, ".agents/skills/pr-describe"), { recursive: true });
+  await writeFile(path.join(root, ".agents/skills/pr-describe/SKILL.md"), "---\nname: pr-describe\ndescription: The project's own.\n---\n");
+  assert.deepEqual((await reconcile(root, { kitRoot: kit, tools: ["claude", "codex"] })).problems.filter((p) => p.startsWith(".agents")), [".agents/skills/commit/SKILL.md: missing", ".agents/skills/handoff/SKILL.md: missing", ".agents/skills/handoff/agents/openai.yaml: missing"]);
+  const result = await reconcile(root, { write: true, kitRoot: kit, tools: ["claude", "codex"] });
+  assert.deepEqual(result.problems, []);
+  assert.equal(result.counts.stubs, 2);
+  const stub = await readFile(path.join(root, ".agents/skills/commit/SKILL.md"), "utf8");
+  assert.match(stub, /^---\nname: commit\ndescription: "Commits changes\. Asks first\."\n---\n/);
+  assert.match(stub, /Read `\.\.\/kit\/plugins\/core\/skills\/commit\/SKILL\.md` and follow it/);
+  assert.equal(existsSync(path.join(root, ".opencode")), false);
+  assert.deepEqual((await reconcile(root, { kitRoot: kit, tools: ["claude", "codex"] })).problems, []);
+  // A kit skill gone: its stub goes, and the project's own skill stays.
+  await rm(path.join(kit, "plugins/core/skills/handoff"), { recursive: true });
+  assert.deepEqual((await reconcile(root, { kitRoot: kit, tools: ["claude", "codex"] })).problems, [".agents/skills/handoff/SKILL.md: generated, but its kit skill is gone or turned off"]);
+  await reconcile(root, { write: true, kitRoot: kit, tools: ["claude", "codex"] });
+  assert.equal(existsSync(path.join(root, ".agents/skills/handoff")), false);
+  assert.ok(existsSync(path.join(root, ".agents/skills/pr-describe/SKILL.md")));
+  // A skill only a person starts keeps Codex from starting it: its generated opt-out, and none for the others.
+  await mkdir(path.join(kit, "plugins/core/skills/handoff"), { recursive: true });
+  await writeFile(path.join(kit, "plugins/core/skills/handoff/SKILL.md"), manual);
+  await reconcile(root, { write: true, kitRoot: kit, tools: ["claude", "codex"] });
+  assert.match(await readFile(path.join(root, ".agents/skills/handoff/agents/openai.yaml"), "utf8"), /policy:\n  allow_implicit_invocation: false\n/);
+  assert.equal(existsSync(path.join(root, ".agents/skills/commit/agents/openai.yaml")), false);
+  // A project skill that takes a kit skill's name is reported, never overwritten.
+  await mkdir(path.join(root, ".agents/skills/commit"), { recursive: true });
+  await writeFile(path.join(root, ".agents/skills/commit/SKILL.md"), "mine");
+  assert.deepEqual((await reconcile(root, { write: true, kitRoot: kit, tools: ["claude", "codex"] })).problems, [".agents/skills/commit/SKILL.md: hand-written, and the kit would generate it; rename the project's skill"]);
+  assert.equal(await readFile(path.join(root, ".agents/skills/commit/SKILL.md"), "utf8"), "mine");
+});
+
+test("ai:sync neither writes nor removes through a link that leads out of the project", async (t) => {
+  const { root, kit } = await fixture(t, { kitSkills: { handoff: manual } });
+  const outside = await mkdtemp(path.join(os.tmpdir(), "wf-ai-out-"));
+  t.after(() => rm(outside, { recursive: true }));
+  await symlink(outside, path.join(root, ".agents"));
+  await mkdir(path.join(root, ".opencode"), { recursive: true });
+  await symlink(outside, path.join(root, ".opencode/commands"));
+  const result = await reconcile(root, { write: true, kitRoot: kit, tools: ["claude", "opencode", "codex"] });
+  assert.ok(result.problems.includes(".agents/skills: a link that leads out of the project; nothing written there"));
+  assert.ok(result.problems.includes(".opencode/commands: a link that leads out of the project; nothing written there"));
+  assert.deepEqual(await readdir(outside), []);
+});
+
 test("OpenCode gets only the kit plugins Claude Code turns on, and a plugin turned off is dropped", async (t) => {
   const { root, kit } = await fixture(t, { kitSkills: { handoff: manual } });
   const { mkdir, writeFile } = await import("node:fs/promises");

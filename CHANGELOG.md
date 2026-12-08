@@ -4,6 +4,37 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.44.0: an existing repository keeps its own branch names, subjects, hooks, and tracker refs
+
+Phase 1 of [existing-repos.md](docs/design/existing-repos.md): a project that already has a repository, with its own conventions, takes up the kit without renaming its history or breaking the tools that read it (2026-12-08). Every new setting is optional, and with none set nothing changes.
+
+Features:
+
+- **`branches.pattern`.** A branch name as a pattern matched whole, with named groups `scope`, `user`, `ref`, and `slug`, such as `<user>/<ref>-<slug>`. The hooks hold it instead of `<scope>/<slug>`; a `scope` group must still be a scope, and a `slug` group keeps the slug's rules.
+- **`commits.subject`.** How a subject starts: `{scope}: `, the default, or `{ref}: `. The `commit` and `pull-request` skills read it with `npx wf config commits.subject`.
+- **`buildOrder.ref`.** A tracker's ref, as a pattern. A chunk keeps its `CH-` id and carries the ref in a Ref column of the build order and the done list. `wf ready chunk` and `wf done chunk` take the ref, or with nothing named read it from the pull request's title, then the branch. `wf id` finds a ref, defined by its chunk's row, and `wf doc:check` fails a Ref cell that is not a ref, or one two chunks claim.
+- **`hooks.chain`.** A hook runner the project already uses, `"pre-commit"`, `"lefthook"`, or a folder of hook scripts such as `".husky"`, runs after the kit's branch check passes, with git's arguments and input. Before, pointing git at the kit's hooks turned it off.
+- **Codex.** `ai.tools` takes `"codex"`. `wf ai:sync` then writes a stub per kit skill in `.agents/skills/`, which names the kit's own file, beside the project's own skills there. A skill only a person starts gets Codex's `allow_implicit_invocation: false`. Codex runs no guard and no blind agent, as SECURITY.md now says.
+- **A hand-written `AGENTS.md` or `CLAUDE.md` is kept.** `wf docs sync` copies one the kit never wrote to `docs/archive/agent-rules-<date>/` before the kit's replaces it, and the copy is out of the docs checks. One git ignores, such as a personal `CLAUDE.md`, goes to `.cache/agent-rules-<date>/`, so it is never committed.
+- **`wf init --survey`.** Reads what a repository already does: the last 50 branch names and commit subjects, the tracker refs in them, the agent files, and the hook runner, and prints the setting each would give. The `workflow-init` skill runs it and recommends its answers.
+- **`wf config <key>`** prints one setting, such as `wf config commits.subject`.
+
+Changes:
+
+- **The hook shims pass git's arguments on**, `"$@"`, which a chained runner needs for pre-push.
+- **`wf init` checks the answers' values before it writes anything**, so a branch pattern that does not compile stops it with nothing written.
+
+Security:
+
+- **`wf ai:sync` writes nothing through a link that leads out of the project**, in `.agents/skills/` and `.opencode/`, and says so.
+- **SECURITY.md** names the two new network calls, `gh pr view` from `wf ready` and `wf done` with a ref, and the chained hook runner, and what holds for Codex.
+
+What a project does:
+
+- **Every project**, `npx wf hooks install`, which the `prepare` script runs at install, so the shims pass the arguments on; then `npx wf docs sync`.
+- **A project with its own `docs.history`, `docs.notHeld`, or `docs.notIndexed`** adds `docs/archive/agent-rules-*/**` to each, if it will ever sync over a hand-written agent file.
+- **A repository with its own conventions**: run `npx wf init --survey`, and set what it found that the team keeps.
+
 ## v1.43.2: a kit doc's example IDs no longer fail a project's docs check
 
 Freeorbit's move to v1.43.1 failed its docs check: `ids.md`'s new example, `GM-100` following `GM-99`, named stories Freeorbit does not have, and a synced kit doc cannot be changed in the project (2026-12-07).

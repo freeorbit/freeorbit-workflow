@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { chosen, line, logName, passed, runChecks, skipReason } from "../lib/checks.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { hooksLine, HOOKS_PATH, install, isProtected, nameProblem, pushProblems, runHook, scopesOf, shim } from "../lib/setup/hooks.mjs";
+import { chained, hooksLine, HOOKS_PATH, install, isProtected, nameProblem, pushProblems, runHook, scopesOf, shim } from "../lib/setup/hooks.mjs";
 import { report, runTools, toolRows } from "../lib/setup/tools.mjs";
 
 const config = merge(DEFAULTS, { scopes: ["app", "release", "workflow"], areas: [{ id: "uplink", prefix: "GM", docs: "docs/plugins/uplink" }] });
@@ -90,6 +90,56 @@ test("a push to the base is refused, a tag push is not, and a commit on the base
   assert.equal(runHook("/nowhere", config, "pre-commit", { branch: "main" }).code, 1);
   assert.equal(runHook("/nowhere", config, "pre-commit", { branch: "app/x" }).code, 0);
   assert.equal(runHook("/nowhere", config, "pre-push", { input: lines.join("\n") }).lines.length, 3);
+});
+
+test("with branches.pattern, a branch matches it whole, and its scope and slug groups keep their rules", () => {
+  const own = merge(config, { branches: { pattern: "^(?<user>[a-z]+)/(?<ref>RUM-\\d+|\\d{9,12})-(?<slug>[a-z0-9-]+)$" } });
+  assert.equal(nameProblem("sumneet/2929080561-home-page", own), "");
+  assert.equal(nameProblem("tom/RUM-699-board", own), "");
+  assert.equal(nameProblem("main", own), "");
+  assert.match(nameProblem("app/home-page", own), /does not match branches\.pattern/);
+  assert.match(nameProblem(`tom/2929080561-${"a".repeat(41)}`, own), /longer than 40/);
+  assert.match(nameProblem("tom/2929080561-Home", own), /does not match/);
+  const scoped = merge(config, { branches: { pattern: "^(?<scope>[a-z]+)/(?<slug>.+)$" } });
+  assert.match(nameProblem("claude/fix", scoped), /not a scope/);
+  assert.match(nameProblem("app/Fix_Thing", scoped), /lowercase/);
+  assert.match(runHook("/nowhere", own, "pre-commit", { branch: "main" }).lines[0], /Start a branch named as branches\.pattern says/);
+});
+
+test("hooks.chain runs the project's runner after the kit's check passes, with git's arguments and stdin, and never after a refusal", () => {
+  const sha = "0".repeat(40);
+  const push = `refs/heads/app/x ${sha} refs/heads/app/x ${sha}\n`;
+  const calls = [];
+  const run = (file, args, stdin) => {
+    calls.push([file, args, stdin]);
+    return { status: 0 };
+  };
+  const preCommit = merge(config, { hooks: { chain: "pre-commit" } });
+  assert.equal(runHook("/nowhere", preCommit, "pre-push", { input: push, args: ["origin", "git@x:y.git"], run }).code, 0);
+  const [file, args, stdin] = calls.pop();
+  assert.equal(file, "pre-commit");
+  assert.deepEqual(args.slice(0, 3), ["hook-impl", "--config=.pre-commit-config.yaml", "--hook-type=pre-push"]);
+  assert.deepEqual(args.slice(-3), ["--", "origin", "git@x:y.git"]);
+  assert.equal(stdin, push);
+  // A refused push never reaches the runner.
+  assert.equal(runHook("/nowhere", preCommit, "pre-push", { input: `refs/heads/main ${sha} refs/heads/main ${sha}\n`, run }).code, 1);
+  assert.equal(calls.length, 0);
+  // The runner's failure is the hook's, and a runner that is not installed says so.
+  assert.deepEqual(runHook("/nowhere", preCommit, "pre-commit", { branch: "app/x", run: () => ({ status: 3 }) }), { code: 3, lines: ["hooks.chain: pre-commit stopped the pre-commit."] });
+  assert.match(runHook("/nowhere", preCommit, "pre-commit", { branch: "app/x", run: () => ({ status: null, error: { code: "ENOENT" } }) }).lines[0], /not installed here/);
+  assert.deepEqual(chained("/r", merge(config, { hooks: { chain: "lefthook" } }), "pre-commit"), ["lefthook", ["run", "pre-commit"]]);
+  // A folder runs its script for the hook: as itself when executable, through sh when not, and nothing when it has none.
+  const root = mkdtempSync(join(tmpdir(), "wf chain "));
+  mkdirSync(join(root, ".husky"));
+  writeFileSync(join(root, ".husky", "pre-commit"), "exit 0\n");
+  const husky = merge(config, { hooks: { chain: ".husky" } });
+  assert.deepEqual(chained(root, husky, "pre-commit"), ["sh", ["-e", join(root, ".husky", "pre-commit")]]);
+  chmodSync(join(root, ".husky", "pre-commit"), 0o755);
+  assert.deepEqual(chained(root, husky, "pre-commit"), [join(root, ".husky", "pre-commit"), []]);
+  assert.equal(chained(root, husky, "pre-push"), null);
+  assert.equal(chained(root, config, "pre-commit"), null);
+  // A chained folder that is not there stops the hook, so a typo cannot turn the project's checks off.
+  assert.deepEqual(runHook(root, merge(config, { hooks: { chain: ".huskey" } }), "pre-commit", { branch: "app/x", run }), { code: 1, lines: ["hooks.chain names .huskey, which is not in the project. Fix the name, or empty hooks.chain."] });
 });
 
 test("install writes runnable shims and points the clone at them", () => {
