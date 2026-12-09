@@ -155,7 +155,7 @@ After the code review and the fixes for its findings, when UI files or frames ch
      - The screens taken are marked; the changed screens left out keep their marks, so they stay listed to read and due until an accept takes them, from this run or a named run.
    - Each picture taken is marked at the commit the run was shot at. A screen that did not shoot keeps its mark and stays due until accepted; one the run could not reach is marked, since it was looked at. A light, targeted, or deep run also clears any deferral.
    - Accepted hashes stay on this computer, in the main checkout, so on a new computer every screen is new.
-10. **Stage the built pictures.** While the board shows built screens, the accept copies each screen's Default picture to `design.built`. Commit those with the chunk, so the board shows them once the story is Built.
+10. **Stage the built pictures.** While the board shows built screens, the accept copies each screen's Default picture to `design.built`. A picture the same as the one there, differing only in letter-edge smoothing as when another computer shot it, is not copied. Commit those with the chunk, so the board shows them once the story is Built.
 
 The designer can also ask for a review at any time. Ask the same question, light, targeted, or deep, without defer. `npx wf screens --sheets` puts the listed pictures six to a sheet, for a quick look by hand.
 
