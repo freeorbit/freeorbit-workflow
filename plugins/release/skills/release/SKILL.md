@@ -41,7 +41,7 @@ Run `npx wf release check <version>`. It prints each fact as OK, WARN, or FAIL.
 - **WARN** goes to the releaser, who accepts it or stops.
 - **Open questions.** List each item the runbook says a release still waits on. For a pre-release, the releaser accepts each one or stops. For a stable version, each one stops the release until it is resolved.
 
-Then run the project's full check, `npx wf check --all`, in the background. `--all` runs every step, the slow ones and those with `paths` too, whatever the branch changed. A failure stops the release.
+Then run the project's full check, `npx wf check --all --fresh`, in the background. `--all` runs every step, the slow ones and those with `paths` too, whatever the branch changed, and `--fresh` runs each one even if it passed before with the same inputs. A failure stops the release.
 
 ### Where the notes go
 

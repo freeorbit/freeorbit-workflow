@@ -4,6 +4,35 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.46.0: a full check run again runs only what changed since it passed
+
+At chunk end, the full check runs, then `wf done chunk` runs it again as its gate, often after a one-line fix. On a project whose full check takes ten minutes, chunk end paid that two or three times (2026-12-09). Asked for by Atlas NX, whose own wrapper did this; the project can now drop it.
+
+Features:
+
+- **A pass is remembered.** Outside CI, when a step with `paths` passes, `wf check` keeps a hash of its inputs in `check.logs`, as `passed.json`. The next run does not run it again while that hash holds, and says so on its line. `wf done chunk`'s gate gets this with no change.
+- **What the hash covers:**
+  - the step's command and paths;
+  - the kit's version, Node's, and the platform;
+  - the path and bytes of each file its paths match, and of each file that sets every step, tracked or not ignored.
+
+  A file git ignores, a database, and the environment are not in it. A step with no `paths` always runs, and so does one whose paths reach a submodule or a link to a folder, which git does not list the files of.
+- **A step that changes its own inputs keeps no pass**, such as a generator, since its inputs are hashed again after it passes. A failure forgets the pass the step had.
+- **`--fresh`**, or `WF_CHECK_FRESH=1`, runs each step whatever passed before, and still keeps what it shows. CI never reuses or keeps a pass.
+- **CI is told by more than `CI`**: also `GITHUB_ACTIONS`, `GITLAB_CI`, `JENKINS_URL`, `TF_BUILD`, `BUILDKITE`, and `CIRCLECI`. Where one is set, `wf check` also shows each step's output as it runs.
+- **`wf check --slow`** runs the slow steps, as `--all` does, but a step with `paths` only when the branch changed one. In CI outside a pull request, as a deploy runs it, every step runs. `--all` is unchanged: every step, whatever changed. The check workflow takes `npx wf check --slow` as its command.
+
+Changes:
+
+- **The release runs `npx wf check --all --fresh`**, so a tag is never cut on a remembered pass.
+
+What a project does:
+
+- **Every project**, `npx wf docs sync`.
+- **Check each step's `paths`.** `--all`, and so `wf done chunk`'s gate, now reuses a pass too. Before, `--all` ran a step with paths whatever changed, so paths that left out a file the step reads did no harm there. Now they name every file the step reads, or `tracks.fullCheck` is `npx wf check --all --fresh`.
+- **For a chunk end that skips what the branch never touched**, set `tracks.fullCheck` to `npx wf check --slow`.
+- **Atlas NX** can drop `tools/check/when-changed.mjs`, give each step its command again, and set `tracks.fullCheck` to `npx wf check --slow`.
+
 ## v1.45.0: the core runs on Windows
 
 Phase 2 of [existing-repos.md](docs/design/existing-repos.md): a team member on Windows runs the hooks, `wf check`, `wf doc:check`, `wf id`, the ledger, and the ask pages (2026-12-08). `wf app`, `screens`, `try`, and `design render` stay Linux and macOS.

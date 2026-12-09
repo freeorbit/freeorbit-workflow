@@ -40,7 +40,7 @@
 //   wf ready <quick | chunk | area> [chunk]   what a track needs before work starts
 //   wf done <quick | chunk | area> [chunk]    what a track needs before its pull request
 //   wf tools          what this computer has of tools.md, and whether the branch hooks are on
-//   wf check [--all]  the project's checks from check.steps, one line each
+//   wf check [--all | --slow] [--fresh]  the project's checks from check.steps, one line each
 //   wf hooks <install | pre-commit | pre-push>   the git hooks that hold branches.md
 //   wf init <answers.json>   set up a new project from the workflow-init skill's answers
 //   wf doctor         whether the project's set-up is whole

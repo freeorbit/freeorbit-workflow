@@ -46,15 +46,15 @@ test("the groups and the steps cannot drift apart, and what the workflow is buil
     ["a package name a shell could read as more", using([{ name: "a", command: "a", group: "x" }], { x: { apt: ["qpdf; curl evil"] } }), ["github.check.groups.x.apt: \"qpdf; curl evil\" is not a package name"]],
     ["a cache with no packages to keep", using([{ name: "a", command: "a", group: "x" }], { x: { aptCache: true } }), ["github.check.groups.x.aptCache keeps the packages apt installs, but github.check.groups.x.apt names none"]],
     ["a time limit that is not whole minutes", using([{ name: "a", command: "a", group: "x" }], { x: { timeout: 0 } }), ["github.check.groups.x.timeout is whole minutes from 1 to 360, not 0"]],
-    ["a command that is not wf check cannot run one group", using([{ name: "a", command: "a", group: "x" }], {}, "make check"), ["github.check.command is make check, which cannot run one group; with groups it is wf check alone, such as npx wf check or npx wf check --all"]],
-    ["nor can wf check piped on, where --group would reach the pipe", using([{ name: "a", command: "a", group: "x" }], {}, "npx wf check | tee out"), ["github.check.command is npx wf check | tee out, which cannot run one group; with groups it is wf check alone, such as npx wf check or npx wf check --all"]],
+    ["a command that is not wf check cannot run one group", using([{ name: "a", command: "a", group: "x" }], {}, "make check"), ["github.check.command is make check, which cannot run one group; with groups it is wf check alone, such as npx wf check, npx wf check --slow, or npx wf check --all"]],
+    ["nor can wf check piped on, where --group would reach the pipe", using([{ name: "a", command: "a", group: "x" }], {}, "npx wf check | tee out"), ["github.check.command is npx wf check | tee out, which cannot run one group; with groups it is wf check alone, such as npx wf check, npx wf check --slow, or npx wf check --all"]],
     ["a misspelled setting is named, not ignored", using([{ name: "a", command: "a", group: "x" }], { x: { timout: 30 } }), ["github.check.groups.x.timout is not a group setting; a group takes setup, apt, aptCache, cache, and timeout"]],
     ["settings that are not an object", using([{ name: "a", command: "a", group: "x" }], { x: ["qpdf"] }), ["github.check.groups.x is { setup?, apt?, aptCache?, cache?, timeout? }, not [\"qpdf\"]"]],
     ["a cache the kit does not know", using([{ name: "a", command: "a", group: "x" }], { x: { cache: ["cargo", "maven"] } }), ["github.check.groups.x.cache is a list of caches the kit keeps, of cargo; not \"maven\""]],
     ["a cache that is not a list", using([{ name: "a", command: "a", group: "x" }], { x: { cache: "cargo" } }), ["github.check.groups.x.cache is a list of caches the kit keeps, of cargo; not \"cargo\""]],
     ["a base branch a push trigger would read as more than one branch", merge(using([{ name: "a", command: "a", group: "x" }], { x: { cache: ["cargo"] } }), { design: { base: "release/*" } }), ["design.base is release/*, which a push trigger would read as more than one branch; a cache is saved from the base branch alone"]],
     ["a cargo cache", using([{ name: "a", command: "a", group: "x" }], { x: { cache: ["cargo"] } }), []],
-    ["a group of slow steps alone would install its setup and run nothing", using([{ name: "a", command: "a", group: "x", slow: true }]), ["check group x holds only slow steps, which npx wf check leaves out; give it a quick step, or run npx wf check --all"]],
+    ["a group of slow steps alone would install its setup and run nothing", using([{ name: "a", command: "a", group: "x", slow: true }]), ["check group x holds only slow steps, which npx wf check leaves out; give it a quick step, or run npx wf check --slow"]],
     ["unless the command runs them", using([{ name: "a", command: "a", group: "x", slow: true }], {}, "npx wf check --all"), []],
     ["a group's setup line of two lines, which could add a key to the workflow", using([{ name: "a", command: "a", group: "x" }], { x: { setup: ["echo hi\n    permissions: write-all"] } }), ["github.check.groups.x.setup holds a line break; each item is one shell line"]],
     ["the shared setup's", merge(using([{ name: "a", command: "a" }]), { github: { check: { setup: ["echo hi\n    permissions: write-all"] } } }), ["github.check.setup holds a line break; each item is one shell line"]],
@@ -106,7 +106,7 @@ test("wf check --help prints its usage and runs nothing, and an unknown flag is 
   for (const [args, code] of [[["--help"], 0], [["-h"], 0], [["--alll"], 2], [["--group"], 2]]) {
     const out = [];
     assert.equal(runChecks(root, using(STEPS), args, (l) => out.push(l), run), code, args.join(" "));
-    assert.match(out.join("\n"), /^Usage: wf check \[--all\] \[--group <name>\] \[--list-groups\] \[--stream\]/m, args.join(" "));
+    assert.match(out.join("\n"), /^Usage: wf check \[--all \| --slow\] \[--fresh\] \[--group <name>\] \[--list-groups\] \[--stream\]/m, args.join(" "));
   }
   assert.deepEqual(ran, []);
   assert.equal(existsSync(join(root, ".cache/check")), false, "nor makes its folder");

@@ -32,6 +32,15 @@ One pull request touching 124 files ran every check step in one job: about 10 mi
   - A merge that changes no lockfile, toolchain, or `Cargo.toml` finds its key saved already and saves nothing; its run still checks the merged code. Running only the cached groups on a push was weighed and left: it would take a second rule for the last job's skips.
   - Measured on a Tauri project, 4-vCPU runner, no cache: its tests' job compiled for 3 min 15 s of 5 min 39 s, and 78% of a cold build's CPU time was third-party crates. A dependency cache leaves about the workspace's own share, roughly halving each Rust job.
 
+### On a laptop: remembered passes and `--slow`
+
+Chunk end ran the full check, then `wf done chunk` ran it again as its gate. Atlas NX paid about 6 minutes for each, and 21 seconds with a wrapper that did what follows (v1.46.0).
+
+- **A remembered pass.** Outside CI, a step with `paths` that passed is not run again while a hash of its inputs holds: its command and paths, the kit's and Node's versions, the platform, and the bytes of each file its paths match or that sets every step. The hashes are in `.cache/check/passed.json`.
+- **What the hash leaves out:** files git ignores, a database, and the environment. `--fresh`, or `WF_CHECK_FRESH=1`, runs each step anyway, and the release always does.
+- **`--slow`** runs the slow steps but keeps the paths rule, for a chunk end that need not run what the branch never touched. `--all` still runs every step. In CI outside a pull request, `--slow` runs every step, as a deploy needs.
+- **Not done:** groups in parallel on one computer. The kit cannot tell which groups share a database, as Atlas NX's api and analysis do.
+
 ## What was weighed
 
 - **An apt cache.** Keeping the downloaded `.deb` files saves only the download; unpacking and install scripts still run. The runners' mirror is in the same cloud, so the download is likely under a quarter of the install. It is `aptCache: true` per group, off by default.
