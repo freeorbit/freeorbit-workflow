@@ -1,8 +1,9 @@
-"""What the review's scans share: the tracked files, what a test file is, and a
-Rust file's lines above its tests. structure-scan.py and perf-scan.py import
-it from beside them, so the two read one rule.
+"""What the review's scans share: git, the tracked files, what a test file is,
+and a Rust file's lines above its tests. structure-scan.py, perf-scan.py, and
+ledger_migrate.py import it from beside them, so they read one rule.
 """
 
+import os
 import re
 import subprocess
 
@@ -12,9 +13,22 @@ TEST_SUFFIXES = (".test.ts", ".test.tsx", ".test.js", ".test.mjs", ".spec.ts", "
 TEST_FOLDERS = {"test", "tests", "plugin_tests"}
 
 
+def git(env=None, windows=os.name == "nt"):
+    """git as a program: WF_GIT, which the kit sets to git's full path, else git.
+    On Windows a bare name is looked for in the project's folder first, so there
+    it is WF_GIT or nothing.
+    """
+    found = (os.environ if env is None else env).get("WF_GIT")
+    if found:
+        return found
+    if windows:
+        raise SystemExit("WF_GIT is not set: run this through npx wf, which finds git on PATH")
+    return "git"
+
+
 def tracked():
     """Every tracked path."""
-    return subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+    return subprocess.check_output([git(), "ls-files"], text=True).splitlines()
 
 
 def is_test_file(path):

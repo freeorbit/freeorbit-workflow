@@ -6,6 +6,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,12 @@ from pathlib import Path
 HERE = Path(__file__).parent
 STRUCTURE = HERE / "structure-scan.py"
 OUTDATED = HERE / "direct-outdated.py"
+sys.path.insert(0, str(HERE))
+from scanlib import git as git_program  # noqa: E402
+
+# On Windows the scripts run only the git WF_GIT names, as the kit sets it.
+if os.name == "nt":
+    os.environ.setdefault("WF_GIT", shutil.which("git") or "")
 
 
 def long_body(lines):
@@ -186,6 +193,15 @@ METADATA = {
 
 # The stand-in cargo is a script with no ending, which Windows cannot run by name, so there the runner's own cargo would answer.
 @unittest.skipIf(os.name == "nt", "Windows runs no stand-in cargo script by name")
+class Git(unittest.TestCase):
+    def test_git_is_what_wf_git_names_and_on_windows_nothing_else(self):
+        self.assertEqual(git_program({"WF_GIT": "C:\\Program Files\\Git\\cmd\\git.exe"}, windows=True), "C:\\Program Files\\Git\\cmd\\git.exe")
+        self.assertEqual(git_program({}, windows=False), "git")
+        # A bare git on Windows could be a git.exe in the project's folder.
+        with self.assertRaises(SystemExit):
+            git_program({}, windows=True)
+
+
 class DirectOutdated(unittest.TestCase):
     def run_script(self, answers, failing=()):
         """Run the script with a stand-in cargo that answers `cargo search` from `answers`."""

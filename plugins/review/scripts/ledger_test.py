@@ -5,11 +5,17 @@
 """
 
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+# On Windows the scripts run only the git WF_GIT names, as the kit sets it.
+if os.name == "nt":
+    os.environ.setdefault("WF_GIT", shutil.which("git") or "")
 
 TOOL = Path(__file__).with_name("ledger.py")
 MIGRATE = Path(__file__).with_name("ledger_migrate.py")

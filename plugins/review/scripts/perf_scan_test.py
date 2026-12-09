@@ -5,6 +5,8 @@
 """
 
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,6 +17,10 @@ HERE = Path(__file__).parent
 SCAN = HERE / "perf-scan.py"
 CLIPPY = HERE / "perf-clippy.py"
 BUNDLE = HERE / "bundle-size.py"
+
+# On Windows the scripts run only the git WF_GIT names, as the kit sets it.
+if os.name == "nt":
+    os.environ.setdefault("WF_GIT", shutil.which("git") or "")
 
 # One file per kind of place the scan lists, plus places it must leave alone.
 TREE = {

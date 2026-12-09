@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
-import { gitSh, onWindowsPath, python, shell } from "../lib/shell.mjs";
+import { gitProgram as guardGit } from "../plugins/core/hooks/guard.mjs";
+import { gitProgram, gitSh, onWindowsPath, program, python, shell, spawnProgram } from "../lib/shell.mjs";
 import { pathExtensions, report, toolFinder } from "../lib/setup/tools.mjs";
 
 test("the shell is sh on Linux and macOS, and Git for Windows' own on Windows, found from git's exec path", () => {
@@ -29,6 +33,40 @@ test("Python 3 is python3, or the py launcher's -3 on Windows, found on PATH alo
   assert.throws(() => python({ platform: "win32", env: { PATH: ".", PATHEXT: ".EXE" }, exists: () => true }), /no py launcher/);
   assert.deepEqual(python({ platform: "win32", env: { WF_PYTHON: "C:\\Python312\\python.exe" } }), ["C:\\Python312\\python.exe", []]);
   assert.equal(onWindowsPath("git", { PATH: "relative;C:\\Git\\cmd", PATHEXT: ".EXE" }, (file) => file.endsWith("git.EXE")), "C:\\Git\\cmd\\git.EXE");
+});
+
+test("git is git on Linux and macOS, and on Windows the git on PATH by its full path, never one in the project's folder", () => {
+  for (const find of [gitProgram, guardGit]) {
+    assert.equal(find({ platform: "linux", env: {} }), "git");
+    assert.equal(find({ platform: "darwin", env: {} }), "git");
+    // A git.com or git.exe in the project folder is there too, and Windows would run it before PATH's.
+    const env = { PATH: ".;relative\\bin;C:\\Program Files\\Git\\cmd", PATHEXT: ".COM;.EXE" };
+    const exists = (file) => ["git.COM", "git.EXE", "relative\\bin\\git.EXE", "C:\\Program Files\\Git\\cmd\\git.EXE"].includes(file);
+    assert.equal(find({ platform: "win32", env, exists }), "C:\\Program Files\\Git\\cmd\\git.EXE");
+    // Only the project's own: it stops rather than run the bare name.
+    assert.throws(() => find({ platform: "win32", env: { PATH: ".", PATHEXT: ".EXE" }, exists: () => true }), /no git found on PATH/);
+  }
+});
+
+test("gh, which the kit can do without, is found as git is, and none on Windows is none, never the bare name", () => {
+  assert.equal(program("gh", { platform: "linux", env: {} }), "gh");
+  const env = { PATH: ".;C:\\Program Files\\GitHub CLI", PATHEXT: ".COM;.EXE" };
+  const exists = (file) => ["gh.EXE", "C:\\Program Files\\GitHub CLI\\gh.EXE"].includes(file);
+  assert.equal(program("gh", { platform: "win32", env, exists }), "C:\\Program Files\\GitHub CLI\\gh.EXE");
+  assert.equal(program("gh", { platform: "win32", env: { PATH: ".", PATHEXT: ".EXE" }, exists: () => true }), null);
+  // A program that is not there reads as not installed, on every platform, as spawnSync says it.
+  const missing = spawnProgram("wf-no-such-program", ["--version"], { encoding: "utf8" });
+  assert.equal(missing.status, null);
+  assert.equal(missing.error?.code, "ENOENT");
+});
+
+test("no kit code runs git or gh by its bare name, which Windows would look for in the project's folder first", () => {
+  const kit = fileURLToPath(new URL("..", import.meta.url));
+  const files = execFileSync("git", ["ls-files", "lib", "bin", "plugins"], { cwd: kit, encoding: "utf8" }).split("\n");
+  // Node's spawns, and a Python script's argument list; the Python tests make their own fixture repos.
+  const bare = { ".mjs": /\b(?:spawn|spawnSync|execFile|execFileSync|sh)\(\s*["'`](?:git|gh)["'`]/, ".py": /\[\s*["'](?:git|gh)["']/ };
+  const runsBare = (f) => Object.entries(bare).some(([ending, pattern]) => f.endsWith(ending) && !f.endsWith("_test.py") && pattern.test(readFileSync(new URL(`../${f}`, import.meta.url), "utf8")));
+  assert.deepEqual(files.filter(runsBare), [], "Node finds them through program, and Python git through scanlib's git, from WF_GIT");
 });
 
 test("on Windows a tool is found by its PATHEXT ending, python3 by the py launcher, and a unix-only tool is not asked for", () => {

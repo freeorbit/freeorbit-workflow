@@ -4,6 +4,20 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.47.1: on Windows, git and gh are never ones in the project's folder
+
+On Windows, Node and Python look for a program named without its path in the project's folder before PATH, so a `git.exe` or `git.com` committed at a project's root ran in git's place for `wf check`, the hooks, `wf id`, the review's scans, and every other command that asks git, and a `gh.exe` in gh's for `wf ready`, `wf done`, `wf signoffs`, `wf doctor`, and the ask pages (2026-12-09). SECURITY.md said git was found on PATH by full path; only the lookup for Git for Windows' `sh` did so.
+
+Security:
+
+- **Every git the kit's Node code runs is found on PATH by its full path on Windows**, from absolute folders only, never the project's, and the guard hook's search of a folder does the same. With no git on PATH, none runs the bare name in its place. Linux and macOS are unchanged.
+- **gh is found the same way.** With none on PATH, each command that asks it reads that as gh not being installed, as before.
+- **The review's Python scripts run the git `WF_GIT` names**, which `wf scan` sets for its scans and `wf ledger migrate` for its move. On Windows without it, a script stops rather than run a bare git, so a scan run there by hand sets `WF_GIT` to git's full path.
+
+What a project does:
+
+- **Nothing** beyond pinning the tag.
+
 ## v1.46.0: a full check run again runs only what changed since it passed
 
 At chunk end, the full check runs, then `wf done chunk` runs it again as its gate, often after a one-line fix. On a project whose full check takes ten minutes, chunk end paid that two or three times (2026-12-09). Asked for by Atlas NX, whose own wrapper did this; the project can now drop it.
