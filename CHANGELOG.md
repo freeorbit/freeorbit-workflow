@@ -18,6 +18,27 @@ What a project does:
 
 - **Nothing** beyond pinning the tag.
 
+## v1.47.0: a picture drawn again on another computer is not rewritten
+
+Chromium smooths letter edges a little differently on each computer. A frame or a built screen drawn again elsewhere differed in a few hundred edge pixels, so its PNG was rewritten and counted as a change: one project's chunk end rewrote 82 PNGs whose pictures nothing a person sees had changed, 150 to 550 pixels of letter edges in a 1440x900 picture (2026-12-09). Asked for by that project.
+
+Changes:
+
+- **The same picture keeps its file.** A new picture is the same as the PNG already there when it is the same size, no more than 800 pixels have a channel off by more than 64 of 255, and no more than 3,000 by more than 16. The limits are counts, not a share, so a tall frame allows no more than a short one, and the second one catches a quiet recolour, such as a border or a tint, that never passes 64. Identical bytes are the same without decoding.
+- **`wf design render`** keeps a frame's PNG redrawn the same, and its line ends `kept: the picture is the same`. It does so only while git says the PNG is as committed, and neither the frame's HTML nor another file under the frames folder, such as a shared stylesheet, font, or shell, changed since. An edit there is always drawn, even one letter, which the limits alone would not see.
+- **`wf screens --accept`** does not copy a Default picture to `design.built` when the one there is the same, and leaves it out of the count it gives.
+- **The screen run's hashes are unchanged.** Accepted hashes stay on each computer, and app pictures are compared with that computer's own, so smoothing from elsewhere never reached them; a frame's hash is now steady too, since its PNG is kept.
+
+Limits:
+
+- Only 8-bit RGB and RGBA PNGs, not interlaced, as Chromium writes them, are decoded. Any other PNG, or one that does not decode, is written as before.
+- A change smaller than smoothing, such as one letter, in a built screen, or in a frame after a change to a stylesheet outside the frames folder, may be kept. The screen run still lists a changed app picture to read.
+
+What a project does:
+
+- **Every project**, `npx wf docs sync`.
+- **Commit a frame's HTML and PNG together**, as before: a frame whose HTML was committed after its PNG is drawn again whatever changed.
+
 ## v1.46.0: a full check run again runs only what changed since it passed
 
 At chunk end, the full check runs, then `wf done chunk` runs it again as its gate, often after a one-line fix. On a project whose full check takes ten minutes, chunk end paid that two or three times (2026-12-09). Asked for by Atlas NX, whose own wrapper did this; the project can now drop it.

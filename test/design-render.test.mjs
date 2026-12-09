@@ -18,6 +18,7 @@ import { findProblems } from "../lib/design/check.mjs";
 import { designPaths } from "../lib/design/frames.mjs";
 import { pngSize } from "../lib/design/index.mjs";
 import { fullHeight, MAX_HEIGHT, renderFrames, shoot } from "../lib/design/render.mjs";
+import { decodePng, samePicture } from "../lib/design/same-picture.mjs";
 import { frameInWindow } from "../lib/screens/run.mjs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -110,6 +111,31 @@ test("a frame taller than a frame may be fails on its own, and the frames after 
   assert.equal(await renderFrames(paths, ["endless", "after"], (line) => lines.push(line)), 1);
   assert.match(lines.join("\n"), new RegExp(`endless: failed: the page is \\d+px tall, over the ${MAX_HEIGHT}px a frame may be`));
   assert.deepEqual(sizeOf("after"), [1440, 900]);
+});
+
+test("Chromium's pictures decode, and a frame drawn again the same keeps its PNG", async () => {
+  frame("words", '<div style="height:900px;background:#ff0000;font:32px sans-serif;color:#ffffff">Letters with smoothed edges</div>');
+  const lines = [];
+  assert.equal(await renderFrames(paths, ["words"], (line) => lines.push(line)), 0);
+  const drawn = readFileSync(join(paths.review, "app", "reviews", "words.png"));
+  const read = decodePng(drawn);
+  assert.ok(read, "Chromium writes a PNG the decoder reads");
+  assert.deepEqual([read.width, read.height], [1440, 900]);
+  // Every pixel of the letters' rows, as the browser reads the file: filters on text rows, not only flat ones.
+  const fromBrowser = await browser.evaluate(`new Promise((done) => {
+    const img = new Image();
+    img.onload = () => { const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d"); g.drawImage(img, 0, 0); done(Array.from(g.getImageData(0, 0, 600, 48).data)); };
+    img.src = "data:image/png;base64,${drawn.toString("base64")}";
+  })`);
+  const fromDecoder = [];
+  for (let y = 0; y < 48; y += 1) for (let x = 0; x < 600; x += 1) fromDecoder.push(...read.rows.subarray(y * read.stride + 1 + x * read.channels, y * read.stride + 1 + x * read.channels + 3), 255);
+  assert.ok(new Set(fromDecoder).size > 3, "the rows hold smoothed letters, not one colour");
+  assert.deepEqual(fromDecoder, fromBrowser.map((value, at) => (at % 4 === 3 ? 255 : value)));
+  assert.equal(await renderFrames(paths, ["words"], (line) => lines.push(line)), 0);
+  assert.match(lines.at(-1), /words: .*words\.png, kept: the picture is the same/);
+  frame("words", '<div style="height:900px;background:#0000ff"></div>');
+  const { png } = await shoot(browser, pathToFileURL(join(paths.frames, "app", "reviews", "words.html")).href, [1440, 900], ".content");
+  assert.equal(samePicture(drawn, png), false, "a new background is a change");
 });
 
 test("a browser that does not start fails the render with a line, and exported pictures have nothing to render", async () => {
