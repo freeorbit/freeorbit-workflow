@@ -62,6 +62,8 @@ Then run `npx wf design storyboard`, which rewrites each area's `<review>/<area>
 
 Render again after changing a frame or a shared style, and commit the HTML and PNG together. A PNG older than its HTML is out of date: render it rather than trusting it.
 
+A redraw that differs from the PNG only in how letter edges are smoothed, as on another computer, keeps the PNG, and its line ends `kept: the picture is the same`. That needs git to say the PNG is as committed, and neither the frame's HTML nor any other file under the frames folder, such as a shared stylesheet, font, or shell, changed since; a change there is always drawn. A stylesheet outside the frames folder is not followed: after changing one, a change of a few letters may be kept, so look at the PNG.
+
 ## Pictures for a question
 
 `AGENTS.md` says when a picture is needed and where it goes. This is how to make one: `npx wf design annotate <spec.json>` (or `-` for a spec on stdin) gives each picture a bar with its letter and name, and numbered boxes around what to look at:
