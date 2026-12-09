@@ -1,5 +1,5 @@
 {
   "name": "core",
-  "version": "1.47.0",
+  "version": "1.47.1",
   "description": "Commit, pull request, handoff, handoff-resume, ask-page, doc-find, workflow-init, workflow-doctor, and board-feedback skills; the guard that keeps the blind agents blind; and the feedback-reader agent."
 }

@@ -318,13 +318,37 @@ export function e2eCommand(command, root, search = [".cache/e2e"]) {
   return plain.every((path) => allowedIn(root, path, [".cache/e2e"]) !== null) ? null : `${first} may look only at the files the app wrote, under .cache/e2e/`;
 }
 
-/** The decision for one tool call: null to let it go on, or the reason it is denied. */
+/**
+ * A program's full path on Windows from PATH alone: only absolute folders,
+ * never the current one, with each PATHEXT ending. Null when it is not there.
+ * Windows looks for a bare name in the folder it runs it in first, the
+ * project's. The kit's lib takes it from here, as this folder holds nothing of
+ * the lib.
+ */
+export function onWindowsPath(name, env = process.env, exists = existsSync) {
+  const folders = (env.PATH ?? env.Path ?? "").split(";").filter((folder) => /^[A-Za-z]:[\\/]/.test(folder));
+  const endings = (env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean);
+  for (const folder of folders) for (const ending of endings) {
+    const file = nodePath.win32.join(folder, `${name}${ending}`);
+    if (exists(file)) return file;
+  }
+  return null;
+}
+
+/** git as a program: git on Linux and macOS; on Windows the git on PATH by its full path, and none stops rather than run the bare name. */
+export function gitProgram({ platform = process.platform, env = process.env, exists = existsSync } = {}) {
+  if (platform !== "win32") return "git";
+  const git = onWindowsPath("git", env, exists);
+  if (!git) throw new Error("no git found on PATH: install Git for Windows");
+  return git;
+}
+
 /**
  * The files a search of `folder` would read that SECRET_GLOBS names: those git
  * lists there, tracked or not, less what it ignores, as ripgrep reads them.
  * A Grep `glob` narrows them; a `type` reads only that language's files.
  */
-const gitFiles = (root) => (dir) => execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", dir || "."], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean);
+const gitFiles = (root) => (dir) => execFileSync(gitProgram(), ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", dir || "."], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean);
 export function secretsUnder(root, folder, { glob: pattern, type } = {}, list = gitFiles(root)) {
   if (type) return [];
   return narrowed(list(folder).filter((path) => isSecret(path)), pattern);

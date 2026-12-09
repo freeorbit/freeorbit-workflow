@@ -24,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ledger import Closed, add_detail, block_at, details_file, field, period_of, problems, relative  # noqa: E402
+from scanlib import git  # noqa: E402
 
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 ANCHOR = re.compile(r"\]\(#([a-z]+-\d+)\)")
@@ -80,7 +81,7 @@ def rebase(text, old_dir, new_dir, moved):
 
 def tracked(pattern):
     """The tracked files that match a git pathspec."""
-    result = subprocess.run(["git", "ls-files", "-z", "--", pattern], capture_output=True, text=True, encoding="utf-8", check=False)
+    result = subprocess.run([git(), "ls-files", "-z", "--", pattern], capture_output=True, text=True, encoding="utf-8", check=False)
     return [path for path in result.stdout.split("\0") if path]
 
 
@@ -163,7 +164,7 @@ def main():
         print(f"{len(undated)} findings had no date and went under {fallback}: {', '.join(undated)}")
     if others:
         print("Links rewritten in: " + ", ".join(others))
-    named = subprocess.run(["git", "grep", "-l", "-F", "-e", old_ledger, "-e", old_closed, "--", ":!*.md"], capture_output=True, text=True, encoding="utf-8", check=False).stdout.split()
+    named = subprocess.run([git(), "grep", "-l", "-F", "-e", old_ledger, "-e", old_closed, "--", ":!*.md"], capture_output=True, text=True, encoding="utf-8", check=False).stdout.split()
     if named:
         print("These still name an old path; change them by hand: " + ", ".join(named))
 

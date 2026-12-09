@@ -45,7 +45,7 @@ VALUES = re.compile(r"\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'|`[^`]*`|\b\d+(?:\.\
 # The scans run with python3 -I, which leaves the script's own folder off the
 # path; the shared helpers sit beside it, in the kit, so that folder is added.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scanlib import before_tests, is_test_file, tracked as tracked_paths  # noqa: E402
+from scanlib import before_tests, git, is_test_file, tracked as tracked_paths  # noqa: E402
 
 
 def tracked():
@@ -205,7 +205,7 @@ def scan_names(paths, report):
 def most_changed(paths, report):
     """Code files that changed most lately, where a review pays off most."""
     out = subprocess.check_output(
-        ["git", "log", f"-{RECENT_COMMITS}", "--name-only", "--format="], text=True
+        [git(), "log", f"-{RECENT_COMMITS}", "--name-only", "--format="], text=True
     )
     wanted = set(paths)
     counts = Counter(line for line in out.splitlines() if line in wanted)
