@@ -1,6 +1,6 @@
 {
   "name": "freeorbit-workflow",
-  "version": "1.45.0",
+  "version": "1.46.0",
   "description": "The Freeorbit agent workflow: Claude Code and OpenCode plugins, and the scripts they run.",
   "license": "MIT",
   "type": "module",
@@ -10,6 +10,6 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\" && python3 -I plugins/review/scripts/ledger_test.py && python3 -I plugins/review/scripts/scan_test.py && python3 -I plugins/review/scripts/perf_scan_test.py",
-    "test:core": "node --test test/config.test.mjs test/cli-args.test.mjs test/descriptions.test.mjs test/docchecks.test.mjs test/docsync.test.mjs test/ids.test.mjs test/idclash.test.mjs test/tracks.test.mjs test/scripts.test.mjs test/survey.test.mjs test/shell.test.mjs test/ai.test.mjs test/init.test.mjs test/shape-check.test.mjs test/shape-facts.test.mjs test/shape-find.test.mjs test/decisions.test.mjs test/questions.test.mjs test/roles.test.mjs test/checkgroups.test.mjs test/checkchanges.test.mjs test/lanes.test.mjs test/cells.test.mjs test/languages.test.mjs test/review.test.mjs test/guard.test.mjs test/union.test.mjs test/ask.test.mjs test/ask-parts.test.mjs test/ask-markdown.test.mjs test/ask-grouping.test.mjs test/ask-limits.test.mjs test/ask-more.test.mjs test/ask-waiting.test.mjs"
+    "test:core": "node --test test/config.test.mjs test/cli-args.test.mjs test/descriptions.test.mjs test/docchecks.test.mjs test/docsync.test.mjs test/ids.test.mjs test/idclash.test.mjs test/tracks.test.mjs test/scripts.test.mjs test/survey.test.mjs test/shell.test.mjs test/ai.test.mjs test/init.test.mjs test/shape-check.test.mjs test/shape-facts.test.mjs test/shape-find.test.mjs test/decisions.test.mjs test/questions.test.mjs test/roles.test.mjs test/checkgroups.test.mjs test/checkchanges.test.mjs test/checkpass.test.mjs test/lanes.test.mjs test/cells.test.mjs test/languages.test.mjs test/review.test.mjs test/guard.test.mjs test/union.test.mjs test/ask.test.mjs test/ask-parts.test.mjs test/ask-markdown.test.mjs test/ask-grouping.test.mjs test/ask-limits.test.mjs test/ask-more.test.mjs test/ask-waiting.test.mjs"
   }
 }

@@ -129,7 +129,7 @@ Before the commit proposal, in this order. The parts below say how.
 4. When UI files or frames changed: run the `screen-review` skill, after those fixes and never beside the review.
 5. With the testdata plugin: `npx wf testdata trace --chunk <chunk>` lists no held line or rule proven by nothing.
 6. Move the chunk's row, and put each `walk` line on the owner's `signoff` page.
-7. Run `npx wf done chunk <chunk>`. Fix each FAIL and answer each ASK. It runs the full check again, as the gate, and checks that the migrations build each data model the chunk's datamodel pages approved (`npx wf ask model-check --chunk <chunk>`).
+7. Run `npx wf done chunk <chunk>`. Fix each FAIL and answer each ASK. It runs the full check again as the gate, but not a step with `paths` that passed in step 2 with the same inputs. It also checks that the migrations build each data model the chunk's datamodel pages approved (`npx wf ask model-check --chunk <chunk>`).
 8. Commit with the `commit` skill, then propose the pull request with the `pull-request` skill.
 
 ### The code review
