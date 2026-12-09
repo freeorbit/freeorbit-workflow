@@ -191,8 +191,6 @@ METADATA = {
 }
 
 
-# The stand-in cargo is a script with no ending, which Windows cannot run by name, so there the runner's own cargo would answer.
-@unittest.skipIf(os.name == "nt", "Windows runs no stand-in cargo script by name")
 class Git(unittest.TestCase):
     def test_git_is_what_wf_git_names_and_on_windows_nothing_else(self):
         self.assertEqual(git_program({"WF_GIT": "C:\\Program Files\\Git\\cmd\\git.exe"}, windows=True), "C:\\Program Files\\Git\\cmd\\git.exe")
@@ -202,6 +200,8 @@ class Git(unittest.TestCase):
             git_program({}, windows=True)
 
 
+# The stand-in cargo is a script with no ending, which Windows cannot run by name, so there the runner's own cargo would answer.
+@unittest.skipIf(os.name == "nt", "Windows runs no stand-in cargo script by name")
 class DirectOutdated(unittest.TestCase):
     def run_script(self, answers, failing=()):
         """Run the script with a stand-in cargo that answers `cargo search` from `answers`."""
