@@ -20,6 +20,9 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scanlib import program, utf8_stdin  # noqa: E402
+
 LINTS = [
     "clippy::perf",
     "clippy::await_holding_lock",
@@ -45,7 +48,7 @@ def clippy():
     """Clippy's JSON messages for the workspace, with the lints above turned on."""
     # Every other lint off first, so only these report; a later flag wins over an earlier one.
     flags = ["-A", "clippy::all", *[arg for lint in LINTS for arg in ("-W", lint)]]
-    run = subprocess.run(["cargo", "clippy", "--workspace", "--message-format=json", "--", *flags], capture_output=True, text=True)
+    run = subprocess.run([program("cargo"), "clippy", "--workspace", "--message-format=json", "--", *flags], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if run.returncode != 0 and not run.stdout:
         sys.exit(run.stderr.strip().splitlines()[-1] if run.stderr.strip() else f"cargo clippy failed with exit {run.returncode}")
     return run.stdout
@@ -65,13 +68,17 @@ def places(output, keep):
         if record.get("reason") != "compiler-message" or not code.startswith("clippy::"):
             continue
         span = next((s for s in message.get("spans", []) if s.get("is_primary")), None)
-        if not span or (keep is not None and span["file_name"] not in keep):
+        if not span:
             continue
-        key = (code, span["file_name"], span["line_start"])
+        # Cargo on Windows writes a path with \\; the scope and the report use git's /.
+        name = span["file_name"].replace("\\", "/")
+        if keep is not None and name not in keep:
+            continue
+        key = (code, name, span["line_start"])
         if key in seen:
             continue
         seen.add(key)
-        found[code].append((span["file_name"], span["line_start"], message.get("message", "")))
+        found[code].append((name, span["line_start"], message.get("message", "")))
     return found
 
 
@@ -81,6 +88,8 @@ def main():
     from_stdin = "-" in args
     lists = [arg for arg in args if arg != "-" and arg]
     keep = set(Path(lists[0]).read_text(encoding="utf-8").split()) if lists else None
+    if from_stdin:
+        utf8_stdin()
     found = places(sys.stdin.read() if from_stdin else clippy(), keep)
     with open(folder / "perf-clippy.txt", "w", encoding="utf-8", newline="\n") as out:
         out.write("Clippy's performance lints: measured facts, not findings. Judge each against the hot-paths doc.\n\n")

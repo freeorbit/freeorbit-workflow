@@ -178,3 +178,13 @@ test("a ledger from before v1.3.0 is moved once by wf ledger migrate, and until 
   writeFileSync(join(root, kept.logs.ledgerClosed), `${readFileSync(join(root, kept.logs.ledgerClosed), "utf8")}\n## Details\n\nNone.\n`);
   assert.deepEqual(ledgerToMove(root, kept), { ledger: kept.logs.ledger, closed: kept.logs.ledgerClosed });
 });
+
+test("a scan's $PYTHON is python3, or on Windows the interpreter py -3 picks, by its full path; with none, a name no shell finds", async () => {
+  const { scanPython } = await import("../lib/review.mjs");
+  assert.equal(scanPython({ platform: "linux", find: () => ["python3", []] }), "python3");
+  const py = () => ["C:\\Windows\\py.exe", ["-3"]];
+  assert.equal(scanPython({ platform: "win32", find: py, run: () => ({ status: 0, stdout: "C:\\Python313\\python.exe\r\n" }) }), "C:\\Python313\\python.exe");
+  assert.equal(scanPython({ platform: "win32", find: py, run: () => ({ status: 1, stdout: "" }) }), "wf-found-no-python3");
+  assert.equal(scanPython({ platform: "win32", find: () => { throw new Error("no py"); } }), "wf-found-no-python3");
+  assert.equal(scanPython({ platform: "win32", find: () => ["D:\\py\\python.exe", []] }), "D:\\py\\python.exe", "WF_PYTHON as it is");
+});

@@ -217,8 +217,8 @@ class PerfClippy(unittest.TestCase):
         if keep is not None:
             (out / "keep.txt").write_text("\n".join(keep))
             args.append(str(out / "keep.txt"))
-        subprocess.run([*args, "-"], input="\n".join(lines), text=True, check=True, capture_output=True)
-        return (out / "perf-clippy.txt").read_text()
+        subprocess.run([*args, "-"], input="\n".join(lines), text=True, encoding="utf-8", check=True, capture_output=True)
+        return (out / "perf-clippy.txt").read_text(encoding="utf-8")
 
     def test_lints_are_counted_most_first_each_place_once_in_the_kept_paths(self):
         lines = [
@@ -239,6 +239,11 @@ class PerfClippy(unittest.TestCase):
 
     def test_none_fired_says_so(self):
         self.assertIn("None fired.", self.run_script([]))
+
+    def test_a_windows_path_from_cargo_is_read_with_slashes_and_its_text_as_utf8(self):
+        # Cargo on Windows writes src\\a.rs; the scope, from git, has src/a.rs. A message may hold any letter.
+        text = self.run_script([record("clippy::redundant_clone", "src\\a.rs", 7, "redundant clone of の")], keep=["src/a.rs"])
+        self.assertIn("src/a.rs:7 redundant clone of の", text)
 
 
 class BundleSize(unittest.TestCase):

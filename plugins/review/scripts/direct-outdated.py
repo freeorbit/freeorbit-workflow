@@ -9,8 +9,13 @@ import json
 import re
 import subprocess
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scanlib import program, utf8_stdin  # noqa: E402
 
 scan = sys.argv[1]
+utf8_stdin()
 meta = json.load(sys.stdin)
 members = set(meta["workspace_members"])
 packages = {p["id"]: p for p in meta["packages"]}
@@ -31,7 +36,7 @@ behind = []
 # version, so it is reported on its own rather than as behind.
 failed = []
 for name in sorted(direct):
-    search = subprocess.run(["cargo", "search", name, "--limit", "1"], capture_output=True, text=True)
+    search = subprocess.run([program("cargo"), "search", name, "--limit", "1"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if search.returncode != 0:
         why = (search.stderr.strip().splitlines() or [f"exit {search.returncode}"])[-1]
         failed.append(f"{name}\t{why}")

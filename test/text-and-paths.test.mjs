@@ -117,3 +117,37 @@ test("doc:check finds a link whose case differs from the file's, which GitHub an
   assert.ok(found.some((line) => /Build-Order\.md/.test(line)), found.join("\n"));
   assert.ok(!found.some((line) => /\(build-order\.md\)|: build-order\.md/.test(line)));
 });
+
+test("a file replaced on Windows while another program holds it is tried again, and elsewhere fails at once", async () => {
+  const { replaceFile } = await import("../lib/files.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "wf-replace-"));
+  writeFileSync(join(dir, "a.part"), "x");
+  let tries = 0;
+  const busyTwice = () => {
+    tries += 1;
+    if (tries < 3) throw Object.assign(new Error("busy"), { code: "EPERM" });
+  };
+  replaceFile(join(dir, "a.part"), join(dir, "a"), "win32", busyTwice);
+  assert.equal(tries, 3);
+  writeFileSync(join(dir, "b.part"), "x");
+  assert.throws(() => replaceFile(join(dir, "b.part"), join(dir, "b"), "linux", busyTwice.bind(null, (tries = 0))), /busy/);
+});
+
+test("a .env rule from a file on a Windows drive is read past the drive's colon, so a ! rule still un-ignores", async () => {
+  const { ignored } = await import("../lib/board/envfile.mjs");
+  assert.equal(ignored(() => "C:/Users/a/.config/git/ignore:3:!.env\t.env"), false);
+  assert.equal(ignored(() => "C:/Users/a/.config/git/ignore:3:.env\t.env"), true);
+  assert.equal(ignored(() => ".gitignore:1:.env\t.env"), true);
+  assert.equal(ignored(() => ""), false);
+});
+
+test("a test notification tries each notifier in turn and says which showed it", async () => {
+  const { notifyNow } = await import("../lib/view/desktop.mjs");
+  const fallback = { file: "/b", name: "b", args: (t, b) => [t, b] };
+  const first = { file: "/a", name: "a", args: (t, b) => [t, b], fallback };
+  const ran = [];
+  const result = notifyNow(first, "Title\n", "Body", (file, args) => (ran.push([file, ...args]), { status: file === "/b" ? 0 : 3, stderr: "not allowed" }));
+  assert.equal(result.sent, true);
+  assert.equal(result.last.name, "b");
+  assert.deepEqual(ran, [["/a", "Title", "Body"], ["/b", "Title", "Body"]], "control characters become spaces, then trimmed");
+});
