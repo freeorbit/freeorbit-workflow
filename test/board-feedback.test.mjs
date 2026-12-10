@@ -418,9 +418,11 @@ test("wf board feedback --brief writes the comments for the reader, and drafts c
     { id: "r1", kind: "edited", gist: "Line 3.", change: "Names line 4 too." },
   ];
   const files = { [join("/project", ".cache/board/feedback.json")]: written[join("/project", ".cache/board/feedback.json")], [join("/project", ".cache/board/drafts.json")]: JSON.stringify(drafts) };
+  // drafts resolves its file from the root, which on Windows names the drive; the files here are named without it.
   const readText = (path) => {
-    if (!(path in files)) throw new Error("no such file");
-    return files[path];
+    const at = path.replace(/^[A-Za-z]:/, "");
+    if (!(at in files)) throw new Error("no such file");
+    return files[at];
   };
   const lines = [];
   // No env and no fetch: drafts never reaches monday.
