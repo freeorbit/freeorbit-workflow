@@ -10,14 +10,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
-import { appSettings } from "../lib/app/appsettings.mjs";
+import { agentBase, appSettings } from "../lib/app/appsettings.mjs";
 import { driver } from "../lib/app/driver.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { ownFolder } from "../lib/process.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 
 const NAME = `wf-driver-test-${process.pid}`;
-after(() => rmSync(`/tmp/${NAME}-agent`, { recursive: true, force: true }));
+after(() => rmSync(agentBase(NAME), { recursive: true, force: true }));
 
 /** A runner that starts nothing, says which units it was asked about, and holds a log a unit. */
 function standIn(running = new Set()) {

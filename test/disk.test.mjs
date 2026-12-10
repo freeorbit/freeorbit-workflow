@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { agentBase } from "../lib/app/appsettings.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { diskCheck, staleFiles, staleUnits, unitPatternProblem } from "../lib/disk.mjs";
@@ -35,7 +36,7 @@ function run({ free = 2, gain = 0, busy = false, ignored = () => true, dryRun = 
 
 test("the app's folder stays while a start builds its data there", () => {
   const name = `wf-disk-test-${process.pid}`;
-  const state = `/tmp/${name}-agent`;
+  const state = agentBase(name);
   mkdirSync(join(state, "data.lock"), { recursive: true, mode: 0o700 });
   try {
     const { removed, lines } = run({ app: { name } });

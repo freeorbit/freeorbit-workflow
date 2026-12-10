@@ -35,7 +35,7 @@ test("auto picks systemd only where it works, and the time limit comes from the 
   assert.equal(timeLimit([]), null);
 });
 
-test("the process runner starts a group, logs it, reads its memory, and stops it", async () => {
+test("the process runner starts a group, logs it, reads its memory, and stops it", { skip: process.platform === "win32" && "process groups: windows.test.mjs runs Windows' trees" }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "wf-runner-"));
   const runner = processRunner(dir);
   runner.run("demo", ["sh", "-c", "echo started; sleep 31"], { cwd: tmpdir(), env: { WF_TEST: "1" }, limits: ["-p", "RuntimeMaxSec=60"] });
@@ -52,7 +52,7 @@ test("the process runner starts a group, logs it, reads its memory, and stops it
   assert.throws(() => runner.run("ghost", ["/no/such/program"], { cwd: tmpdir() }));
 });
 
-test("the process runner signals only a group it leads, never a stale or reused pid", () => {
+test("the process runner signals only a group it leads, never a stale or reused pid", { skip: process.platform === "win32" && "process groups: windows.test.mjs runs Windows' trees" }, () => {
   const dir = mkdtempSync(join(tmpdir(), "wf-runner-"));
   mkdirSync(join(dir, "units"));
   const runner = processRunner(dir);

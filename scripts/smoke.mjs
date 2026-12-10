@@ -2,7 +2,7 @@
 // A new project's first hour on this computer, end to end, with the kit from
 // this checkout: init, the docs check and the doctor, the branch hooks, the
 // tracks, a question sheet, the web driver against a small page, and wf try. CI runs
-// it on Linux and macOS, so a green run means a team member's machine works.
+// it on Linux, macOS, and Windows, so a green run means a team member's machine works.
 //
 //   node scripts/smoke.mjs             every step, each reported; fails if any breaks
 //   WF_SMOKE_RUNNER=process node scripts/smoke.mjs   the web driver without systemd, as on macOS
@@ -110,10 +110,12 @@ await step("the web driver against a small page", async () => {
   const site = join(root, "site");
   mkdirSync(site, { recursive: true });
   writeFileSync(join(site, "index.html"), '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><h1>Sign in</h1><button onclick="this.textContent=\'Signed in\'">Sign in now</button></body></html>');
+  // The page's server is Node, which every machine running the kit has, named as a project names its own: by a bare name, found on the PATH.
+  writeFileSync(join(site, "server.mjs"), 'import { readFileSync } from "node:fs";\nimport { createServer } from "node:http";\ncreateServer((req, res) => res.writeHead(200, { "content-type": "text/html" }).end(readFileSync("index.html"))).listen(8799, "127.0.0.1");\n');
   const config = JSON.parse(readFileSync(join(root, ".workflow/config.json"), "utf8"));
   // GitHub's Ubuntu runners forbid Chromium's sandbox; a person's machine keeps it.
   const sandbox = !(process.env.CI && process.platform === "linux");
-  config.app = { kind: "web", name: "wfsmoke", runner: process.env.WF_SMOKE_RUNNER || "auto", web: { sandbox, url: "http://127.0.0.1:8799/", servers: [{ name: "site", cwd: "site", command: ["python3", "-m", "http.server", "8799", "--bind", "127.0.0.1"], url: "http://127.0.0.1:8799/" }] } };
+  config.app = { kind: "web", name: "wfsmoke", runner: process.env.WF_SMOKE_RUNNER || "auto", web: { sandbox, url: "http://127.0.0.1:8799/", servers: [{ name: "site", cwd: "site", command: ["node", "server.mjs"], url: "http://127.0.0.1:8799/" }] } };
   writeFileSync(join(root, ".workflow/config.json"), `${JSON.stringify(config, null, 2)}\n`);
   try {
     expect(wf("app", "start", "--fresh"), "wf app start");

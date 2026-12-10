@@ -3,8 +3,8 @@ import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 
 import { appSettings } from "../lib/app/appsettings.mjs";
@@ -56,10 +56,10 @@ test("flags become answers, a value-less flag a yes, and the kit's own flags are
 
 test("a scenario's folder is under app.try.home, and an unsafe name is refused", () => {
   const config = merge(DEFAULTS, { app: { name: "demo", try: { home: "/tmp/wf-try-test" } } });
-  assert.equal(tryHome(config, "mail-picked", "/p"), "/tmp/wf-try-test/mail-picked");
-  assert.match(tryHome(merge(DEFAULTS, { app: { name: "demo" } }), "x", "/p"), /\.cache\/demo-try\/x$/);
-  assert.equal(tryHome(merge(DEFAULTS, { app: { name: "demo", try: { home: ".cache/try" } } }), "x", "/p"), "/p/.cache/try/x");
-  assert.match(tryHome(merge(DEFAULTS, { app: { name: "demo", try: { home: "~/t" } } }), "x", "/p"), /^\/.+\/t\/x$/);
+  assert.equal(tryHome(config, "mail-picked", "/p"), join(resolve("/tmp/wf-try-test"), "mail-picked"));
+  assert.equal(tryHome(merge(DEFAULTS, { app: { name: "demo" } }), "x", "/p"), join(homedir(), ".cache", "demo-try", "x"));
+  assert.equal(tryHome(merge(DEFAULTS, { app: { name: "demo", try: { home: ".cache/try" } } }), "x", "/p"), join(resolve("/p"), ".cache", "try", "x"));
+  assert.equal(tryHome(merge(DEFAULTS, { app: { name: "demo", try: { home: "~/t" } } }), "x", "/p"), join(homedir(), "t", "x"));
   for (const home of ["~", "/", ".", "~/"]) assert.throws(() => tryHome(merge(DEFAULTS, { app: { name: "demo", try: { home } } }), "x", "/p"), /folder of its own/, home);
   for (const bad of ["../up", "a/b", "", "-rf"]) assert.throws(() => tryHome(config, bad, "/p"), /scenario name/);
 });
@@ -172,17 +172,19 @@ test("an unknown name, or hooks without scenarios, fail with what to do", async 
   assert.match(bare.seen.log.at(-1), /needs scenarios\(ctx\) and prepare\(ctx\)/);
 });
 
-const webSettings = (url, servers = [], root = "/p") => appSettings(root, merge(DEFAULTS, { design: { browser: "chromium" }, app: { kind: "web", name: "site", web: { url, servers } } }), {});
+// A browser named by its path, which Windows takes as it is, as Linux and macOS take any name.
+const BROWSER = process.platform === "win32" ? "C:\\stand-in\\chromium.exe" : "chromium";
+const webSettings = (url, servers = [], root = "/p") => appSettings(root, merge(DEFAULTS, { design: { browser: BROWSER }, app: { kind: "web", name: "site", web: { url, servers } } }), {});
 
 test("a web app opens in a visible browser on a profile of its own, at the window size", () => {
   const s = webSettings("http://127.0.0.1:5173/");
   const args = browserArgs(s, "chromium", "/tmp/x");
   assert.equal(args[0], "chromium");
-  assert.ok(args.includes("--user-data-dir=/tmp/x/browser"));
+  assert.ok(args.includes(`--user-data-dir=${join("/tmp/x", "browser")}`));
   assert.ok(!args.includes("--headless"));
   assert.ok(!args.includes("--no-sandbox"));
   assert.equal(args.at(-1), "http://127.0.0.1:5173/");
-  assert.match(openSteps(s, "/tmp/x").at(-1), /--user-data-dir=\/tmp\/x\/browser/);
+  assert.ok(openSteps(s, "/tmp/x").at(-1).includes(`--user-data-dir=${join("/tmp/x", "browser")}`));
 });
 
 // A launched program that exits when told, or on its own.
@@ -201,7 +203,7 @@ function fakeLaunch(calls, exitAfter = 10) {
   };
 }
 
-test("a Tauri app runs the dev command with the folder as its data home and the scenario's settings", async () => {
+test("a Tauri app runs the dev command with the folder as its data home and the scenario's settings", { skip: process.platform === "win32" && "a tauri app is not run on Windows" }, async () => {
   const s = appSettings("/p", merge(DEFAULTS, { app: { name: "demo", binary: "b", bundleId: "org.example.demo", try: { command: ["pnpm", "dev"] } } }), {});
   const calls = [];
   assert.equal(await openApp(s, {}, "/tmp/home", { env: { DEMO_TODAY: "2026-11-10" } }, () => {}, { launch: fakeLaunch(calls) }), 0);
@@ -220,9 +222,9 @@ test("a web app's server already answering is left alone, and the browser opens 
     const calls = [];
     const log = [];
     const home = mkdtempSync(join(tmpdir(), "wf-try-web-"));
-    assert.equal(await openApp(s, merge(DEFAULTS, { design: { browser: "chromium" } }), home, {}, (line) => log.push(line), { launch: fakeLaunch(calls) }), 0);
+    assert.equal(await openApp(s, merge(DEFAULTS, { design: { browser: BROWSER } }), home, {}, (line) => log.push(line), { launch: fakeLaunch(calls) }), 0);
     assert.equal(calls.length, 1, "only the browser was launched");
-    assert.equal(calls[0].cmd, "chromium");
+    assert.equal(calls[0].cmd, BROWSER);
     assert.equal(calls[0].args.at(-1), url);
     assert.match(log.join("\n"), /already answers/);
   } finally {
@@ -239,7 +241,7 @@ test("a web app's servers start with the scenario's settings, are waited for, an
   const fake = fakeLaunch(calls, 300);
   let seen = null;
   const launch = (cmd, args, opts) => {
-    if (cmd !== "chromium") return spawn(cmd, args, opts);
+    if (cmd !== BROWSER) return spawn(cmd, args, opts);
     // The browser opens once the server answers; read what the server was given.
     fetch(url).then((r) => r.text()).then((text) => (seen = text));
     return fake(cmd, args, opts);
@@ -247,7 +249,7 @@ test("a web app's servers start with the scenario's settings, are waited for, an
   const home = mkdtempSync(join(tmpdir(), "wf-try-web-"));
   const missing = webSettings(url, [{ name: "api", command: ["/no/such/server"], url }], tmpdir());
   await assert.rejects(openApp(missing, {}, home, {}, () => {}, { launch: spawn }), /api could not start/);
-  assert.equal(await openApp(s, merge(DEFAULTS, { design: { browser: "chromium" } }), home, { env: { DEMO_SEEN: "scenario" } }, () => {}, { launch }), 0);
+  assert.equal(await openApp(s, merge(DEFAULTS, { design: { browser: BROWSER } }), home, { env: { DEMO_SEEN: "scenario" } }, () => {}, { launch }), 0);
   assert.equal(seen, "scenario");
   assert.ok(existsSync(join(home, "logs", "api.log")));
   await new Promise((r) => setTimeout(r, 200));
@@ -276,12 +278,13 @@ test("a Tauri app is tried on Linux only, where its data follows XDG_DATA_HOME",
   const p = project();
   p.io.platform = "darwin";
   assert.equal(await runTry(p.root, p.config, ["mail-imap"], p.io), 1);
-  assert.match(p.seen.log.at(-1), /Linux only/);
+  assert.match(p.seen.log.at(-1), /Linux (and macOS )?only/);
   assert.deepEqual(p.seen.prepared, []);
 });
 
 test("a group that ignores SIGTERM is killed after the grace period", async () => {
-  const child = spawn("sh", ["-c", "trap '' TERM; sleep 30"], { detached: true, stdio: "ignore" });
+  // Windows has no signals to ignore: its tree is stopped at once.
+  const child = process.platform === "win32" ? spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { stdio: "ignore" }) : spawn("sh", ["-c", "trap '' TERM; sleep 30"], { detached: true, stdio: "ignore" });
   await new Promise((r) => setTimeout(r, 200));
   const started = Date.now();
   await stopGroups([child], 500);

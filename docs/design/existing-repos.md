@@ -1,6 +1,6 @@
 # An existing repository on the kit
 
-How a project that already has a repository, with its own branch names, commit subjects, hooks, and tracker, takes up the kit, and how its team works on Windows. Written on 2026-12-08 from a read-only survey of a project that is adopting the kit. Phase 1 is built in v1.44.0, and Windows, phase 2, in v1.45.0. Projects made of several repositories are a separate design, in [multi-repo.md](multi-repo.md), on hold.
+How a project that already has a repository, with its own branch names, commit subjects, hooks, and tracker, takes up the kit, and how its team works on Windows. Written on 2026-12-08 from a read-only survey of a project that is adopting the kit. Phase 1 is built in v1.44.0, and Windows, phase 2, in v1.45.0. The rest of the kit on Windows, phase 3, is [windows.md](windows.md), in v1.48.0. Projects made of several repositories are a separate design, in [multi-repo.md](multi-repo.md), on hold.
 
 ## Why
 
@@ -60,7 +60,7 @@ A team member on Windows cannot run the hooks or the checks today.
 - **Python 3** is `python3`, or on Windows the `py` launcher's, and `WF_PYTHON` names another. The ledger's scripts read and write UTF-8 with `\n` line endings whatever the locale.
 - **Line endings.** Git for Windows checks text out with `\r\n`. The kit reads a project's files as `\n`, so a synced doc is still in step, and the kit's own files check out with `\n` (its `.gitattributes`), since it copies them into projects.
 - **Tools.** `wf tools` finds a program by its Windows ending, such as `.exe` or `.cmd`, and does not ask for a tool only the parts that stay Linux and macOS use (Runs on `unix`).
-- **Not on Windows.** `wf app`, `screens`, `try`, and `design render` stay Linux and macOS, as `tools.md` says.
+- **The rest of the kit.** `wf app`, `screens`, `try`, and `design render` run on Windows too, since v1.48.0, as [windows.md](windows.md) says. A tauri app is the one exception, left for later there.
 
 ## Setting up an existing repository
 
@@ -95,6 +95,7 @@ Each phase is a minor version, with an upgrade note that says nothing changes fo
 | --- | --- | --- |
 | 1 | `branches.pattern`, `commits.subject`, `hooks.chain`, `buildOrder.ref`, `codex` in `ai.tools`, the agent files' backup; init reads an existing repository and asks these | An existing repository takes up the kit with its own branch names, subjects, hooks, and tracker refs |
 | 2 | The core on Windows | The CI's Windows job passes |
+| 3 | `wf app`, `screens`, `try`, and `design` on Windows ([windows.md](windows.md)) | The CI's Windows job runs their tests and the smoke run |
 
 ## Keeping today's projects whole
 

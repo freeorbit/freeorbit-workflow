@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { appPage, appSettings, chromiumArgs, databasePath, headlessFor, reducedFor, psqlCall, shotPath, viewport } from "../lib/app/appsettings.mjs";
+import { agentBase, appPage, appSettings, chromiumArgs, databasePath, headlessFor, reducedFor, psqlCall, shotPath, viewport } from "../lib/app/appsettings.mjs";
 import { REDUCED_MOTION } from "../lib/browser/flags.mjs";
 import { BACK_SCRIPT, goBack, goScript } from "../lib/app/inspector.mjs";
 import { acquireLock, starter, startShared, withLock } from "../lib/app/start.mjs";
@@ -36,7 +36,7 @@ test("an eval step keeps its script as written, quotes and all", () => {
   assert.equal(evalSource("eval   1 + 1"), "1 + 1");
 });
 
-test("the first instance and a second get their own state, unit, and port, and share the seen data path", () => {
+test("the first instance and a second get their own state, unit, and port, and share the seen data path", { skip: process.platform === "win32" && "a tauri app is not run on Windows" }, () => {
   const first = appSettings("/p", config(), {});
   assert.equal(first.state, "/tmp/demo-agent");
   assert.equal(first.binary, "/p/target/debug/demo");
@@ -72,7 +72,7 @@ test("the web kind needs a name and an address, and gives each server and instan
   assert.equal(first.web, true);
   assert.deepEqual(first.units, { app: "atlas-agent-app", "server:api": "atlas-agent-api", "server:web": "atlas-agent-web" });
   assert.equal(first.debugPort, 9444);
-  assert.equal(first.profile, "/tmp/atlas-agent/chromium");
+  assert.equal(first.profile, join(agentBase("atlas"), "chromium"));
   const second = appSettings("/p", web(), { WF_APP_INSTANCE: "2" });
   assert.equal(second.debugPort, 9446);
   assert.equal(second.units.app, "atlas-agent-app-2");
@@ -88,7 +88,7 @@ test("Chromium starts headless on a throwaway profile at the window size, and go
   assert.ok(!args.includes("--no-sandbox"));
   assert.ok(chromiumArgs({ ...s, app: { ...s.app, web: { ...s.app.web, sandbox: false } } }, [1280, 800]).includes("--no-sandbox"));
   assert.ok(args.includes("--headless"));
-  assert.ok(args.includes("--user-data-dir=/tmp/atlas-agent/chromium"));
+  assert.ok(args.includes(`--user-data-dir=${join(agentBase("atlas"), "chromium")}`));
   assert.ok(args.includes("--remote-debugging-port=9444"));
   assert.ok(args.includes("--window-size=1280,800"));
   assert.equal(args.at(-1), "http://127.0.0.1:5173/");

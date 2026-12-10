@@ -304,7 +304,15 @@ test("the desktop notifier passes the text as arguments, keeps it short and plai
   const linux = desktopCommand({ platform: "linux", env: { PATH: bin } });
   assert.deepEqual(linux.args("T", "B"), ["--app-name=Workflow asks", "--", "T", "B"]);
   assert.equal(desktopCommand({ platform: "linux", env: { PATH: "/nowhere" } }), null);
-  assert.equal(desktopCommand({ platform: "win32", env: {} }), null);
+  // Windows shows a toast through System32's PowerShell, its text inside the encoded script as quoted strings.
+  const win = desktopCommand({ platform: "win32", env: { SystemRoot: "C:\\Windows" } });
+  assert.equal(win.file, "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
+  const [flag, encoded] = win.args("It's ‘done’", "$(rm x)").slice(-2);
+  assert.equal(flag, "-EncodedCommand");
+  const script = Buffer.from(encoded, "base64").toString("utf16le");
+  assert.ok(script.includes("CreateTextNode('It''s ‘‘done’’')"), script);
+  assert.ok(script.includes("CreateTextNode('$(rm x)')"), "a $ in single quotes is text");
+  assert.equal(desktopCommand({ platform: "aix", env: {} }), null);
   const mac = desktopCommand({ platform: "darwin", env: { PATH: bin } });
   if (mac) assert.deepEqual(mac.args('a "quote"', "b").slice(-2), ['a "quote"', "b"], "the text never enters the script");
   const runs = [];
