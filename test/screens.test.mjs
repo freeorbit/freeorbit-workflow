@@ -5,7 +5,7 @@ import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
@@ -71,7 +71,7 @@ test("each area's screen list is found under its docs folder, in the config's or
     writeFileSync(join(root, path), "");
   }
   const config = merge(DEFAULTS, { areas: [{ id: "b", prefix: "B", docs: "docs/b" }, { id: "a", prefix: "A", docs: "docs/a" }, { id: "c", prefix: "C", docs: "docs/c" }] });
-  assert.deepEqual(screensFiles(root, config).map((path) => path.slice(root.length + 1)), ["docs/b/design/screens.md", "docs/a/design/screens.md"]);
+  assert.deepEqual(screensFiles(root, config).map((path) => path.slice(root.length + 1).split(sep).join("/")), ["docs/b/design/screens.md", "docs/a/design/screens.md"]);
   assert.deepEqual(readState(join(root, "none.json")), { version: 2, marks: {}, last: null, deferred: { count: 0, at: null } });
 });
 
@@ -355,7 +355,7 @@ test("the review's record is the main checkout's, shared by its worktrees, and a
   git(main, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "one");
   const tree = join(mkdtempSync(join(tmpdir(), "wf-record-")), "wt");
   git(main, "worktree", "add", "-q", tree);
-  const shared = join(realpathSync(main), ".cache/screens");
+  const shared = join(realpathSync.native(main), ".cache/screens");
   assert.equal(recordDir(main), shared);
   assert.equal(recordDir(tree), shared, "a worktree reads and writes the main checkout's record");
   assert.equal(statePath(tree), join(shared, "state.json"));
@@ -374,7 +374,7 @@ test("the review's record is the main checkout's, shared by its worktrees, and a
 });
 
 test("--area narrows a run to those areas' screens, and its accept moves only their marks", async () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "wf-area-")));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "wf-area-")));
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "one"], { cwd: root });
   const config = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }, { id: "uplink", prefix: "GM", docs: "docs/uplink" }] });
@@ -420,7 +420,7 @@ test("narrow and stress are a project's own: off until set, and asking for them 
 });
 
 test("a project in a folder of its repository keeps its record in that folder of the main checkout; the lock serialises changes", () => {
-  const main = realpathSync(mkdtempSync(join(tmpdir(), "wf-record-")));
+  const main = realpathSync.native(mkdtempSync(join(tmpdir(), "wf-record-")));
   const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   git(main, "init", "-q", "-b", "main");
   mkdirSync(join(main, "packages/web"), { recursive: true });
@@ -459,7 +459,7 @@ test("an accept takes the whole run, the named screens, or all but them; a name 
 });
 
 test("a partial accept marks the screens it took; those left out stay due and listed to read", async () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "wf-partial-")));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "wf-partial-")));
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "one"], { cwd: root });
   const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
@@ -521,7 +521,7 @@ test("a partial accept marks the screens it took; those left out stay due and li
 });
 
 test("an accept marks where the run was shot, takes the unchanged screens left out, and moves settled marks forward", async () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "wf-shot-at-")));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "wf-shot-at-")));
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
   git("init", "-q", "-b", "main");
   git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "one");
@@ -563,7 +563,7 @@ test("an accept marks where the run was shot, takes the unchanged screens left o
 });
 
 test("an accept settles nothing from a run with uncommitted changes, never moves a mark back, holds a screen that did not shoot, and counts a chunk end once", async () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "wf-settle-")));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "wf-settle-")));
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
   const commit = (m) => git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", m);
   git("init", "-q", "-b", "main");
@@ -626,7 +626,7 @@ test("a git that cannot check the record's commits stops the read, so no mark is
 });
 
 test("a mark is a commit id the repository has; any other is lost, and stays lost once written back", () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "wf-marks-")));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "wf-marks-")));
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "one"], { cwd: root });
   const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
@@ -640,7 +640,7 @@ test("a mark is a commit id the repository has; any other is lost, and stays los
 });
 
 test("a record from before marks is turned into them on the first accept, keeping what was left open", async () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "wf-v1-")));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "wf-v1-")));
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "one"], { cwd: root });
   const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
@@ -717,7 +717,7 @@ test("after starts on two scenarios in a row fail the same way, an app's other s
 
 test("a run by name does not shoot over a light or deep run not yet accepted, unless --replace", async () => {
   const { unacceptedReview } = await import("../lib/screens/run.mjs");
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "wf-replace-")));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "wf-replace-")));
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
   const config = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }] });
   mkdirSync(join(root, "docs/app/design"), { recursive: true });
@@ -739,7 +739,7 @@ test("a run by name does not shoot over a light or deep run not yet accepted, un
 
 test("the app is built with app.build before a run, or an old binary is refused by app.sources", async () => {
   const { appBuild } = await import("../lib/screens/run.mjs");
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "wf-appbuild-")));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "wf-appbuild-")));
   const at = (file, when) => {
     mkdirSync(join(root, file, ".."), { recursive: true });
     writeFileSync(join(root, file), "x");
@@ -773,7 +773,7 @@ test("the app is built with app.build before a run, or an old binary is refused 
 });
 
 test("a screen never accepted stays due through a deferral and a squash merge, and another run's accept does not mark it", async () => {
-  const top = realpathSync(mkdtempSync(join(tmpdir(), "wf-never-")));
+  const top = realpathSync.native(mkdtempSync(join(tmpdir(), "wf-never-")));
   const root = join(top, "work");
   const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   git(top, "init", "-q", "--bare", "-b", "main", "origin.git");
@@ -878,7 +878,7 @@ test("a narrow accept clears no Default, an accepted picture with no mark is los
 
 /** A repository with screens a and b, both accepted at its one commit. */
 function markedRepo(scope = "export const lists = () => ({ light: new Map(), deep: new Map() });\n") {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "wf-marked-")));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "wf-marked-")));
   const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   const config = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], screens: { scope: "scope.mjs" } });
   git("init", "-q", "-b", "main");

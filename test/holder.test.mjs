@@ -73,7 +73,7 @@ test("a killed holder's lock is still taken over once stale", { timeout: 20_000 
   assert.ok(took > 300 && took < 3000, `took ${took} ms`);
 });
 
-test("a holder suspended past the stale age, as by a computer's sleep, has its lock when it wakes", { timeout: 20_000 }, async () => {
+test("a holder suspended past the stale age, as by a computer's sleep, has its lock when it wakes", { timeout: 20_000, skip: process.platform === "win32" && "Windows has no SIGSTOP to suspend a process with" }, async () => {
   const lock = place();
   const { child, exited } = await holder(lock, "await new Promise((ok) => setTimeout(ok, 3000)); release();");
   try {
@@ -162,7 +162,7 @@ test("a hook's NODE_OPTIONS does not stop the beat", { timeout: 20_000 }, async 
   assert.ok(age < TIMES.staleMs, `the folder was ${Math.round(age)} ms old`);
 });
 
-test("a beat that cannot start gives no lock, and says why", { timeout: 20_000 }, async () => {
+test("a beat that cannot start gives no lock, and says why", { timeout: 20_000, skip: process.platform === "win32" && "Windows cannot remove a folder a process works in" }, async () => {
   const lock = place();
   const start = new URL("../lib/app/start.mjs", import.meta.url).href;
   const code = `import { mkdtempSync, rmdirSync } from "node:fs";

@@ -65,10 +65,14 @@ test("a scenario's folder is under app.try.home, and an unsafe name is refused",
 });
 
 // A project with every hook, recording what the kit asked of it.
+const WEB_FIXTURE = process.env.WF_TRY_WEB === "1" || process.platform === "win32";
+
 function project({ interactive = false, picks = [], answers = [] } = {}) {
   const root = mkdtempSync(join(tmpdir(), "wf-try-"));
   const home = mkdtempSync(join(tmpdir(), "wf-try-home-"));
-  const config = merge(DEFAULTS, { app: { kind: "tauri", name: "demo", binary: "target/debug/demo", bundleId: "org.example.demo", try: { home, command: ["demo-dev"] } } });
+  // Windows runs no tauri app, so there the picker and the questions are tried with a web app.
+  const app = WEB_FIXTURE ? { kind: "web", web: { url: "http://127.0.0.1:1/" } } : { kind: "tauri", binary: "target/debug/demo", bundleId: "org.example.demo" };
+  const config = merge(DEFAULTS, { app: { ...app, name: "demo", try: { home, command: ["demo-dev"] } } });
   const seen = { prepared: [], stopped: [], opened: [], asked: [], log: [] };
   const hooks = {
     scenarios: async () => SCENARIOS,
@@ -135,7 +139,8 @@ test("a picked scenario asks the project's questions in turn, builds a fresh fol
   const out = p.seen.log.join("\n");
   assert.match(out, /npx wf try mail-picked --archive small --read/);
   assert.match(out, /build mail-picked with small/);
-  assert.match(out, /XDG_DATA_HOME=.*mail-picked demo-dev/);
+  // The step that opens the app, as the kind does: a tauri app's dev command, or a web app's browser.
+  assert.match(out, WEB_FIXTURE ? /user-data-dir=.*mail-picked/ : /XDG_DATA_HOME=.*mail-picked demo-dev/);
   assert.match(out, /Type this in the app\./);
 });
 
@@ -274,7 +279,7 @@ test("a failed build still stops what prepare started, and --keep then builds af
   assert.deepEqual(p.seen.prepared.at(-1).args, ["--fresh", "--scenario", "mail-imap"], "a half-built folder is not kept");
 });
 
-test("a Tauri app is tried on Linux only, where its data follows XDG_DATA_HOME", { skip: process.platform === "win32" && "a tauri app is refused before, on Windows (windows.test.mjs)" }, async () => {
+test("a Tauri app is tried on Linux only, where its data follows XDG_DATA_HOME", { skip: WEB_FIXTURE && "a tauri app is refused before, on Windows (windows.test.mjs)" }, async () => {
   const p = project();
   p.io.platform = "darwin";
   assert.equal(await runTry(p.root, p.config, ["mail-imap"], p.io), 1);

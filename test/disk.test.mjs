@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 
 import { agentBase } from "../lib/app/appsettings.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { diskCheck, staleFiles, staleUnits, unitPatternProblem } from "../lib/disk.mjs";
+
+/** A path from the root with /, as the config writes it. */
+const fromRoot = (root, path) => relative(root, path).split(sep).join("/");
 
 /** A run with a stand-in disk: each remove frees `gain` GB. */
 function run({ free = 2, gain = 0, busy = false, ignored = () => true, dryRun = false, app = {}, minimum = 10 } = {}) {
@@ -26,7 +29,7 @@ function run({ free = 2, gain = 0, busy = false, ignored = () => true, dryRun = 
     ignored,
     appRunning: () => false,
     remove: (path) => {
-      removed.push(path.replace(root, "").replace(/^\//, ""));
+      removed.push(fromRoot(root, path));
       gb += gain;
     },
   };
@@ -113,7 +116,7 @@ test("a build unit folder goes whole once its newest file is older than the limi
   aged(root, "target/debug/build/serde/fedcba9876543210/fingerprint/c", 1);
   // The layout before: build/<crate>-<hash>/out, which the pattern's 16-character hash does not match.
   aged(root, "target/debug/build/libc-0123456789abcdef/out/d", 9);
-  const units = staleUnits(root, "target/debug/build/*/????????????????", 7).map((path) => path.slice(root.length + 1));
+  const units = staleUnits(root, "target/debug/build/*/????????????????", 7).map((path) => fromRoot(root, path));
   assert.deepEqual(units, ["target/debug/build/serde/0123456789abcdef"], "the other unit has a file from yesterday, and the old layout is not matched");
   assert.deepEqual(staleUnits(root, "target/release/build/*/????????????????", 7), [], "no folder, nothing");
 });
@@ -126,13 +129,13 @@ test("step 3 removes stale unit folders and loose files, from the paths the conf
   const config = merge(DEFAULTS, { disk: { leftovers: [], incremental: [], stale: { days: 7, dirs: ["target/other"] } } });
   const removed = [];
   const lines = [];
-  const io = { free: () => 100, busy: () => false, ignored: () => true, appRunning: () => false, remove: (path) => removed.push(path.slice(root.length + 1)) };
+  const io = { free: () => 100, busy: () => false, ignored: () => true, appRunning: () => false, remove: (path) => removed.push(fromRoot(root, path)) };
   assert.equal(diskCheck(root, config, { minimum: 0, log: (line) => lines.push(line), io }), 0);
   assert.deepEqual(removed.sort(), ["target/debug/build/serde/0123456789abcdef", "target/debug/deps/libold.rlib", "target/other/old.o"]);
   assert.ok(lines.includes("removed 1 stale build unit from target/debug/build/*/????????????????"), lines.join("\n"));
   // A folder git does not ignore is left, as in the other steps.
   const kept = [];
-  diskCheck(root, config, { minimum: 0, log: () => {}, io: { ...io, ignored: (path) => !path.startsWith("target/debug"), remove: (path) => kept.push(path.slice(root.length + 1)) } });
+  diskCheck(root, config, { minimum: 0, log: () => {}, io: { ...io, ignored: (path) => !path.startsWith("target/debug"), remove: (path) => kept.push(fromRoot(root, path)) } });
   assert.deepEqual(kept, ["target/other/old.o"]);
 });
 

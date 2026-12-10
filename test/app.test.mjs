@@ -13,6 +13,9 @@ import { evalSource, words } from "../lib/app/page.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 
+const WINDOWS = process.platform === "win32";
+// A browser named by its path, which Windows takes as it is, as Linux and macOS take any name.
+const BROWSER = WINDOWS ? "C:\\stand-in\\chromium.exe" : "chromium";
 const config = (app = {}) => merge(DEFAULTS, { app: { name: "demo", binary: "target/debug/demo", bundleId: "org.demo.app", ...app } });
 
 test("a click can name the group its element sits in", () => {
@@ -60,8 +63,8 @@ test("the driver names what is missing or wrong in its settings", () => {
 
 test("db reads a named database, the first by default, and * stands for the name", () => {
   const databases = { app: "app.sqlite", "*": "plugins/*/plugin.sqlite" };
-  assert.equal(databasePath(databases, "/d", undefined), "/d/app.sqlite");
-  assert.equal(databasePath(databases, "/d", "uplink"), "/d/plugins/uplink/plugin.sqlite");
+  assert.equal(databasePath(databases, "/d", undefined), join("/d", "app.sqlite"));
+  assert.equal(databasePath(databases, "/d", "uplink"), join("/d", "plugins/uplink/plugin.sqlite"));
   assert.throws(() => databasePath({ app: "a.sqlite" }, "/d", "other"), /no database named other/);
   assert.throws(() => databasePath({}, "/d"), /names no database/);
 });
@@ -78,13 +81,13 @@ test("the web kind needs a name and an address, and gives each server and instan
   assert.equal(second.units.app, "atlas-agent-app-2");
   assert.equal(second.units["server:api"], "atlas-agent-api");
   assert.throws(() => appSettings("/p", merge(DEFAULTS, { app: { kind: "web", name: "atlas" } }), {}), /app\.web\.url is not set/);
-  assert.equal(appSettings("/p", config(), {}).units.vite, "demo-agent-vite");
+  if (!WINDOWS) assert.equal(appSettings("/p", config(), {}).units.vite, "demo-agent-vite");
 });
 
 test("Chromium starts headless on a throwaway profile at the window size, and go takes a hash or a path", () => {
-  const s = appSettings("/p", merge(DEFAULTS, { design: { browser: "chromium" }, app: { kind: "web", name: "atlas", web: { url: "http://127.0.0.1:5173/" } } }), {});
+  const s = appSettings("/p", merge(DEFAULTS, { design: { browser: BROWSER }, app: { kind: "web", name: "atlas", web: { url: "http://127.0.0.1:5173/" } } }), {});
   const args = chromiumArgs(s, [1280, 800]);
-  assert.equal(args[0], "chromium");
+  assert.equal(args[0], BROWSER);
   assert.ok(!args.includes("--no-sandbox"));
   assert.ok(chromiumArgs({ ...s, app: { ...s.app, web: { ...s.app.web, sandbox: false } } }, [1280, 800]).includes("--no-sandbox"));
   assert.ok(args.includes("--headless"));
@@ -107,7 +110,7 @@ test("reduced motion: off for a person trying the app, on for one start or by ap
   assert.equal(reducedFor(app(false), ["--reduced-motion"]), true);
   assert.equal(reducedFor(app(true), ["--motion"]), false);
   assert.throws(() => reducedFor(app(true), ["--motion", "--reduced-motion"]), /not both/);
-  const s = appSettings("/p", merge(DEFAULTS, { design: { browser: "chromium" }, app: { kind: "web", name: "atlas", web: { url: "http://127.0.0.1:5173/" } } }), {});
+  const s = appSettings("/p", merge(DEFAULTS, { design: { browser: BROWSER }, app: { kind: "web", name: "atlas", web: { url: "http://127.0.0.1:5173/" } } }), {});
   assert.ok(!chromiumArgs(s, [800, 560]).includes(REDUCED_MOTION));
   const args = chromiumArgs(s, [800, 560], true, true);
   assert.ok(args.includes(REDUCED_MOTION));
@@ -121,7 +124,7 @@ test("one start can run headed or headless over app.web.headless", () => {
   assert.equal(headlessFor(app(true), ["--headed"]), false);
   assert.equal(headlessFor(app(false), ["--headless"]), true);
   assert.throws(() => headlessFor(app(true), ["--headed", "--headless"]), /not both/);
-  const s = appSettings("/p", merge(DEFAULTS, { design: { browser: "chromium" }, app: { kind: "web", name: "atlas", web: { url: "http://127.0.0.1:5173/" } } }), {});
+  const s = appSettings("/p", merge(DEFAULTS, { design: { browser: BROWSER }, app: { kind: "web", name: "atlas", web: { url: "http://127.0.0.1:5173/" } } }), {});
   assert.ok(!chromiumArgs(s, [800, 560], false).includes("--headless"), "a headed start over a headless default");
 });
 
@@ -254,7 +257,7 @@ test("lockSeenData takes the shared data path's lock through acquireLock, making
   assert.ok(!existsSync(`${base}.lock`), "the release frees it");
 });
 
-test("acquireLock: an error other than a held lock, such as no permission, fails at once (MOD-159)", { skip: process.getuid?.() === 0 && "root may write anywhere" }, async () => {
+test("acquireLock: an error other than a held lock, such as no permission, fails at once (MOD-159)", { skip: (process.getuid?.() === 0 && "root may write anywhere") || (WINDOWS && "Windows has no POSIX modes to take a permission away with") }, async () => {
   const parent = join(mkdtempSync(join(tmpdir(), "wf-lock-")), "shut");
   mkdirSync(parent);
   chmodSync(parent, 0o500);

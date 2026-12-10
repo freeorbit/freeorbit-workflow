@@ -73,12 +73,12 @@ test("status lists each unit, whether the app answers, its memory against the ca
   assert.equal(await said(() => commands.mem()).then((out) => out.length), 1);
 });
 
-test("logs reads each server's for a web app, and the app's for a Tauri one", async () => {
+test("logs reads each server's for a web app, and the app's for a Tauri one", { skip: process.platform === "win32" && "a tauri app is not run on Windows" }, async () => {
   assert.deepEqual(await said(() => drive(WEB).commands.logs(["5"])), [`--- api\n${NAME}-agent-api: last 5 lines`]);
   assert.deepEqual(await said(() => drive(TAURI).commands.logs([])), [`${NAME}-agent-app: last 60 lines`]);
 });
 
-test("db reads only the database the config names, and a Tauri app's only in its throwaway data", async () => {
+test("db reads only the database the config names, and a Tauri app's only in its throwaway data", { skip: process.platform === "win32" && "a tauri app is not run on Windows" }, async () => {
   await assert.rejects(drive(WEB).commands.db([]), /app\.databases names no database/);
   await assert.rejects(drive({ ...WEB, databases: { main: "postgres://localhost/x" } }).commands.db(["other"]), /no database named other/);
   const tauri = drive({ ...TAURI, databases: { app: "app.db" } });
@@ -104,7 +104,7 @@ test("db reads a Tauri app's database in its throwaway data with sqlite3", { ski
   assert.match((await said(() => tauri.commands.db([]))).join("\n"), /account/);
 });
 
-test("a state folder that is a link is refused before its state is read", async () => {
+test("a state folder that is a link is refused before its state is read", { skip: process.platform === "win32" && "a tauri app is not run on Windows" }, async () => {
   const tauri = drive({ ...TAURI, databases: { app: "app.db" } });
   rmSync(tauri.s.state, { recursive: true, force: true });
   const elsewhere = mkdtempSync(join(tmpdir(), "wf-planted-"));
@@ -117,7 +117,7 @@ test("a state folder that is a link is refused before its state is read", async 
   }
 });
 
-test("reset stops the app and removes its throwaway profile or data", async () => {
+test("reset stops the app and removes its throwaway profile or data", { skip: process.platform === "win32" && "a tauri app is not run on Windows" }, async () => {
   const web = drive(WEB);
   ownFolder(web.s.state);
   mkdirSync(web.s.profile, { recursive: true });
