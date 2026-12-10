@@ -6,17 +6,22 @@ To upgrade, pin the version's tag in the project, as [Install in a project](READ
 
 ## v1.48.0: the rest of the kit on Windows
 
-Phase 3 of the Windows work, in [windows.md](docs/design/windows.md): `wf app`, `wf screens`, `wf try`, and `wf design` run natively on Windows, with no WSL, for a web app (2026-12-10). A team whose lead works on Windows builds a web app with the `stack-web` plugin, so frames, screen reviews, and running the app had to work there. Linux and macOS are unchanged, but for one `wf disk` fix below.
+Phase 3 of the Windows work, in [windows.md](docs/design/windows.md): `wf app`, `wf screens`, `wf try`, and `wf design` run natively on Windows, with no WSL, for a web app (2026-12-10). A team whose lead works on Windows builds a web app with the `stack-web` plugin, so frames, screen reviews, and running the app had to work there. On Linux and macOS, only the Changed and Fixed entries below apply.
 
 New:
 
 - **The browser on Windows** is `design.browser`, else Chrome, Chromium, or Edge on the PATH, where their installers put them, or in the registry's App Paths. Chrome comes before Edge. A bare name in `design.browser` is found on the PATH by its full path.
 - **ImageMagick on Windows** is ImageMagick 7's `magick.exe`, on the PATH or under `%ProgramFiles%\ImageMagick-*`, never `convert`. The sheets' labels use Arial Bold from Windows' own fonts.
-- **`wf app` on Windows** runs the process runner: each server and the browser a detached process tree with no window, stopped with `taskkill /T`, and only while `tasklist` says its pid still runs the program it started. A watchdog keeps `app.runtimeMaxSec`; there is no memory cap, as on macOS. The state folder is `%TEMP%\<name>-agent`.
-- **A server's command on Windows runs in Git for Windows' sh**, as a check step does, so `npm run dev` works, and a missing program is said at once.
+- **`wf app` on Windows** runs the process runner: each server and the browser a process tree with no window, started and held by a small supervisor of the kit's, which keeps `app.runtimeMaxSec`, and stopped with `taskkill /T` only once the supervisor is confirmed as the kit's Node and the unit's parent. There is no memory cap, as on macOS. The state folder is `%TEMP%\<name>-agent`, or the profile's own Temp when `TEMP` is outside it.
+- **A server's command on Windows runs in Git for Windows' sh**, as a check step does, so `npm run dev` works, its arguments arrive as written, and a missing program is said at once. A tool that is only a `.cmd` is not one sh runs.
 - **`wf try` on Windows** stops its servers and the browser the same way when the window closes or on Ctrl-C.
 - **`wf screens` on Windows** runs a web app's screens headless, several at once. A run set to `virtual` shows on the screen one app at a time, and says why.
 - **Around the edges on Windows:** the ask pages' diagrams from SQLite, opening a page in the default browser, desktop notices as a toast, Claude Desktop's theme, and `wf disk`.
+
+Changed:
+
+- **`screens.scenarios`, `screens.build`, and `app.build`** run in the kit's shell, so `WF_SH` names it for them too, as for `check.steps`.
+- **`wf app db`** runs `psql` or `sqlite3` found on the PATH, which on Windows is by its full path.
 
 Fixed:
 

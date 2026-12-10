@@ -59,7 +59,7 @@ What an agent does when a program is missing. The person at this computer instal
 
 ## Linux only
 
-The kit's commands below work with more on Linux. CI runs the tests and `scripts/smoke.mjs` on Linux, macOS, and Windows.
+The kit's commands below work with more on Linux, and what they do elsewhere. CI runs the tests and `scripts/smoke.mjs` on Linux, macOS, and Windows.
 
 - **Agent app testing.** `npx wf app` uses `systemd-run` for its memory cap where it can. On macOS, or without a user systemd, it runs each server and the browser as a process group, and on Windows as a process tree, with the time limit and no memory cap.
 - **The screen review.** `npx wf screens` drives the app through `wf app`, so it needs the same, plus `magick` and Chromium to render frames. Virtual displays, for an app with a window, are KWin's, on Linux.

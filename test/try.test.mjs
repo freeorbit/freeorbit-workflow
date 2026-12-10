@@ -274,11 +274,11 @@ test("a failed build still stops what prepare started, and --keep then builds af
   assert.deepEqual(p.seen.prepared.at(-1).args, ["--fresh", "--scenario", "mail-imap"], "a half-built folder is not kept");
 });
 
-test("a Tauri app is tried on Linux only, where its data follows XDG_DATA_HOME", async () => {
+test("a Tauri app is tried on Linux only, where its data follows XDG_DATA_HOME", { skip: process.platform === "win32" && "a tauri app is refused before, on Windows (windows.test.mjs)" }, async () => {
   const p = project();
   p.io.platform = "darwin";
   assert.equal(await runTry(p.root, p.config, ["mail-imap"], p.io), 1);
-  assert.match(p.seen.log.at(-1), /Linux (and macOS )?only/);
+  assert.match(p.seen.log.at(-1), /Linux only/);
   assert.deepEqual(p.seen.prepared, []);
 });
 

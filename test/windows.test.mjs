@@ -6,17 +6,18 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 
 import { agentBase, appSettings } from "../lib/app/appsettings.mjs";
 import { processRunner, runnerKind, windowsRunner } from "../lib/app/runner.mjs";
+import { after } from "../lib/app/supervisor.mjs";
 import { claudePaths } from "../lib/ask/claudetheme.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { browserFor, fontFor, magickProgram, registryDefault } from "../lib/config/platform.mjs";
-import { launchArgs } from "../lib/shell.mjs";
+import { launchable, launchArgs, launchEnv } from "../lib/shell.mjs";
 import { openWay } from "../lib/view/harness.mjs";
 import { csvFields, imageOf, imageRunning, killTree, powershellText, runs, system32, treeMb } from "../lib/windows.mjs";
 
@@ -135,50 +136,81 @@ test("a sheet's font on Windows is one of Windows' own, never a path on the driv
 test("the driver's state folder is /tmp's elsewhere and the user's own temporary folder's on Windows", () => {
   assert.equal(agentBase("demo", "linux"), "/tmp/demo-agent");
   assert.equal(agentBase("demo", "darwin"), "/tmp/demo-agent");
-  assert.equal(agentBase("demo", "win32"), join(tmpdir(), "demo-agent"));
+  assert.equal(agentBase("demo", "win32", { temp: join(homedir(), "Temp"), home: homedir() }), join(homedir(), "Temp", "demo-agent"));
 });
 
 test("on Windows a tauri app is refused with what to do, and so is app.runner systemd", () => {
   const tauri = config({ app: { name: "demo", binary: "target/debug/demo", bundleId: "org.demo.app" } });
-  assert.throws(() => appSettings("C:\\p", tauri, {}, "win32"), /tauri app on Linux and macOS only/);
+  assert.throws(() => appSettings("C:\\p", tauri, {}, "win32"), /tauri app is not run on Windows yet/);
   const web = appSettings(tmpdir(), config({ app: { kind: "web", name: "site", web: { url: "http://127.0.0.1:5173/" } } }), {}, "win32");
-  assert.equal(web.state, join(tmpdir(), "site-agent"));
+  assert.equal(web.state, agentBase("site", "win32"));
   assert.throws(() => runnerKind(config({ app: { runner: "systemd" } }), () => true, "win32"), /runs on Linux only/);
   assert.equal(runnerKind(config(), () => false, "win32"), "process");
 });
 
-test("the Windows runner stops only a pid that still runs the program it started, and keeps no stale file", () => {
+test("the Windows runner stops a unit only through a live supervisor that is the kit's Node and the unit's parent", () => {
   const dir = mkdtempSync(join(tmpdir(), "wf-winrunner-"));
   mkdirSync(join(dir, "units"));
   const killed = [];
-  const programs = new Map([[500, "sh.exe"], [600, "node.exe"]]);
+  const node = basename(process.execPath);
+  const programs = new Map([[500, node], [501, "sh.exe"], [700, "chrome.exe"]]);
   let asked = 0;
+  let booted = 0;
   const w = {
     alive: (pid) => programs.has(pid),
     runs: (pid, image) => (asked++, programs.get(pid)?.toLowerCase() === image.toLowerCase()),
-    killTree: (pid) => (killed.push(pid), programs.delete(pid)),
-    processTable: () => [[500, 1, 2 * 1048576], [501, 500, 3 * 1048576]],
+    killTree: (pid) => (killed.push(pid), programs.delete(pid), programs.delete(501)),
+    processTable: () => [[500, 1, 30 * 1048576], [501, 500, 2 * 1048576], [502, 501, 3 * 1048576], [700, 1, 1048576]],
+    bootedAt: () => booted,
   };
   const runner = windowsRunner(dir, w);
   const pidFile = join(dir, "units", "x.pid");
-  for (const text of ["500 chrome.exe", "500", "abc sh.exe", "4 sh.exe", "-5 sh.exe"]) {
+  // Not a supervisor of the kit's, not the unit's parent, not two pids, or Windows' own.
+  for (const text of ["700 501", "500 700", "500", "abc 501", "4 501", "error no such program"]) {
     writeFileSync(pidFile, text);
-    assert.equal(runner.active("x"), false, text);
-    assert.equal(runner.memoryMb("x"), 0, text);
     runner.stop("x");
     assert.equal(existsSync(pidFile), false, text);
   }
   assert.deepEqual(killed, []);
-  writeFileSync(pidFile, "500 sh.exe");
-  writeFileSync(join(dir, "units", "x.watchdog"), "600 node.exe");
+  writeFileSync(pidFile, "500 501");
+  booted = Date.now() + 60_000;
+  assert.equal(runner.active("x"), false, "a pid file from before the computer started is stale");
+  booted = 0;
   assert.equal(runner.active("x"), true);
   const before = asked;
   assert.equal(runner.active("x"), true);
-  assert.equal(asked, before, "a pid tasklist confirmed is then checked without it");
-  assert.equal(runner.memoryMb("x"), 5, "the root and what it started");
+  assert.equal(asked, before, "a supervisor tasklist confirmed is then checked without it");
+  assert.equal(runner.memoryMb("x"), 5, "the unit and what it started, not its supervisor");
   runner.stop("x");
-  assert.deepEqual(killed, [500, 600], "the tree, then its watchdog");
+  assert.deepEqual(killed, [500], "the supervisor's tree");
   assert.equal(runner.active("x"), false);
+});
+
+test("the supervisor waits a time limit longer than Node's longest delay in steps", () => {
+  const waits = [];
+  let done = false;
+  const wait = (fn, ms) => (waits.push(ms), fn());
+  after(2_147_483_647 * 2 + 5, () => (done = true), wait);
+  assert.deepEqual(waits, [2_147_483_647, 2_147_483_647, 5]);
+  assert.ok(done);
+});
+
+test("on Windows the state folder is under the user's own profile, even when TEMP is not", () => {
+  const home = "C:\\Users\\ana";
+  if (!WINDOWS) return;
+  assert.equal(agentBase("demo", "win32", { temp: `${home}\\AppData\\Local\\Temp`, home }), `${home}\\AppData\\Local\\Temp\\demo-agent`);
+  assert.equal(agentBase("demo", "win32", { temp: "C:\\Windows\\Temp", home }), `${home}\\AppData\\Local\\Temp\\demo-agent`);
+});
+
+test("sh reads a command's arguments as written: no globbing, no path turning, and MSYS options kept", () => {
+  assert.deepEqual(launchEnv({}), { MSYS_NO_PATHCONV: "1", MSYS2_ARG_CONV_EXCL: "*", MSYS: "noglob" });
+  assert.equal(launchEnv({ MSYS: "winsymlinks:nativestrict" }).MSYS, "winsymlinks:nativestrict noglob");
+  const env = { PATH: "relative;C:\\nodejs", PATHEXT: ".COM;.EXE;.BAT;.CMD" };
+  assert.equal(launchable("npm", "C:\\p", { env, exists: has(["C:\\nodejs\\npm", "C:\\nodejs\\npm.cmd"]) }), true, "npm's own sh script");
+  assert.equal(launchable("node", "C:\\p", { env, exists: has(["C:\\nodejs\\node.exe"]) }), true);
+  assert.equal(launchable("tool", "C:\\p", { env, exists: has(["C:\\nodejs\\tool.cmd"]) }), false, "sh does not run a .cmd alone");
+  assert.equal(launchable("node", "C:\\p", { env, exists: has(["relative\\node.exe", "C:\\p\\node.exe"]) }), false, "never the project's folder");
+  assert.equal(launchable("./bin/serve", "C:\\p", { env, exists: has(["C:\\p\\bin\\serve"]) }), true);
 });
 
 test("the system opener on Windows is rundll32's URL handler, from System32", () => {
@@ -238,14 +270,14 @@ test("on Windows the runner starts a tree in the kit's sh, reads its memory, and
   const child = Number(readFileSync(childPid, "utf8"));
   assert.equal(runner.active("demo"), true);
   assert.ok(runner.memoryMb("demo") > 10, "the tree's memory, Node's twice");
-  assert.match(readFileSync(join(dir, "state", "units", "demo.pid"), "utf8"), /^\d+ sh\.exe$/i);
+  const [supervisor, unit] = readFileSync(join(dir, "state", "units", "demo.pid"), "utf8").split(" ").map(Number);
   runner.stop("demo");
   assert.equal(runner.active("demo"), false);
-  assert.ok(await waitFor(() => gone(child)), "the child the unit started is stopped with it");
-  assert.equal(existsSync(join(dir, "state", "units", "demo.watchdog")), false, "its watchdog is stopped and forgotten");
+  assert.ok(await waitFor(() => gone(child) && gone(unit) && gone(supervisor)), "the unit, the child it started, and its supervisor are stopped");
+  assert.equal(existsSync(join(dir, "state", "units", "demo.pid")), false);
 });
 
-test("on Windows the watchdog stops a tree once its time is up", { skip: !WINDOWS && "Windows only" }, async () => {
+test("on Windows the supervisor stops a tree once its time is up, and forgets it", { skip: !WINDOWS && "Windows only" }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "wf-winrunner-"));
   const runner = processRunner(join(dir, "state"));
   const childPid = join(dir, "child.pid");
@@ -253,21 +285,37 @@ test("on Windows the watchdog stops a tree once its time is up", { skip: !WINDOW
   assert.ok(await waitFor(() => existsSync(childPid)));
   const child = Number(readFileSync(childPid, "utf8"));
   assert.ok(await waitFor(() => !runner.active("demo") && gone(child), 20000), "the time limit stopped the tree");
-  runner.stop("demo");
+  assert.ok(await waitFor(() => !existsSync(join(dir, "state", "units", "demo.pid"))), "the supervisor removed its pid file");
 });
 
-test("on Windows a stop never reaches a pid that now runs another program", { skip: !WINDOWS && "Windows only" }, async () => {
+test("on Windows a stop never reaches a Node that is not the unit's supervisor", { skip: !WINDOWS && "Windows only" }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "wf-winrunner-"));
   mkdirSync(join(dir, "units"), { recursive: true });
   const other = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], { stdio: "ignore" });
   try {
-    writeFileSync(join(dir, "units", "x.pid"), `${other.pid} sh.exe`);
+    // A Node, as a supervisor is, but not this test's parent: never stopped.
+    writeFileSync(join(dir, "units", "x.pid"), `${other.pid} ${process.pid}`);
     const runner = processRunner(dir);
-    assert.equal(runner.active("x"), false);
     runner.stop("x");
     process.kill(other.pid, 0);
   } finally {
     other.kill();
+  }
+});
+
+test("on Windows a unit's arguments reach it as written, through the kit's sh", { skip: !WINDOWS && "Windows only" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "wf-winrunner-"));
+  writeFileSync(join(dir, "a.ts"), "");
+  const script = join(dir, "args.mjs");
+  writeFileSync(script, "console.log(JSON.stringify(process.argv.slice(2))); setTimeout(() => {}, 60000);");
+  const runner = processRunner(join(dir, "state"));
+  const args = ["it's", "*.ts", "a b", "/api", 'say "hi"'];
+  runner.run("args", ["node", script, ...args], { cwd: dir });
+  try {
+    assert.ok(await waitFor(() => runner.log("args").startsWith("[")), runner.log("args"));
+    assert.deepEqual(JSON.parse(runner.log("args")), args);
+  } finally {
+    runner.stop("args");
   }
 });
 

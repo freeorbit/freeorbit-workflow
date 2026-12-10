@@ -35,13 +35,16 @@ Chrome, Chromium, or Edge: each is Chromium, with the same flags and debugging p
 Windows runs the process runner, as macOS does. `app.runner: "systemd"` there is refused.
 
 - **A server's command runs in the kit's sh**, Git for Windows', as a project's check steps do. So `npm run dev` finds npm's own script, and nothing goes through `cmd.exe`. A program named by its full path, such as the browser, runs as it is.
-- **Each unit runs detached, with no window,** so it outlives the `wf app start` that started it, as a process group does elsewhere.
-- **Stopping a unit stops its tree.** `taskkill /T /F` stops the unit's process and everything it started, by parent. Its pid file keeps the program's name beside the pid, and `tasklist` confirms the pid still runs that program before anything is stopped, so a pid Windows has handed to another program is never stopped.
-- **The time limit.** A watchdog, a small Node script of the kit's started detached, stops the tree after `app.runtimeMaxSec`, as the sh watchdog does elsewhere.
+  - **Its arguments arrive as written.** sh would turn an argument that starts with `/` into a Windows path and expand a `*`; `MSYS_NO_PATHCONV` and `MSYS=noglob` stop both.
+  - **A missing program is said at once.** The kit looks first where sh would: on the PATH, as named or ending `.exe`. A tool that is only a `.cmd` is not one sh runs.
+- **A supervisor holds each unit.** A small Node script of the kit's, started detached with no window, starts the unit as its child, so it outlives `wf app start`, as a process group does elsewhere. While it holds the unit's process, Windows does not hand its pid to another program.
+  - It writes the pid file, its own pid and the unit's, and removes it when the unit exits, then exits too. A pid file written before the computer last started is stale.
+  - **The time limit.** It stops the unit's tree after `app.runtimeMaxSec`, in steps for a limit longer than Node's longest delay.
+- **Stopping a unit stops its tree.** `taskkill /T /F` on the supervisor stops it, the unit, and everything the unit started, by parent. First, `tasklist` must say the supervisor's pid runs the kit's Node, and the process table that the unit is its child, so no other program is ever stopped.
 - **No memory cap,** as on macOS. `wf app mem` and `status` add up the tree's memory from PowerShell's process list.
-- **`wf try`** stops what it started the same way on Ctrl-C or when the window closes. Its servers are not detached on Windows, so Windows also stops them if `wf try` itself is killed.
+- **`wf try`** stops what it started the same way on Ctrl-C or when the window closes. A `wf try` killed outright may leave a server's children running, as it may leave a process group elsewhere.
 - **A headed start** needs no `DISPLAY` on Windows: a signed-in session has a desktop.
-- **System programs by full path.** `tasklist`, `taskkill`, `reg`, `rundll32`, and PowerShell run from `%SystemRoot%\System32`. Node is the kit's own, `process.execPath`, on every platform, so a `node.exe` in the project is never run in its place.
+- **System programs by full path.** `tasklist`, `taskkill`, `reg`, `rundll32`, and PowerShell run from `%SystemRoot%\System32`. `psql` and `sqlite3` are found on the PATH by their full path. Node is the kit's own, `process.execPath`, on every platform, so a `node.exe` in the project is never run in its place.
 
 ## Screen runs
 
@@ -51,10 +54,10 @@ Windows runs the process runner, as macOS does. `app.runner: "systemd"` there is
 
 ## Paths, URLs, and line endings
 
-- **The state folder** is `%TEMP%\<name>-agent` on Windows, the user's own temporary folder, and `/tmp/<name>-agent` elsewhere, as today. `wf disk` reads the same.
+- **The state folder** is `%TEMP%\<name>-agent` on Windows, the user's own temporary folder, and `/tmp/<name>-agent` elsewhere, as today. Windows has no owner check the kit can make, so a `TEMP` outside the user's profile, such as `C:\Windows\Temp` when it is unset, which other accounts share, gives way to the profile's own `AppData\Local\Temp`. `wf disk` reads the same.
 - **`file://` URLs** come from `pathToFileURL`, which writes a drive and `\` as a URL does.
 - **What a run writes.** The screens' JSON and lists are written with `\n`, pictures as bytes, and paths in the platform's own form, which `wf app run` takes inside quotes.
-- **Locks.** Windows cannot rename a folder over another, so there a lock's token is written into the empty folder that claims it. A waiter reads an empty folder as a claim, as it does elsewhere.
+- **Locks.** Windows cannot rename a folder over another, so there a lock's token is written into the empty folder that claims it, and a taker that then finds another's token there lets go, as a rename would have failed. A waiter reads an empty folder as a claim, as it does elsewhere.
 
 ## Around the edges
 
@@ -79,6 +82,8 @@ Windows runs the process runner, as macOS does. `app.runner: "systemd"` there is
 
 ## Weighed and left out
 
-- **Job objects.** Each unit in a job object would stop a tree whose root has exited, and could hold a memory cap. Node cannot make one, so it would take a native helper or a PowerShell that compiles C# at each start, about two seconds, and keeps running to hold the job. The runner keeps a unit's root alive, so `taskkill /T` reaches the tree.
+- **Job objects.** Each unit in a job object would stop a tree whose root has exited, and could hold a memory cap. Node cannot make one, so it would take a native helper or a PowerShell that compiles C# at each start, about two seconds, and keeps running to hold the job. The supervisor keeps a unit's root alive, so `taskkill /T` reaches the tree.
+- **A pid and its program's name alone.** A pid file left behind, such as after the time limit, would let `taskkill` stop whatever Chrome or Node took that pid later. The supervisor removes it, and a stop checks parentage too.
+- **Creation times.** Reading a process's start time takes PowerShell, about a second a start, and `wf screens` starts the app for each screen.
 - **WSL.** The kit would run, but the person's browser, editor, and files are on Windows, and a project's paths would differ between the two.
 - **An off-screen desktop for `virtual`.** Windows can make a second desktop, but a window on one that is not shown is not painted, which is what `virtual` is for.
