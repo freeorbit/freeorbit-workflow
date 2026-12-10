@@ -48,7 +48,7 @@ jobs:
       - run: node scripts/smoke.mjs
 
   # A team member on Windows: the whole kit (docs/design/windows.md), with Git for Windows' sh, the py launcher,
-  # the runner's own Chrome and Edge, and ImageMagick from Chocolatey: the tests and the smoke run.
+  # the runner's own Chrome and Edge, and ImageMagick from Chocolatey: every test file, the Python suites, and the smoke run.
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
