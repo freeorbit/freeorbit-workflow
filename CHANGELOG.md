@@ -4,6 +4,45 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.48.0: the rest of the kit on Windows
+
+Phase 3 of the Windows work, in [windows.md](docs/design/windows.md): `wf app`, `wf screens`, `wf try`, and `wf design` run natively on Windows, with no WSL, for a web app (2026-12-10). A team whose lead works on Windows builds a web app with the `stack-web` plugin, so frames, screen reviews, and running the app had to work there. On Linux and macOS, only the Changed and Fixed entries below apply.
+
+New:
+
+- **The browser on Windows** is `design.browser`, else Chrome, Chromium, or Edge on the PATH, where their installers put them, or in the registry's App Paths. Chrome comes before Edge. A bare name in `design.browser` is found on the PATH by its full path.
+- **ImageMagick on Windows** is ImageMagick 7's `magick.exe`, on the PATH or under `%ProgramFiles%\ImageMagick-*`, never `convert`. The sheets' labels use Arial Bold from Windows' own fonts.
+- **`wf app` on Windows** runs the process runner: each server and the browser a process tree with no window, started and held by a small supervisor of the kit's, which keeps `app.runtimeMaxSec`, and stopped with `taskkill /T` only once the supervisor is confirmed as the kit's Node and the unit's parent. There is no memory cap, as on macOS. The state folder is `%TEMP%\<name>-agent`, or the profile's own Temp when `TEMP` is outside it.
+- **A server's command on Windows runs in Git for Windows' sh**, as a check step does, so `npm run dev` works, its arguments arrive as written, and a missing program is said at once. A tool that is only a `.cmd` is not one sh runs.
+- **`wf try` on Windows** stops its servers and the browser the same way when the window closes or on Ctrl-C.
+- **`wf screens` on Windows** runs a web app's screens headless, several at once. A run set to `virtual` shows on the screen one app at a time, and says why.
+- **Around the edges on Windows:** the ask pages' diagrams from SQLite, opening a page in the default browser, desktop notices as a toast, Claude Desktop's theme, and `wf disk`.
+
+Changed:
+
+- **`screens.scenarios`, `screens.build`, and `app.build`** run in the kit's shell, so `WF_SH` names it for them too, as for `check.steps`.
+- **`wf app db`** runs `psql` or `sqlite3` found on the PATH, which on Windows is by its full path.
+
+Security:
+
+- **A new project's commands run `npx --no wf`.** `wf init` writes `tracks.check`, `tracks.fullCheck`, and the docs check step, and `wf view setup` the ask-pages server, with `--no`, so npx runs the project's own wf and never fetches one. With the kit not installed, such as before `npm install` or with no Windows shim, `npx wf` fetched the registry's `wf`, another project's package, and ran it.
+
+Fixed:
+
+- **`wf disk`** no longer removes the app's state folder while the app runs under the process runner, such as on macOS: it asked systemd only.
+- **`wf screens`** runs the kit's own Node, never a `node` found by name.
+
+Known issues:
+
+- **A tauri app is not run on Windows.** `wf app`, `screens`, and `try` refuse it and say so; [windows.md](docs/design/windows.md) says what it would take.
+
+What a project does:
+
+- **Every project**, `npx wf docs sync`, for `tools.md` and the `web-app-testing` skill.
+- **On Windows,** Chrome or Edge, which Windows has, and ImageMagick 7 for the sheets. `npx wf tools` says what is missing.
+- **A project with `app.runner: "systemd"`** sets it to `"auto"` to run on Windows.
+- **Every project**, in `.workflow/config.json`, `npx wf` becomes `npx --no wf` in `tracks.check`, `tracks.fullCheck`, `check.steps`, and `github.check.command`, and in `.claude/launch.json`'s ask-pages entry, `"runtimeArgs": ["--no", "wf", "view", "serve"]`. The old form still runs.
+
 ## v1.47.1: on Windows, git and gh are never ones in the project's folder
 
 On Windows, Node and Python look for a program named without its path in the project's folder before PATH, so a `git.exe` or `git.com` committed at a project's root ran in git's place for `wf check`, the hooks, `wf id`, the review's scans, and every other command that asks git, and a `gh.exe` in gh's for `wf ready`, `wf done`, `wf signoffs`, `wf doctor`, and the ask pages (2026-12-09). SECURITY.md said git was found on PATH by full path; only the lookup for Git for Windows' `sh` did so.

@@ -1,9 +1,9 @@
 ---
 name: web-app-testing
 description: >-
-  Runs, tests, and debugs the project's web app without the user, on Linux:
-  runs the project's checks, starts its servers and a headless Chromium under a
-  memory cap, reads the page text and console, clicks and types, takes
+  Runs, tests, and debugs the project's web app without the user, on Linux,
+  macOS, or Windows: runs the project's checks, starts its servers and a
+  headless Chromium under a memory cap where the system has one, reads the page text and console, clicks and types, takes
   screenshots to compare with design frames, and queries its database. Use
   after changing app or UI code, before proposing a commit, and when the user
   asks to run, test, try, debug, or screenshot the app, or reports a blank
@@ -14,7 +14,7 @@ description: >-
 
 Test changes yourself before handing back, and say what you checked. Do not ask the user to run the app for something this skill can check.
 
-Read the project's app-testing doc first, `app.doc` in `.workflow/config.json` (`npx wf config` prints it). It has the project's checks, how its servers start, its test data and how to seed it, and stubs for outside services. `app.kind` is `web`, `app.name` is set, and `app.web` names the address Chromium opens (`app.web.url`, which `wf app` needs) and the servers behind it. Commands run from the repo root, and use systemd user units, or detached processes where there is no user systemd such as on macOS (`app.runner`), and `/tmp`, so they run outside a sandbox.
+Read the project's app-testing doc first, `app.doc` in `.workflow/config.json` (`npx wf config` prints it). It has the project's checks, how its servers start, its test data and how to seed it, and stubs for outside services. `app.kind` is `web`, `app.name` is set, and `app.web` names the address Chromium opens (`app.web.url`, which `wf app` needs) and the servers behind it. Commands run from the repo root, and use systemd user units, or detached processes where there is no user systemd, such as on macOS and Windows (`app.runner`), and the temporary folder, so they run outside a sandbox. On Windows the browser is Chrome or Edge, and each server's command runs in Git for Windows' sh, as `wf check`'s steps do.
 
 ## 1. Checks
 
@@ -26,7 +26,7 @@ Chromium runs headless by default (`app.web.headless`), so the person's desktop 
 
 ```bash
 npx wf app start --fresh            # starts the servers, then Chromium, and prints the first page
-npx wf app run 'go /reviews' 'click "New review"' 'expect "Review details"' 'fits' 'shot /tmp/<name>-agent/setup.png' 'size mobile' 'fits' 'page /tmp/<name>-agent/setup-mobile.png'
+npx wf app run 'go /reviews' 'click "New review"' 'expect "Review details"' 'fits' 'shot .cache/e2e/setup.png' 'size mobile' 'fits' 'page .cache/e2e/setup-mobile.png'
 npx wf app stop                     # always stop when done
 ```
 
@@ -57,7 +57,7 @@ Check a flow with one `run`, not one command per action. Plan the steps up front
 | `db [name] ["sql"]` | Runs SQL through `psql` against an address in `app.databases`; without SQL it lists the tables. |
 | `reset` | Stops the browser and deletes its profile. |
 
-Each server and the browser run under `app.memoryMax` and stop themselves after `app.runtimeMaxSec`. A server that already answers at its `url`, such as the person's own dev server, is used and left running.
+Each server and the browser stop themselves after `app.runtimeMaxSec`, and run under `app.memoryMax` where systemd is, on Linux. A server that already answers at its `url`, such as the person's own dev server, is used and left running.
 
 Use the project's test data as its doc says. What real data may be used, if any, is in the project's `AGENTS.md`.
 

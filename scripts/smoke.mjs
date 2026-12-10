@@ -2,7 +2,7 @@
 // A new project's first hour on this computer, end to end, with the kit from
 // this checkout: init, the docs check and the doctor, the branch hooks, the
 // tracks, a question sheet, the web driver against a small page, and wf try. CI runs
-// it on Linux and macOS, so a green run means a team member's machine works.
+// it on Linux, macOS, and Windows, so a green run means a team member's machine works.
 //
 //   node scripts/smoke.mjs             every step, each reported; fails if any breaks
 //   WF_SMOKE_RUNNER=process node scripts/smoke.mjs   the web driver without systemd, as on macOS
@@ -22,8 +22,11 @@ const root = mkdtempSync(join(tmpdir(), "wf smoke "));
 const claudeHome = mkdtempSync(join(tmpdir(), "wf-smoke-claude-"));
 let failed = 0;
 
+// A command that hangs fails its step, so the run says which, rather than the CI job timing out.
+const STEP_MS = 180_000;
+
 function run(cmd, args, opts = {}) {
-  return spawnSync(cmd, args, { cwd: root, encoding: "utf8", env: { ...process.env, WF_ASK_NO_SERVER: "1", WF_STATE_DIR: join(claudeHome, "wf-state"), CLAUDE_CONFIG_DIR: claudeHome, GIT_AUTHOR_NAME: "Smoke", GIT_AUTHOR_EMAIL: "smoke@example.com", GIT_COMMITTER_NAME: "Smoke", GIT_COMMITTER_EMAIL: "smoke@example.com" }, ...opts });
+  return spawnSync(cmd, args, { cwd: root, encoding: "utf8", timeout: STEP_MS, env: { ...process.env, WF_ASK_NO_SERVER: "1", WF_STATE_DIR: join(claudeHome, "wf-state"), CLAUDE_CONFIG_DIR: claudeHome, GIT_AUTHOR_NAME: "Smoke", GIT_AUTHOR_EMAIL: "smoke@example.com", GIT_COMMITTER_NAME: "Smoke", GIT_COMMITTER_EMAIL: "smoke@example.com" }, ...opts });
 }
 const wf = (...args) => run(process.execPath, [WF, ...args]);
 
@@ -37,6 +40,7 @@ async function step(name, fn) {
   }
 }
 const expect = (result, what) => {
+  if (result.error?.code === "ETIMEDOUT") throw new Error(`${what} took over ${STEP_MS / 1000} s\n${(result.stdout ?? "") + (result.stderr ?? "")}`.trim());
   if (result.status !== 0) throw new Error(`${what} exited ${result.status}\n${(result.stdout ?? "") + (result.stderr ?? "")}`.trim());
   return result;
 };
@@ -45,8 +49,15 @@ const has = (name) => spawnSync("sh", ["-c", `command -v ${name}`]).status === 0
 await step("git and the project folder", () => {
   expect(run("git", ["init", "-q", "-b", "main"]), "git init");
   // The hooks run the kit from the project's own install, as a package manager would link it.
-  mkdirSync(join(root, "node_modules", ".bin"), { recursive: true });
-  symlinkSync(WF, join(root, "node_modules", ".bin", "wf"));
+  const bin = join(root, "node_modules", ".bin");
+  mkdirSync(bin, { recursive: true });
+  if (process.platform === "win32") {
+    // On Windows npm writes shims, not a link: wf for sh, and wf.cmd for npx and cmd.exe. Without them, npx wf would
+    // look for a package named wf on the registry, which is another project's.
+    const slashed = (path) => path.replaceAll("\\", "/");
+    writeFileSync(join(bin, "wf"), `#!/bin/sh\nexec "${slashed(process.execPath)}" "${slashed(WF)}" "$@"\n`);
+    writeFileSync(join(bin, "wf.cmd"), `@"${process.execPath}" "${WF}" %*\r\n`);
+  } else symlinkSync(WF, join(bin, "wf"));
   return root;
 });
 
@@ -91,6 +102,7 @@ await step("the hooks refuse a commit on main and let one through on a branch", 
 await step("wf ready and wf done for the quick track", () => {
   expect(wf("ready", "quick"), "wf ready quick");
   const done = wf("done", "quick");
+  if (done.error) throw new Error(`wf done quick: ${done.error.message}\n${done.stdout ?? ""}`);
   // No base branch exists to compare with in a fresh clone, so the paths check may fail; nothing else may.
   const bad = done.stdout.split("\n").filter((line) => line.startsWith("FAIL") && !/merge base/.test(line));
   if (bad.length) throw new Error(bad.join("; "));
@@ -110,10 +122,12 @@ await step("the web driver against a small page", async () => {
   const site = join(root, "site");
   mkdirSync(site, { recursive: true });
   writeFileSync(join(site, "index.html"), '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><h1>Sign in</h1><button onclick="this.textContent=\'Signed in\'">Sign in now</button></body></html>');
+  // The page's server is Node, which every machine running the kit has, named as a project names its own: by a bare name, found on the PATH.
+  writeFileSync(join(site, "server.mjs"), 'import { readFileSync } from "node:fs";\nimport { createServer } from "node:http";\ncreateServer((req, res) => res.writeHead(200, { "content-type": "text/html" }).end(readFileSync("index.html"))).listen(8799, "127.0.0.1");\n');
   const config = JSON.parse(readFileSync(join(root, ".workflow/config.json"), "utf8"));
   // GitHub's Ubuntu runners forbid Chromium's sandbox; a person's machine keeps it.
   const sandbox = !(process.env.CI && process.platform === "linux");
-  config.app = { kind: "web", name: "wfsmoke", runner: process.env.WF_SMOKE_RUNNER || "auto", web: { sandbox, url: "http://127.0.0.1:8799/", servers: [{ name: "site", cwd: "site", command: ["python3", "-m", "http.server", "8799", "--bind", "127.0.0.1"], url: "http://127.0.0.1:8799/" }] } };
+  config.app = { kind: "web", name: "wfsmoke", runner: process.env.WF_SMOKE_RUNNER || "auto", web: { sandbox, url: "http://127.0.0.1:8799/", servers: [{ name: "site", cwd: "site", command: ["node", "server.mjs"], url: "http://127.0.0.1:8799/" }] } };
   writeFileSync(join(root, ".workflow/config.json"), `${JSON.stringify(config, null, 2)}\n`);
   try {
     expect(wf("app", "start", "--fresh"), "wf app start");
