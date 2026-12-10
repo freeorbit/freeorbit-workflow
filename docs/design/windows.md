@@ -64,6 +64,7 @@ Windows runs the process runner, as macOS does. `app.runner: "systemd"` there is
 - **The ask pages' diagram reader** checks how it was run with `pathToFileURL`.
 - **The system opener** on Windows is `rundll32 url.dll,FileProtocolHandler`, which opens the address in the default browser.
 - **Desktop notices** are a toast, shown through PowerShell under PowerShell's own app name. The title and text go in as single-quoted PowerShell strings, with every kind of single quote doubled, in an encoded command, so no text can change what runs.
+- **The kit's own state folder**, the ask-pages server's registry and token, is `%USERPROFILE%\.local\state\freeorbit-workflow` there, kept to the user by the profile's permissions, since Windows ignores the folder modes the kit sets.
 - **Claude Desktop's theme** is read from `%LOCALAPPDATA%\AnthropicClaude\app-*\resources`, the newest, and its config from `%APPDATA%\Claude`.
 - **`wf disk`** looks for a running build with `tasklist`, and asks the app's runner whether the app runs, so it never removes the state folder under a running app. This also fixes macOS, where the check asked systemd only.
 

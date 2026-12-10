@@ -26,7 +26,7 @@ Read the identity with `git config user.name` and `git config user.email`.
 
 ## Check the branch
 
-Run `git branch --show-current`. Never commit on `main` or a `release/X.Y` line, even when asked.
+Run `git branch --show-current`. Never commit on the base branch, `main` unless `npx wf config design.base` names another, or on a `release/X.Y` line, even when asked.
 
 - Start a branch named as the project's branch rules say, `<scope>/<slug>` unless `npx wf config branches.pattern` prints another form, and commit there. Say the branch name with the message.
 - Rename a branch that breaks the naming rule, such as `claude/…`, with `git branch -m` before committing.

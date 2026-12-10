@@ -29,6 +29,7 @@ Ask in one batch with the question tool, recommending an option for each:
   - **Commit subjects.** Scope first, `{scope}: `, or the tracker's ref first, `{ref}: `, as `commits.subject`.
   - **Where work is tracked.** Whether each chunk carries an outside tracker's ref, with its pattern as `buildOrder.ref`; its statuses can be the build order's groups, as `buildOrder.groups`.
   - **Hooks.** Chain the runner the survey found, as `hooks.chain`, or none.
+  - **Base branch.** The one the survey read from, such as `master`, as `"base"` in the answers when it is not `main`. With none, `wf init` takes the remote's default branch.
 - **The kit's tag.** The newest release unless the owner names one.
 
 Do not ask what the repo already answers, such as the project's name from its README.
