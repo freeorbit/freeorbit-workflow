@@ -80,11 +80,11 @@ test("a project's program runs as it is, but on Windows anything not named by it
   assert.deepEqual(launch(["npm", "run", "dev"], { platform: "linux", sh }), { args: ["npm", "run", "dev"], env: {} });
   const npm = launch(["npm", "run", "dev"], { platform: "win32", sh });
   assert.deepEqual(npm.args.slice(0, 2), ["C:\\Git\\bin\\sh.exe", "-c"]);
-  assert.equal(npm.env.WF_LAUNCH_ARGS, "npm\u0001run\u0001dev");
+  assert.equal(npm.env.WF_LAUNCH_ARGS, "npm\u001frun\u001fdev");
   assert.equal(npm.env.MSYS_NO_PATHCONV, "1");
   assert.deepEqual(launch([CHROME, "--headless"], { platform: "win32", sh }), { args: [CHROME, "--headless"], env: {} });
   assert.equal(launch(["C:/tools/npm.cmd"], { platform: "win32", sh }).args[0], "C:\\Git\\bin\\sh.exe", "a .cmd is never spawned directly");
-  assert.throws(() => launch(["node", "a\u0001b"], { platform: "win32", sh }), /control character/);
+  assert.throws(() => launch(["node", "a\u001fb"], { platform: "win32", sh }), /control character/);
 });
 
 test("the script sh runs reads each argument as written: no globbing, no splitting at spaces, quotes kept", { skip: WINDOWS && "the Windows job runs it through Git for Windows' sh below" }, () => {
