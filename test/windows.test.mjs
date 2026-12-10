@@ -152,8 +152,10 @@ test("the Windows runner stops only a pid that still runs the program it started
   mkdirSync(join(dir, "units"));
   const killed = [];
   const programs = new Map([[500, "sh.exe"], [600, "node.exe"]]);
+  let asked = 0;
   const w = {
-    runs: (pid, image) => programs.get(pid)?.toLowerCase() === image.toLowerCase(),
+    alive: (pid) => programs.has(pid),
+    runs: (pid, image) => (asked++, programs.get(pid)?.toLowerCase() === image.toLowerCase()),
     killTree: (pid) => (killed.push(pid), programs.delete(pid)),
     processTable: () => [[500, 1, 2 * 1048576], [501, 500, 3 * 1048576]],
   };
@@ -170,6 +172,9 @@ test("the Windows runner stops only a pid that still runs the program it started
   writeFileSync(pidFile, "500 sh.exe");
   writeFileSync(join(dir, "units", "x.watchdog"), "600 node.exe");
   assert.equal(runner.active("x"), true);
+  const before = asked;
+  assert.equal(runner.active("x"), true);
+  assert.equal(asked, before, "a pid tasklist confirmed is then checked without it");
   assert.equal(runner.memoryMb("x"), 5, "the root and what it started");
   runner.stop("x");
   assert.deepEqual(killed, [500, 600], "the tree, then its watchdog");
