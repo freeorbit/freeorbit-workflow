@@ -48,7 +48,7 @@
 //   wf screens <--light | --targeted | --deep | --sample @<file> | <screen> ... | scope | --brief | --accept | ...>   the screen check
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 
 import { loadConfig, project, projectRoot } from "../lib/config/config.mjs";
 
@@ -77,7 +77,9 @@ const commands = {
       console.log("Usage: wf doc:find <ID, date, or heading> [file or folder ...]   (default: docs)");
       return 2;
     }
-    const found = findEntries(projectRoot(), query, paths);
+    // A path given is from the folder it was run in, as a shell's are.
+    const root = projectRoot();
+    const found = findEntries(root, query, paths.map((path) => relative(root, resolve(path)).split(sep).join("/") || "."));
     for (const entry of found) console.log(`${entry.path}:${entry.line}\n${entry.text}\n`);
     console.log(found.length ? `${found.length} found.` : `Nothing starts with "${query}". Try grep for a word inside an entry.`);
     return 0;

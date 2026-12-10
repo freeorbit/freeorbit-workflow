@@ -28,7 +28,9 @@ def git(env=None, windows=os.name == "nt"):
 
 def tracked():
     """Every tracked path."""
-    return subprocess.check_output([git(), "ls-files"], text=True).splitlines()
+    # -z: each path as it is, not quoted; UTF-8 whatever the code page, as git writes paths.
+    out = subprocess.check_output([git(), "ls-files", "-z"], text=True, encoding="utf-8")
+    return [path for path in out.split("\0") if path]
 
 
 def is_test_file(path):
