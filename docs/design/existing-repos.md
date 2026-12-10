@@ -55,7 +55,7 @@ Some projects keep their work on a tracker, with each item's contract and accept
 
 A team member on Windows cannot run the hooks or the checks today.
 
-- **The core on Windows.** Config, `doc:check`, `id`, the hooks under Git for Windows' shell, `check`, the ledger, and `ask` run on Windows. A `windows-latest` job in the kit's CI runs their tests (`npm run test:core`) and the ledger's.
+- **The core on Windows.** Config, `doc:check`, `id`, the hooks under Git for Windows' shell, `check`, the ledger, and `ask` run on Windows. A `windows-latest` job in the kit's CI runs every test file, and the ledger's.
 - **One shell everywhere.** A project's commands, in `check.steps`, `tracks`, the scans, and the release, run in a POSIX shell, so they mean the same on every machine: `sh` on Linux and macOS, and on Windows Git for Windows' own `sh`, found beside git, which every clone there has. Not `cmd.exe`. `WF_SH` names another.
 - **Python 3** is `python3`, or on Windows the `py` launcher's, and `WF_PYTHON` names another. The ledger's scripts read and write UTF-8 with `\n` line endings whatever the locale.
 - **Line endings.** Git for Windows checks text out with `\r\n`. The kit reads a project's files as `\n`, so a synced doc is still in step, and the kit's own files check out with `\n` (its `.gitattributes`), since it copies them into projects.
