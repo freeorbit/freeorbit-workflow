@@ -116,8 +116,9 @@ const commands = {
       console.log(rolesBlock(config));
       return 0;
     }
-    for (const line of writeRoles(root, config)) (line.error ? console.error : console.log)(line.text);
-    return 0;
+    const lines = writeRoles(root, config);
+    for (const line of lines) (line.error ? console.error : console.log)(line.text);
+    return lines.some((line) => line.error) ? 1 : 0;
   },
 
   async "ai:sync"(args) {

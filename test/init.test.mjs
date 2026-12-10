@@ -173,7 +173,7 @@ test("init writes the ask-pages server, keeping the project's own", () => {
   assert.deepEqual(launch.configurations.map((c) => c.name), ["api", "ask-pages"]);
   const core = mkdtempSync(join(tmpdir(), "wf-init-coreview-"));
   writeStarter(core, { ...ANSWERS, plugins: ["core"] }, { templates: { "threat-model": "T", "hot-paths": "T" } });
-  assert.deepEqual(JSON.parse(readFileSync(join(core, ".claude/launch.json"), "utf8")).configurations.map((c) => c.runtimeArgs), [["--no", "wf", "view", "serve"]]);
+  assert.deepEqual(JSON.parse(readFileSync(join(core, ".claude/launch.json"), "utf8")).configurations.map((c) => c.runtimeArgs), [["node_modules/freeorbit-workflow/bin/wf.mjs", "view", "serve"]]);
 });
 
 test("a bad launch.json stops init before anything is written", () => {

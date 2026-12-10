@@ -264,3 +264,12 @@ test("a questions log checked out with Windows line endings takes a new question
   const text = readFileSync(join(root, OPEN), "utf8");
   assert.equal(text.split("\n").filter((line) => line.replace(/\r$/, "") === "## Not tied to a chunk yet").length, 1);
 });
+
+test("a resolve that cannot write the resolved log, in its old form with no table, leaves the question open", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-questions-"));
+  mkdirSync(join(root, "docs/log"), { recursive: true });
+  writeFileSync(join(root, OPEN), fixture("open.md"));
+  writeFileSync(join(root, RESOLVED), "# Resolved questions\n\n- Q-001: an old bullet.\n");
+  assert.throws(() => resolveQuestion(root, config(), "Q-012", "D-REV-001", "2026-11-16"), /no resolved table/);
+  assert.ok(questionRows(readFileSync(join(root, OPEN), "utf8")).some((row) => row.id === "Q-012"), "still in the open log");
+});
