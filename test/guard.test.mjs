@@ -276,3 +276,15 @@ test("on Windows a tool path is held to the guard's / patterns: a plan file and 
   assert.equal(isSecret("sub/.npmrc"), true);
   assert.equal(isSecret("docs\\a.md"), false);
 });
+
+test("a secret's name is refused whatever its case, and as Windows would open it: trailing dots or spaces, an NTFS stream", async () => {
+  const { isSecret, inside, windowsName } = await import("../plugins/core/hooks/guard.mjs");
+  for (const name of [".env", ".ENV", "Server.PEM", "server.pem.", "credentials.json ", ".env::$DATA", "docs\\.Env"]) assert.equal(isSecret(name), true, name);
+  assert.equal(isSecret("notes.md"), false);
+  assert.equal(windowsName("user-stories.md. "), "user-stories.md");
+  const win = (await import("node:path")).win32;
+  // Git Bash's /c/... is the C: drive, and each part is as Windows opens it.
+  assert.equal(inside("C:\\Users\\ana\\proj", "/c/Users/ana/proj/.cache/e2e/x.png", win), ".cache/e2e/x.png");
+  assert.equal(inside("C:\\p", "C:\\p\\docs\\user-stories.md.", win), "docs/user-stories.md");
+  assert.equal(inside("C:\\p", "/d/other/x", win), null);
+});
