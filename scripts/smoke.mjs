@@ -22,8 +22,11 @@ const root = mkdtempSync(join(tmpdir(), "wf smoke "));
 const claudeHome = mkdtempSync(join(tmpdir(), "wf-smoke-claude-"));
 let failed = 0;
 
+// A command that hangs fails its step, so the run says which, rather than the CI job timing out.
+const STEP_MS = 180_000;
+
 function run(cmd, args, opts = {}) {
-  return spawnSync(cmd, args, { cwd: root, encoding: "utf8", env: { ...process.env, WF_ASK_NO_SERVER: "1", WF_STATE_DIR: join(claudeHome, "wf-state"), CLAUDE_CONFIG_DIR: claudeHome, GIT_AUTHOR_NAME: "Smoke", GIT_AUTHOR_EMAIL: "smoke@example.com", GIT_COMMITTER_NAME: "Smoke", GIT_COMMITTER_EMAIL: "smoke@example.com" }, ...opts });
+  return spawnSync(cmd, args, { cwd: root, encoding: "utf8", timeout: STEP_MS, env: { ...process.env, WF_ASK_NO_SERVER: "1", WF_STATE_DIR: join(claudeHome, "wf-state"), CLAUDE_CONFIG_DIR: claudeHome, GIT_AUTHOR_NAME: "Smoke", GIT_AUTHOR_EMAIL: "smoke@example.com", GIT_COMMITTER_NAME: "Smoke", GIT_COMMITTER_EMAIL: "smoke@example.com" }, ...opts });
 }
 const wf = (...args) => run(process.execPath, [WF, ...args]);
 
@@ -37,6 +40,7 @@ async function step(name, fn) {
   }
 }
 const expect = (result, what) => {
+  if (result.error?.code === "ETIMEDOUT") throw new Error(`${what} took over ${STEP_MS / 1000} s\n${(result.stdout ?? "") + (result.stderr ?? "")}`.trim());
   if (result.status !== 0) throw new Error(`${what} exited ${result.status}\n${(result.stdout ?? "") + (result.stderr ?? "")}`.trim());
   return result;
 };
@@ -45,8 +49,15 @@ const has = (name) => spawnSync("sh", ["-c", `command -v ${name}`]).status === 0
 await step("git and the project folder", () => {
   expect(run("git", ["init", "-q", "-b", "main"]), "git init");
   // The hooks run the kit from the project's own install, as a package manager would link it.
-  mkdirSync(join(root, "node_modules", ".bin"), { recursive: true });
-  symlinkSync(WF, join(root, "node_modules", ".bin", "wf"));
+  const bin = join(root, "node_modules", ".bin");
+  mkdirSync(bin, { recursive: true });
+  if (process.platform === "win32") {
+    // On Windows npm writes shims, not a link: wf for sh, and wf.cmd for npx and cmd.exe. Without them, npx wf would
+    // look for a package named wf on the registry, which is another project's.
+    const slashed = (path) => path.replaceAll("\\", "/");
+    writeFileSync(join(bin, "wf"), `#!/bin/sh\nexec "${slashed(process.execPath)}" "${slashed(WF)}" "$@"\n`);
+    writeFileSync(join(bin, "wf.cmd"), `@"${process.execPath}" "${WF}" %*\r\n`);
+  } else symlinkSync(WF, join(bin, "wf"));
   return root;
 });
 
@@ -91,6 +102,7 @@ await step("the hooks refuse a commit on main and let one through on a branch", 
 await step("wf ready and wf done for the quick track", () => {
   expect(wf("ready", "quick"), "wf ready quick");
   const done = wf("done", "quick");
+  if (done.error) throw new Error(`wf done quick: ${done.error.message}\n${done.stdout ?? ""}`);
   // No base branch exists to compare with in a fresh clone, so the paths check may fail; nothing else may.
   const bad = done.stdout.split("\n").filter((line) => line.startsWith("FAIL") && !/merge base/.test(line));
   if (bad.length) throw new Error(bad.join("; "));
