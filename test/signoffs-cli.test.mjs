@@ -50,7 +50,7 @@ esac
   return { root, fake, wf };
 }
 
-test("an open chunk question holds the merge, and an admin's bypass adds its line to the body and lets it through", () => {
+test("an open chunk question holds the merge, and an admin's bypass adds its line to the body and lets it through", { skip: process.platform === "win32" && "its stand-in gh is a #!/bin/sh script, which Windows runs only through a shell; the parsing is tested in github.test.mjs" }, () => {
   const { fake, wf } = project();
   const held = wf();
   assert.equal(held.status, 1);
@@ -63,7 +63,7 @@ test("an open chunk question holds the merge, and an admin's bypass adds its lin
   assert.match(done.stdout, /No open sign-offs; 1 bypassed\./);
 });
 
-test("a bypass is refused, and the body left alone, for someone gh does not confirm as an admin", () => {
+test("a bypass is refused, and the body left alone, for someone gh does not confirm as an admin", { skip: process.platform === "win32" && "its stand-in gh is a #!/bin/sh script, which Windows runs only through a shell; the parsing is tested in github.test.mjs" }, () => {
   const { fake, wf } = project({ permission: "write" });
   const refused = wf("--bypass", "the client confirmed by phone");
   assert.equal(refused.status, 1);

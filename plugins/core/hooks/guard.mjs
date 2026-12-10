@@ -76,11 +76,27 @@ const planGlob = (pattern) => {
 };
 const isPlan = (notRead, path) => Boolean(notRead?.some((pattern) => planGlob(pattern).test(path)));
 
-/** Whether a path's file name is one SECRET_GLOBS names. */
+/**
+ * A file name as Windows opens it: with no NTFS stream after a colon, such as
+ * .env::$DATA, and no trailing dots or spaces, which Windows drops.
+ */
+export const windowsName = (name) => name.replace(/:.*$/s, "").replace(/[. ]+$/, "");
+
+const secretGlob = (pattern) => {
+  const key = `s:${pattern}`;
+  if (!globs.has(key)) globs.set(key, new RegExp(glob(pattern).source, "i"));
+  return globs.get(key);
+};
+
+/**
+ * Whether a path's file name is one SECRET_GLOBS names: whatever its case, and
+ * as Windows would open it, so .ENV, server.pem., and .env::$DATA are .env and
+ * server.pem there. On Linux that refuses a few more names, never fewer.
+ */
 export function isSecret(path) {
   // A Windows path names its file after a \\ as well as a /.
   const name = String(path ?? "").split(/[\\/]/).pop();
-  return SECRET_GLOBS.some((pattern) => glob(pattern).test(name));
+  return [name, windowsName(name)].some((each) => SECRET_GLOBS.some((pattern) => secretGlob(pattern).test(each)));
 }
 
 /** The agent's name from the hook input, without a plugin prefix such as "e2e:". */
@@ -96,14 +112,27 @@ export function agentName(input) {
  */
 export function inside(root, path, p = nodePath) {
   if (typeof path !== "string" || !path) return null;
-  const rel = p.normalize(p.relative(root, p.isAbsolute(path) ? path : p.join(root, path)));
+  const windows = p.sep === "\\";
+  // Git Bash writes C:\Users as /c/Users, which Windows' own path functions would read as a folder on the current drive.
+  // Only the project's own drive is read so: a path on another drive is outside it either way, and /p/ under a root of /p is /p/.
+  const drive = windows ? /^([A-Za-z]):/.exec(root)?.[1] : null;
+  const given = drive ? path.replace(new RegExp(`^/(${drive})(?=/|$)`, "i"), `${drive}:/`) : path;
+  // A drive with no folder after it, such as C:.env, is relative to that drive's own current folder, which the guard cannot know.
+  if (windows && /^[A-Za-z]:(?![\\/])/.test(given)) return null;
+  const rel = p.relative(root, p.resolve(root, given));
   if (rel.startsWith("..") || p.isAbsolute(rel)) return null;
-  return rel === "." ? "" : rel.split(p.sep).join("/");
+  if (rel === "") return "";
+  const parts = rel.split(p.sep);
+  // A colon in a part names an NTFS stream, such as .env::$DATA, which opens the file before it: such a path is refused whole.
+  if (windows && parts.some((part) => part.includes(":"))) return null;
+  // Each part as Windows opens it, so user-stories.md. is user-stories.md.
+  return parts.map((part) => (windows ? windowsName(part) : part)).join("/");
 }
 
+// realpathSync.native: on Windows the long name of each part, so an 8.3 short name such as CREDEN~1.JSO is credentials.json.
 const realRoot = (root) => {
   try {
-    return realpathSync(root);
+    return realpathSync.native(root);
   } catch {
     return root;
   }
@@ -123,7 +152,7 @@ export function where(root, path) {
     if (!existsSync(head)) continue;
     let real;
     try {
-      real = realpathSync(head);
+      real = realpathSync.native(head);
     } catch {
       return null;
     }

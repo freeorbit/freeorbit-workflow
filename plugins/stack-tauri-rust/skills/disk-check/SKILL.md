@@ -22,7 +22,7 @@ npx wf disk --dry-run    # say what it would do
 
 | Step | Removes | Cost |
 | --- | --- | --- |
-| 1 | `disk.leftovers`, and `/tmp/<app.name>-agent` when the test app is stopped | None |
+| 1 | `disk.leftovers`, and the app driver's state folder, `/tmp/<app.name>-agent` (on Windows `%TEMP%\<app.name>-agent`), when the test app is stopped | None |
 | 2 | Build output untouched for `disk.stale.days`: whole unit folders matching `disk.stale.units`, and loose files in `disk.stale.files` | Cargo rebuilds what it still needs |
 | 3 | `disk.incremental`, only when space is short: under the minimum, or with none, under `disk.incrementalBelowGb` (10 GB) | The next build is slower |
 

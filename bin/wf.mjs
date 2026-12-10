@@ -26,7 +26,7 @@
 //   wf testdata merge <folder> [--write]           a flow area's folder as one file, every row kept
 //   wf testdata fold <file> <sibling> [--write]    a small file into a sibling in its folder
 //   wf ask <templates | example | fields | page | open | wait | answers | record | export | import | live | reply | more | history | model-check> ...   ask a person on a page beside the chat
-//   wf view <serve | stop | setup | notify>   the ask-pages server, which serves .cache/view and takes an ask page's answers
+//   wf view <serve | stop | setup | notify> [--port <n>]   the ask-pages server, which serves .cache/view and takes an ask page's answers
 //   wf design <render | check | storyboard | annotate> ...   design frames, their pictures, and question sheets
 //   wf app <start | run | stop | ...>   drive the project's app, Tauri or web, under a memory cap where systemd runs it
 //   wf try [scenario | set] [--<answer> <value>] [--keep] [--dry-run] [--files]   open the app yourself at a test scenario
@@ -38,17 +38,17 @@
 //   wf question add <chunk | none> "<question>" <needs> "<from>" [story IDs ...] [--revisit "<when>"] | resolve <Q-ID> "<decision>"   the open questions log; with a team server, inbox | pull | publish <Q-ID>
 //   wf release <next | check | set | verify | <step>> ...   the project's release commands
 //   wf ready <quick | chunk | area> [chunk]   what a track needs before work starts
-//   wf done <quick | chunk | area> [chunk]    what a track needs before its pull request
+//   wf done <quick | chunk | area> [chunk or ref] [--agreed]    what a track needs before its pull request
 //   wf tools          what this computer has of tools.md, and whether the branch hooks are on
-//   wf check [--all | --slow] [--fresh]  the project's checks from check.steps, one line each
+//   wf check [--all | --slow] [--fresh] [--group <name>] [--list-groups] [--stream]  the project's checks from check.steps, one line each
 //   wf hooks <install | pre-commit | pre-push>   the git hooks that hold branches.md
-//   wf init <answers.json>   set up a new project from the workflow-init skill's answers
+//   wf init <answers.json> | --survey [--json]   set up a project from the workflow-init skill's answers, or read what a repository already does
 //   wf doctor         whether the project's set-up is whole
 //   wf team <serve | invite | revoke | members>   the team server, and an admin's invites on it
 //   wf screens <--light | --targeted | --deep | --sample @<file> | <screen> ... | scope | --brief | --accept | ...>   the screen check
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 
 import { loadConfig, project, projectRoot } from "../lib/config/config.mjs";
 
@@ -77,7 +77,9 @@ const commands = {
       console.log("Usage: wf doc:find <ID, date, or heading> [file or folder ...]   (default: docs)");
       return 2;
     }
-    const found = findEntries(projectRoot(), query, paths);
+    // A path given is from the folder it was run in, as a shell's are.
+    const root = projectRoot();
+    const found = findEntries(root, query, paths.map((path) => relative(root, resolve(path)).split(sep).join("/") || "."));
     for (const entry of found) console.log(`${entry.path}:${entry.line}\n${entry.text}\n`);
     console.log(found.length ? `${found.length} found.` : `Nothing starts with "${query}". Try grep for a word inside an entry.`);
     return 0;
@@ -114,8 +116,9 @@ const commands = {
       console.log(rolesBlock(config));
       return 0;
     }
-    for (const line of writeRoles(root, config)) (line.error ? console.error : console.log)(line.text);
-    return 0;
+    const lines = writeRoles(root, config);
+    for (const line of lines) (line.error ? console.error : console.log)(line.text);
+    return lines.some((line) => line.error) ? 1 : 0;
   },
 
   async "ai:sync"(args) {

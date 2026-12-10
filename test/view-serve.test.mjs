@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { request } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Script } from "node:vm";
@@ -88,7 +88,8 @@ test("the server serves each project at its key, swaps in its token, and takes a
     assert.equal(JSON.parse(readFileSync(answersPath(view, spec.id), "utf8")).answers.layout.choice, "tabs");
     assert.equal((await fetch(`${base}/${key}/answers/${spec.id}.json`)).status, 403);
     assert.equal((await fetch(`${base}/${key}/ANSWERS/${spec.id}.json`)).status, process.platform === "linux" ? 404 : 403, "the answers folder in any case");
-    assert.equal(statSync(answersPath(view, spec.id)).mode & 0o777, 0o600, "answers are this user's alone");
+    // Windows keeps no POSIX modes; the user's own profile keeps the answers there.
+    if (process.platform !== "win32") assert.equal(statSync(answersPath(view, spec.id)).mode & 0o777, 0o600, "answers are this user's alone");
     const { items } = await (await fetch(`${base}/__hub/inbox`)).json();
     assert.deepEqual(items.map((i) => `${i.id} ${i.state} ${i.open}/${i.questions} ${i.asker.session} ${i.href}`), [`chunk-12-layout partial 1/2 local_abc12345 /${key}/ask/chunk-12-layout/`]);
     assert.match(await (await fetch(`${base}/`)).text(), /<title>Asks<\/title>/);
@@ -314,7 +315,7 @@ test("a served file stays in the folder", () => {
   const { view } = project();
   mkdirSync(join(view, "a"), { recursive: true });
   writeFileSync(join(view, "a/index.html"), "x");
-  assert.equal(servedFile(view, "/a/"), realpathSync(join(view, "a/index.html")), "the real path, as on macOS where /var is /private/var");
+  assert.equal(servedFile(view, "/a/"), realpathSync.native(join(view, "a/index.html")), "the real path, as on macOS where /var is /private/var, and Windows' long names");
   assert.equal(servedFile(view, "/../x"), null);
   assert.equal(servedFile(view, "/%E0%A4%A"), null);
 });
@@ -384,7 +385,7 @@ test("a server at the kit's version whose own kit is gone is started again on th
     try {
       const now = await ensureHub({ port, env });
       assert.notEqual(now.pid, process.pid, `a hub that ${what} is replaced`);
-      assert.equal(now.kit, join(here, "..") + "/", "the new one names this kit");
+      assert.equal(now.kit, join(here, "..") + sep, "the new one names this kit");
       assert.equal(JSON.parse(readFileSync(join(stateDir(env), "view-hub.json"), "utf8")).token, broken.token, "with the token before, so an open page can still send");
       assert.equal((await ensureHub({ port, env })).pid, now.pid, "and it is not started again");
     } finally {

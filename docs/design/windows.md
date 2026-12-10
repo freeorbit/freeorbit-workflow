@@ -42,7 +42,7 @@ Windows runs the process runner, as macOS does. `app.runner: "systemd"` there is
   - **The time limit.** It stops the unit's tree after `app.runtimeMaxSec`, in steps for a limit longer than Node's longest delay.
 - **Stopping a unit stops its tree.** `taskkill /T /F` on the supervisor stops it, the unit, and everything the unit started, by parent. First, `tasklist` must say the supervisor's pid runs the kit's Node, and the process table that the unit is its child, so no other program is ever stopped.
 - **No memory cap,** as on macOS. `wf app mem` and `status` add up the tree's memory from PowerShell's process list.
-- **`wf try`** stops what it started the same way on Ctrl-C or when the window closes. A `wf try` killed outright may leave a server's children running, as it may leave a process group elsewhere.
+- **`wf try`** stops what it started the same way on Ctrl-C or when the window closes. It asks its questions in Windows Terminal or PowerShell; Git Bash's own mintty window gives Node no terminal, so there `wf try` lists the scenarios, and `winpty npx wf try` asks. A `wf try` killed outright may leave a server's children running, as it may leave a process group elsewhere.
 - **A headed start** needs no `DISPLAY` on Windows: a signed-in session has a desktop.
 - **System programs by full path.** `tasklist`, `taskkill`, `reg`, `rundll32`, and PowerShell run from `%SystemRoot%\System32`. `psql` and `sqlite3` are found on the PATH by their full path. Node is the kit's own, `process.execPath`, on every platform, so a `node.exe` in the project is never run in its place.
 
@@ -64,6 +64,7 @@ Windows runs the process runner, as macOS does. `app.runner: "systemd"` there is
 - **The ask pages' diagram reader** checks how it was run with `pathToFileURL`.
 - **The system opener** on Windows is `rundll32 url.dll,FileProtocolHandler`, which opens the address in the default browser.
 - **Desktop notices** are a toast, shown through PowerShell under PowerShell's own app name. The title and text go in as single-quoted PowerShell strings, with every kind of single quote doubled, in an encoded command, so no text can change what runs.
+- **The kit's own state folder**, the ask-pages server's registry and token, is `%USERPROFILE%\.local\state\freeorbit-workflow` there, kept to the user by the profile's permissions, since Windows ignores the folder modes the kit sets.
 - **Claude Desktop's theme** is read from `%LOCALAPPDATA%\AnthropicClaude\app-*\resources`, the newest, and its config from `%APPDATA%\Claude`.
 - **`wf disk`** looks for a running build with `tasklist`, and asks the app's runner whether the app runs, so it never removes the state folder under a running app. This also fixes macOS, where the check asked systemd only.
 

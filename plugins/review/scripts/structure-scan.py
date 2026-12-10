@@ -205,7 +205,7 @@ def scan_names(paths, report):
 def most_changed(paths, report):
     """Code files that changed most lately, where a review pays off most."""
     out = subprocess.check_output(
-        [git(), "log", f"-{RECENT_COMMITS}", "--name-only", "--format="], text=True
+        [git(), "-c", "core.quotePath=false", "log", f"-{RECENT_COMMITS}", "--name-only", "--format="], text=True, encoding="utf-8"
     )
     wanted = set(paths)
     counts = Counter(line for line in out.splitlines() if line in wanted)

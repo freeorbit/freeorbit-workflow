@@ -121,7 +121,7 @@ test("the main checkout's token is refused when its config would send it elsewhe
   const asked = [];
   const got = tokenFrom(tree, NAME, { env: {}, git: realGit(tree), mainAgrees: (m) => (asked.push(m), false) });
   assert.equal(got.token, undefined);
-  assert.deepEqual(asked, [realpathSync(main)]);
+  assert.deepEqual(asked, [realpathSync.native(main)]);
   assert.match(got.problem, /not read for MONDAY_API_TOKEN/);
   assert.doesNotMatch(got.problem, /secret-value/);
 });

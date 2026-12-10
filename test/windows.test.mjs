@@ -334,3 +334,17 @@ test("on Windows ImageMagick is found by its install folder when it is not on th
 test("on Windows the browser is found where its installer put it", { skip: !(WINDOWS && process.env.CI) && "the CI's Windows job, which has Chrome and Edge" }, () => {
   assert.match(browserFor(config(), { env: { ...process.env, PATH: "C:\\Windows\\System32" } }), /\\(chrome|msedge)\.exe$/i);
 });
+
+test("design.browser named with its .exe, and a .cmd on the PATH that is not a browser Node can start", () => {
+  const env = { ...ENV, PATH: "C:\\Edge;C:\\shims", PATHEXT: ".COM;.EXE;.BAT;.CMD" };
+  const find = (files, extra = {}) => browserFor(config(extra), { platform: "win32", env, exists: has(files), registry: () => null });
+  assert.equal(find(["C:\\Edge\\msedge.EXE"], { design: { browser: "msedge.exe" } }), "C:\\Edge\\msedge.EXE");
+  assert.equal(find(["C:\\shims\\chrome.CMD", EDGE]), EDGE, "a chrome.cmd shim is passed over");
+});
+
+test("every instance keeps the process runner's pid files in one folder, so a shared server is found by the first instance's stop", () => {
+  const web = (instance) => appSettings(tmpdir(), config({ app: { kind: "web", name: "site", web: { url: "http://127.0.0.1:5173/" } } }), { WF_APP_INSTANCE: String(instance) });
+  assert.equal(web(3).runnerDir, web(0).runnerDir);
+  assert.equal(web(0).runnerDir, web(0).state);
+  assert.notEqual(web(3).state, web(0).state);
+});

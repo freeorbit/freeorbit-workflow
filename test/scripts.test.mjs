@@ -108,7 +108,7 @@ test("with branches.pattern, a branch matches it whole, and its scope and slug g
   assert.match(runHook("/nowhere", own, "pre-commit", { branch: "main" }).lines[0], /Start a branch named as branches\.pattern says/);
 });
 
-test("hooks.chain runs the project's runner after the kit's check passes, with git's arguments and stdin, and never after a refusal", () => {
+test("hooks.chain runs the project's runner after the kit's check passes, with git's arguments and stdin, and never after a refusal", { skip: process.platform === "win32" && "Windows runs only a runner found on PATH, which this runner is not; the next tests cover that lookup" }, () => {
   const sha = "0".repeat(40);
   const push = `refs/heads/app/x ${sha} refs/heads/app/x ${sha}\n`;
   const calls = [];
@@ -142,9 +142,11 @@ test("hooks.chain runs the project's runner after the kit's check passes, with g
     assert.deepEqual(chained(root, husky, "pre-commit", [], "", "linux"), [join(root, ".husky", "pre-commit"), []]);
   }
   assert.equal(chained(root, husky, "pre-push"), null);
-  // On Windows sh runs the script, by its #! line, as git runs a hook there.
-  const onWindows = chained(root, husky, "pre-commit", ["x"], "", "win32");
-  assert.deepEqual(onWindows[1], ["-c", '"$0" "$@"', join(root, ".husky", "pre-commit"), "x"]);
+  // On Windows a script with no #! line, as husky v9 writes them, is read by sh; one with a #! line runs by it, as git runs a hook there.
+  assert.deepEqual(chained(root, husky, "pre-commit", ["x"], "", "win32")[1], ["-e", join(root, ".husky", "pre-commit"), "x"]);
+  const withShebang = readFileSync(join(root, ".husky", "pre-commit"), "utf8");
+  writeFileSync(join(root, ".husky", "pre-commit"), `#!/bin/sh\n${withShebang}`);
+  assert.deepEqual(chained(root, husky, "pre-commit", ["x"], "", "win32")[1], ["-c", '"$0" "$@"', join(root, ".husky", "pre-commit"), "x"]);
   assert.equal(chained(root, config, "pre-commit"), null);
   // A chained folder that is not there stops the hook, so a typo cannot turn the project's checks off.
   assert.deepEqual(runHook(root, merge(config, { hooks: { chain: ".huskey" } }), "pre-commit", { branch: "app/x", run }), { code: 1, lines: ["hooks.chain names .huskey, which is not in the project. Fix the name, or empty hooks.chain."] });
@@ -292,4 +294,37 @@ test("wf tools finds the browser as the kit runs it: Chrome under another name, 
   assert.equal(toolFinder(merge(DEFAULTS, { design: { browser: "/opt/no-such/brave" } }), () => false)("chromium"), false, "a path that is not there is not a browser");
   assert.equal(toolFinder(merge(DEFAULTS, { design: { browser: "brave" } }), (name) => name === "brave", "linux")("chromium"), true, "a program on the PATH");
   assert.equal(toolFinder(plain, () => false, "linux")("magick"), false, "any other tool is its own name");
+});
+
+test("init keeps a project's own prepare and runs the kit's hooks install after it", async () => {
+  const { withPackage } = await import("../lib/setup/init.mjs");
+  const config = { project: "Demo" };
+  assert.equal(JSON.parse(withPackage("", config, "v1.0.0")).scripts.prepare, "wf hooks install");
+  assert.equal(JSON.parse(withPackage('{"scripts":{"prepare":"husky"}}', config, "v1.0.0")).scripts.prepare, "husky && wf hooks install");
+  assert.equal(JSON.parse(withPackage('{"scripts":{"prepare":"husky && wf hooks install"}}', config, "v1.0.0")).scripts.prepare, "husky && wf hooks install");
+});
+
+test("a chained runner from the project's own install, a husky file with no #! on Windows, and none at all", async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { chained, runHook } = await import("../lib/setup/hooks.mjs");
+  const { DEFAULTS } = await import("../lib/config/defaults.mjs");
+  const { merge } = await import("../lib/config/config.mjs");
+  const root = mkdtempSync(join(tmpdir(), "wf-chain-"));
+  mkdirSync(join(root, "node_modules/.bin"), { recursive: true });
+  writeFileSync(join(root, "node_modules/.bin/lefthook"), "#!/bin/sh\n");
+  const lefthook = merge(DEFAULTS, { hooks: { chain: "lefthook" } });
+  assert.equal(chained(root, lefthook, "pre-commit", [], "", "linux")[0], join(root, "node_modules/.bin/lefthook"));
+  mkdirSync(join(root, ".husky"));
+  writeFileSync(join(root, ".husky/pre-commit"), "npm test\n");
+  const husky = merge(DEFAULTS, { hooks: { chain: ".husky" } });
+  const [, argv] = chained(root, husky, "pre-commit", ["x"], "", "win32");
+  assert.deepEqual(argv, ["-e", join(root, ".husky/pre-commit"), "x"], "sh reads a file with no #! line");
+  const bare = mkdtempSync(join(tmpdir(), "wf-chain-"));
+  const pre = merge(DEFAULTS, { hooks: { chain: "pre-commit" } });
+  if (process.platform === "win32") {
+    const result = runHook(bare, pre, "pre-commit", { branch: "workflow/x", run: () => assert.fail("no bare name is run") });
+    assert.match(result.lines.join(" "), /not installed here/);
+  }
 });

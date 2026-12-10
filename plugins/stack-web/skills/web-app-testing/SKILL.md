@@ -70,7 +70,7 @@ Follow the `design-frames` skill: shoot the same state of the app at the frame's
 1. `npx wf app status`. If a server stopped, read `npx wf app logs`.
 2. `start` says the page did not settle: `npx wf app mem`. Memory near the cap means the page is looping.
 3. An error on screen: `npx wf app text`. A blank page: `npx wf app console`, then `npx wf app eval "document.getElementById('root').innerHTML"`.
-4. An API error: the server's log shows it; reproduce it with `eval "await (await fetch('/api/...')).text()"`.
+4. An API error: the server's log shows it; reproduce it with `eval "(async () => (await fetch('/api/...')).text())()"`: an `eval` is an expression, so an `await` goes inside an async function.
 
 Search the project's troubleshooting log when a symptom looks familiar, and add an entry when a new issue takes real debugging.
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { merge } from "../lib/config/config.mjs";
@@ -404,7 +405,7 @@ test("wf board feedback --brief writes the comments for the reader, and drafts c
   const out = [];
   const io = { env: { MONDAY_API_TOKEN: "t" }, fetch, log: (line) => out.push(line), git: () => "", writeFile: (file, text) => (written[file] = text) };
   assert.equal(await runBoard(context, ["feedback", "--brief"], io), 0);
-  const kept = JSON.parse(written["/project/.cache/board/feedback.json"]);
+  const kept = JSON.parse(written[join("/project", ".cache/board/feedback.json")]);
   assert.equal(kept.pending[0].text, "Should the lockout message say how long is left?");
   assert.doesNotMatch(out.join("\n"), /lockout|Dana/, "the session sees no guest's words");
   assert.equal(JSON.parse(out.pop()).reader, "feedback-reader");
@@ -416,16 +417,18 @@ test("wf board feedback --brief writes the comments for the reader, and drafts c
     { id: "u5", kind: "question", gist: "Asks if it is coming.", questions: [{ text: "Is APP-07 still planned?", needs: "owner", story: "APP-07" }] },
     { id: "r1", kind: "edited", gist: "Line 3.", change: "Names line 4 too." },
   ];
-  const files = { "/project/.cache/board/feedback.json": written["/project/.cache/board/feedback.json"], "/project/.cache/board/drafts.json": JSON.stringify(drafts) };
+  const files = { [join("/project", ".cache/board/feedback.json")]: written[join("/project", ".cache/board/feedback.json")], [join("/project", ".cache/board/drafts.json")]: JSON.stringify(drafts) };
+  // drafts resolves its file from the root, which on Windows names the drive; the files here are named without it.
   const readText = (path) => {
-    if (!(path in files)) throw new Error("no such file");
-    return files[path];
+    const at = path.replace(/^[A-Za-z]:/, "");
+    if (!(at in files)) throw new Error("no such file");
+    return files[at];
   };
   const lines = [];
   // No env and no fetch: drafts never reaches monday.
   assert.equal(await runBoard(context, ["drafts", ".cache/board/drafts.json"], { log: (line) => lines.push(line), readText }), 0);
   assert.equal(lines.length, 4);
-  files["/project/.cache/board/drafts.json"] = JSON.stringify(drafts.slice(1));
+  files[join("/project", ".cache/board/drafts.json")] = JSON.stringify(drafts.slice(1));
   lines.length = 0;
   assert.equal(checkDraftFile(context, ".cache/board/drafts.json", { log: (line) => lines.push(line), readText }), 1);
   assert.match(lines.join("\n"), /u1: has no draft[\s\S]*nothing is logged or posted/);

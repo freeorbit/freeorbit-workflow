@@ -17,7 +17,7 @@ HERE = Path(__file__).parent
 STRUCTURE = HERE / "structure-scan.py"
 OUTDATED = HERE / "direct-outdated.py"
 sys.path.insert(0, str(HERE))
-from scanlib import git as git_program  # noqa: E402
+from scanlib import git as git_program, program  # noqa: E402
 
 # On Windows the scripts run only the git WF_GIT names, as the kit sets it.
 if os.name == "nt":
@@ -198,6 +198,14 @@ class Git(unittest.TestCase):
         # A bare git on Windows could be a git.exe in the project's folder.
         with self.assertRaises(SystemExit):
             git_program({}, windows=True)
+
+    def test_a_program_on_windows_is_found_on_path_alone_never_by_its_bare_name(self):
+        self.assertEqual(program("cargo", {}, windows=False), "cargo")
+        env = {"PATH": ".;relative;C:\\Users\\a\\.cargo\\bin"}
+        found = program("cargo", env, windows=True, exists=lambda f: f.endswith("cargo.exe"))
+        self.assertTrue(found.startswith("C:\\Users\\a\\.cargo\\bin") and found.endswith("cargo.exe"), found)
+        with self.assertRaises(SystemExit):
+            program("cargo", {"PATH": "."}, windows=True, exists=lambda f: True)
 
 
 # The stand-in cargo is a script with no ending, which Windows cannot run by name, so there the runner's own cargo would answer.

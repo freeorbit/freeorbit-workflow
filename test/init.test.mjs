@@ -173,7 +173,7 @@ test("init writes the ask-pages server, keeping the project's own", () => {
   assert.deepEqual(launch.configurations.map((c) => c.name), ["api", "ask-pages"]);
   const core = mkdtempSync(join(tmpdir(), "wf-init-coreview-"));
   writeStarter(core, { ...ANSWERS, plugins: ["core"] }, { templates: { "threat-model": "T", "hot-paths": "T" } });
-  assert.deepEqual(JSON.parse(readFileSync(join(core, ".claude/launch.json"), "utf8")).configurations.map((c) => c.runtimeArgs), [["--no", "wf", "view", "serve"]]);
+  assert.deepEqual(JSON.parse(readFileSync(join(core, ".claude/launch.json"), "utf8")).configurations.map((c) => c.runtimeArgs), [["node_modules/freeorbit-workflow/bin/wf.mjs", "view", "serve"]]);
 });
 
 test("a bad launch.json stops init before anything is written", () => {
@@ -197,4 +197,15 @@ test("an existing repository's answers: a bad pattern stops init, codex is a too
   const config = merge(DEFAULTS, configFrom(own));
   assert.match(starterFiles(config, own.plugins).get(config.buildOrder.done), /\| Chunk \| Title \| Who \| Ref \| Stories \|/);
   assert.doesNotMatch(starterFiles(merge(DEFAULTS, configFrom(ANSWERS)), ANSWERS.plugins).get(config.buildOrder.done), /\| Ref \|/);
+});
+
+test("a repository whose base branch is not main keeps it: the hooks protect it, and the checks and the board compare with it", async () => {
+  const { configFrom } = await import("../lib/setup/init.mjs");
+  const answers = { project: "Demo", people: [{ name: "Ana", handle: "ana", roles: ["owner"] }], areas: [] };
+  assert.equal(configFrom(answers).design?.base, undefined);
+  const master = configFrom({ ...answers, base: "origin/master" });
+  assert.equal(master.design.base, "master");
+  assert.deepEqual(master.branches.protected, ["master", "release/\\d+\\.\\d+"]);
+  assert.equal(master.board.branch, "master");
+  assert.equal(configFrom({ ...answers, base: "main" }).branches, undefined);
 });

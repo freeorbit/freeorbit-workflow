@@ -21,7 +21,7 @@ Propose the pull request once. This proposal is the only ask.
 
 Run `git status`, the branch tracking, `git log <base>..HEAD`, and `git diff <base>...HEAD`. Judge from the commits on the branch, not from the task description.
 
-Then run `npx wf id --clashes`. It lists each ID this branch adds, such as a decision, a finding, or a question, that main or another open branch adds too. Renumber each to the next one free on every branch, commit, and run it again before proposing; `wf done` runs it as well.
+Then run `npx wf id --clashes`. It lists each ID this branch adds, such as a decision, a finding, or a question, that the base branch or another open branch adds too. Renumber each to the next one free on every branch, commit, and run it again before proposing; `wf done` runs it as well.
 
 ## One pull request
 
@@ -42,7 +42,7 @@ Then ask once, and wait.
 
 ## Merge
 
-The pull request lands as one squashed commit, so its title and body are what `main` keeps.
+The pull request lands as one squashed commit, so its title and body are what the base branch keeps: `main`, unless `npx wf config design.base` names another.
 
 - Before asking to merge, run `npx wf signoffs`. While it lists an open question, a chunk's open-questions row or a `needs <role>:` line in the body, do not propose the merge: name each question and who holds its role. In a solo project it never lists one.
 - A repository admin may merge past open chunk questions. Only when the owner asks, or when you ask and they say yes, name each question it skips and ask for the reason in chat, then run `npx wf signoffs --bypass "<reason>"`. Never bypass on your own, and never type the bypass line into the body by hand.
@@ -52,5 +52,5 @@ The pull request lands as one squashed commit, so its title and body are what `m
   2. `git push origin --delete <branch>`.
   3. `git worktree remove <worktree>`, if the branch had one.
   4. `git branch -D <branch>`.
-  5. `git pull --ff-only` on `main`.
-- If the branch is behind `main`, or GitHub shows a conflict, rebase it locally: `git fetch origin && git rebase origin/main`. GitHub's merge ignores the `merge=union` the append-only logs carry, but a local rebase honours it, so rows both sides added land without a conflict. When the rebase finishes clean, run the project's checks, then `git push --force-with-lease` and merge. When it stops on a real conflict, say so and stop. Do not merge it.
+  5. `git pull --ff-only` on the base branch.
+- If the branch is behind the base branch, or GitHub shows a conflict, rebase it locally: `git fetch origin && git rebase origin/<base>`, with the base from `npx wf config design.base`. GitHub's merge ignores the `merge=union` the append-only logs carry, but a local rebase honours it, so rows both sides added land without a conflict. When the rebase finishes clean, run the project's checks, then `git push --force-with-lease` and merge. When it stops on a real conflict, say so and stop. Do not merge it.
