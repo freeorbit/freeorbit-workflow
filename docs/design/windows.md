@@ -42,7 +42,7 @@ Windows runs the process runner, as macOS does. `app.runner: "systemd"` there is
   - **The time limit.** It stops the unit's tree after `app.runtimeMaxSec`, in steps for a limit longer than Node's longest delay.
 - **Stopping a unit stops its tree.** `taskkill /T /F` on the supervisor stops it, the unit, and everything the unit started, by parent. First, `tasklist` must say the supervisor's pid runs the kit's Node, and the process table that the unit is its child, so no other program is ever stopped.
 - **No memory cap,** as on macOS. `wf app mem` and `status` add up the tree's memory from PowerShell's process list.
-- **`wf try`** stops what it started the same way on Ctrl-C or when the window closes. A `wf try` killed outright may leave a server's children running, as it may leave a process group elsewhere.
+- **`wf try`** stops what it started the same way on Ctrl-C or when the window closes. It asks its questions in Windows Terminal or PowerShell; Git Bash's own mintty window gives Node no terminal, so there `wf try` lists the scenarios, and `winpty npx wf try` asks. A `wf try` killed outright may leave a server's children running, as it may leave a process group elsewhere.
 - **A headed start** needs no `DISPLAY` on Windows: a signed-in session has a desktop.
 - **System programs by full path.** `tasklist`, `taskkill`, `reg`, `rundll32`, and PowerShell run from `%SystemRoot%\System32`. `psql` and `sqlite3` are found on the PATH by their full path. Node is the kit's own, `process.execPath`, on every platform, so a `node.exe` in the project is never run in its place.
 

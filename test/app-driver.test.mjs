@@ -95,7 +95,7 @@ test("db reads only the database the config names, and a Tauri app's only in its
 
 const SQLITE = spawnSync("sqlite3", ["-version"]).status === 0;
 
-test("db reads a Tauri app's database in its throwaway data with sqlite3", { skip: !SQLITE && "needs sqlite3" }, async () => {
+test("db reads a Tauri app's database in its throwaway data with sqlite3", { skip: (!SQLITE && "needs sqlite3") || (process.platform === "win32" && "a tauri app is not run on Windows") }, async () => {
   const tauri = drive({ ...TAURI, databases: { app: "app.db" } });
   ownFolder(tauri.s.state);
   mkdirSync(join(tauri.s.data, "io.example.app"), { recursive: true });
@@ -138,4 +138,9 @@ test("a page command without what it needs says its usage, and reaches for no pa
   await assert.rejects(commands.type(["Only a label"]), /usage: type/);
   await assert.rejects(commands.eval([]), /usage: eval/);
   await assert.rejects(commands.run([]), /^Error: usage: run/);
+});
+
+test("vite is refused for a web app, whose servers start with it", async () => {
+  const { commands } = drive({ kind: "web", web: { url: "http://127.0.0.1:5173/" } });
+  await assert.rejects(commands.vite(), /web app's servers are app.web.servers/);
 });

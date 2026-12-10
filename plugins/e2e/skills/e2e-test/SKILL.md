@@ -73,7 +73,7 @@ The tester runs only `wf app` and reads only its area's docs and the docs in `e2
 Build the app as the project's app-testing doc says (`app.doc`): the driver runs the binary as it is, and an old binary can fail on newer data. Then write the tester's files:
 
 ```bash
-E=$PWD/.cache/e2e/$(date +%F)-<area>   # absolute, for the picker stub; .cache is ignored by git
+E="$(pwd -W 2>/dev/null || pwd)/.cache/e2e/$(date +%F)-<area>"   # absolute, for the picker stub; Git Bash's pwd -W gives C:/..., which Windows programs read; .cache is ignored by git
 rm -rf $E && mkdir -p $E
 npx wf testdata e2e-files <area> --out $E   # the area's fixtures, and each quick profile's archives
 ```
