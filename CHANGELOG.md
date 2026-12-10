@@ -11,7 +11,8 @@ A blind audit of every feature, by five reviewers who each read one part of the 
 ### Before you update
 
 - **Every project:** `npx wf docs sync`. In `.claude/launch.json`, the ask-pages entry is now `"runtimeExecutable": "node", "runtimeArgs": ["node_modules/freeorbit-workflow/bin/wf.mjs", "view", "serve"]`; `npx wf view setup` writes it, and the old form still runs.
-- **A project whose base branch is not `main`:** set `design.base` and `branches.protected` to it, as `wf init` now does from the remote.
+- **A project whose base branch is not `main`:** set `design.base`, `branches.protected`, and `board.branch` to it, as `wf init` now does from the remote.
+- **On Windows,** `npx wf view setup` moves an ask-pages entry that runs through `npx` to `node`, and `wf doctor` asks for it there.
 
 ### Fixed
 
@@ -25,15 +26,17 @@ A blind audit of every feature, by five reviewers who each read one part of the 
 - **Review scans on Windows:** the Python scans read text in UTF-8, not the code page, so a crate or a message with "の" no longer stops them; `perf-clippy` reads Cargo's `\` paths, which hid every lint on a diff run; `cargo` and the scans' Python are found by full path; a missing Python reads as a scan that did not run. `$PYTHON` is the interpreter `py -3` picks.
 - **File names git quotes**, with a space or a letter outside ASCII, were left out of `doc:check`, `wf id`, `doc:find`, the review's scope, and test data. `doc:find` also skips a deleted file, and reads its paths from the current folder.
 - **`doc:check`** finds a link whose case differs from the file's, which GitHub and Linux would not open.
-- **Logs:** `wf question resolve` writes the resolved log before it removes the row, so an old-form resolved log no longer loses the question; `wf decision supersede` writes the closed log first; `wf question pull` works on a clone that has published nothing; `wf roles --write` exits 1 when it wrote nothing.
+- **Logs:** `wf question resolve` writes the resolved log before it removes the row, so an old-form resolved log no longer loses the question; `wf decision supersede` writes the closed log first; `wf question pull` works on a clone that has published nothing; `wf roles --write` exits 1 when a file it should write has no markers.
 - **The storyboard's "to review in this order"** list was never printed, on any platform: it is.
 - **Ask pages on Windows:** a project on a mapped or `subst` drive is served; an answer saved while another program holds the file is retried; the server starts with no window; a picture through a link to another drive is refused. Orca's CLI is found on the PATH.
 - **The e2e tester** on Windows reads Git Bash's `/c/...` paths as `C:/`, and the skill gives its folder as `C:/...`.
-- **Smaller:** `wf app vite` refuses a web app; a supervisor that exits early says so at once; `design.browser: "msedge.exe"` is found; a `.cmd` on the PATH is not taken for the browser; a project's hooks get an `sh` that runs `pnpm` on Windows; the web-app-testing skill's `eval` example runs; `wf disk` waits for a busy file and skips one held, rather than stopping.
+- **Smaller:** `wf app vite` refuses a web app; a supervisor that exits early says so at once; `design.browser: "msedge.exe"` is found; a `.cmd` on the PATH is not taken for the browser; a project's hooks get an `sh` that runs `pnpm` on Windows, unchanged elsewhere; the web-app-testing skill's `eval` example runs; `wf disk` waits for a busy file and skips a folder it cannot remove, with why, rather than stopping.
 
 ### Changed
 
-- **The Windows CI job** runs every test file, the Python suites, and the smoke run.
+- **The Windows CI job** runs every test file, the Python suites, and the smoke run; `npm run test:core` is gone.
+- **`wf hooks install` on Windows** marks a tracked shim executable in git's index when it is unchanged, so Linux and macOS clones do not see its mode flip. A changed shim is left for the person to add.
+- **`wf disk`** leaves the app's state folder while any instance's unit runs under the process runner, since every instance keeps its pid files there now.
 - **Usage lines** name `--replace`, `--port` for `wf view stop`, `--group`, `--list-groups`, `--stream`, `--agreed`, and `wf init --survey`.
 
 ### Known issues

@@ -74,8 +74,8 @@ Build the app as the project's app-testing doc says (`app.doc`): the driver runs
 
 ```bash
 E="$(pwd -W 2>/dev/null || pwd)/.cache/e2e/$(date +%F)-<area>"   # absolute, for the picker stub; Git Bash's pwd -W gives C:/..., which Windows programs read; .cache is ignored by git
-rm -rf $E && mkdir -p $E
-npx wf testdata e2e-files <area> --out $E   # the area's fixtures, and each quick profile's archives
+rm -rf "$E" && mkdir -p "$E"
+npx wf testdata e2e-files <area> --out "$E"   # the area's fixtures, and each quick profile's archives
 ```
 
 The tester cannot run the generator, so everything it picks must be in `$E` before the walk. The command's last line lists the typed fixtures with no file of their name. A typed text needs none. A fixture that is picked as a file and has none cannot be walked: leave it out, name it in the report at the end, and ask whether to build it.

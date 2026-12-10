@@ -417,7 +417,7 @@ test("wf board feedback --brief writes the comments for the reader, and drafts c
     { id: "u5", kind: "question", gist: "Asks if it is coming.", questions: [{ text: "Is APP-07 still planned?", needs: "owner", story: "APP-07" }] },
     { id: "r1", kind: "edited", gist: "Line 3.", change: "Names line 4 too." },
   ];
-  const files = { "/project/.cache/board/feedback.json": written["/project/.cache/board/feedback.json"], "/project/.cache/board/drafts.json": JSON.stringify(drafts) };
+  const files = { [join("/project", ".cache/board/feedback.json")]: written[join("/project", ".cache/board/feedback.json")], [join("/project", ".cache/board/drafts.json")]: JSON.stringify(drafts) };
   const readText = (path) => {
     if (!(path in files)) throw new Error("no such file");
     return files[path];
@@ -426,7 +426,7 @@ test("wf board feedback --brief writes the comments for the reader, and drafts c
   // No env and no fetch: drafts never reaches monday.
   assert.equal(await runBoard(context, ["drafts", ".cache/board/drafts.json"], { log: (line) => lines.push(line), readText }), 0);
   assert.equal(lines.length, 4);
-  files["/project/.cache/board/drafts.json"] = JSON.stringify(drafts.slice(1));
+  files[join("/project", ".cache/board/drafts.json")] = JSON.stringify(drafts.slice(1));
   lines.length = 0;
   assert.equal(checkDraftFile(context, ".cache/board/drafts.json", { log: (line) => lines.push(line), readText }), 1);
   assert.match(lines.join("\n"), /u1: has no draft[\s\S]*nothing is logged or posted/);
