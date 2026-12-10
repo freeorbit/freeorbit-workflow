@@ -23,6 +23,10 @@ Changed:
 - **`screens.scenarios`, `screens.build`, and `app.build`** run in the kit's shell, so `WF_SH` names it for them too, as for `check.steps`.
 - **`wf app db`** runs `psql` or `sqlite3` found on the PATH, which on Windows is by its full path.
 
+Security:
+
+- **A new project's commands run `npx --no wf`.** `wf init` writes `tracks.check`, `tracks.fullCheck`, and the docs check step, and `wf view setup` the ask-pages server, with `--no`, so npx runs the project's own wf and never fetches one. With the kit not installed, such as before `npm install` or with no Windows shim, `npx wf` fetched the registry's `wf`, another project's package, and ran it.
+
 Fixed:
 
 - **`wf disk`** no longer removes the app's state folder while the app runs under the process runner, such as on macOS: it asked systemd only.
@@ -37,6 +41,7 @@ What a project does:
 - **Every project**, `npx wf docs sync`, for `tools.md` and the `web-app-testing` skill.
 - **On Windows,** Chrome or Edge, which Windows has, and ImageMagick 7 for the sheets. `npx wf tools` says what is missing.
 - **A project with `app.runner: "systemd"`** sets it to `"auto"` to run on Windows.
+- **Every project**, in `.workflow/config.json`, `npx wf` becomes `npx --no wf` in `tracks.check`, `tracks.fullCheck`, `check.steps`, and `github.check.command`, and in `.claude/launch.json`'s ask-pages entry, `"runtimeArgs": ["--no", "wf", "view", "serve"]`. The old form still runs.
 
 ## v1.47.1: on Windows, git and gh are never ones in the project's folder
 

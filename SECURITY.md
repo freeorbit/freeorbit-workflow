@@ -8,7 +8,7 @@ Open a private security advisory on this repository (Security, then "Report a vu
 
 ## What the kit promises
 
-- **No dependencies.** The package has none, so installing it adds no third-party code. The scripts use only the Node and Python 3 standard libraries.
+- **No dependencies.** The package has none, so installing it adds no third-party code. The scripts use only the Node and Python 3 standard libraries. The commands `wf init` and `wf view setup` write run `npx --no wf`, so a project without the kit installed never fetches the registry's `wf`, another project's package.
 - **The network only where a command says so.** Every other script makes no network call.
   - `wf board` talks to monday.com's API (`api.monday.com`), with the token named by `board.tokenEnv`. It sends the stories, their acceptance lines, each story's area, chunk, and pull request link (the repository's address and number), the done list's "For the client" sentences, the frames and built screens, the open questions the board shows, and the bot's replies. With `board.workItems.plans` set, it also sends each listed plan doc's phases (title and lead) and steps (text, who does it, status, and the stories each unblocks), never their Leaves behind, and with `board.workItems.people` it assigns those people's monday user ids in Owner.
   - `wf doctor` and `wf signoffs` run `gh`, which talks to GitHub. With a team server, so do `wf ask page`, `wf ask wait`, and `wf question inbox`, which read the branch's pull request with `gh pr view` and `gh pr list`.

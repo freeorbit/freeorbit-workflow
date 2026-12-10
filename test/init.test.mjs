@@ -125,7 +125,9 @@ test("a bad JSON file stops init before the first write, and a kept config wins"
 
 test("init gives a docs check step, turns on the admin bypass for a sole reviewer, and writes the GitHub files", async () => {
   const config = configFrom(ANSWERS);
-  assert.deepEqual(config.check.steps, [{ name: "docs", command: "npx wf doc:check" }]);
+  assert.deepEqual(config.check.steps, [{ name: "docs", command: "npx --no wf doc:check" }]);
+  // npx --no never fetches the registry's wf, another project's, when the kit is not installed.
+  assert.deepEqual(config.tracks, { ...config.tracks, check: "npx --no wf check", fullCheck: "npx --no wf check --all" });
   assert.equal(config.github.adminBypass, true);
   const two = configFrom({ ...ANSWERS, people: [...ANSWERS.people, { name: "Rae", handle: "rae", email: "rae@example.com", roles: ["reviewer"] }] });
   assert.equal(two.github, undefined);
@@ -171,7 +173,7 @@ test("init writes the ask-pages server, keeping the project's own", () => {
   assert.deepEqual(launch.configurations.map((c) => c.name), ["api", "ask-pages"]);
   const core = mkdtempSync(join(tmpdir(), "wf-init-coreview-"));
   writeStarter(core, { ...ANSWERS, plugins: ["core"] }, { templates: { "threat-model": "T", "hot-paths": "T" } });
-  assert.deepEqual(JSON.parse(readFileSync(join(core, ".claude/launch.json"), "utf8")).configurations.map((c) => c.runtimeArgs), [["wf", "view", "serve"]]);
+  assert.deepEqual(JSON.parse(readFileSync(join(core, ".claude/launch.json"), "utf8")).configurations.map((c) => c.runtimeArgs), [["--no", "wf", "view", "serve"]]);
 });
 
 test("a bad launch.json stops init before anything is written", () => {
