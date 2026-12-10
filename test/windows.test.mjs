@@ -4,7 +4,7 @@
 // CI's windows job only.
 
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -17,7 +17,7 @@ import { claudePaths } from "../lib/ask/claudetheme.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { browserFor, fontFor, magickProgram, registryDefault } from "../lib/config/platform.mjs";
-import { launchable, launchArgs, launchEnv } from "../lib/shell.mjs";
+import { launch, launchable } from "../lib/shell.mjs";
 import { openWay } from "../lib/view/harness.mjs";
 import { csvFields, imageOf, imageRunning, killTree, powershellText, runs, system32, treeMb } from "../lib/windows.mjs";
 
@@ -75,13 +75,22 @@ test("text for PowerShell is a single-quoted string, with every kind of single q
   assert.equal(powershellText("it's ‘a’ ‚b‛ $(x) `y`"), "'it''s ‘‘a’’ ‚‚b‛‛ $(x) `y`'");
 });
 
-test("a project's program runs as it is, but on Windows anything not named by its full .exe path runs in the kit's sh", () => {
+test("a project's program runs as it is, but on Windows anything not named by its full .exe path runs in the kit's sh, its arguments in its environment", () => {
   const sh = () => "C:\\Git\\bin\\sh.exe";
-  assert.deepEqual(launchArgs(["npm", "run", "dev"], { platform: "linux", sh }), ["npm", "run", "dev"]);
-  assert.deepEqual(launchArgs(["npm", "run", "dev"], { platform: "win32", sh }), ["C:\\Git\\bin\\sh.exe", "-c", '"$0" "$@"', "npm", "run", "dev"]);
-  assert.deepEqual(launchArgs(["./node_modules/.bin/vite"], { platform: "win32", sh })[3], "./node_modules/.bin/vite");
-  assert.deepEqual(launchArgs([CHROME, "--headless"], { platform: "win32", sh }), [CHROME, "--headless"]);
-  assert.deepEqual(launchArgs(["C:/tools/npm.cmd"], { platform: "win32", sh })[0], "C:\\Git\\bin\\sh.exe", "a .cmd is never spawned directly");
+  assert.deepEqual(launch(["npm", "run", "dev"], { platform: "linux", sh }), { args: ["npm", "run", "dev"], env: {} });
+  const npm = launch(["npm", "run", "dev"], { platform: "win32", sh });
+  assert.deepEqual(npm.args.slice(0, 2), ["C:\\Git\\bin\\sh.exe", "-c"]);
+  assert.equal(npm.env.WF_LAUNCH_ARGS, "npm\u0001run\u0001dev");
+  assert.equal(npm.env.MSYS_NO_PATHCONV, "1");
+  assert.deepEqual(launch([CHROME, "--headless"], { platform: "win32", sh }), { args: [CHROME, "--headless"], env: {} });
+  assert.equal(launch(["C:/tools/npm.cmd"], { platform: "win32", sh }).args[0], "C:\\Git\\bin\\sh.exe", "a .cmd is never spawned directly");
+  assert.throws(() => launch(["node", "a\u0001b"], { platform: "win32", sh }), /control character/);
+});
+
+test("the script sh runs reads each argument as written: no globbing, no splitting at spaces, quotes kept", { skip: WINDOWS && "the Windows job runs it through Git for Windows' sh below" }, () => {
+  const { args, env } = launch(["printf", "[%s]\\n", "it's", "*.mjs", "a b", "/api", 'say "hi"'], { platform: "win32", sh: () => "sh" });
+  const out = spawnSync("sh", args.slice(1), { cwd: process.cwd(), env: { ...process.env, ...env }, encoding: "utf8" }).stdout;
+  assert.equal(out, "[it's]\n[*.mjs]\n[a b]\n[/api]\n[say \"hi\"]\n");
 });
 
 test("on Windows the browser is design.browser, else Chrome, Chromium, or Edge on the PATH, where installers put them, or in the registry", () => {
@@ -202,9 +211,7 @@ test("on Windows the state folder is under the user's own profile, even when TEM
   assert.equal(agentBase("demo", "win32", { temp: "C:\\Windows\\Temp", home }), `${home}\\AppData\\Local\\Temp\\demo-agent`);
 });
 
-test("sh reads a command's arguments as written: no globbing, no path turning, and MSYS options kept", () => {
-  assert.deepEqual(launchEnv({}), { MSYS_NO_PATHCONV: "1", MSYS2_ARG_CONV_EXCL: "*", MSYS: "noglob" });
-  assert.equal(launchEnv({ MSYS: "winsymlinks:nativestrict" }).MSYS, "winsymlinks:nativestrict noglob");
+test("sh finds a program as Git for Windows' sh would: on PATH alone, as named or ending .exe", () => {
   const env = { PATH: "relative;C:\\nodejs", PATHEXT: ".COM;.EXE;.BAT;.CMD" };
   assert.equal(launchable("npm", "C:\\p", { env, exists: has(["C:\\nodejs\\npm", "C:\\nodejs\\npm.cmd"]) }), true, "npm's own sh script");
   assert.equal(launchable("node", "C:\\p", { env, exists: has(["C:\\nodejs\\node.exe"]) }), true);
@@ -236,7 +243,7 @@ function treeScript(dir) {
   writeFileSync(
     script,
     [
-      'import { spawn } from "node:child_process";',
+      'import { spawn, spawnSync } from "node:child_process";',
       'import { writeFileSync } from "node:fs";',
       'const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });',
       "writeFileSync(process.argv[2], String(child.pid));",

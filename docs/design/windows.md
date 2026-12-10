@@ -35,7 +35,7 @@ Chrome, Chromium, or Edge: each is Chromium, with the same flags and debugging p
 Windows runs the process runner, as macOS does. `app.runner: "systemd"` there is refused.
 
 - **A server's command runs in the kit's sh**, Git for Windows', as a project's check steps do. So `npm run dev` finds npm's own script, and nothing goes through `cmd.exe`. A program named by its full path, such as the browser, runs as it is.
-  - **Its arguments arrive as written.** sh would turn an argument that starts with `/` into a Windows path and expand a `*`; `MSYS_NO_PATHCONV` and `MSYS=noglob` stop both.
+  - **Its arguments arrive as written.** Git for Windows' sh reads its own command line its own way, expanding a `*` and taking `'` as a quote, so the arguments reach it in an environment variable, split at a control character with globbing off. `MSYS_NO_PATHCONV` stops it turning one that starts with `/` into a Windows path.
   - **A missing program is said at once.** The kit looks first where sh would: on the PATH, as named or ending `.exe`. A tool that is only a `.cmd` is not one sh runs.
 - **A supervisor holds each unit.** A small Node script of the kit's, started detached with no window, starts the unit as its child, so it outlives `wf app start`, as a process group does elsewhere. While it holds the unit's process, Windows does not hand its pid to another program.
   - It writes the pid file, its own pid and the unit's, and removes it when the unit exits, then exits too. A pid file written before the computer last started is stale.
