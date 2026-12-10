@@ -114,12 +114,19 @@ export function inside(root, path, p = nodePath) {
   if (typeof path !== "string" || !path) return null;
   const windows = p.sep === "\\";
   // Git Bash writes C:\Users as /c/Users, which Windows' own path functions would read as a folder on the current drive.
-  const given = windows ? path.replace(/^\/([A-Za-z])(?=\/|$)/, "$1:") : path;
-  const rel = p.normalize(p.relative(root, p.isAbsolute(given) ? given : p.join(root, given)));
+  // Only the project's own drive is read so: a path on another drive is outside it either way, and /p/ under a root of /p is /p/.
+  const drive = windows ? /^([A-Za-z]):/.exec(root)?.[1] : null;
+  const given = drive ? path.replace(new RegExp(`^/(${drive})(?=/|$)`, "i"), `${drive}:/`) : path;
+  // A drive with no folder after it, such as C:.env, is relative to that drive's own current folder, which the guard cannot know.
+  if (windows && /^[A-Za-z]:(?![\\/])/.test(given)) return null;
+  const rel = p.relative(root, p.resolve(root, given));
   if (rel.startsWith("..") || p.isAbsolute(rel)) return null;
-  if (rel === ".") return "";
+  if (rel === "") return "";
+  const parts = rel.split(p.sep);
+  // A colon in a part names an NTFS stream, such as .env::$DATA, which opens the file before it: such a path is refused whole.
+  if (windows && parts.some((part) => part.includes(":"))) return null;
   // Each part as Windows opens it, so user-stories.md. is user-stories.md.
-  return rel.split(p.sep).map((part) => (windows ? windowsName(part) : part)).join("/");
+  return parts.map((part) => (windows ? windowsName(part) : part)).join("/");
 }
 
 // realpathSync.native: on Windows the long name of each part, so an 8.3 short name such as CREDEN~1.JSO is credentials.json.

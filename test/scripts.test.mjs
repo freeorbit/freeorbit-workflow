@@ -108,7 +108,7 @@ test("with branches.pattern, a branch matches it whole, and its scope and slug g
   assert.match(runHook("/nowhere", own, "pre-commit", { branch: "main" }).lines[0], /Start a branch named as branches\.pattern says/);
 });
 
-test("hooks.chain runs the project's runner after the kit's check passes, with git's arguments and stdin, and never after a refusal", () => {
+test("hooks.chain runs the project's runner after the kit's check passes, with git's arguments and stdin, and never after a refusal", { skip: process.platform === "win32" && "Windows runs only a runner found on PATH, which this runner is not; the next tests cover that lookup" }, () => {
   const sha = "0".repeat(40);
   const push = `refs/heads/app/x ${sha} refs/heads/app/x ${sha}\n`;
   const calls = [];

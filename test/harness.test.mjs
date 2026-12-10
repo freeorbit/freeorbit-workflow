@@ -14,7 +14,7 @@ test("the harness is Orca by its variables, Claude's desktop app by its entry po
     [{ CLAUDE_CODE_ENTRYPOINT: "cli" }, { name: "terminal" }],
     [{}, { name: "terminal" }],
   ];
-  for (const [env, want] of rows) assert.deepEqual(harness(env), want);
+  for (const [env, want] of rows) assert.deepEqual(harness(env, "linux"), want);
 });
 
 test("a page opens by ask.open: auto picks by the harness, and a way with no opener prints the address", () => {

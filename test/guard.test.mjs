@@ -288,3 +288,11 @@ test("a secret's name is refused whatever its case, and as Windows would open it
   assert.equal(inside("C:\\p", "C:\\p\\docs\\user-stories.md.", win), "docs/user-stories.md");
   assert.equal(inside("C:\\p", "/d/other/x", win), null);
 });
+
+test("on Windows a path relative to a drive's own current folder, another drive, or an NTFS stream is outside the project", async () => {
+  const { inside } = await import("../plugins/core/hooks/guard.mjs");
+  const win = (await import("node:path")).win32;
+  for (const path of ["C:.env", "C:.\\.env", "C:docs\\research\\n.md", "C:..\\..\\Users\\me\\x.txt", "/d", "/c", "C:\\p\\.env::$DATA", "D:\\p\\a.md"]) assert.equal(inside("C:\\p", path, win), null, path);
+  assert.equal(inside("C:\\p", "/c/p/docs/a.md", win), "docs/a.md");
+  assert.equal(inside("C:\\p", "docs\\a.md", win), "docs/a.md");
+});

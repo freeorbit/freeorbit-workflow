@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { merge } from "../lib/config/config.mjs";
@@ -404,7 +405,7 @@ test("wf board feedback --brief writes the comments for the reader, and drafts c
   const out = [];
   const io = { env: { MONDAY_API_TOKEN: "t" }, fetch, log: (line) => out.push(line), git: () => "", writeFile: (file, text) => (written[file] = text) };
   assert.equal(await runBoard(context, ["feedback", "--brief"], io), 0);
-  const kept = JSON.parse(written["/project/.cache/board/feedback.json"]);
+  const kept = JSON.parse(written[join("/project", ".cache/board/feedback.json")]);
   assert.equal(kept.pending[0].text, "Should the lockout message say how long is left?");
   assert.doesNotMatch(out.join("\n"), /lockout|Dana/, "the session sees no guest's words");
   assert.equal(JSON.parse(out.pop()).reader, "feedback-reader");
