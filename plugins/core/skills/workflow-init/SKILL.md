@@ -18,7 +18,7 @@ Run in the new project's root, a git clone. Nothing is committed or pushed witho
 
 ## 2. Ask once
 
-Ask in one batch with the question tool, recommending an option for each:
+The kit is not installed yet, so there is no ask page: ask with the question tool, in batches of up to four, recommending an option for each:
 
 - **The team.** Each person's name, GitHub handle, email, and roles: `owner`, `designer`, `developer` (or `developer:frontend`, `developer:backend`), `reviewer`. Solo is one person holding every role. A person who never touches the repo, such as a designer in a design tool, has no handle.
 - **The areas.** Each part of the product that goes through the four steps alone: an id, a story prefix of two to five capitals, and a docs folder under `docs/`.
