@@ -12,7 +12,8 @@ It reads .rs, .ts, .tsx, .js, and .mjs files, and .sql files for their
 queries, by their text, with no compiler:
 a loop or an async body is found by its braces, after strings and comments are
 taken out. Tests and folders that do not ship, such as tools/, are left
-out, since their cost is not the user's.
+out, since their cost is not the user's, and so is what review.diffExclude
+leaves out, from WF_EXCLUDE.
 """
 
 import re
@@ -70,8 +71,13 @@ RUST_SLEEP = re.compile(r"\bsleep\(")
 # The scans run with python3 -I, which leaves the script's own folder off the
 # path; the shared helpers sit beside it, in the kit, so that folder is added.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scanlib import before_tests, is_test_file, tracked as tracked_paths  # noqa: E402
-tracked = tracked_paths
+from scanlib import before_tests, excluded, is_test_file, tracked as tracked_paths  # noqa: E402
+
+
+def tracked():
+    """Every tracked path but what the review leaves out."""
+    skip = excluded()
+    return [path for path in tracked_paths() if not skip(path)]
 
 # Folders whose code runs for the developer, not the person using the product.
 NOT_SHIPPED = {"tools", "testdata", "fixtures", "benches", "examples", "scripts"}

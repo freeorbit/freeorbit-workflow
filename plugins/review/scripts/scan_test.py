@@ -15,6 +15,9 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 STRUCTURE = HERE / "structure-scan.py"
+# What wf scan passes for review.diffExclude ["docs/**", "plugins/*/testdata/fixtures/**"]:
+# the kit's own matcher's regular expressions (lib/review.mjs excludePatterns).
+EXCLUDE = json.dumps(["^docs\\/.*$", "^plugins\\/[^/]*\\/testdata\\/fixtures\\/.*$"])
 OUTDATED = HERE / "direct-outdated.py"
 sys.path.insert(0, str(HERE))
 from scanlib import git as git_program, program  # noqa: E402
@@ -52,7 +55,9 @@ TREE = {
     "web/utils.ts": "export const a = 1;\n",
     "web/bindings.ts": "export function generated() {\n" + "  1;\n" * 700 + "}\n",
     "docs/page.rs": "fn a() {}\n" * 900,
-    "tools/testdata/fixtures/x.rs": "fn a() {}\n" * 900,
+    "plugins/uplink/testdata/fixtures/x.rs": "fn a() {}\n" * 900,
+    # A fixtures folder the project does not list is scanned like any other.
+    "tools/testdata/fixtures/y.rs": "fn a() {}\n" * 900,
     "crate/tests/whole.rs": "fn a() {}\n" * 900,
     # Three tests of one shape, which one table could hold, and one that differs.
     "src/dates.rs": (
@@ -96,7 +101,7 @@ class StructureScan(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def scan(self, keep=None):
+    def scan(self, keep=None, exclude=EXCLUDE):
         out = Path(self.tmp.name) / "out"
         out.mkdir(exist_ok=True)
         args = [sys.executable, "-I", str(STRUCTURE), str(out)]
@@ -104,7 +109,10 @@ class StructureScan(unittest.TestCase):
             listed = Path(self.tmp.name) / "keep.txt"
             listed.write_text("\n".join(keep))
             args.append(str(listed))
-        subprocess.run(args, cwd=self.root, check=True, capture_output=True)
+        env = {key: value for key, value in os.environ.items() if key != "WF_EXCLUDE"}
+        if exclude is not None:
+            env["WF_EXCLUDE"] = exclude
+        subprocess.run(args, cwd=self.root, check=True, capture_output=True, env=env)
         return (out / "structure.txt").read_text()
 
     def section(self, text, title):
@@ -120,8 +128,13 @@ class StructureScan(unittest.TestCase):
 
     def test_left_out_paths_and_whole_test_files(self):
         text = self.scan()
-        for path in ("docs/page.rs", "tools/testdata/fixtures/x.rs", "web/bindings.ts"):
+        for path in ("docs/page.rs", "plugins/uplink/testdata/fixtures/x.rs", "web/bindings.ts"):
             self.assertNotIn(path, text)
+        self.assertIn("tools/testdata/fixtures/y.rs", text)
+        # Run by hand, with no WF_EXCLUDE, nothing but the generated file is left out.
+        by_hand = self.scan(exclude=None)
+        self.assertIn("docs/page.rs", by_hand)
+        self.assertNotIn("web/bindings.ts", by_hand)
         # A whole test file is held to the higher line only, with no function
         # facts; it still counts among the most changed.
         self.assertNotIn("crate/tests/whole.rs", text.split("## Most changed")[0])

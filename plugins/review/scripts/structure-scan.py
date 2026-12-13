@@ -7,9 +7,11 @@ Writes <output folder>/structure.txt. Each line is a fact for the reviewer to
 judge, not a finding. With a list, only those paths are reported.
 
 This is the scan for a Rust and TypeScript project laid out like Freeorbit: it
-counts .rs, .ts, and .tsx files, and the tests in them and in .test.* files, skips bindings.ts, docs/, and
-tools/testdata/fixtures/, and reads tokens.css for inline styles. A project on
-another stack lists its own structure scan under review.scans.structure.
+counts .rs, .ts, and .tsx files, and the tests in them and in .test.* files, skips bindings.ts and
+what review.diffExclude leaves out (docs/ by default, and the project's
+fixtures where it lists them), and reads tokens.css for inline styles. A
+project on another stack lists its own structure scan under
+review.scans.structure.
 """
 
 import re
@@ -45,17 +47,13 @@ VALUES = re.compile(r"\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'|`[^`]*`|\b\d+(?:\.\
 # The scans run with python3 -I, which leaves the script's own folder off the
 # path; the shared helpers sit beside it, in the kit, so that folder is added.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scanlib import before_tests, git, is_test_file, tracked as tracked_paths  # noqa: E402
+from scanlib import before_tests, excluded, git, is_test_file, tracked as tracked_paths  # noqa: E402
 
 
 def tracked():
-    """Every tracked path, with generated files and fixtures left out."""
-    return [
-        path
-        for path in tracked_paths()
-        if not path.startswith(("docs/", "tools/testdata/fixtures/"))
-        and not path.endswith(GENERATED)
-    ]
+    """Every tracked path, with generated files and what the review leaves out left out."""
+    skip = excluded()
+    return [path for path in tracked_paths() if not skip(path) and not path.endswith(GENERATED)]
 
 
 def functions(lines, pattern):

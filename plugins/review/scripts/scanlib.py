@@ -1,8 +1,9 @@
-"""What the review's scans share: git, the tracked files, what a test file is,
-and a Rust file's lines above its tests. structure-scan.py, perf-scan.py, and
+"""What the review's scans share: git, the tracked files, the paths the review
+leaves out, what a test file is, and a Rust file's lines above its tests. structure-scan.py, perf-scan.py, and
 ledger_migrate.py import it from beside them, so they read one rule.
 """
 
+import json
 import os
 import re
 import subprocess
@@ -48,6 +49,18 @@ def utf8_stdin():
     """Read stdin as UTF-8, as cargo and git write it: on Windows Python reads a
     pipe in the code page, and -I keeps PYTHONUTF8 from changing that."""
     sys.stdin.reconfigure(encoding="utf-8")
+
+
+def excluded(env=None):
+    """A test for the paths review.diffExclude leaves out. wf scan passes its
+    globs in WF_EXCLUDE as the regular expressions the kit's own matcher uses,
+    so a scan leaves out the paths the review does; with WF_EXCLUDE unset, as
+    when a scan runs by hand, none is. Python's regular expressions differ from
+    JavaScript's only for a path with a line break or a letter outside the
+    Basic Multilingual Plane, which a project's code files do not have."""
+    raw = (os.environ if env is None else env).get("WF_EXCLUDE")
+    patterns = [re.compile(source) for source in json.loads(raw)] if raw else []
+    return lambda path: any(pattern.fullmatch(path) for pattern in patterns)
 
 
 def tracked():
