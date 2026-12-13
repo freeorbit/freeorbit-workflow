@@ -4,6 +4,12 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.49.1: ask.open print opens no browser pane
+
+### Fixed
+
+- **`ask.open: "print"`** turns off opening an ask page, but in Claude's desktop app the agent still opened the browser pane: `wf ask open` printed only the address, and the `ask-page` skill opens the page every time. Now it says the page is not opened, and the skill gives the person the address and opens no pane. Set `ask.open` back to `"auto"` to open it again.
+
 ## v1.49.0: every feature whole on Windows, from a blind audit
 
 A blind audit of every feature, by five reviewers who each read one part of the kit's code fresh, found where a feature broke on Windows, or anywhere (2026-12-10). This version fixes each finding, and the Windows CI job now runs every test file, not a chosen list: 33 of 94 had never run there.
