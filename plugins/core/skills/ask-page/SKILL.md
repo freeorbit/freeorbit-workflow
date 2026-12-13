@@ -5,7 +5,9 @@ description: >-
   number of questions, pictures with boxes and pins, frame-against-app
   compares, rankings, plan approvals, sign-offs, and test-data tables, from a
   template. The answers come back as JSON and Markdown. Use for more than four
-  questions, any visual question, or a review of many frames or rows.
+  questions; any visual question; any question that needs more than a line
+  per option (reasoning past a line, trade-offs, a table, a long preview);
+  or a review of many frames or rows.
 ---
 
 # Ask page

@@ -4,6 +4,19 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.51.0: an ask page for a question that needs more than a line of context
+
+A short question whose options need real explaining, such as a recommendation with its reasoning or trade-offs between options, went to the question tool, which gives each option one line and a text preview (Freeorbit, 2026-12-13).
+
+### Before you update
+
+- **Every project:** `npx wf docs sync`, which writes the new rule into `AGENTS.md`.
+
+### Changed
+
+- **The asking rules** send a question to an ask page whenever it needs more than a line per option, such as a recommendation whose reasoning runs past a line, trade-offs, a table, or a preview longer than a few lines, even with four or fewer questions; the rest of its batch goes on the same page. The question tool stays for quick questions whose options explain themselves. With `ask.open` set to `"print"`, the agent gives the person the page's address.
+- **The skills that ask** follow the same rules: the code review's verdicts go on one `triage` page past four quick ones, and the end-to-end tester's test-data question goes on a page when its journeys make a table. `workflow-init` asks with the question tool in batches of up to four, since no ask page exists before the kit is installed.
+
 ## v1.50.0: the structure scan skips what the project's config leaves out
 
 The review's structure scan skipped `docs/` and `tools/testdata/fixtures/`, two folders written into the script. A project that keeps its fixtures elsewhere, such as `plugins/<id>/testdata/fixtures/`, had them measured as code (Freeorbit, 2026-12-13).

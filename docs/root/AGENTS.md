@@ -5,8 +5,11 @@ On this machine, decide what you can from the repo, these rules, and the chat. W
 - **When.** Look first. Ask before the plan or code that depends on it when plans diverge, a needed fact is missing, or design, architecture, approach, scope, an irreversible or expensive step, a new library or service, naming, security or data kept, or a conflict with a rule is unresolved.
 - **When not.** Take a sensible default that is cheap to change, and say what you assumed. Do not ask what the repo, the rules, or the chat already answers, or re-ask what was already answered.
 - **How.** Ask at the fork. Recommend one option and say why. Stop only the work that depends on the answer. Their answer in a later message, or on an ask page, is the decision. An unstated assumption is not.
-  - Up to four quick questions with no picture go to the structured question tool when it is available, or in the message.
-  - More than four, or any visual question, go on an ask page, with the kit's `ask-page` skill: `npx wf ask page <spec>`, opened with `npx wf ask open <id>`, then `npx wf ask wait <id>` in the background. Ask nothing more in the chat while it waits.
+  - Up to four quick questions with no picture, whose options each explain themselves in a line, go to the structured question tool when it is available, or in the message.
+  - The rest go on an ask page, the whole batch on one page:
+    - More than four questions, or any visual one.
+    - Any that needs more than a line per option, even one of four or fewer: a recommendation whose reasoning runs past a line, trade-offs between options, a table, or a preview longer than a few lines.
+  - Build the page with the kit's `ask-page` skill: `npx wf ask page <spec>`, then `npx wf ask open <id>`, which opens it or prints its address to give the person, then `npx wf ask wait <id>` in the background. Ask nothing more in the chat while it waits.
   - Group them: one page for what blocks the same piece of work, related questions together under what they decide, and questions of the same shape as one. The skill says how.
 - **Show what a visual question is about.** A question about a frame, a screen, or an image comes with its picture, with numbered boxes around what to look at. So does a picture sent for review, such as a new or redrawn frame. Never send a bare screenshot or a crop made by hand.
   - **Make every picture with `npx wf design annotate <spec>`**, with the design plugin; its spec is in the kit's `design-frames` skill.
