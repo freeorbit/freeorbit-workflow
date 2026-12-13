@@ -325,3 +325,24 @@ test("Archive answered on a team server: each ask is logged, the same ask twice 
     await s.close();
   }
 });
+
+test("a page removed tells its open pages it is gone, closes their streams, and an unsaved answer writes nothing back", async () => {
+  const { s, dir, ken, ana, spec, post } = await team();
+  try {
+    const anaLive = stream(s.port, "/__ask/atlas/events/pick?conn=a1", ana.cookie);
+    await anaLive.next("hello");
+    assert.equal((await post(ana, "answer", { question: "q1", value: { choice: "b" } })).status, 200);
+    const tab = (await call(s.port, "/atlas/ask/pick/", { headers: { Cookie: ana.cookie } })).text.match(/name="wf-token" content="([^"]+)"/)[1];
+    const gone = await call(s.port, `/__team/api/atlas/pick?hash=${spec.hash}&force=1`, { method: "DELETE", headers: { Authorization: `Bearer ${ken.token}` } });
+    assert.equal(gone.status, 200);
+    await anaLive.next("removed");
+    assert.ok(await anaLive.ended());
+    const stale = await call(s.port, "/__ask/atlas/answer/pick", { method: "POST", headers: { Cookie: ana.cookie, "X-WF-Token": tab }, body: { hash: spec.hash, question: "q1", value: { choice: "a" } } });
+    assert.ok(stale.status >= 400, `a stale tab writes nothing (${stale.status})`);
+    // Past collab's flush, nothing came back into the folder.
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.equal(readdirSync(dir, { recursive: true }).map(String).some((f) => f.includes(join("ask", "pick"))), false);
+  } finally {
+    await s.close();
+  }
+});
