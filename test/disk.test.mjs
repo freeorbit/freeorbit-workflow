@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
@@ -7,7 +7,12 @@ import { test } from "node:test";
 import { agentBase } from "../lib/app/appsettings.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
+import { checkAnswers } from "../lib/ask/answers.mjs";
+import { buildPage } from "../lib/ask/page.mjs";
+import { answersPath, askDir } from "../lib/ask/store.mjs";
+import { KIT_KINDS } from "../lib/design/annotate.mjs";
 import { diskCheck, staleFiles, staleUnits, unitPatternProblem } from "../lib/disk.mjs";
+import { markWaiting } from "../lib/view/waiting.mjs";
 
 /** A path from the root with /, as the config writes it. */
 const fromRoot = (root, path) => relative(root, path).split(sep).join("/");
@@ -175,4 +180,40 @@ test("a build that starts during step 3 keeps its units", () => {
   const removed = [];
   const code = diskCheck(root, config, { minimum: 0, log: () => {}, io: { free: () => 100, busy: () => checks++ > 0, ignored: () => true, appRunning: () => false, remove: (path) => removed.push(path) } });
   assert.deepEqual([code, removed], [1, []]);
+});
+
+test("the served folder's ask pages are not test output: a clean-up keeps them, and takes those done with past ask.keep days", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-disk-asks-"));
+  const view = join(root, ".cache/view");
+  const opt = (id) => ({ id, label: id, why: id });
+  const page = (id) => ({ id, title: id, questions: [{ id: "q", text: "Pick?", type: "one", options: [opt("a"), opt("b")], recommended: "a", why: "w" }] });
+  const back = (path, days) => utimesSync(path, new Date(Date.now() - days * 86_400_000), new Date(Date.now() - days * 86_400_000));
+  for (const [id, days, answer] of [["old", 40, true], ["recent", 1, true], ["open", 40, false], ["waited", 40, false]]) {
+    const { spec } = buildPage(root, view, page(id), KIT_KINDS);
+    back(join(askDir(view, id), "spec.json"), days + 1);
+    if (!answer) continue;
+    mkdirSync(join(view, "answers"), { recursive: true });
+    writeFileSync(answersPath(view, id), JSON.stringify(checkAnswers(spec, { id, hash: spec.hash, answers: { q: { choice: "a" } } }, KIT_KINDS).answers));
+    back(answersPath(view, id), days);
+  }
+  markWaiting(view, "waited", { pid: process.pid });
+  writeFileSync(join(view, "sheet.png"), "picture");
+  writeFileSync(join(view, "team-questions.json"), "{}");
+  const config = merge(DEFAULTS, { disk: { leftovers: [".cache/view"], stale: { files: [], units: [] } } });
+  const io = { free: () => 500, busy: () => false, ignored: () => true, appRunning: () => false };
+  const dry = [];
+  diskCheck(root, config, { dryRun: true, minimum: 0, log: (line) => dry.push(line), io });
+  assert.ok(dry.includes("would remove .cache/view, but the ask pages (0M)"), dry.join("\n"));
+  assert.ok(dry.includes("would remove ask page old (answered)"), dry.join("\n"));
+  assert.ok(existsSync(join(view, "sheet.png")), "a dry run removes nothing");
+  const lines = [];
+  diskCheck(root, config, { minimum: 0, log: (line) => lines.push(line), io });
+  assert.equal(existsSync(join(view, "sheet.png")), false, "the rest of the served folder goes");
+  assert.equal(existsSync(join(view, "team-questions.json")), true, "the open questions published to a team server stay, for wf question pull");
+  assert.deepEqual(readdirSync(join(view, "ask")).sort(), ["open", "recent", "waited"], "an answered page past ask.keep goes; one recent, open, or waited on stays");
+  assert.equal(existsSync(answersPath(view, "old")), false);
+  // A leftover that names the store itself, however it is spelled, leaves it alone.
+  const named = merge(DEFAULTS, { disk: { leftovers: [".cache/view/ask/", "./.cache/view/answers"], stale: { files: [], units: [] } } });
+  diskCheck(root, named, { minimum: 0, log: () => {}, io });
+  assert.deepEqual(readdirSync(join(view, "ask")).sort(), ["open", "recent", "waited"]);
 });

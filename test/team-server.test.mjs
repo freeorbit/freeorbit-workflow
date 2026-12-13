@@ -383,3 +383,38 @@ test("a sign-in in flight when a new password is set does not survive it, and th
   for (let i = 0; i < 10; i++) small(`t${i}`, 3);
   assert.equal(small("one more", 3), false, "past its keys, a table refuses a new one");
 });
+
+test("a page is removed by its first asker's kit or an admin's, only as judged, never while an agent waits on it, and the log says so", async () => {
+  const s = await server();
+  try {
+    const sam = await s.enroll({ name: "sam", role: "designer", projects: ["atlas"] });
+    const alex = await s.enroll({ name: "alex", role: "developer", projects: ["atlas"] });
+    const ada = await s.enroll({ name: "ada", role: "developer", admin: true, projects: ["atlas"] });
+    assert.equal((await s.publish(sam.token, page("old"))).status, 200);
+    assert.equal((await s.publish(sam.token, page("other"))).status, 200);
+    const view = join(s.dir, "projects", "atlas");
+    const hashOf = (id) => JSON.parse(readFileSync(join(view, "ask", id, "spec.json"), "utf8")).hash;
+    const gone = (token) => ({ method: "DELETE", token });
+    const at = (id, query = `hash=${hashOf(id)}&force=1`) => `/__team/api/atlas/${id}?${query}`;
+    assert.equal((await s.call(at("old"), gone(alex.token))).status, 403, "only its asker or an admin");
+    // Publishing over it does not make another member its asker.
+    assert.equal((await s.publish(alex.token, page("old"))).status, 200);
+    assert.equal((await s.call(at("old"), gone(alex.token))).status, 403, "its first asker stays");
+    assert.equal((await s.call("/__team/api/atlas/old/waiting", { method: "POST", token: sam.token, body: { on: true } })).status, 200);
+    assert.equal((await s.call(at("old"), gone(sam.token))).status, 409, "an agent waits on it");
+    assert.equal((await s.call("/__team/api/atlas/old/waiting", { method: "POST", token: sam.token, body: { on: false } })).status, 200);
+    assert.match((await (await s.call(at("old", "hash=000000000000&force=1"), gone(sam.token))).json()).error, /not the page judged here/, "only the page the kit judged");
+    assert.match((await (await s.call(at("old", `hash=${hashOf("old")}`), gone(sam.token))).json()).error, /still asked on the team server; remove it with --force/);
+    const res = await s.call(at("old"), gone(sam.token));
+    assert.deepEqual([res.status, await res.json()], [200, { ok: true, removed: true }]);
+    assert.equal(readdirSync(join(view, "ask")).includes("old"), false);
+    assert.deepEqual((await (await s.call("/__hub/inbox", { cookie: sam.cookie })).json()).items.map((i) => i.id), ["other"]);
+    assert.equal((await s.call("/atlas/ask/old/", { cookie: sam.cookie })).status, 404);
+    assert.deepEqual(await (await s.call("/__team/api/atlas/old?hash=x", gone(sam.token))).json(), { ok: true, removed: false }, "again is fine");
+    assert.equal((await s.call(at("other"), gone(ada.token))).status, 200, "an admin removes any");
+    const logged = readdirSync(join(s.dir, "team")).filter((f) => f.startsWith("log-")).flatMap((f) => readFileSync(join(s.dir, "team", f), "utf8").trim().split("\n")).map((l) => JSON.parse(l)).filter((l) => l.what === "remove");
+    assert.deepEqual(logged.map((l) => [l.who, l.page]), [["sam", "old"], ["ada", "other"]]);
+  } finally {
+    await s.close();
+  }
+});

@@ -304,6 +304,14 @@ test("a page can stay on this machine, with --local or the spec's local, though 
     out.length = 0;
     assert.equal(await runAsk(["page", "p.json", "--local"], log), 0);
     assert.match(out.join("\n"), /here: built here only\. Its copy on the team server stays/);
+    // Removed, a page goes from the team server first, then from here.
+    out.length = 0;
+    writeFileSync(join(root, "g.json"), JSON.stringify(page("gone")));
+    assert.equal(await runAsk(["page", "g.json"], log), 0);
+    assert.equal(await runAsk(["remove", "gone", "--force"], log), 0);
+    assert.match(out.at(-1), /^Removed gone, here and on the team server/);
+    assert.equal(existsSync(join(root, ".cache/view/ask/gone")), false);
+    assert.equal((await call(port, "/__team/api/atlas/gone", { headers: { Host: `127.0.0.1:${port}`, Authorization: `Bearer ${ADMIN}` } })).status, 404);
     // A local that is not true is the spec's problem, said before any token is asked for.
     delete process.env.WF_TEAM_LOCAL_TEST;
     writeFileSync(join(root, "bad.json"), JSON.stringify(page("bad", { local: "yes" })));

@@ -4,6 +4,22 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.52.0: remove and prune ask pages, and wf disk keeps them
+
+`wf disk` cleared the whole served folder each time it ran, ask pages, their answers, and their kept rounds with the test output, a page an agent still waited on included. Archive only hid a page, and nothing removed one, here or on a team server (2026-12-13).
+
+### Before you update
+
+- **A team server:** update it with the kit, so `wf ask remove` and `wf ask prune` reach it. An older server refuses the removal, the kit says to update it, and the page stays here too until it runs again.
+
+### Changed
+
+- **`wf ask remove <id> [--force]`** removes a page, its answers, and its kept rounds, from the team server it went to first, then here. Never one an agent waits on; one still asked, or a status page still running, only with `--force`.
+- **`wf ask prune [--days <n>] [--dry-run]`** removes the pages answered, archived, or finished that nothing touched for `ask.keep` days, 30 by default, as long as the inbox shows an answered page; answers or rounds left with no page go by the same age. What `wf ask record` wrote to the logs stays.
+- **`wf disk`** keeps the ask pages, and the open questions published to a team server that `wf question pull` reads, when it clears a leftover that holds them, such as `.cache/view`, however the leftover is spelled, and removes the pages `wf ask prune` would instead. One on a team server is left for `wf ask prune`, which reaches the server; `wf disk` runs offline.
+- **The team server** removes a page for the kit of the person who first asked it, or an admin's, and logs each removal as it does an archive. It removes only the page the kit judged, by its hash, so a stale copy on one machine never removes a page published again since; one still asked there only with `--force`; never one an agent waits on. A first prune of many pages waits a minute when it reaches the server's limit of changes a minute, and stops trying the server when it does not answer. A page open in a browser when it is removed says it was removed, not built again.
+- **With a team server named and no token,** `wf ask prune` keeps the pages there, says why, and removes the rest; `wf disk` never reads the token.
+
 ## v1.51.0: an ask page for a question that needs more than a line of context
 
 A short question whose options need real explaining, such as a recommendation with its reasoning or trade-offs between options, went to the question tool, which gives each option one line and a text preview (Freeorbit, 2026-12-13).
