@@ -4,6 +4,21 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.50.0: the structure scan skips what the project's config leaves out
+
+The review's structure scan skipped `docs/` and `tools/testdata/fixtures/`, two folders written into the script. A project that keeps its fixtures elsewhere, such as `plugins/<id>/testdata/fixtures/`, had them measured as code (Freeorbit, 2026-12-13).
+
+### Before you update
+
+- **A project with Rust or TypeScript fixtures in `tools/testdata/fixtures/`:** add `"tools/testdata/fixtures/**"` to `review.diffExclude`, or the structure scan now measures them.
+- **A project with fixtures elsewhere,** such as `plugins/<id>/testdata/fixtures/`: add their glob, such as `"plugins/*/testdata/fixtures/**"`, to `review.diffExclude`.
+- **A project that sets its own `review.diffExclude` without `"docs/**"`:** a list set in the config replaces the kit's, so add `"docs/**"` to keep code under `docs/` out of the scans.
+- **What a glob there also does:** it leaves those files out of every review pass's scope and diff, security's included, as before. Leave a folder out only when its changes need no review.
+
+### Changed
+
+- **The structure and performance scans** skip what `review.diffExclude` leaves out, as the review's scope does; the structure scan also skips generated `bindings.ts`, and the performance scan still skips tests and folders that do not ship. `wf scan` passes those globs to every scan in `WF_EXCLUDE`, as the kit's own matcher's patterns, so a project's own scan can skip them too. Run by hand with no `WF_EXCLUDE`, neither skips them.
+
 ## v1.49.1: ask.open print opens no browser pane
 
 ### Fixed

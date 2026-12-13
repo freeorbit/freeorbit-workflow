@@ -7,8 +7,9 @@ import { test } from "node:test";
 
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { didNotRun, hotPaths, inScope, ledger, ledgerToMove, OLD_LEDGER, performanceLine, performancePass, scan, touchesDeps } from "../lib/review.mjs";
+import { didNotRun, excludePatterns, hotPaths, inScope, ledger, ledgerToMove, OLD_LEDGER, performanceLine, performancePass, scan, touchesDeps } from "../lib/review.mjs";
 import { doctorSteps } from "../lib/setup/doctor.mjs";
+import { python } from "../lib/shell.mjs";
 
 test("scope leaves out excluded folders and files that are gone", () => {
   const exists = (p) => p !== "gone.ts";
@@ -77,7 +78,7 @@ test("a missing scanner is reported as one that did not run, and full mode runs 
     review: {
       scans: {
         every: [{ name: "missing", run: "no-such-scanner-here --json" }, { name: "found", run: "exit 1" }],
-        full: [{ name: "full", run: 'printf "%s" "$FILES" > "$SCAN/files.txt"' }],
+        full: [{ name: "full", run: 'printf "%s" "$FILES" > "$SCAN/files.txt"; printf "%s" "$WF_EXCLUDE" > "$SCAN/exclude.txt"' }],
       },
     },
   });
@@ -87,6 +88,8 @@ test("a missing scanner is reported as one that did not run, and full mode runs 
   assert.equal(didNotRun(1), false);
   assert.equal(didNotRun("SIGKILL"), true);
   assert.equal(readFileSync(join(root, ".cache/review-scan/files.txt"), "utf8"), "");
+  // Every scan gets what the review leaves out, so a scan of every file leaves it out too.
+  assert.equal(readFileSync(join(root, ".cache/review-scan/exclude.txt"), "utf8"), excludePatterns(DEFAULTS.review.diffExclude));
 });
 
 test("a diff scan from something that is not a commit fails before it empties the last run's output", async () => {
@@ -187,4 +190,14 @@ test("a scan's $PYTHON is python3, or on Windows the interpreter py -3 picks, by
   assert.equal(scanPython({ platform: "win32", find: py, run: () => ({ status: 1, stdout: "" }) }), "wf-found-no-python3");
   assert.equal(scanPython({ platform: "win32", find: () => { throw new Error("no py"); } }), "wf-found-no-python3");
   assert.equal(scanPython({ platform: "win32", find: () => ["D:\\py\\python.exe", []] }), "D:\\py\\python.exe", "WF_PYTHON as it is");
+});
+
+test("a Python scan leaves out what the review's scope does, from the patterns WF_EXCLUDE carries", () => {
+  const globs = ["docs/**", "**/bindings.ts", "plugins/*/testdata/fixtures/**", "a?.rs", "x+y/(z)/**", "**/Cargo.lock"];
+  const paths = ["docs/a.rs", "docsy/a.rs", "src/bindings.ts", "bindings.ts", "plugins/up/testdata/fixtures/f.rs", "plugins/up/deep/testdata/fixtures/f.rs", "ab.rs", "abc.rs", "x+y/(z)/q.rs", "xxy/z/q.rs", "Cargo.lock", "crate/Cargo.lock"];
+  const [py, args] = python();
+  const read = "import json, sys; sys.path.insert(0, sys.argv[1]); from scanlib import excluded; skip = excluded(); print(json.dumps([skip(p) for p in json.load(sys.stdin)]))";
+  const out = execFileSync(py, [...args, "-I", "-c", read, join(import.meta.dirname, "..", "plugins", "review", "scripts")], { input: JSON.stringify(paths), encoding: "utf8", env: { ...process.env, WF_EXCLUDE: excludePatterns(globs) } });
+  const kept = inScope(paths, globs, () => true);
+  assert.deepEqual(JSON.parse(out), paths.map((p) => !kept.includes(p)));
 });

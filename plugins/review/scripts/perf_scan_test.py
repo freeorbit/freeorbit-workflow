@@ -135,7 +135,7 @@ class PerfScan(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def scan(self, keep=None):
+    def scan(self, keep=None, exclude=None):
         out = Path(self.tmp.name) / "out"
         out.mkdir(exist_ok=True)
         args = [sys.executable, "-I", str(SCAN), str(out)]
@@ -143,7 +143,10 @@ class PerfScan(unittest.TestCase):
             listed = Path(self.tmp.name) / "keep.txt"
             listed.write_text("\n".join(keep))
             args.append(str(listed))
-        subprocess.run(args, cwd=self.root, check=True, capture_output=True)
+        env = {key: value for key, value in os.environ.items() if key != "WF_EXCLUDE"}
+        if exclude is not None:
+            env["WF_EXCLUDE"] = exclude
+        subprocess.run(args, cwd=self.root, check=True, capture_output=True, env=env)
         return (out / "perf-scan.txt").read_text()
 
     def section(self, text, title):
@@ -200,6 +203,12 @@ class PerfScan(unittest.TestCase):
         text = self.scan(keep=["web/list.ts"])
         self.assertIn("web/list.ts:2", text)
         self.assertNotIn("src/", text)
+
+    def test_what_the_review_leaves_out_is_left_out(self):
+        # What wf scan passes for review.diffExclude ["web/**"]: the kit's own matcher's pattern.
+        text = self.scan(exclude=json.dumps(["^web\\/.*$"]))
+        self.assertNotIn("web/", text)
+        self.assertIn("src/sync.rs:2", text)
 
 
 def record(code, file, line, text="msg"):
