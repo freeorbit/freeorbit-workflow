@@ -196,7 +196,10 @@ Weeks of work can come before any story of an area can be built: profiling docum
 
 ### The plan doc
 
-One Markdown file per area, defined in the workflow's [writing-docs.md](../workflow/writing-docs.md#plan-docs), with a template in `templates/plan.md`. It holds only work that is not a story, and ends where the build order takes over.
+A Markdown file, defined in the workflow's [writing-docs.md](../workflow/writing-docs.md#plan-docs), with a template in `templates/plan.md`. It holds only work that is not a story, and ends where the build order takes over.
+
+- **One or several per area.** An area lists its one plan by path, or several by a short key each, such as `aws` and `obs`, when each piece of work that is not a story has a plan of its own (Rumblings' safe area, 2026-12-14). The client sees each plan as its own block of work, not one long list of phases.
+- **Its title.** A plan listed by key, or one whose group's title names `{plan}`, starts with a `# <Title>: plan` heading, which names its group on the board. Only the first line counts, after any comment, so a `#` line in a comment or a code block never does. It is the team's own words, so it may name chunks and decisions: plans are read by technical people too (the owner's call, 2026-12-14). It holds no angle bracket, is at most 80 characters, and is not another plan's in the same area.
 
 - **A phase.** A `## Phase N. Title` heading, a one-sentence lead, and a table with one row per step. Other `##` sections, such as "Where we are", are the team's and never read.
 - **A step row.** `ID`, `Step`, `Who`, and `Status`, with `Leaves behind` and `Unblocks` optional, in any order after `ID`.
@@ -209,7 +212,12 @@ One Markdown file per area, defined in the workflow's [writing-docs.md](../workf
 
 ### IDs
 
-A step's ID is its own, `W-<prefix>-<nn>` (the owner's call, 2026-11-20), in the row's first cell, so `wf id` finds where it is defined. A phase's is `W-<prefix>-P<n>`, from its heading's number.
+A step's ID is its own, `W-<prefix>-<nn>` (the owner's call, 2026-11-20), in the row's first cell, so `wf id` finds where it is defined, and unique across the app, whichever plan holds it. A phase's is `W-<prefix>-P<n>`, from its heading's number; in a plan listed by key it is `W-<prefix>-<KEY>-P<n>`, such as `W-SAFE-AWS-P1`, so each plan's phases start at Phase 1 and no two clash (the owner's call, 2026-12-14).
+
+- **A key** is 1 to 12 lowercase letters and digits, starting with a letter, and not `p` and a number, which would read as a phase's.
+- **Only where listed by key.** A keyed phase ID is a work item's only in an area that lists its plans by key. An area listed by one path keeps the shape it had, so a guest's `W-APP-TODO-P1` there is no key: never moved, retired, or read by feedback.
+- **Changing form.** An area that moves from one path to its plans by key, or back, changes its phase IDs. `wf board plan` finds each phase item of the form left behind, of the same number, that holds every one of the phase's steps on a multi-level board, or sits in their group on a flat one, and writes its new Work ID in place: `update  W-SAFE-AWS-P1  was W-SAFE-P1, as the area's plans changed form`. Its steps, replies, and lead stay. On a multi-level board the other way would stop the sync: monday cannot move a subitem under a new phase.
+  - A phase whose steps moved to another number, or to another plan, is not carried over: it is made new, and on a multi-level board each moved step needs a new ID, as a step moved to another phase does.
 
 - **Kept when renumbered.** A step renumbered from 1.7 to 1.8 keeps its ID, so its item is renamed in place and the client's replies on it stay. An ID is never reused.
 - **A phase keeps its number.** A new phase goes last.
@@ -217,9 +225,9 @@ A step's ID is its own, `W-<prefix>-<nn>` (the owner's call, 2026-11-20), in the
 
 ### On the board
 
-- **One group per plan.** Titled by `board.workItems.group`, "<Area> · Behind the scenes", where `<Area>` is the name the area's stories' groups use.
+- **One group per plan.** Titled by `board.workItems.group`, "<Area> · Behind the scenes", where `<Area>` is the name the area's stories' groups use. `{plan}` in it is the plan's title. A plan listed by key uses it when it names `{plan}`, else "<Area> · <plan's title>", so each plan has a group: "Safe · AWS move".
 - **Multi-level board.** Each phase is an item, and its steps are its subitems, made with `create_subitem`. Atlas NX's board is multi-level.
-- **Flat board.** One group per phase, `<group> · Phase N. Title`, with the phase's item first and each step an item beside it.
+- **Flat board.** One group per phase, `<group> · Phase N. Title`, such as "Safe · AWS move · Phase 1. Ready to move", with the phase's item first and each step an item beside it.
 - **A phase's item.** Named `Phase 1. Understand the documents`. Its Work status is worked out from its steps: Done when all are, else Waiting, Now, or Next when any step is, else Later.
 - **The lead.** In the phase item's pinned comment, written by sync as the acceptance comment is: the bot's line to readers in a quote block, a bold "About this phase" heading, and the lead. Found by that heading, edited when it differs, pinned again when it is not.
 - **A step's item.** Named by its `Step` cell. Its own columns:
@@ -252,7 +260,8 @@ A step's ID is its own, `W-<prefix>-<nn>` (the owner's call, 2026-11-20), in the
   - A phase item left with no Work ID is still found by its steps' IDs, and its ID is set again.
 - **Retired, never deleted.** A phase or step no longer in its plan doc moves to `board.retiredGroup`. A retired phase takes its steps with it.
   - On a multi-level board a retired step leaves its phase and becomes an item of its own in that group, as monday does with a subitem moved to another group. So a step put back in the doc needs a new ID, as one moved to another phase does.
-- **In plan.** `create  W-ANL-07 1.7 Get four sets of documents  [under W-ANL-P1]`, `update  W-ANL-07  Work status: Now → Waiting`, `comment W-ANL-P1  add phase lead`, `retire  W-ANL-09  → Retired`, then a count of its own: `Work items: 3 to create, 1 to update, 1 lead comment, 0 to retire, 12 unchanged.`
+- **In plan.** `create  W-ANL-07 1.7 Get four sets of documents  [under W-ANL-P1]`, `update  W-ANL-07  Work status: Now → Waiting`, `comment W-ANL-P1  add phase lead`, `retire  W-ANL-09  → Retired`, then a count of its own: `Work items: 3 to create, 1 to update, 1 lead comment, 0 to retire, 12 unchanged.` Each plan listed by key adds a line of its own changes under it, such as `  Safe · AWS move: 2 to create, 0 to update, 0 lead comments.`, with retires in the whole count only, since what retires is no longer in a plan; a project that lists its plans by path sees the count as before.
+- **A plan taken out of the config** retires its phases and their steps, as a phase taken out of its doc does.
 
 ### Replies
 
@@ -286,8 +295,8 @@ The `board` section, which every config has; with `board.boardId` empty, the `wf
 | `board.screenshots.rows` | `"all"` | The rows a Built story's screens come from: `"all"`, or `"framed"` for Frame rows only |
 | `design.built` | `"docs/design/built"` | Where `wf screens --accept` keeps each screen's built picture, as `<area>/<screen>.png` |
 | `board.show.clientQuestions` | `true` | Open questions the client answers, as updates on their stories |
-| `board.workItems.plans` | `{}` | Each area with a plan doc, by its id, and the doc's path, such as `{ "document-analysis": "docs/areas/document-analysis/playbook.md" }`. Empty turns work items off |
-| `board.workItems.group` | `"{area} · Behind the scenes"` | The group title of an area's work items; `{area}` is the area's name as its stories' groups show it |
+| `board.workItems.plans` | `{}` | Each area with a plan doc, by its id, and the doc's path, such as `{ "document-analysis": "docs/areas/document-analysis/playbook.md" }`, or its plans by key, such as `{ "safe": { "aws": "docs/areas/safe/plans/aws-move.md", "obs": "docs/areas/safe/plans/observability.md" } }`. Empty turns work items off |
+| `board.workItems.group` | `"{area} · Behind the scenes"` | The group title of an area's work items; `{area}` is the area's name as its stories' groups show it, and `{plan}` the plan's title. A plan listed by key uses `"{area} · {plan}"` while this names no `{plan}` |
 | `board.workItems.people` | `{}` | Names a `Waiting on <name>` may give, each with their monday user id, so Owner tells them. Empty, and sync never writes Owner |
 | `board.columns.workId` … `unblocks`, `board.titles.*` | `work_id` "Work ID", `work_status` "Work status", `work_who` "Who", `work_note` "Status note", `unblocks` "Unblocks" | The work item columns |
 | `board.workStatuses` | Done, Now, Next, Later, Waiting | Each status word's label on Work status; `done` is marked done |
@@ -339,7 +348,7 @@ For a project on the kit, once its stories are ready for the client.
 To show an area's work items too, once its stories are on the board:
 
 1. Copy the kit's `templates/plan.md` into the area's folder, or bring its plan doc to that shape, and give each step an ID.
-2. List it in `board.workItems.plans`, and run `npx wf doc:check` until it passes.
+2. List it in `board.workItems.plans`, and run `npx wf doc:check` until it passes. For a second plan in the same area, list the area's plans by key, each with a `# <Title>: plan` heading.
 3. To have Owner tell the person a step waits on, add them to `board.workItems.people` with their monday user id.
 4. Run `npx --no wf board setup --create`, then `npx --no wf board plan`, and check what it would write. Items made by hand for the same work are not touched; delete them on the board.
 

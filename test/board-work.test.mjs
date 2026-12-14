@@ -526,3 +526,155 @@ test("subitems are read 25 parents a call, and a retired step is never a parent"
   assert.equal(asked.length, 26);
   assert.ok(!asked.includes("r1"));
 });
+
+// ---- several plans in one area ----
+
+const RULES_PATH = "docs/app/plans/rules.md";
+const TRIAL_PATH = "docs/app/plans/trial.md";
+const RULES = PLAN.replace("# App: plan", "# Sign-in rules: plan");
+// The team's own title may name chunks: plans are read by technical people too.
+const TRIAL = `# CH-12 sign-in trial: plan
+
+## Phase 1. Set up the trial
+
+Get a slow line to try the sign-in on.
+
+| ID | Step | Who | Status |
+| --- | --- | --- | --- |
+| W-APP-04 | 1.1 Borrow a slow line | Developer | Now |
+`;
+const KEYED = { rules: RULES_PATH, trial: TRIAL_PATH };
+const keyed = (plans = KEYED, more = {}) => ({ work: false, board: { workItems: { plans: { app: plans }, ...more } } });
+const TWO = { [RULES_PATH]: RULES, [TRIAL_PATH]: TRIAL };
+
+test("an area lists its plans by key: each plan's phases carry the key in their IDs, and each plan has its own group and count", async () => {
+  const monday = fakeMonday();
+  const { code, out } = await run(["plan"], monday, TWO, keyed());
+  assert.equal(code, 0, out.join("\n"));
+  assert.deepEqual(out.slice(3), [
+    "create  W-APP-RULES-P1 Phase 1. Understand the work  [App · Sign-in rules]",
+    "create  W-APP-01 1.1 Read the old sign-in rules  [under W-APP-RULES-P1]",
+    "create  W-APP-02 1.2 Get the lockout policy from the client  [under W-APP-RULES-P1]",
+    "create  W-APP-RULES-P2 Phase 2. Try the hard part  [App · Sign-in rules]",
+    "create  W-APP-03 2.1 Time the sign-in on a slow line  [under W-APP-RULES-P2]",
+    "create  W-APP-TRIAL-P1 Phase 1. Set up the trial  [App · CH-12 sign-in trial]",
+    "create  W-APP-04 1.1 Borrow a slow line  [under W-APP-TRIAL-P1]",
+    "3 to create, 0 to update, 0 comments, 0 to retire, 0 unchanged.",
+    "Work items: 7 to create, 0 to update, 0 lead comments, 0 to retire, 0 unchanged.\n  App · Sign-in rules: 5 to create, 0 to update, 0 lead comments.\n  App · CH-12 sign-in trial: 2 to create, 0 to update, 0 lead comments.",
+  ]);
+  await run(["sync"], monday, TWO, keyed());
+  const group = (id) => monday.state.groups.find((each) => each.id === workOf(monday, id).group).title;
+  assert.deepEqual(["W-APP-RULES-P1", "W-APP-TRIAL-P1"].map(group), ["App · Sign-in rules", "App · CH-12 sign-in trial"]);
+  assert.equal(workOf(monday, "W-APP-04").parent, workOf(monday, "W-APP-TRIAL-P1").id);
+  assert.match((await run(["plan"], monday, TWO, keyed())).out.at(-1), /^Work items: 0 to create.*7 unchanged\.\n/);
+});
+
+test("a group that names {plan} is used for every plan; on a flat board each phase's group follows its plan's", async () => {
+  const monday = fakeMonday({ multiLevel: false });
+  const planned = await run(["plan"], monday, TWO, keyed(KEYED, { group: "{area}: {plan}" }));
+  assert.ok(planned.out.includes("create  W-APP-04 1.1 Borrow a slow line  [App: CH-12 sign-in trial · Phase 1. Set up the trial]"), planned.out.join("\n"));
+  const flat = await run(["plan"], fakeMonday({ multiLevel: false }), TWO, keyed());
+  assert.ok(flat.out.includes("create  W-APP-RULES-P2 Phase 2. Try the hard part  [App · Sign-in rules · Phase 2. Try the hard part]"), flat.out.join("\n"));
+});
+
+test("a plan dropped from the config retires its phases and their steps", async () => {
+  const monday = fakeMonday();
+  await run(["sync"], monday, TWO, keyed());
+  const one = keyed({ rules: RULES_PATH });
+  assert.deepEqual((await run(["plan"], monday, TWO, one)).out.filter((line) => /W-APP/.test(line)), ["retire  W-APP-TRIAL-P1  → Retired"]);
+  await run(["sync"], monday, TWO, one);
+  const retired = monday.state.groups.find((each) => each.title === "Retired").id;
+  assert.deepEqual([workOf(monday, "W-APP-TRIAL-P1").group, workOf(monday, "W-APP-04").group], [retired, retired]);
+});
+
+test("moving an area to its plans by key carries each phase item over, with its steps and lead, and back again", async () => {
+  for (const multiLevel of [true, false]) {
+    const monday = fakeMonday({ multiLevel });
+    await run(["sync"], monday);
+    const kept = workOf(monday, "W-APP-P1").id;
+    const texts = { [PLAN_PATH]: RULES };
+    const moved = keyed({ rules: PLAN_PATH });
+    const planned = await run(["plan"], monday, texts, moved);
+    const lines = planned.out.filter((line) => /W-APP/.test(line));
+    assert.ok(lines[0].startsWith("update  W-APP-RULES-P1  was W-APP-P1, as the area's plans changed form; Work ID: W-APP-P1 → W-APP-RULES-P1"), lines.join("\n"));
+    assert.ok(!lines.some((line) => /^(create|retire)/.test(line)), `multiLevel ${multiLevel}: nothing made again or retired\n${lines.join("\n")}`);
+    assert.equal((await run(["sync"], monday, texts, moved)).code, 0);
+    assert.equal(workOf(monday, "W-APP-RULES-P1").id, kept, "the same item, with its replies and lead");
+    assert.equal(workOf(monday, "W-APP-P1"), undefined);
+    if (multiLevel) assert.equal(workOf(monday, "W-APP-02").parent, kept);
+    assert.match((await run(["plan"], monday, texts, moved)).out.at(-1).split("\n")[0], /^Work items: 0 to create, 0 to update, 0 lead comments, 0 to retire, 5 unchanged\.$/);
+    // And back to its one path.
+    const back = await run(["plan"], monday);
+    assert.ok(back.out.some((line) => line.startsWith("update  W-APP-P1  was W-APP-RULES-P1")), back.out.join("\n"));
+  }
+});
+
+test("doc:check reads every listed plan: a step ID two plans share, and a plan by key with no title", () => {
+  const shared = readPlanDocs(context({ ...TWO, [TRIAL_PATH]: TRIAL.replace("W-APP-04", "W-APP-01") }, keyed()));
+  assert.match(shared.problems.join("\n"), /docs\/app\/plans\/trial\.md:\d+: W-APP-01 is also a step in docs\/app\/plans\/rules\.md; an ID is unique across the app/);
+  const untitled = readPlanDocs(context({ ...TWO, [TRIAL_PATH]: TRIAL.replace("# CH-12 sign-in trial: plan\n", "") }, keyed()));
+  assert.match(untitled.problems.join("\n"), /trial\.md:1: app's plan trial does not start with a "# <Title>: plan" heading/);
+  // Only the first line names it: a "# " line in a comment or a code block never does.
+  const hidden = `<!-- reviewed -->\n${TRIAL}`.replace("# CH-12 sign-in trial: plan", "# Trial: plan\n\n~~~sh\n# rotate the old key first\n~~~");
+  assert.deepEqual(readPlanDocs(context({ ...TWO, [TRIAL_PATH]: hidden }, keyed())).plans.map((plan) => plan.title), ["Sign-in rules", "Trial"]);
+  const commented = readPlanDocs(context({ ...TWO, [TRIAL_PATH]: `<!--\n# internal: drop phase 3\n-->\n## Notes\n\n${TRIAL.split("\n").slice(1).join("\n")}` }, keyed()));
+  assert.match(commented.problems.join("\n"), /trial\.md:1: app's plan trial does not start with/);
+  const same = readPlanDocs(context({ ...TWO, [TRIAL_PATH]: TRIAL.replace("CH-12 sign-in trial", "Sign-in rules") }, keyed()));
+  assert.match(same.problems.join("\n"), /trial\.md:1: app's plan trial's title "Sign-in rules" is also docs\/app\/plans\/rules\.md's; each plan has a group of its own/);
+  const bracket = readPlanDocs(context({ [PLAN_PATH]: PLAN.replace("# App: plan", "# Sign-in <beta>: plan") }, { board: { workItems: { group: "{area} — {plan}" } } }));
+  assert.match(bracket.problems.join("\n"), /plan\.md:1: app's plan doc's title is at most 80 characters, with no angle bracket/, "a plan by path whose title fills {plan} is checked too");
+  assert.deepEqual(readPlanDocs(context(TWO, keyed())).problems, []);
+  assert.deepEqual(readPlanDocs(context(TWO, keyed())).plans.map((plan) => [plan.key, plan.title, plan.read.phases.map((phase) => phase.id).join(" ")]), [["rules", "Sign-in rules", "W-APP-RULES-P1 W-APP-RULES-P2"], ["trial", "CH-12 sign-in trial", "W-APP-TRIAL-P1"]]);
+});
+
+test("the plans by key config: each key a short word, each path inside the repo, and a plan listed once", () => {
+  const found = (plans) => workItemProblems(context({}, keyed(plans)).config).join("\n");
+  assert.equal(found(KEYED), "");
+  assert.match(found({ AWS: RULES_PATH }), /key "AWS" is 1 to 12 lowercase letters and digits/);
+  assert.match(found({ p2: RULES_PATH }), /key "p2" .* not p and a number/);
+  assert.match(found({ rules: "../x.md" }), /plans\.app\.rules "\.\.\/x\.md" is a \.md path inside the repo/);
+  assert.match(found({ rules: RULES_PATH, again: RULES_PATH }), /plans\.app\.again "docs\/app\/plans\/rules\.md" is also board\.workItems\.plans\.app\.rules; list a plan once/);
+  assert.match(found({}), /plans\.app is the area's plan doc's path, or its plans by key/);
+});
+
+test("a keyed phase's ID is a work item's for feedback, questions, and wf id, only in an area listing its plans by key; another shape is not", () => {
+  // An area listed by one path keeps the shape it had, so a guest's W-APP-TODO-P1 is no key there.
+  const plain = context();
+  assert.notEqual(kindOf("W-APP-TODO-P1", plain.config), "work");
+  const plainLog = `# Open questions\n\n## None\n\n| ID | Question | Needs | From | Story | Raised |\n| --- | --- | --- | --- | --- | --- |\n| Q-001 | Which? | owner | client (monday) | W-APP-TODO-P1 | 2026-11-20 |\n`;
+  assert.equal(questionProblems(context({ "docs/log/open-questions.md": plainLog })).filter((problem) => /Story is/.test(problem)).length, 1);
+  const ctx = context(TWO, keyed());
+  assert.equal(kindOf("W-APP-TRIAL-P1", ctx.config), "work");
+  for (const not of ["W-APP-trial-P1", "W-APP-TRIAL-01", "W-APP-TOOLONGFORAKEY-P1", "W-APP-TRIAL-P"]) assert.notEqual(kindOf(not, ctx.config), "work", not);
+  assert.deepEqual(findId(ctx, "W-APP-TRIAL-P1").defined.map((at) => `${at.path}:${at.line} ${at.text}`), [`${TRIAL_PATH}:3 ## Phase 1. Set up the trial`]);
+  const log = `# Open questions\n\n## None\n\n| ID | Question | Needs | From | Story | Raised |\n| --- | --- | --- | --- | --- | --- |\n| Q-001 | Which line? | owner | client (monday) | W-APP-TRIAL-P1 | 2026-11-20 |\n`;
+  assert.deepEqual(questionProblems(context({ ...TWO, "docs/log/open-questions.md": log }, keyed())).filter((problem) => /Story is/.test(problem)), []);
+});
+
+test("in an area listed by path, an item a guest labels with a keyed phase ID is left alone, never retired", async () => {
+  const monday = fakeMonday({ items: [{ id: "9", name: "My note", group: "topics", values: { work_id: "W-APP-TODO-P1" }, raw: {}, updates: [] }] });
+  const { out } = await run(["plan"], monday);
+  assert.ok(!out.some((line) => /W-APP-TODO-P1/.test(line)), out.join("\n"));
+});
+
+test("on a flat board a phase item is carried over only from beside all its steps, so a guest's item beside one is not taken", async () => {
+  const monday = fakeMonday({ multiLevel: false });
+  await run(["sync"], monday);
+  // A guest's item with the old phase's ID in a group of its own, beside one moved step only.
+  const real = workOf(monday, "W-APP-P1");
+  real.values.work_id = "";
+  monday.state.groups.push({ id: "gx", title: "Elsewhere" });
+  monday.state.items.push({ id: "999", name: "Guest", group: "gx", parent: null, values: { work_id: "W-APP-P1" }, raw: {}, updates: [] });
+  workOf(monday, "W-APP-01").group = "gx";
+  const planned = await run(["plan"], monday, { [PLAN_PATH]: RULES }, keyed({ rules: PLAN_PATH }));
+  assert.ok(!planned.out.some((line) => /was W-APP-P1/.test(line)), planned.out.join("\n"));
+});
+
+test("a step taken out of one keyed plan retires, counted in the whole, not in a plan's line", async () => {
+  const monday = fakeMonday();
+  await run(["sync"], monday, TWO, keyed());
+  const texts = { ...TWO, [TRIAL_PATH]: TRIAL.replace("| W-APP-04 | 1.1 Borrow a slow line | Developer | Now |", "| W-APP-05 | 1.1 Book a slow line | Developer | Now |") };
+  const out = (await run(["plan"], monday, texts, keyed())).out;
+  assert.ok(out.includes("retire  W-APP-04  → Retired"), out.join("\n"));
+  assert.match(out.at(-1), /^Work items: 1 to create, 0 to update, 0 lead comments, 1 to retire, 6 unchanged\.\n  App · Sign-in rules: 0 to create, 0 to update, 0 lead comments\.\n  App · CH-12 sign-in trial: 1 to create, 0 to update, 0 lead comments\.$/);
+});
