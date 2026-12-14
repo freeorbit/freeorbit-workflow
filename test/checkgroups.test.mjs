@@ -133,7 +133,8 @@ test("with --stream, and in CI, each step's output shows as it runs, after its n
   assert.equal(streamed.status, 1);
   const lines = streamed.stdout.split("\n");
   assert.deepEqual(lines.slice(0, 2), ["running says hello", "hello"], "the step's name, then its output as it comes");
-  assert.ok(lines.indexOf("FAIL says hello (0s)") > lines.indexOf("oops"), "the result after the output");
+  // Its time is whole seconds, and a slow runner (Windows CI) can take one: the line is found by its shape.
+  assert.ok(lines.findIndex((line) => /^FAIL says hello \(\d+s\)$/.test(line)) > lines.indexOf("oops"), "the result after the output");
   assert.equal(lines.filter((line) => line === "hello").length, 1, "the output is not shown again as a tail");
   assert.equal(readFileSync(join(root, ".cache/check/says-hello.log"), "utf8"), "hello\noops\n");
   const actions = run(["--stream"], { GITHUB_ACTIONS: "true" });

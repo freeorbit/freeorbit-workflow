@@ -31,7 +31,7 @@ A kind with an area in it carries the area's prefix from `areas` in `.workflow/c
 | dataset | `DS-<prefix>-<n>` | `DS-GM-27` | A named, seeded set of test data | A `### DS-GM-27. Name` heading in the test-data spec |
 | acceptance | `<prefix>-<nn>.<n>` | `GM-07.3` | One acceptance line of a story, by its place: what a test or a walk proves | The story's Acceptance list, counted from 1 |
 | story | `<prefix>-<nn>` | `GM-07` | One thing a user wants, with its acceptance lines | A `### GM-07. Title` heading in the area's stories |
-| work | `W-<prefix>-<nn>`, or `W-<prefix>-P<n>` for a phase | `W-GM-07` | A work item: a step of the area's plan that is not a story, or a phase of it | A step row's ID cell in the area's plan doc; a phase's is its `## Phase N.` heading |
+| work | `W-<prefix>-<nn>`, or `W-<prefix>-P<n>` for a phase, `W-<prefix>-<KEY>-P<n>` in an area listing its plans by key | `W-GM-07` | A work item: a step of the area's plan that is not a story, or a phase of it | A step row's ID cell in the area's plan doc; a phase's is its `## Phase N.` heading |
 | decision | `D-<area or topic>-<nnn>` | `D-GM-101` | A decision, by area or topic | A decisions file's table |
 | question | `Q-<nnn>` | `Q-113` | An open question, or one settled | The open questions log, or the resolved one |
 | chunk | `CH-<n>`, with a letter for a split, and a lane's name after it | `CH-12`, `CH-12-fe` | One chunk of the build, or a lane of one | The build order |

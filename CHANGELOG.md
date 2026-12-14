@@ -4,6 +4,23 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.53.0: several plans in one area on the board
+
+An area could show one plan on the client's board: `board.workItems.plans` mapped each area to one doc. Rumblings keeps a plan for each piece of work that is not a story, in `docs/areas/<area>/plans/`, and its safe area will have several (2026-12-14).
+
+### Before you update
+
+- **Nothing for a project that lists one plan per area:** its IDs, groups, and `wf board plan` stay as they are.
+- **To list several in one area,** give its plans by key, each with a `# <Title>: plan` heading. Its phases' IDs become `W-<prefix>-<KEY>-P<n>`, and `wf board plan` carries each phase item already on the board over to its new ID, with its steps, replies, and lead.
+
+### Changed
+
+- **`board.workItems.plans.<area>`** takes the area's one plan's path, as before, or several plans, each by a key of up to 12 lowercase letters and digits: `{ "aws": "docs/areas/safe/plans/aws-move.md", "obs": "docs/areas/safe/plans/observability.md" }`. A plan is listed once.
+- **A phase's ID** in a plan listed by key holds the key, `W-SAFE-AWS-P1`, so each plan's phases start at Phase 1 (the owner's call, 2026-12-14). A step's ID, `W-<prefix>-<nn>`, is unchanged and unique across the app. `wf id`, an open question's Story cell, and feedback take the new shape, only in an area listing its plans by key; an area listed by path keeps the shape it had, so a guest's keyed text there is no key.
+- **Each plan has its own group:** `{plan}` in `board.workItems.group` is the plan's title, and a plan listed by key uses `"{area} · {plan}"` while the group names no `{plan}`. A plan's title is the first line of its doc, `# <Title>: plan`, the team's own words, which may name chunks; two plans in one area need two titles. `wf board plan` adds a line of counts for each plan listed by key.
+- **A plan taken out of the config** retires its phases and steps. An area that changes form has each phase item carried over to its new ID when it holds, or sits beside, every one of that phase's steps; one whose steps moved to another number or plan is made new.
+- **`wf doc:check`** reads every listed plan, needs a title on one listed by key, and checks step IDs as unique across all of them.
+
 ## v1.52.0: remove and prune ask pages, and wf disk keeps them
 
 `wf disk` cleared the whole served folder each time it ran, ask pages, their answers, and their kept rounds with the test output, a page an agent still waited on included. Archive only hid a page, and nothing removed one, here or on a team server (2026-12-13).
