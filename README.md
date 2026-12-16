@@ -106,7 +106,7 @@ A project adds its own checks and status lines with `extensions` in its config: 
 
 ## Upgrading
 
-Each kit version, what it changed, and what a project does to upgrade to it are in [CHANGELOG.md](CHANGELOG.md), newest first. After any upgrade, run `npx wf docs sync` and `npx wf doctor`.
+Each kit version, what it changed, and what a project does to upgrade to it are in [CHANGELOG.md](CHANGELOG.md), newest first. After any upgrade, run `npx wf docs sync` and `npx wf doctor`. What the kit means to build next is in [ROADMAP.md](ROADMAP.md).
 
 ## Develop
 
