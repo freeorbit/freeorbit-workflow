@@ -43,7 +43,7 @@ export const WEB_DOMAINS = [
  * denies them to blind agents on every file tool, and `wf ai:sync` writes them
  * as deny rules for Claude Code's settings and OpenCode's agents (W-11).
  */
-export const SECRET_GLOBS = [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "id_rsa*", "id_ed25519*", "id_ecdsa*", ".npmrc", ".netrc", ".git-credentials", ".pgpass", "credentials.json"];
+export const SECRET_GLOBS = [".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks", "*.keystore", "id_rsa*", "id_ed25519*", "id_ecdsa*", ".npmrc", ".netrc", ".git-credentials", ".pgpass", "credentials.json", "*.tfstate", "*.tfstate.*", "*.tfplan"];
 // A line break is refused anywhere; the shell's other syntax, outside quotes, by shellWords.
 const LINE_BREAK = /[\n\r]/;
 // A command that chains, pipes, or redirects could run anything. Inside single quotes the shell reads none of these.
@@ -196,8 +196,8 @@ const braces = (pattern) => {
   return m ? m[2].split(",").flatMap((alt) => braces(`${m[1]}${alt}${m[3]}`)) : [pattern];
 };
 
-const SECRET_NAMES = [".env", ".env.local", "server.pem", "server.key", "cert.p12", "cert.pfx", "release.jks", "app.keystore", "id_rsa", "id_rsa.pub", "id_ed25519", "id_ecdsa", ".npmrc", ".netrc", ".git-credentials", ".pgpass", "credentials.json"];
-const PLAIN_NAMES = ["a.rs", "main.mjs", "README.md", "notes.txt", "Cargo.toml", "data.csv", "shot.png"];
+const SECRET_NAMES = [".env", ".env.local", "server.pem", "server.key", "cert.p12", "cert.pfx", "release.jks", "app.keystore", "id_rsa", "id_rsa.pub", "id_ed25519", "id_ecdsa", ".npmrc", ".netrc", ".git-credentials", ".pgpass", "credentials.json", "terraform.tfstate", "terraform.tfstate.backup", "dev.tfplan"];
+const PLAIN_NAMES = ["a.rs", "main.mjs", "README.md", "notes.txt", "Cargo.toml", "data.csv", "shot.png", "main.tf", "dev.tfvars"];
 
 /**
  * Why a Glob pattern or a Grep glob is refused, or null (SEC-082): it may not

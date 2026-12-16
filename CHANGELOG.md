@@ -4,6 +4,25 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.54.0: a Terraform rubric for the code review
+
+A project's Terraform had no rubric of its own: a review judged it by the generic rules alone, which say nothing of state, IAM, or what a resource costs. A project moving its platform to AWS with Terraform needs one (2026-12-16).
+
+### Before you update
+
+- **A project with Terraform:** run `npx wf docs languages`, narrow the `terraform` globs it suggests to the folders that hold the project's Terraform, such as `["infra/terraform/**/*.tf", "infra/terraform/**/*.tfvars", "infra/terraform/**/*.tfbackend", "infra/terraform/**/.terraform.lock.hcl"]`, add them to `review.languages`, and run `npx wf docs sync`.
+- **Every project:** run `npx wf ai:sync` and commit what it writes, as the secret files' deny rules gain Terraform's state and plan files; `npx wf ai:check` fails until then.
+
+### Added
+
+- **`docs/languages/terraform.md`**, the `TF-` rules, each sharpening a generic one. Structure: formatting and validation, modules, typed variables, names and tags, no account ID or region typed in, `for_each`, `moved`, `import`, and `removed` blocks, and protection for resources that hold data. Security: no secret in files or state, who may read the state, IMDSv2, encrypted and locked remote state, pinned versions with the lock file, IAM least privilege, trust and resource policies, network exposure, public endpoints, TLS, encryption at rest, S3 public access, and audit logs. Performance, for cost as much as speed: sizes and storage types, scaling ceilings, expiry, log ingest and KMS requests, NAT and data transfer, and public IPv4 addresses.
+- **`wf docs languages`** suggests `terraform` for a project with a `.tf` or `.tfvars` file, or their JSON forms, with globs for its code, values, backend settings, tests, lock file, and `terragrunt.hcl`, and no other `.hcl` file, such as Packer's. An `.hcl` file alone suggests nothing.
+- **A policy scanner, optional.** The rubric's Security section shows Checkov as a `review.scans.every` entry, for a project that installs it and lists it in the project's part of `docs/workflow/tools.md`. The kit requires none.
+
+### Changed
+
+- **Terraform's state and plan files are secret files:** `*.tfstate`, `*.tfstate.*`, and `*.tfplan` join `SECRET_GLOBS`, so the guard and `wf ai:sync`'s deny rules keep agents from reading them. The state holds every value in plain text, `sensitive` ones too, and the rubric sends a review to Terraform.
+
 ## v1.53.0: several plans in one area on the board
 
 An area could show one plan on the client's board: `board.workItems.plans` mapped each area to one doc. Rumblings keeps a plan for each piece of work that is not a story, in `docs/areas/<area>/plans/`, and its safe area will have several (2026-12-14).

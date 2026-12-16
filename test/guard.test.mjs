@@ -277,6 +277,14 @@ test("on Windows a tool path is held to the guard's / patterns: a plan file and 
   assert.equal(isSecret("docs\\a.md"), false);
 });
 
+test("Terraform's state and plan files are secret, and its code and values are not", async () => {
+  const { isSecret, patternProblem } = await import("../plugins/core/hooks/guard.mjs");
+  for (const name of ["infra/terraform.tfstate", "infra/.terraform/terraform.tfstate", "terraform.tfstate.backup", "envs/dev/plan.tfplan"]) assert.equal(isSecret(name), true, name);
+  for (const name of ["infra/main.tf", "envs/dev/dev.tfvars", "envs/dev/.terraform.lock.hcl", "envs/dev/dev.s3.tfbackend"]) assert.equal(isSecret(name), false, name);
+  assert.match(patternProblem("**/*.tfstate"), /may hold a secret/);
+  assert.equal(patternProblem("**/*.tf"), null);
+});
+
 test("a secret's name is refused whatever its case, and as Windows would open it: trailing dots or spaces, an NTFS stream", async () => {
   const { isSecret, inside, windowsName } = await import("../plugins/core/hooks/guard.mjs");
   for (const name of [".env", ".ENV", "Server.PEM", "server.pem.", "credentials.json ", ".env::$DATA", "docs\\.Env"]) assert.equal(isSecret(name), true, name);
