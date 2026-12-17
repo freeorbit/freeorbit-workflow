@@ -4,6 +4,20 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.61.0: wf docs sync follows the feature switches
+
+The second step of the feature switches ([docs/design/restructure-plan.md](docs/design/restructure-plan.md), 1B). A project whose features are all on gets the same docs, but for eight lines in AGENTS.md, four-steps.md, build-order.md, and ids.md reworded to hold with a feature off: the chunk end's review line is its own bullet, and steps name the step they mean rather than its number. One with a feature off, by its switch or by its plugin left out, now gets docs that leave that feature out.
+
+### Changed
+
+- **`wf docs sync` leaves out an off feature's lines.** The kit's docs mark each feature's lines, such as AGENTS.md's ask-page and picture rules, the chunk end's review, test-data, and screen steps, and the tools only the app driver uses. Sync keeps them while the feature is on and drops them while it is off, and never writes the markers. With ask pages off, AGENTS.md says to ask the rest in the chat.
+- **An off feature's own docs are no longer written**: review's standards and language rubrics, testdata's three docs, and releasing.md. A copy already in the project is removed only when it is exactly what the kit writes, with no text of the project's own; any other is kept, with a line saying so. A project with `docs.synced: []` keeps its copies, which are its own. The docs index stops listing it.
+- **`wf doctor`** no longer wants review's rubrics while review is off.
+
+### Upgrading
+
+Run `npx wf docs sync`, then `npx wf doc:check`. Nothing changes for a project whose `npx wf features` shows every feature on. Otherwise sync prints each doc it removes or keeps, and why. A kept copy is the project's own from then on: delete it, or fix its links to the docs sync removed. A project's own doc that links to a removed one, such as the threat model's link to code-standards.md, is a broken link for doc:check: turn the feature back on, or edit the link.
+
 ## v1.60.0: wf features shows each feature, on or off, and why
 
 The first step of the feature switches ([docs/design/feature-switches.md](docs/design/feature-switches.md)). Every switch is `auto`, which follows the plugins a project already enables, so nothing it runs changes; only `wf doctor` and `wf features` now flag a feature left on without one it needs. Two switches act already, since they stop data leaving: `team` and `board` off send nothing to the team server or the board. The rest turn commands, gates, skills, and docs off in the coming releases.

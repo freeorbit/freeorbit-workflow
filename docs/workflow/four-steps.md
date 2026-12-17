@@ -10,8 +10,8 @@ The project is built in four steps, and each area goes through them on its own. 
 
 Who the user is, what they are trying to finish, and the path they take. Written as stories with acceptance criteria and as mermaid flows. No screens yet, and no tech stack.
 
-- With the testdata plugin, the blind designer's story check reads the new stories and returns a few ranked questions about their gaps and contradictions. The story's owner ends each high-risk acceptance line with `Risk: high (<why>)`.
-- An area whose rules come from source documents, such as a domain product's, starts with Step 0, source analysis, as [project-kinds.md](project-kinds.md) says.
+- With the testdata plugin, the blind designer's story check reads the new stories and returns a few ranked questions about their gaps and contradictions. The story's owner ends each high-risk acceptance line with `Risk: high (<why>)`. <!-- wf:feature testdata -->
+- An area whose rules come from source documents, such as a domain product's, starts with Step 0, source analysis, as [project-kinds.md](project-kinds.md) says. <!-- wf:feature testdata -->
 
 ### Step 2. Design frames
 
@@ -29,12 +29,12 @@ Where code lives, how the parts talk, and the tech stack. Open questions from St
 Each area also designs its data in Step 3, before any chunk builds it, in its own `data-model.md` from the kit's `templates/data-model.md`, beside `architecture.md`.
 
 - **What it holds.** Where the data lives, the entities and how they relate, each table's fields, keys, and constraints, the index each hot path's query needs, which fields are sensitive, how long rows are kept and what a delete takes with it, and how migrations run.
-- **A design, not the SQL.** The area's first build chunk writes the schema and its migrations from it, and the code review checks them against it, by CS-DATA in [code-standards.md](code-standards.md).
+- **A design, not the SQL.** The area's first build chunk writes the schema and its migrations from it, and the code review checks them against it, by CS-DATA in [code-standards.md](code-standards.md). <!-- wf:feature review -->
 - **If it stores nothing,** the file says so in one line, with why.
-- **Its conventions.** The model follows [data-standards.md](data-standards.md). When the area picks a store the project has not used yet, its engine, such as `postgres` or `sqlite`, is added to `review.dataEngines` and `npx wf docs sync` writes its conventions there. The project's part of that doc sets table names to singular or plural.
-- **Its languages.** When the area picks its stack, each language its code is in, with the globs of its files, is set in `review.languages`, as `npx wf docs languages` suggests, and `npx wf docs sync` writes each one's rubric.
+- **Its conventions.** The model follows [data-standards.md](data-standards.md). When the area picks a store the project has not used yet, its engine, such as `postgres` or `sqlite`, is added to `review.dataEngines` and `npx wf docs sync` writes its conventions there. The project's part of that doc sets table names to singular or plural. <!-- wf:feature review -->
+- **Its languages.** When the area picks its stack, each language its code is in, with the globs of its files, is set in `review.languages`, as `npx wf docs languages` suggests, and `npx wf docs sync` writes each one's rubric. <!-- wf:feature review -->
 - **At a glance.** The model starts with At a glance, splits its tables into parts with a small diagram each, and keeps one-row tables under one `### Single rows` per part. `doc:check` warns when the first section is another, a diagram is too large, or one file holds too many tables.
-- **Reviewed with the architecture.** The agent drafts it from the stories, the architecture, the threat model, and the hot-paths doc, and the owner reviews it with the rest of the step. A choice of store, or of what is kept and for how long, is asked on an ask page.
+- **Reviewed with the architecture.** The agent drafts it from the stories, the architecture, the threat model, and the hot-paths doc, and the owner reviews it with the rest of the step. A choice of store, or of what is kept and for how long, is asked with the rest of the step's questions.
 - `npx wf doc:check` fails while an area is past Step 3 and its `data-model.md` is missing or still the template. An area whose Architecture step is dated before 2026-11-21, when the kit added this, or not dated, is warned instead.
 
 The first area to finish Step 3 also drafts the threat model, from the kit's `templates/threat-model.md`, into the file `review.threatModel` names.
@@ -91,7 +91,7 @@ Each change takes one of three tracks, so the ceremony fits its size.
 | Area | A new area, or one going back to Step 1 | The four steps, above, then each of its chunks on the chunk track |
 
 - A quick change stays within `tracks.quickPaths`, and outside `tracks.notQuick`, such as a test-data spec. One that reaches app code, a story, or a screen is a chunk, and `wf done quick` fails on it. A frame under `docs/` is a quick path, so redraw one on the chunk it belongs to.
-- The chunk track's done list runs the project's full check (`tracks.fullCheck`). It checks the ledger covers HEAD, the screen gate passes, and no sign-off is open.
+- The chunk track's done list runs the project's full check (`tracks.fullCheck`). It checks that no sign-off is open and, with the review and the screen check on, that the ledger covers HEAD and the screen gate passes.
 - When a track is in doubt, take the larger one. A chunk that turns out small costs a review, and a quick change that was really a chunk skips one.
 
 <!-- wf:local tracks -->
@@ -100,38 +100,39 @@ Each change takes one of three tracks, so the ceremony fits its size.
 
 Before anything in a chunk is built, run `npx wf doc:facts status` for where things stand, and start the chunk's branch, as in [branches.md](branches.md).
 
-When the person has not named the chunk, ask which on the choice page, `npx wf choose chunk | npx wf ask page -`. It lists each chunk that can start, any in progress, and a quick fix, each with its `wf ready` command.
+When the person has not named the chunk, ask which on the choice page, `npx wf choose chunk | npx wf ask page -`. It lists each chunk that can start, any in progress, and a quick fix, each with its `wf ready` command. <!-- wf:feature ask -->
 
 A chunk split into lanes runs chunk start and end once per lane, as in [build-order.md](build-order.md#lanes). Then, in order:
 
 - Check the stories against the frames, below.
 - Put any story added or changed since the last chunk start into the [build order](build-order.md#making-or-updating-an-areas-order): an existing chunk or a new row. Move this chunk's row to In progress.
 - If the chunk builds on an outside service, make one real call first and read that service's rules for clients. A stand-in proves only what it was told. The chunk that first uses an outside thing also builds its stand-in, so a scenario can reach the screens behind it. A test-only stub is not enough.
-- With the testdata plugin, run `npx wf testdata stale <area> --chunks <this>,<next>`, and refresh each story it lists with the `design-test-data` skill.
-- With the design plugin's screen review, run `npx wf screens --gate <this> --start`, as `wf ready chunk` does. It fails a frame of this chunk's stories with no Reach, or `none` naming no chunk. A frame waiting on this chunk is reached in it; one waiting on a later chunk needs the designer's yes below.
+- With the testdata plugin, run `npx wf testdata stale <area> --chunks <this>,<next>`, and refresh each story it lists with the `design-test-data` skill. <!-- wf:feature testdata -->
+- With the design plugin's screen review, run `npx wf screens --gate <this> --start`, as `wf ready chunk` does. It fails a frame of this chunk's stories with no Reach, or `none` naming no chunk. A frame waiting on this chunk is reached in it; one waiting on a later chunk needs the designer's yes below. <!-- wf:feature screens -->
 - Read the status's `Revisit` lines. Each untied question whose trigger may now hold goes to its role in the questions below, and one that holds moves under this chunk's heading. Give a trigger to each question under `No revisit trigger`, or ask its role for one.
 
 <!-- wf:local chunk-start -->
 
 - Before building a guard, a check, a tool, or test data to make a check easier, say what it protects, what it costs, and what would show it is not worth keeping. Put it to the owner with the questions below.
 - Ask once, in one set of questions, each to the role that owns it: each drift with its suggested fix, each change to the build order, and each question the steps above raised. Work that depends on none of the answers can go on.
-  - On an ask page, that is a `batch` page by role, with the order as a `rank` question. The open questions whose trigger holds go on a `triage` page, and a plan to approve on a `plan` page.
-  - A test-data refresh's rules go on their own page: `npx wf testdata review <area> --chunk <this> | npx wf ask page -` for the owner's, and `--team` for the craft rules. A solo project gets one page, with the craft rules as one row.
+  - On an ask page, that is a `batch` page by role, with the order as a `rank` question. The open questions whose trigger holds go on a `triage` page, and a plan to approve on a `plan` page. <!-- wf:feature ask -->
+  - A test-data refresh's rules go on their own page: `npx wf testdata review <area> --chunk <this> | npx wf ask page -` for the owner's, and `--team` for the craft rules. A solo project gets one page, with the craft rules as one row. <!-- wf:feature testdata --> <!-- wf:feature ask -->
 - Last, run `npx wf ready chunk <this>`. Fix each FAIL and answer each ASK before anything is built.
 
 ## Chunk end
 
 Before the commit proposal, in this order. The parts below say how.
 
-1. With the design plugin, when UI files or frames changed: `npx wf screens --gate <chunk>` passes.
+1. With the design plugin, when UI files or frames changed: `npx wf screens --gate <chunk>` passes. <!-- wf:feature screens -->
 2. Run the project's full check, `tracks.fullCheck`.
-3. Run the `code-review-ledger` skill in diff mode, and fix the findings the reviewer accepts.
-4. When UI files or frames changed: run the `screen-review` skill, after those fixes and never beside the review.
-5. With the testdata plugin: `npx wf testdata trace --chunk <chunk>` lists no held line or rule proven by nothing.
-6. Move the chunk's row, and put each `walk` line on the owner's `signoff` page.
-7. Run `npx wf done chunk <chunk>`. Fix each FAIL and answer each ASK. It runs the full check again as the gate, but not a step with `paths` that passed in step 2 with the same inputs. It also checks that the migrations build each data model the chunk's datamodel pages approved (`npx wf ask model-check --chunk <chunk>`).
+3. Run the `code-review-ledger` skill in diff mode, and fix the findings the reviewer accepts. <!-- wf:feature review -->
+4. When UI files or frames changed: run the `screen-review` skill, after any accepted review findings are fixed and never beside the review. <!-- wf:feature screens -->
+5. With the testdata plugin: `npx wf testdata trace --chunk <chunk>` lists no held line or rule proven by nothing. <!-- wf:feature testdata -->
+6. Move the chunk's row, and give the owner each `walk` line to sign off, as below.
+7. Run `npx wf done chunk <chunk>`. Fix each FAIL and answer each ASK. It runs the full check again as the gate, but not a step with `paths` that passed above with the same inputs. It also checks that the migrations build each data model the chunk's datamodel pages approved (`npx wf ask model-check --chunk <chunk>`).
 8. Commit with the `commit` skill, then propose the pull request with the `pull-request` skill.
 
+<!-- wf:feature review -->
 ### The code review
 
 The `code-review-ledger` skill runs in diff mode.
@@ -139,7 +140,9 @@ The `code-review-ledger` skill runs in diff mode.
 - The reviewer picks a deep or light run, or defers it to a later run, which then reviews every deferred chunk at once. A light run is logged in the ledger, and the next deep run covers it.
 - It runs the scans and the read-only `code-reviewer` agent, writes its findings to [the ledger]({{path:logs.ledger}}), and asks the reviewer once to accept, defer, or reject each new one.
 - The rubrics are [code-standards.md](code-standards.md), [data-standards.md](data-standards.md), and [performance-standards.md](performance-standards.md). The reviewer can also ask for a full review at any time.
+<!-- /wf:feature review -->
 
+<!-- wf:feature testdata -->
 ### Acceptance lines proven
 
 With the testdata plugin, `npx wf testdata trace --chunk <chunk>` sorts the acceptance lines of the chunk's stories, and their accepted rules. `wf done chunk` waits until no high-risk line, and no product or safety rule, is proven by nothing (`testdata.chunkChecks`).
@@ -157,7 +160,9 @@ Each line or rule is:
 - disputed: a `dispute` row in its gaps table says it is wrong, for the next refresh.
 
 A line's By is its row in the area's proof table, `| Line | By |`, as [test-data-formats.md](test-data-formats.md) says. For one proven by nothing, cite it in the test that already shows it first. A new test is only for what no test shows, as CS-TEST says.
+<!-- /wf:feature testdata -->
 
+<!-- wf:feature screens -->
 ### Screens
 
 With the design plugin's screen review, a chunk that changed UI files or frames also checks its screens:
@@ -165,6 +170,7 @@ With the design plugin's screen review, a chunk that changed UI files or frames 
 - Before the code review, `npx wf screens --gate <chunk>` passes: every frame showing the chunk's stories is reached, or waits on a later chunk the designer agreed to. A frame shared by two chunks is reached by the first to end, or handed to the later one.
 - Once the code review's accepted findings are fixed, run the `screen-review` skill, never at the same time as the code review, since a fix can change a screen.
 - Fix or record each difference it finds before the commit. A difference the designer accepts goes in the frame or the decisions log, never only in the code.
+<!-- /wf:feature screens -->
 
 <!-- wf:local chunk-end -->
 
@@ -174,8 +180,8 @@ Move the chunk's row in [build-order.md]({{path:buildOrder.file}}#chunks): to Wa
 
 - A row moved to the done list gets a Detail of only the date it was built and its pull request, such as `Built 2026-11-26, #297`. Its note in the area's file shrinks to one line.
 - It also gets its "For the client" sentence: what the client can now do, in plain words, with no ids, such as "You can sign in with your work email and password." The client's board posts it when the chunk's stories are built.
-- When the owner checks what is left by hand, ask on a `signoff` page, one check for each `walk` line the trace lists, by its ID, so each is done or objected to with a note.
-  - A low-risk line with a `walk` row is on it too. The low-risk lines with no test and no row get one line of text with their count, and no check each.
+- When the owner checks what is left by hand, ask on a `signoff` page, one check for each `walk` line the trace lists, by its ID, so each is done or objected to with a note. <!-- wf:feature ask -->
+  - A low-risk line with a `walk` row is on it too. The low-risk lines with no test and no row get one line of text with their count, and no check each. <!-- wf:feature ask -->
 
 After the commit, propose the chunk's pull request with the `pull-request` skill. Its body lists the questions asked in the chunk, from `npx wf question table`, so each question asked in chat along the way is logged with `npx wf question add` when it is asked. It is squash-merged on the owner's yes, as in [branches.md](branches.md).
 

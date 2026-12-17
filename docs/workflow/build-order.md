@@ -60,7 +60,7 @@ A chunk can be split so a front-end and a back-end developer build it at once, e
 - **Fewest outside dependencies first.** A part that needs only local data comes before one that needs the network, an account, or a new library.
 - **Whole stories.** A chunk ships whole stories, and leaves pieces the next chunks reuse.
 - **A new library is asked about at the start of its chunk**, as the asking rules say. The chunk lists the ones it is likely to need.
-- **Test data with the chunk.** Each chunk adds the synthetic data its stories need, and tests and the product use that output. The process is in [test-data-process.md](test-data-process.md).
+- **Test data with the chunk.** Each chunk adds the synthetic data its stories need, and tests and the product use that output. The process is in [test-data-process.md](test-data-process.md). <!-- wf:feature testdata -->
 
 <!-- wf:local rules -->
 
@@ -70,7 +70,8 @@ A chunk can be split so a front-end and a back-end developer build it at once, e
 2. Group whole stories into chunks, and order them by the rules above.
 3. Add the rows to the log's Chunks table with the next free ids, counting those in the done list, a short Title, the Who role, and the area. Ids name a chunk and are not always the build sequence. A row that goes ahead of a not-started chunk says so.
 4. In the area's file, under `## Chunk notes`, a `### <chunk>` note can hold what the row has no room for. The file holds only a line saying what it is, and these notes.
-5. Ask the owner once about the order, along with any chunks it adds to other areas: a `rank` question, on the same ask page as the rest.
+5. Ask the owner once about the order, along with any chunks it adds to other areas, with the rest of the questions.
+   - On an ask page, it is a `rank` question on the same page as the rest. <!-- wf:feature ask -->
 6. At each [chunk start](four-steps.md#chunk-start), put a new or changed story into a chunk or a new row, and ask in the same set of questions.
 7. When Step 1 or Step 2 is reopened for an area past its Step 3, the change that accepts a new story also puts it in a chunk: an existing row, or a new Not started row.
    - Ask about its place in the same set of questions as the story.

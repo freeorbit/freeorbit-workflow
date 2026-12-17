@@ -33,7 +33,7 @@ claude plugin validate .       # the marketplace and plugins
 On each pull request, CI runs the tests and the smoke run on Linux, macOS, and Windows, and validates the plugins on Linux. [docs/design/windows.md](docs/design/windows.md) says what Windows needs.
 
 - **No real data.** Tests and fixtures use made-up projects, people, and tokens. Never put a real token, mailbox, or a project's private code in an issue, a test, or a screenshot.
-- **Code** follows [code-standards.md](docs/workflow/code-standards.md), and docs follow [writing-docs.md](docs/workflow/writing-docs.md).
+- **Code** follows [code-standards.md](docs/workflow/code-standards.md), and docs follow [writing-docs.md](docs/workflow/writing-docs.md). In a kit doc a project receives, a line only one feature needs carries a `wf:feature` marker, as [featureblocks.mjs](lib/docs/featureblocks.mjs) says, so sync drops it when that feature is off.
 - **To try a change in a project**, run the local kit from inside it: `node <path-to-this-clone>/bin/wf.mjs <command>`.
 
 ## Pull requests
