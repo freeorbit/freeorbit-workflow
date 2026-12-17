@@ -1,6 +1,7 @@
 name: Idea or feature
 description: Something the kit could do, or do better.
-labels: ["enhancement"]
+type: Feature
+labels: ["needs-triage"]
 body:
   - type: textarea
     id: problem
