@@ -4,6 +4,12 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.59.1: a running wf ask wait follows its page when it is built again
+
+### Fixed
+
+- **A `wf ask wait` already running when its page is built again with `wf ask page --replace` wakes on the new page's answers** ([#224](https://github.com/freeorbit/freeorbit-workflow/issues/224)). It read the page once and counted only answers to that version, so the person's Send on the rebuilt page went unseen: the wait ran out its timeout with exit 3, or waited for ever without one, while a new wait printed the answers at once. Now it notices the rebuild, says once that it waits on the new page, and wakes on its answers. A wait on a team server does the same when the page published there is the one built here; a different page there still stops the wait, as before. A wait stops with exit 1, and says why, when another session built the page again, since those answers are not its own, or when the rebuild sent the page to the team server, where a local wait does not look; run `wf ask wait` again then.
+
 ## v1.59.0: wf app presses keys on a web app
 
 ### Added
