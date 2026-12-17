@@ -33,13 +33,19 @@ const PAGE = `<!doctype html><title>input</title>
   <label>Due <input id="due" type="date"></label>
   <label>Volume <input id="volume" type="range" value="2" min="0" max="10"></label>
   <label>Remember <input id="remember" type="checkbox"></label>
+  <label>First <input id="first"></label>
+  <label>Second <input id="second"></label>
   <div style="height: 2000px"></div>
   <button type="button" onclick="seen('far clicked')">Far below</button>
+</form>
+<form id="search" onsubmit="event.preventDefault(); seen('searched ' + document.getElementById('query').value)">
+  <label>Query <input id="query"></label>
 </form>
 <script>
 window.seen = (what) => (window.events ??= []).push(what);
 const digit = document.getElementById("digit");
 for (const kind of ["focus", "keydown", "input"]) digit.addEventListener(kind, () => seen(kind));
+document.addEventListener("keydown", (e) => seen("key " + [e.ctrlKey && "Control", e.shiftKey && "Shift", e.key].filter(Boolean).join("+")));
 document.title = "ready";
 </script>`;
 
@@ -133,4 +139,37 @@ test("a Tauri app, pressed by script, is checked first as a web app is", async (
   });
   assert.equal(await read("document.getElementById('name').value"), "Cy");
   assert.ok((await read("window.events")).includes("save by a script"), "pressed by click(), as WebKit's inspector has no mouse");
+});
+
+test("press sends a key to what has the focus: Enter submits, Tab and Shift+Tab move, Escape and arrows reach the page", async () => {
+  await said(() => app.commands.run(["type Query owls", "press Enter"]));
+  assert.ok((await read("window.events")).includes("searched owls"), "Enter in the field submitted its form");
+  await said(() => app.commands.run(["type First x", "press Tab"]));
+  assert.equal(await read("document.activeElement.id"), "second");
+  await said(() => app.commands.run(["press Shift+Tab"]));
+  assert.equal(await read("document.activeElement.id"), "first");
+  await said(() => app.commands.run(["press Escape", "press Down"]));
+  const events = await read("window.events");
+  assert.ok(events.includes("key Escape") && events.includes("key ArrowDown") && events.includes("key Shift+Tab"), events.join(", "));
+});
+
+// The shortcut a person on this computer presses: Meta on macOS, Control elsewhere.
+const MOD = process.platform === "darwin" ? "Meta" : "Control";
+
+test("press selects all, undoes, and redoes with this computer's shortcuts, as a person does", async () => {
+  await said(() => app.commands.run(["type Second abc", `press ${MOD}+A`, "press Backspace"]));
+  assert.equal(await read("document.getElementById('second').value"), "", "select all, then Backspace");
+  await said(() => app.commands.run([`press ${MOD}+Z`]));
+  assert.equal(await read("document.getElementById('second').value"), "abc", "undo");
+  await said(() => app.commands.run([`press ${MOD}+Shift+Z`]));
+  assert.equal(await read("document.getElementById('second').value"), "", "redo, not a second undo");
+});
+
+test("a page's own shortcut sees a lowercase key with Control held", async () => {
+  await said(() => app.commands.run(["press Control+K"]));
+  assert.ok((await read("window.events")).includes("key Control+k"), (await read("window.events")).join(", "));
+});
+
+test("press fails on a key it does not know, and names it", async () => {
+  assert.match((await said(() => app.commands.run(["press Entr"])))[0], /^FAIL 1\. press Entr: no key "Entr"/);
 });

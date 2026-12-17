@@ -39,6 +39,7 @@ Check a flow with one `run`, not one command per action. Plan the steps up front
 | `size <name or WxH>` | Sets the viewport, such as `size mobile` or `size 1024x768`, from `app.web.sizes` (desktop, tablet, and mobile by default); a width under 768 renders as a phone. |
 | `click <label> [in <group>]` | Clicks the button, link, list option, or field with that text, aria-label, or placeholder, with Chromium's own mouse, as a person does. `in <group>` picks the one beside that group's label. It fails when a person could not click it: disabled, not shown, or under something else, which it names. |
 | `type <label> <value>` | Types in a field key by key, in place of its text, found by its aria-label, `<label>`, or placeholder; the page sees focus and each key, and a maxlength holds. `""` clears it, and a list or a date, time, range, or colour picker takes the value named. It fails on a field that is disabled, read-only, not shown, or a checkbox, which is clicked. |
+| `press <key>` | Presses a key on what has the focus, with Chromium's own keys: `Enter`, `Tab`, `Escape`, `Backspace`, `Delete`, `Space`, the arrows (`Up`, `ArrowDown`), `Home`, `End`, `PageUp`, `PageDown`, or one character. Hold keys with `+`, such as `Shift+Tab`, or `Control+A` to select a field's text (`Meta+A` on macOS). It never copies, cuts, or pastes, which would reach the person's clipboard; type the text instead. A key it does not know fails the step. |
 | `expect <text>` / `absent <text>` | Fails unless the text is, or is not, on the page. |
 | `until <text>` | Waits up to 10 s for the text, such as a slow reply. |
 | `show <text>` / `lines <text>` | Scrolls the element that reads exactly that to the top, or prints the lines that contain the text. |
@@ -50,7 +51,7 @@ Check a flow with one `run`, not one command per action. Plan the steps up front
 | Command | What it does |
 | --- | --- |
 | `start [--fresh] [--size <name or WxH>] [--headed or --headless] [--reduced-motion or --motion]` | Starts each server in `app.web.servers` not already answering, waits for its `url`, then Chromium at `app.web.url`. `--fresh` gives Chromium a new profile and tells the project's `prepare` hook to reset its data. `--headed` opens it on the person's screen for this start, `--headless` without a window. `--reduced-motion` makes its pages read `prefers-reduced-motion: reduce` for this start, and `--motion` keeps their motion, over `app.web.reducedMotion` (off). A screen run always says which, by `screens.reducedMotion` (on). |
-| `go`, `back`, `click`, `type`, `text`, `eval` | One step as its own command; `go`, `back`, `click`, and `type` then print the page. |
+| `go`, `back`, `click`, `type`, `press`, `text`, `eval` | One step as its own command; `go`, `back`, `click`, `type`, and `press` then print the page. |
 | `console` | What the page logs while it watches, for half a second; reload or repeat a step around it to catch a message. |
 | `screenshot`, `mem`, `status` | The window, the browser's memory against `app.memoryMax`, and which units run. |
 | `logs [n]` | Each server's output, such as a stack trace from the API. |

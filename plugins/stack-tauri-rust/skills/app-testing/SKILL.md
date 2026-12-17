@@ -38,6 +38,7 @@ Check a flow with one `run`, not one command per action. Plan the steps up front
 | `back` | Goes one page back, as a browser's Back does, then waits for the page. Fails on the window's first page. |
 | `click <label> [in <group>]` | Clicks the button, link, list option, or field with that text, aria-label, or placeholder. `in <group>` picks the one beside that group's label, such as `click Sage in Scheme`, when two share a name. It fails when a person could not click it: disabled, not shown, or under something else, which it names. |
 | `type <label> <value>` | Fills a field so React sees it. A field is found by its aria-label, its `<label>`, or its placeholder, not by what is typed in it. |
+| `press <key>` | For a web app only: a Tauri app's WebKit inspector sends no keys, so the step fails and says so. Submit with `click` on the form's button instead. |
 | `expect <text>` / `absent <text>` | Fails unless the text is, or is not, on the page. |
 | `until <text>` | Waits up to 10 s for the text, such as a slow reply, then for the page to settle. |
 | `show <text>` | Scrolls the element that reads exactly that, such as a group's heading, to the top. |
