@@ -103,6 +103,31 @@ test("with a team server: page publishes, wait wakes on an ask and on answers, a
     out.length = 0;
     assert.equal(await runAsk(["answers", "for-glen"], log), 0);
     assert.match(out.join("\n"), /\*\*b\*\* B/);
+    // Built again with --replace while a wait runs: the wait follows the new page and wakes on its answers (#224).
+    writeFileSync(join(root, "r.json"), JSON.stringify(page("rebuilt", { for: ["client"] })));
+    assert.equal(await runAsk(["page", "r.json"], log), 0);
+    out.length = 0;
+    const following = runAsk(["wait", "rebuilt", "--timeout", "8"], log);
+    await new Promise((r) => setTimeout(r, 300));
+    writeFileSync(join(root, "r.json"), JSON.stringify(page("rebuilt", { for: ["client"], title: "Rebuilt, with a better title" })));
+    assert.equal(await runAsk(["page", "r.json", "--replace"], log), 0);
+    const again = JSON.parse(readFileSync(join(root, ".cache/view/ask/rebuilt/spec.json"), "utf8")).hash;
+    const rebuiltToken = (await call(port, "/atlas/ask/rebuilt/", { headers: headers({ Cookie: glen.cookie }) })).text.match(/name="wf-token" content="([^"]+)"/)[1];
+    const resent = await call(port, "/__ask/atlas/answers/rebuilt", { method: "POST", headers: headers({ Cookie: glen.cookie, "X-WF-Token": rebuiltToken }), body: { id: "rebuilt", hash: again, answers: { q1: { choice: "a" } } } });
+    assert.equal(resent.status, 200);
+    assert.equal(await following, 0, out.join("\n"));
+    assert.match(out.join("\n"), /rebuilt was built again while this waited; it now waits on the new page\./);
+    assert.match(out.join("\n"), /\*\*q1\*\* Pick\?: \*\*a\*\* A/);
+    // Built here only, then built again for the team server while a local wait runs: that wait stops and says to wait again.
+    writeFileSync(join(root, "m.json"), JSON.stringify(page("moved")));
+    assert.equal(await runAsk(["page", "m.json", "--local"], log), 0);
+    out.length = 0;
+    const local = runAsk(["wait", "moved", "--timeout", "8"], log);
+    await new Promise((r) => setTimeout(r, 300));
+    writeFileSync(join(root, "m.json"), JSON.stringify(page("moved", { title: "Moved to the team" })));
+    assert.equal(await runAsk(["page", "m.json", "--replace"], log), 0);
+    assert.equal(await local, 1, out.join("\n"));
+    assert.match(out.join("\n"), /moved: it was built again for the team server, where this wait does not look\. This wait stops; run npx wf ask wait moved again/);
     // Without the token, the kit says so before it tries.
     delete process.env.WF_TEAM_TOKEN_TEST;
     await assert.rejects(runAsk(["page", "p.json"], log), /WF_TEAM_TOKEN_TEST is not set/);
