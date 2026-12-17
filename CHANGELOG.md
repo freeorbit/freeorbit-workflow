@@ -4,6 +4,21 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.60.0: wf features shows each feature, on or off, and why
+
+The first step of the feature switches ([docs/design/feature-switches.md](docs/design/feature-switches.md)). Every switch is `auto`, which follows the plugins a project already enables, so nothing it runs changes; only `wf doctor` and `wf features` now flag a feature left on without one it needs. Two switches act already, since they stop data leaving: `team` and `board` off send nothing to the team server or the board. The rest turn commands, gates, skills, and docs off in the coming releases.
+
+### Added
+
+- **`features` in `.workflow/config.json`**: a switch for each of ten features, `review`, `testdata`, `design`, `screens`, `app`, `e2e`, `release`, `ask`, `team`, and `board`, each `"auto"`, `"on"`, or `"off"`. `auto` is on when the feature's plugin is enabled in `.claude/settings.json`, or for `screens`, `team`, and `board` when `screens.scope`, `teamServer.url`, or `board.boardId` is set. The guard, the docs system, the tracks, the hooks, and setup have no switch.
+- **`wf features`** prints each feature, on or off, and why, and exits 1 when one that is on needs one that is off: `screens` needs `design` and `app`, `e2e` needs `testdata`, `app`, and `review`, and `team` needs `ask`. **`wf features check <id>`** exits 0 when the feature is on, 1 with the reason when it is off, for a skill's first step, and 2 when it cannot say: an unknown feature, or a config or settings file it cannot read.
+- **`wf doctor`** fails a feature that is on while one it requires is off, and lists the features that are off.
+- **`features.team` or `features.board` set to `"off"`** sends nothing to that host, whatever `teamServer.url` or `board.boardId` says: ask pages and questions stay on the machine, `wf board` refuses, `wf screens --accept` keeps no built screens for the board, and `wf github sync` removes the board-sync workflow. SECURITY.md says so.
+
+### Upgrading
+
+Run `npx wf docs sync` to add `features` to `docs/workflow/config.md` and the schema, then `npx wf features` to see where the project stands. A project with the `e2e` plugin but without `testdata`, an app driver, or `review` now fails the doctor; turn `e2e` off in `features`, or install what it needs.
+
 ## v1.59.1: a running wf ask wait follows its page when it is built again
 
 ### Fixed

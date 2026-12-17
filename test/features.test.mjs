@@ -1,0 +1,184 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { ALWAYS_ON, checkFeature, FEATURE_IDS, FEATURES, featureOf, featureStates, featuresReport, names, requireProblems } from "../lib/features.mjs";
+import { merge, unknownKeys, valueProblems } from "../lib/config/config.mjs";
+import { DEFAULTS } from "../lib/config/defaults.mjs";
+import { KIT_DOCS, kitDocs, shipped as shippedDocs } from "../lib/docs/docsync.mjs";
+import { doctorSteps } from "../lib/setup/doctor.mjs";
+import { CHECKS } from "../lib/tracks.mjs";
+import { teamFor } from "../lib/team/client.mjs";
+import { keepsBuilt } from "../lib/screens/built.mjs";
+import { githubFiles } from "../lib/setup/github.mjs";
+
+const KIT = fileURLToPath(new URL("../", import.meta.url));
+const WF = join(KIT, "bin", "wf.mjs");
+const folders = (dir) => readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+const roots = [];
+after(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true })));
+
+/** What the kit ships, by kind of part, read from where each lives. */
+function shipped() {
+  const plugins = folders(join(KIT, "plugins"));
+  const inPlugins = (kind, pick) => plugins.flatMap((plugin) => {
+    try {
+      return pick(readdirSync(join(KIT, "plugins", plugin, kind), { withFileTypes: true }));
+    } catch {
+      return [];
+    }
+  });
+  const source = readFileSync(WF, "utf8");
+  const start = source.indexOf("const commands = {");
+  return {
+    commands: [...source.slice(start).matchAll(/^ {2}(?:async )?"?([a-z:]+)"?\(/gm)].map((match) => match[1]),
+    skills: inPlugins("skills", (entries) => entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)),
+    agents: inPlugins("agents", (entries) => entries.filter((entry) => entry.name.endsWith(".md")).map((entry) => entry.name.slice(0, -3))),
+    docs: [...kitDocs(), ...["languages", "data-engines"].flatMap((folder) => shippedDocs(KIT_DOCS, folder).map((name) => `${folder}/${name}`))],
+    gates: Object.keys(CHECKS),
+    config: Object.keys(DEFAULTS),
+  };
+}
+
+test("every command, skill, agent, kit doc, gate, and config key the kit ships belongs to one feature, or is always on", () => {
+  for (const [kind, kitHas] of Object.entries(shipped())) {
+    assert.ok(kitHas.length, `the kit ships some ${kind}`);
+    const owns = (list, name) => list.some((entry) => names(entry, name));
+    const owners = (name) => [...FEATURES.filter((feature) => owns(feature.parts[kind], name)).map((feature) => feature.id), ...(owns(ALWAYS_ON[kind], name) ? ["always on"] : [])];
+    for (const name of kitHas) assert.equal(owners(name).length, 1, `${kind} ${name} belongs to ${owners(name).join(" and ") || "nothing"}`);
+    // A part named that the kit no longer ships would leave the registry claiming what is not there.
+    const listed = [...FEATURES.flatMap((feature) => feature.parts[kind]), ...ALWAYS_ON[kind]];
+    for (const entry of listed) assert.ok(kitHas.some((name) => names(entry, name)), `${kind} ${entry} is in the registry but the kit has none`);
+  }
+});
+
+test("each feature requires only features the registry has, never itself, and no requires edge loops", () => {
+  for (const feature of FEATURES) {
+    for (const need of feature.requires) {
+      assert.ok(featureOf(need), `${feature.id} requires ${need}, which is no feature`);
+      assert.notEqual(need, feature.id);
+    }
+  }
+  const visit = (id, path) => {
+    assert.ok(!path.includes(id), `requires loop: ${[...path, id].join(" > ")}`);
+    for (const need of featureOf(id).requires) visit(need, [...path, id]);
+  };
+  for (const id of FEATURE_IDS) visit(id, []);
+  assert.deepEqual(Object.keys(DEFAULTS.features), FEATURE_IDS, "the defaults hold a switch for each feature, in the registry's order");
+});
+
+test("a switch decides, and auto follows the plugins enabled or the feature's setting", () => {
+  const config = (features = {}, more = {}) => merge(DEFAULTS, { ...more, features });
+  const state = (states, id) => states.find((each) => each.id === id);
+  const rows = [
+    // [what it shows, config, plugins enabled, feature, on, why]
+    ["auto with its plugin enabled is on", config(), ["core", "review"], "review", true, /the review plugin is enabled/],
+    ["auto without its plugin is off", config(), ["core"], "review", false, /no review plugin is enabled/],
+    ["auto with no kit plugin named is on, as Claude Code loads them all", config(), null, "release", true, /names no kit plugin/],
+    ["auto for the app is on with either stack plugin", config(), ["core", "stack-web"], "app", true, /stack-web plugin/],
+    ["auto for the board follows board.boardId, not plugins", config(), null, "board", false, /board\.boardId is empty/],
+    ["auto for the board is on once board.boardId is set", config({}, { board: { boardId: "123" } }), ["core"], "board", true, /board\.boardId is set/],
+    ["auto for the team server follows teamServer.url", config({}, { teamServer: { url: "https://team.example.test" } }), [], "team", true, /teamServer\.url is set/],
+    ["on is on without its plugin", config({ review: "on" }), ["core"], "review", true, /features\.review is on/],
+    ["off is off with its plugin", config({ review: "off" }), ["core", "review"], "review", false, /features\.review is off/],
+  ];
+  for (const [what, cfg, plugins, id, on, why] of rows) {
+    const found = state(featureStates(cfg, plugins), id);
+    assert.equal(found.on, on, what);
+    assert.match(found.why, why, what);
+  }
+});
+
+test("a feature on without one it requires is a problem that says what to do, and the report shows it", () => {
+  const states = featureStates(merge(DEFAULTS, { features: { e2e: "on", app: "off" } }), ["core", "review", "testdata"]);
+  const problems = requireProblems(states);
+  assert.deepEqual(problems, ["e2e is on but needs app, which is off; turn app on, or e2e off, in features"]);
+  const report = featuresReport(states);
+  assert.match(report.join("\n"), /^off\s+app\s+features\.app is off$/m);
+  assert.equal(report.at(-1), `FAIL ${problems[0]}`);
+  assert.deepEqual(requireProblems(featureStates(merge(DEFAULTS, {}), null)), [], "the defaults, with every plugin, need nothing more");
+});
+
+test("checking one feature says on, off with what to do, or no such feature, by its exit code", () => {
+  const states = featureStates(merge(DEFAULTS, { features: { release: "off" } }), null);
+  assert.deepEqual(checkFeature(states, "review"), { code: 0, line: "review is on: .claude/settings.json names no kit plugin, which loads them all" });
+  const off = checkFeature(states, "release");
+  assert.equal(off.code, 1);
+  assert.match(off.line, /^release is off: features\.release is off\. Skip this step/);
+  assert.equal(checkFeature(states, "nope").code, 2);
+});
+
+test("a switch is auto, on, or off, and a feature the kit does not know is an unknown key", () => {
+  const problems = valueProblems(merge(DEFAULTS, { features: { review: true } }));
+  assert.ok(problems.includes("features.review is auto, on, off, not true"), problems.join("\n"));
+  assert.deepEqual(unknownKeys({ features: { reviews: "off" } }), ["features.reviews"]);
+  assert.deepEqual(valueProblems(merge(DEFAULTS, { features: { review: "off" } })).filter((line) => line.startsWith("features")), []);
+});
+
+/** A project in a temp folder, with its config and Claude Code settings. */
+function project(config, settings) {
+  const root = mkdtempSync(join(tmpdir(), "wf-features-"));
+  roots.push(root);
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  mkdirSync(join(root, ".workflow"));
+  writeFileSync(join(root, ".workflow", "config.json"), JSON.stringify({ project: "demo", ...config }));
+  if (settings) {
+    mkdirSync(join(root, ".claude"));
+    writeFileSync(join(root, ".claude", "settings.json"), JSON.stringify(settings));
+  }
+  return root;
+}
+
+test("the doctor fails a feature left on without one it requires, and names what is off", () => {
+  const step = (root, config) => doctorSteps(root, { config: merge(DEFAULTS, config) }).find(([label]) => label.startsWith("every feature that is on"))[1]();
+  const failed = step(project({}, { enabledPlugins: { "core@freeorbit-workflow": true } }), { features: { e2e: "on" } });
+  assert.equal(failed.status, "FAIL");
+  assert.match(failed.note, /^e2e is on but needs testdata/);
+  const fine = step(project({}, { enabledPlugins: { "core@freeorbit-workflow": true, "release@freeorbit-workflow": true } }), {});
+  assert.equal(fine.status, "OK");
+  assert.equal(fine.note, "off: review, testdata, design, screens, app, e2e, team, board");
+});
+
+test("wf features prints each feature, check's exit code reaches the shell, and a config it cannot read is 2, never off", () => {
+  const root = project({ features: { release: "off" } }, { enabledPlugins: { "core@freeorbit-workflow": true, "release@freeorbit-workflow": true } });
+  const wf = (cwd, ...args) => spawnSync(process.execPath, [WF, ...args], { cwd, encoding: "utf8" });
+  const all = wf(root, "features");
+  assert.equal(all.status, 0);
+  assert.match(all.stdout, /^off\s+release\s+features\.release is off$/m);
+  assert.equal(wf(root, "features", "check", "release").status, 1);
+  assert.equal(wf(root, "features", "list").status, 2);
+  const broken = project({ features: { review: "maybe" } }, null);
+  const unreadable = wf(broken, "features", "check", "review");
+  assert.equal(unreadable.status, 2);
+  assert.match(unreadable.stdout, /^wf features: .*features\.review is auto, on, off, not "maybe"/m);
+});
+
+test("team or board switched off sends nothing to its host, whatever its address says", () => {
+  const withBoth = (features) => merge(DEFAULTS, { features, teamServer: { url: "https://asks.example.test", project: "demo" }, board: { boardId: "42" } });
+  const env = { WF_TEAM_TOKEN: "t".repeat(40) };
+  const boardSync = (config) => {
+    const root = mkdtempSync(join(tmpdir(), "wf-features-gh-"));
+    roots.push(root);
+    return githubFiles(root, config).find(([file]) => file.endsWith("board-sync.yml"))[1];
+  };
+  const rows = [
+    // [what it shows, features, a team server, built screens kept, the board-sync workflow wanted]
+    ["auto with both set sends to both", {}, true, true, true],
+    ["team off keeps ask pages on the machine", { team: "off" }, false, true, true],
+    ["board off keeps no built screens and wants no board-sync workflow", { board: "off" }, true, false, false],
+  ];
+  for (const [what, features, team, kept, sync] of rows) {
+    const config = withBoth(features);
+    assert.equal(teamFor(config, env) !== null, team, `${what}: team server`);
+    assert.equal(keepsBuilt(config), kept, `${what}: built screens`);
+    assert.equal(boardSync(config), sync, `${what}: board-sync workflow`);
+  }
+  const root = project({ features: { board: "off" }, board: { boardId: "42" } }, null);
+  const refused = spawnSync(process.execPath, [WF, "board", "sync"], { cwd: root, encoding: "utf8" });
+  assert.equal(refused.status, 1);
+  assert.match(refused.stdout, /features\.board is off, so nothing goes to the board/);
+});

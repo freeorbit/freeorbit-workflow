@@ -4,6 +4,7 @@
 //   wf doc:facts [status | growth]
 //   wf doc:check
 //   wf config [key]    the project's settings over the defaults, as JSON, or one by its dotted path; docs/workflow/config.md says why
+//   wf features [check <id>]   each feature, on or off, and why; check exits 0 when one is on, 1 when off, 2 when it cannot say
 //   wf roles [--write] the Who decides block, or write it into AGENTS.md
 //   wf ai:sync         OpenCode agents, commands, and skill paths from the project and the kit
 //   wf ai:check        fail if any of those is out of step
@@ -333,7 +334,14 @@ const commands = {
 
   async board(args) {
     const { runBoard } = await import("../lib/board/index.mjs");
-    return runBoard(project(), args);
+    const { switchedOff } = await import("../lib/features.mjs");
+    const current = project();
+    // Off sends nothing to the board, from a person or from CI; wf github sync removes the board-sync workflow.
+    if (switchedOff(current.config, "board")) {
+      console.log("wf board: features.board is off, so nothing goes to the board. Turn it on in .workflow/config.json to use it, or run npx wf github sync to remove the board-sync workflow.");
+      return 1;
+    }
+    return runBoard(current, args);
   },
 
   async signoffs(args) {
@@ -475,6 +483,33 @@ const commands = {
     console.log(JSON.stringify(config, null, 2));
     console.log(`\nWhat each setting does, its default, and why: ${config.docs.workflow}/config.md, and on hover in an editor from .workflow/config.schema.json.`);
     return 0;
+  },
+
+  async features(args) {
+    const usage = "wf features [check <id>]";
+    const [sub, id, ...rest] = args;
+    if ((sub !== undefined && sub !== "check") || (sub === "check" && (!id || rest.length))) {
+      console.log(`Usage: ${usage}`);
+      return 2;
+    }
+    const { featureStates, featuresReport, checkFeature, requireProblems } = await import("../lib/features.mjs");
+    const { enabledPlugins } = await import("../lib/setup/ai.mjs");
+    // A skill reads exit 1 as off and skips its step, so a config it cannot read is 2, never 1.
+    let states;
+    try {
+      const root = projectRoot();
+      states = featureStates(loadConfig(root), enabledPlugins(root));
+    } catch (error) {
+      console.log(`wf features: ${error.message}`);
+      return 2;
+    }
+    if (sub === "check") {
+      const { code, line } = checkFeature(states, id);
+      console.log(line);
+      return code;
+    }
+    for (const line of featuresReport(states)) console.log(line);
+    return requireProblems(states).length ? 1 : 0;
   },
 };
 
