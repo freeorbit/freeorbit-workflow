@@ -4,6 +4,13 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.55.1: wf app console shows a web page's uncaught errors
+
+### Fixed
+
+- **`wf app console` on a web app lists uncaught errors and unhandled promise rejections**, each with its stack, alongside what the page logged and the requests that failed. A rejection the page handles a moment later is left off, as DevTools leaves it. It read only console calls and the browser's log, so a page that went blank on a throw showed nothing of it, while the web-app-testing skill sends a blank page to `wf app console` first ([#208](https://github.com/freeorbit/freeorbit-workflow/issues/208)).
+- **A failed request's line no longer ends in `:undefined`**: an entry without a line number shows only its URL.
+
 ## v1.55.0: issue forms, the issue chooser, and labels from wf github sync
 
 `github.issueTemplates` wrote two markdown templates, which anyone could clear, and no `config.yml`, so the new issue page still offered a blank issue and no private route for a security problem. Freeorbit wrote its own forms by hand for that (2026-12-17).
