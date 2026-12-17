@@ -42,7 +42,7 @@ On each pull request, CI runs the tests and the smoke run on Linux, macOS, and W
 - The title is the commit subject, `<scope>: <what changed>`, where the scope is the part it touches most: `workflow` for the kit as a whole, a plugin such as `core`, `review`, `design`, or `testdata`, a feature such as `ask` or `screens`, or `repo` for the repository itself.
 - The body groups its bullets under fixed labels, as [message-format.md](plugins/core/skills/commit/message-format.md) says.
 - Keep one change to one pull request.
-- **A change a project sees** is a release: its entry goes at the top of [CHANGELOG.md](CHANGELOG.md), with what a project does to upgrade, and the version is bumped as the README's Develop section says. The maintainer tags it after the merge.
+- **A change a project sees** is a release: its entry goes at the top of [CHANGELOG.md](CHANGELOG.md), with what a project does to upgrade, and `npm run bump <version> "<title>"` sets the version everywhere, as the README's Develop section says. The maintainer tags it after the merge.
 
 ## Sign your work (DCO)
 
