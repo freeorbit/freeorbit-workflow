@@ -184,7 +184,8 @@ test("the doctor lists only ask pages by their ID, and none through a link out o
   const config = merge(DEFAULTS, { features: { ask: "off" } });
   assert.equal(doctorSteps(root, { config }).find(([label]) => label === "a feature turned off leaves nothing open")[1]().status, "OK");
   rmSync(join(root, ".cache", "view", "ask"));
-  mkdirSync(join(root, ".cache", "view", "ask", "Bad Name\u001b[31m"), { recursive: true });
+  // Not a page ID: a space and capitals, which Windows allows in a folder name, unlike a control character.
+  mkdirSync(join(root, ".cache", "view", "ask", "Bad Name"), { recursive: true });
   assert.equal(doctorSteps(root, { config }).find(([label]) => label === "a feature turned off leaves nothing open")[1]().status, "OK");
 });
 
