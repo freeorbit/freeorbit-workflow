@@ -14,7 +14,7 @@ import { Script } from "node:vm";
 import { askState, checkAnswers } from "../lib/ask/answers.mjs";
 import { EXAMPLES } from "../lib/ask/index.mjs";
 import { runView } from "../lib/view/command.mjs";
-import { buildPage } from "../lib/ask/page.mjs";
+import { buildPage, exportHtml, pageHtml } from "../lib/ask/page.mjs";
 import { answersPath, archivedAsked, archivePath, readSpec } from "../lib/ask/store.mjs";
 import { serve, servedFile } from "../lib/view/serve.mjs";
 import { clearWaiting, markWaiting } from "../lib/view/waiting.mjs";
@@ -108,6 +108,53 @@ test("the server serves each project at its key, swaps in its token, and takes a
   } finally {
     await close();
   }
+});
+
+test("a page sent and opened again carries the answers sent, from the server, so it does not come back empty", async () => {
+  // A page about the server may quote its mark; only the page's own tag is swapped.
+  const raw = { ...example("decision"), title: "Where __WF_ASK_ANSWERS__ goes" };
+  const { root, view } = project(raw);
+  const { spec } = buildPage(root, view, raw, KIT_KINDS);
+  const key = projectKey(root);
+  const find = (k) => (k === key ? { key, view, name: "demo", kinds: KIT_KINDS } : null);
+  const { port, pageToken, close } = await serve({ resolve: find, list: () => [], check: checkAnswers, stateOf: askState, port: 0, log: () => {} });
+  const base = `http://127.0.0.1:${port}`;
+  const sent = async () => JSON.parse((await (await fetch(`${base}/${key}/ask/${spec.id}/`)).text()).match(/<script type="application\/json" id="wf-answers">(.*?)<\/script>/s)[1]);
+  try {
+    assert.equal(await sent(), null, "nothing sent yet");
+    // A note that closes the script tag, or names a mark the server swaps, stays text: escaped, and swapped for nothing.
+    const answers = { id: spec.id, hash: spec.hash, submitted: "2026-12-17T01:02:03.000Z", answers: { layout: { choice: "tabs", note: "</script><b>x __WF_ASK_SETTINGS__ __WF_ASK_TOKEN__" } } };
+    const ok = await fetch(`${base}/__ask/${key}/answers/${spec.id}`, { method: "POST", headers: { "Content-Type": "application/json", "X-WF-Token": pageToken(key, spec.id) }, body: JSON.stringify(answers) });
+    assert.equal(ok.status, 200);
+    const html = await (await fetch(`${base}/${key}/ask/${spec.id}/`)).text();
+    assert.doesNotMatch(html, /<\/script><b>x/);
+    assert.deepEqual(await sent(), { hash: spec.hash, submitted: answers.submitted, answers: answers.answers });
+    assert.equal(JSON.parse(html.match(/<script type="application\/json" id="ask-data">(.*?)<\/script>/s)[1]).spec.title, raw.title);
+    assert.match(html, /"note":"\\u003c\/script>\\u003cb>x __WF_ASK_SETTINGS__ __WF_ASK_TOKEN__"/, "a mark in an answer is text");
+    assert.ok(JSON.parse(html.match(/<script type="application\/json" id="wf-settings">(.*?)<\/script>/s)[1]).keys, "the settings are still the settings");
+    const head = await fetch(`${base}/${key}/ask/${spec.id}/`, { method: "HEAD" });
+    assert.equal(head.status, 200);
+    assert.match(head.headers.get("content-type"), /^text\/html/);
+    // The agent's reply after the send makes the page wait again, but what was sent still shows.
+    writeFileSync(join(view, "ask", spec.id, "replies.json"), "{}");
+    assert.equal(askState(view, spec.id, spec).state, "waiting");
+    assert.deepEqual((await sent()).answers, answers.answers);
+    // Built again with other questions, the page is another one: what was sent to the old one is not its answers.
+    buildPage(root, view, { ...raw, questions: raw.questions.slice(0, 1) }, KIT_KINDS);
+    assert.equal(await sent(), null);
+  } finally {
+    await close();
+  }
+});
+
+test("only a served page takes the answers from the server: an export and a team server's page carry none", () => {
+  const raw = example("decision");
+  const { root, view } = project(raw);
+  const { spec } = buildPage(root, view, raw, KIT_KINDS);
+  const held = (html) => html.match(/<script type="application\/json" id="wf-answers">(.*?)<\/script>/s)[1];
+  assert.equal(held(readFileSync(join(view, "ask", spec.id, "index.html"), "utf8")), "__WF_ASK_ANSWERS__");
+  assert.equal(held(exportHtml(view, spec, KIT_KINDS, null)), "null");
+  assert.equal(held(pageHtml({ spec, kinds: KIT_KINDS, offline: false, collab: { me: { name: "a" } } }, "t")), "null");
 });
 
 test("a page asks the server for a desktop notification with its own token; the inbox has one too, and no other origin may", async () => {

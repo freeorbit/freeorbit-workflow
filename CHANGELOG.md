@@ -4,6 +4,15 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.54.1: an answered ask page shows its answers when opened again
+
+### Fixed
+
+- **An ask page sent, left, and opened again came back empty.** Send drops the page's draft in the browser, and the page held only the answers sent before the agent built it, so the answers the server saved never reached it.
+- **Now the server puts the answers last sent into the page** each time it serves it, after an agent's reply too. The page shows them, says when they were sent, and offers Send again.
+- **A change made after a send and not sent again** shows on its own notice, Changed since you sent them, with Back to what you sent.
+- **The answers were saved all along,** in `.cache/view/answers/<id>.json`, and `npx wf ask answers` read them; only the page did not show them. An exported page and a team server's page are unchanged.
+
 ## v1.54.0: a Terraform rubric for the code review
 
 A project's Terraform had no rubric of its own: a review judged it by the generic rules alone, which say nothing of state, IAM, or what a resource costs. A project moving its platform to AWS with Terraform needs one (2026-12-16).
