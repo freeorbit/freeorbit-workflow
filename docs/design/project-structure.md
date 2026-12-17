@@ -276,16 +276,11 @@ A move lands on a quiet `main`, with no open branch touching that feature, since
 ## Ideas beyond the brief
 
 - **Name the plugin `wf`.** It matches the CLI, so `/wf:commit` and `npx wf` read as one tool. `freeorbit` is the other choice.
-- **Merge the two app skills.** `app-testing` and `web-app-testing` become one `app-testing` that reads `app.kind`, so a web project is never shown Tauri steps.
+- **Merge the two app skills.** Not taken: a project can need both, as [restructure-plan.md](restructure-plan.md#the-app-skills-stay-two) says.
 - **Hold versions with a script.** `npm run bump <version>` writes the 3 version files and the changelog heading.
 - **A `wf features` page.** `wf features` prints each feature, on or off, and why; `--ask` makes it an ask page of toggles with what each turns off.
-- **Contracts as files.** Where one feature reads another's output, as e2e writes the ledger, the format lives in the owner's `lib/contract.mjs` with its test, ending the unwritten contracts the audit found.
+- **Contracts as files.** Where one feature reads another's output, as e2e writes the ledger, the format lives in the owner's `contract.mjs` with its test, ending the unwritten contracts the audit found. Research comes first, so a contract never limits what a feature passes.
 
-## Open
+## Decided and open
 
-1. One plugin, or several with declared dependencies.
-2. Layout A, B, or C.
-3. The plugin's name: `wf`, `freeorbit`, or another.
-4. Whether feature IDs follow folder names (`ask`, `team`) or the audit's (`askPages`, `teamServer`).
-5. Whether tests sit in each feature, or in `test/<feature>/`.
-6. Whether `choose` pages live in each feature or stay together in `ask`.
+What was decided on 2026-12-17, what is still open, and every step to build it are in [restructure-plan.md](restructure-plan.md).
