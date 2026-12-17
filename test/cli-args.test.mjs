@@ -61,7 +61,7 @@ test("wf docs and wf github say their usage for a word they do not know", () => 
   assert.match(docs.stdout, /Usage: wf docs sync \| wf docs languages/);
   const github = wf("github", "push");
   assert.equal(github.status, 2);
-  assert.match(github.stdout, /Usage: wf github <sync \| check \| ruleset>/);
+  assert.match(github.stdout, /Usage: wf github <sync \| check \| ruleset \| labels \[--write\]>/);
   const ruleset = wf("github", "ruleset");
   assert.equal(ruleset.status, 0);
   assert.match(ruleset.stdout, /^No ruleset: a private repository on the free plan/);
