@@ -4,6 +4,26 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.55.0: issue forms, the issue chooser, and labels from wf github sync
+
+`github.issueTemplates` wrote two markdown templates, which anyone could clear, and no `config.yml`, so the new issue page still offered a blank issue and no private route for a security problem. Freeorbit wrote its own forms by hand for that (2026-12-17).
+
+### Before you update
+
+- **A project with `github.issueTemplates` on:** set `github.repo` to the repository, such as `"owner/name"`, when `github.public` or the new `github.discussions` is on, then run `npx wf github sync` and commit what it writes. It removes the kit's `story.md` and `bug.md` and writes `story.yml`, `bug.yml`, and `config.yml`; `npx wf github check` fails until then. A `story.md` or `bug.md` you wrote yourself stays.
+- **Then, for the forms' labels:** run `npx wf github labels --write`, so a new issue gets `bug` or `story`. GitHub drops a form's label the repository does not have.
+
+### Added
+
+- **Issue forms.** With `github.issueTemplates` on, `wf github sync` writes `.github/ISSUE_TEMPLATE/story.yml` and `bug.yml` as GitHub's forms, with required fields. The story form asks for the role, want, and reason, and the acceptance lines. The bug form asks for the story it breaks, the version, the steps, what happened, and what the story says should happen. Each has a dropdown of the project's areas when it has any. A public repository's bug form says an issue is public.
+- **The issue chooser's `config.yml`.** No blank issue unless `github.blankIssues` is on. It links Discussions while `github.discussions` is on, and a private security report while `github.public` is, both at `github.repo`.
+- **`wf github labels`** says which labels the repository lacks or holds with another colour or description: the forms' `bug` and `story`, and each of the new `github.labels`, `{ name, color, description? }`. With `--write` it makes or edits them through `gh`. It deletes none, and a label the config does not name is left alone.
+- **`github.repo`, `github.blankIssues`, `github.discussions`, and `github.labels`** in `.workflow/config.json`. The config check refuses a `repo` not of the form `owner/name` and a label with a name GitHub would not take, or one `gh` would read as an option.
+
+### Changed
+
+- **The markdown issue templates are gone.** `wf github sync` removes the kit's own `story.md` and `bug.md`, since the chooser would list each story and bug twice.
+
 ## v1.54.1: an answered ask page shows its answers when opened again
 
 ### Fixed

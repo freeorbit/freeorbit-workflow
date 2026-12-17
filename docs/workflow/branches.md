@@ -45,7 +45,11 @@ What GitHub itself holds depends on the plan, set by `github` in `.workflow/conf
   - A new area or scope goes in the config before its first branch. Tags push as usual.
   - **A runner the project already uses**, such as `pre-commit`, would stop running once `core.hooksPath` points at the kit. `hooks.chain` names it, `"pre-commit"`, `"lefthook"`, or a folder of hook scripts such as `".husky"`, and the kit's hooks run it after their own check passes, with git's arguments and input. Only the two hooks the kit writes chain.
 - **Public, or a paid plan.** GitHub can hold them too: `npx wf github ruleset` prints the ruleset to apply.
-- **Files.** `npx wf github sync` writes the pull request and issue templates, CODEOWNERS from the people and their roles, the check workflow, and Dependabot, each when its switch is on. `npx wf github check` fails when one drifts.
+- **Files.** `npx wf github sync` writes the pull request template, the issue forms, CODEOWNERS from the people and their roles, the check workflow, and Dependabot, each when its switch is on. `npx wf github check` fails when one drifts.
+- **Issue forms.** With `github.issueTemplates` on, a story form and a bug form, each with the areas to pick from, and the chooser's `config.yml`.
+  - The chooser offers no blank issue unless `github.blankIssues` is on.
+  - It links Discussions while `github.discussions` is on, and a private security report when `github.public` is. Both need `github.repo`, such as `"owner/name"`.
+- **Labels.** `npx wf github labels` says which labels the repository lacks or holds with another colour or description: the forms' `bug` and `story`, and each of `github.labels`. With `--write` it makes them so, through `gh`. A label the config does not name is left alone.
 
 ## The check on a pull request
 
