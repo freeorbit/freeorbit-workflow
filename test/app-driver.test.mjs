@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 
 import { agentBase, appSettings } from "../lib/app/appsettings.mjs";
-import { driver } from "../lib/app/driver.mjs";
+import { driver, exceptionMessage } from "../lib/app/driver.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { ownFolder } from "../lib/process.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
@@ -143,4 +143,16 @@ test("a page command without what it needs says its usage, and reaches for no pa
 test("vite is refused for a web app, whose servers start with it", async () => {
   const { commands } = drive({ kind: "web", web: { url: "http://127.0.0.1:5173/" } });
   await assert.rejects(commands.vite(), /web app's servers are app.web.servers/);
+});
+
+test("a page's exception reads as a console line: an Error with its stack, a bare value, and where it was thrown", () => {
+  assert.deepEqual(exceptionMessage({ text: "Uncaught", exception: { description: "Error: boom\n    at x.js:4:9" }, url: "http://127.0.0.1:5173/x.js", lineNumber: 3 }), {
+    level: "error",
+    text: "Uncaught Error: boom\n    at x.js:4:9",
+    url: "http://127.0.0.1:5173/x.js",
+    line: 4,
+  });
+  assert.equal(exceptionMessage({ text: "Uncaught (in promise)", exception: { type: "string", value: "nope" } }).text, "Uncaught (in promise) nope");
+  assert.equal(exceptionMessage({ text: "Uncaught", exception: { type: "undefined" }, lineNumber: 0 }).line, undefined);
+  assert.equal(exceptionMessage({ text: "Uncaught" }).text, "Uncaught");
 });
