@@ -35,7 +35,7 @@
 //   wf board <setup [--create] | plan | sync | feedback [--json | --brief] | drafts <file> | reply <id> <Q-ID ...|--noted|--answered <Q-ID>>>   the client's monday.com board
 //   wf signoffs [--bypass "<reason>"]   the questions this branch still waits on, or an admin's bypass of them
 //   wf decision add <file> "<decision>" "<why>" | supersede <ID> [<ID> ...] <by ID>   the decisions log
-//   wf question add <chunk | none> "<question>" <needs> "<from>" [story IDs ...] [--revisit "<when>"] | resolve <Q-ID> "<decision>"   the open questions log; with a team server, inbox | pull | publish <Q-ID>
+//   wf question add <chunk | none> "<question>" <needs> "<from>" [story IDs ...] [--revisit "<when>"] | resolve <Q-ID> "<decision>" | table   the open questions log, and the branch's questions for its pull request; with a team server, inbox | pull | publish <Q-ID>
 //   wf release <next | check | set | verify | <step>> ...   the project's release commands
 //   wf ready <quick | chunk | area> [chunk]   what a track needs before work starts
 //   wf done <quick | chunk | area> [chunk or ref] [--agreed]    what a track needs before its pull request
@@ -319,6 +319,11 @@ const commands = {
     if (args[0] === "inbox" || args[0] === "pull" || args[0] === "publish") {
       const { runTeamQuestion } = await import("../lib/team/questions.mjs");
       return runTeamQuestion(args);
+    }
+    if (args[0] === "table" && args.length === 1) {
+      const { runQuestionTable } = await import("../lib/logs/chunkQuestions.mjs");
+      const root = projectRoot();
+      return runQuestionTable(root, loadConfig(root));
     }
     const { localToday } = await import("../lib/docs/check.mjs");
     const { runQuestion } = await import("../lib/logs/questions.mjs");

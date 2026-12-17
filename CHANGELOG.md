@@ -4,6 +4,20 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.56.0: a chunk's pull request lists its questions and their answers
+
+### Before you update
+
+- **A project with `github.prTemplate` on:** run `npx wf github sync` and commit the template it writes; `npx wf github check` fails until then. The template gains a Questions asked in this chunk part, and its Needs part is now Needs an answer.
+
+### Added
+
+- **`wf question table`** prints the questions this branch logged, as a Question, Answer, and Decision table for a chunk's pull request body ([#214](https://github.com/freeorbit/freeorbit-workflow/issues/214)). A question is the branch's when the branch resolved it, though it was logged before, or when it is open and the branch logged it or moved it under another heading, as a revisited question moves under its chunk; uncommitted rows count, and the base is where the branch parts from `design.base`. A log or decisions file that is a link is not read, since the table goes to GitHub. Each answer is the text of the decisions its row cites, from the decisions log or its closed files; a question still open says whom it waits on. So nothing has to be remembered from chunk start: a question asked only in chat is logged with `wf question add` when it is asked.
+
+### Changed
+
+- **The pull-request skill** puts the table in a chunk's body, under Questions asked in this chunk, and keeps review findings and screen verdicts out of it. Under Needs an answer, it adds a `- [ ] needs <role>:` line for each answer given in a role holder's place while they were away, which they tick to confirm; `wf signoffs` reads those lines as before. A solo project keeps the table and has no such lines.
+
 ## v1.55.1: wf app console shows a web page's uncaught errors
 
 ### Fixed

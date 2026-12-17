@@ -177,7 +177,7 @@ Move the chunk's row in [build-order.md]({{path:buildOrder.file}}#chunks): to Wa
 - When the owner checks what is left by hand, ask on a `signoff` page, one check for each `walk` line the trace lists, by its ID, so each is done or objected to with a note.
   - A low-risk line with a `walk` row is on it too. The low-risk lines with no test and no row get one line of text with their count, and no check each.
 
-After the commit, propose the chunk's pull request with the `pull-request` skill. It is squash-merged on the owner's yes, as in [branches.md](branches.md).
+After the commit, propose the chunk's pull request with the `pull-request` skill. Its body lists the questions asked in the chunk, from `npx wf question table`, so each question asked in chat along the way is logged with `npx wf question add` when it is asked. It is squash-merged on the owner's yes, as in [branches.md](branches.md).
 
 If the chunk wasted real effort, add a row to [efficiency-log.md]({{path:logs.efficiencyLog}}). No waste, no row.
 

@@ -31,6 +31,11 @@ Open one pull request for the branch, ready for review. If the branch has more t
 
 They follow [message-format.md](../commit/message-format.md). A one-commit branch can use its commit subject.
 
+A chunk's body also has two parts, under their headings, after the topics:
+
+- **Questions asked in this chunk:** what `npx wf question table` prints, as it prints it. It lists each question this branch asked, answered, or brought back under its chunk, with its answer and decision IDs, read from the questions and decisions logs. A question asked only in chat this chunk, such as the chunk choice or a chunk-start question, is logged with `npx wf question add` and resolved with `npx wf question resolve` first, so the table has it. Review findings and screen review verdicts are not questions and stay out. A quick change leaves the part out.
+- **Needs an answer:** one `- [ ] needs <role>: <question>` line for each answer still waiting on whoever holds its role, such as one you or the driver gave in their place while they were away, which they confirm by ticking it. A question still open in the log is not repeated here: `npx wf signoffs` reads the log as well. A solo project has no such lines and leaves the heading out.
+
 ## What to show
 
 - The branch, and the base it would merge into
