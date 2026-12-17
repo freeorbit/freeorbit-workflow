@@ -180,5 +180,5 @@ test("team or board switched off sends nothing to its host, whatever its address
   const root = project({ features: { board: "off" }, board: { boardId: "42" } }, null);
   const refused = spawnSync(process.execPath, [WF, "board", "sync"], { cwd: root, encoding: "utf8" });
   assert.equal(refused.status, 1);
-  assert.match(refused.stdout, /features\.board is off, so nothing goes to the board/);
+  assert.match(refused.stdout, /^wf board: board is off \(features\.board is off\), so it does nothing\./);
 });

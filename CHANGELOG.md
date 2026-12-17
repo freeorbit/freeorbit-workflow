@@ -4,6 +4,23 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.62.0: a feature switched off steps aside everywhere
+
+The last step of the feature switches ([docs/design/restructure-plan.md](docs/design/restructure-plan.md), 1C). A feature off, by its switch in `features` or by its plugin left out, now steps aside in every tool. Nothing changes for a project whose `npx wf features` shows every feature on.
+
+### Changed
+
+- **Commands refuse.** `wf scan`, `ledger`, `testdata`, `design`, `screens`, `app`, `try`, `disk`, `release`, `ask`, `team`, and `board` exit 1 with the reason while their feature is off; so do `wf choose` while ask pages or the feature it chooses for is off, `wf question inbox`, `pull`, and `publish` while the team server is, and `wf view setup` and `notify` while ask pages are. `wf view serve` and `stop` always run, since design's sheets start the server too. Outside a project nothing is refused.
+- **Gates and checks skip.** `wf done chunk` skips `reviewed`, `checksProven`, `screenGate`, and `modelMatches` for an off feature, and `wf ready chunk` and `wf done chunk` no longer ask about the test-data refresh or the screen review while those are off. `wf doc:check` skips the frame, threat-model, test-data, and board checks.
+- **Skills stop.** Each skill of a switchable feature first runs `npx wf features check <id>`, and stops with its line while the feature is off. A skill that asks on an ask page, such as the code review's choice of pass, asks in the chat instead while ask pages are off.
+- **Claude Code denies them.** `wf ai:sync` writes `Skill(<plugin>:<skill>)` into `permissions.deny` in `.claude/settings.json` for each skill of an off feature whose plugin is still on, such as `Skill(core:board-feedback)` while the board is off, and takes it out once the feature is on. It records the rules it added in `.workflow/denied-skills.json` and takes out only those, so a rule of the project's own, even `Skill(release:release)`, is never touched. A config it cannot read stops it, rather than lift a denial.
+- **OpenCode and Codex** get no agent, command, or Codex stub of an off feature. OpenCode still reads a plugin's skills folder whole, so a skill there stops at its first step.
+- **`wf doctor`** warns of a feature turned off with items open: review with open findings in the ledger, or ask pages with pages unanswered. It skips the ask-pages server check while ask pages are off.
+
+### Upgrading
+
+Run `npx wf ai:sync`, then `npx wf doctor`. A project with a feature off gets the deny rules and loses that feature's generated agents and commands; commit the changed `.claude/settings.json` and the new `.workflow/denied-skills.json`. A check step or a CI job that calls an off feature's command, such as `wf testdata covered` with testdata off, now fails with the reason: remove the step, or turn the feature on.
+
 ## v1.61.0: wf docs sync follows the feature switches
 
 The second step of the feature switches ([docs/design/restructure-plan.md](docs/design/restructure-plan.md), 1B). A project whose features are all on gets the same docs, but for eight lines in AGENTS.md, four-steps.md, build-order.md, and ids.md reworded to hold with a feature off: the chunk end's review line is its own bullet, and steps name the step they mean rather than its number. One with a feature off, by its switch or by its plugin left out, now gets docs that leave that feature out.

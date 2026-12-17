@@ -12,6 +12,8 @@ description: >-
 
 # App testing
 
+**First, check the switch:** run `npx wf features check app`. If it exits 1, this project has app off: stop, and give the person the line it printed. If it exits 2, show that line and stop, since the config cannot be read.
+
 Test changes yourself before handing back, and say what you checked. Do not ask the user to run the app for something this skill can check.
 
 Read the project's app-testing doc first, `app.doc` in `.workflow/config.json` (`npx wf config` prints it). It has the project's checks and when to run each, how to build the app, its test data and scenarios, any test services, and stubs for what the driver cannot drive. `wf app` needs `app.name`, `app.binary` (the debug build), and `app.bundleId` set, and says which is missing. Commands run from the repo root. Commands that start, read, or stop the app use systemd user units, `/tmp`, and the build folder, so they run outside a sandbox.

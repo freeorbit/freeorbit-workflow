@@ -9,6 +9,8 @@ disable-model-invocation: true
 
 # Board feedback
 
+**First, check the switch:** run `npx wf features check board`. If it exits 1, this project has board off: stop, and give the person the line it printed. If it exits 2, show that line and stop, since the config cannot be read.
+
 The client comments on the board; the repo keeps the questions. A blind reader agent drafts what to do with each new comment, this session checks the drafts, and only after a yes logs the questions and posts the bot's replies. Replies reach the client, so nothing is posted without that yes.
 
 The board's design, and the bot's name and words, are in the kit's `docs/design/board-sync.md`. The bot's wording lives in the kit; never write a reply by hand or type a 🤖 line on the board.
