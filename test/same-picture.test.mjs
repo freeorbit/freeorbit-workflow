@@ -1,5 +1,5 @@
-// Whether a picture drawn again is the one kept: letter-edge smoothing from
-// another machine is the same picture, and a real change, a recolour, a new
+// Whether a picture drawn again is the one kept: letters drawn a little
+// differently on another machine are the same picture, and a real change, a recolour, a new
 // size, or a PNG the decoder does not read is not. Render keeps a frame's PNG
 // only when its HTML has not changed since; design.built keeps its copy.
 import assert from "node:assert/strict";
@@ -9,10 +9,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { merge } from "../lib/config/config.mjs";
+import { merge, valueProblems } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { pictureKeeper } from "../lib/design/render.mjs";
-import { decodePng, HARD_MAX, keptPicture, samePicture, SOFT_MAX } from "../lib/design/same-picture.mjs";
+import { BLOCK, decodePng, keptPicture, LIMITS, samePicture } from "../lib/design/same-picture.mjs";
 import { deflateSync } from "node:zlib";
 import { keepBuilt } from "../lib/screens/built.mjs";
 import { canvas, chunk, encode, paint } from "./fixtures/png.mjs";
@@ -22,6 +22,28 @@ const screen = () => paint(canvas(1440, 900), 200 * 1440, 40 * 1440, [20, 20, 20
 /** The screen drawn on another machine: 400 edge pixels off by 135, and 900 more off by 20. */
 const smoothed = () => paint(paint(screen(), 240 * 1440, 400, [120, 120, 120]), 241 * 1440, 900, [235, 235, 235]);
 const BASE = encode(screen());
+
+/** `count` whole blocks of a picture set to `rgb`, left to right and then down, from its top left. */
+function blocks(picture, count, rgb) {
+  const across = Math.floor(picture.width / BLOCK);
+  for (let at = 0; at < count; at += 1) {
+    const left = (at % across) * BLOCK;
+    const top = Math.floor(at / across) * BLOCK;
+    for (let y = top; y < top + BLOCK; y += 1) paint(picture, y * picture.width + left, BLOCK, rgb);
+  }
+  return picture;
+}
+
+/** A few lines of grey text, its ink moved by `spread` between each pair of neighbouring pixels, as another machine draws letters. */
+function inked(picture, rows, spread) {
+  for (let y = 0; y < rows; y += 1) {
+    for (let x = 0; x < picture.width; x += 1) {
+      const shade = 110 + (x % 2 ? -spread : spread);
+      picture.pixels.set([shade, shade, shade], (y * picture.width + x) * 4);
+    }
+  }
+  return picture;
+}
 
 test("each of PNG's five filters is undone, in RGB and RGBA", () => {
   const picture = paint(paint(canvas(7, 11), 3, 20, [10, 200, 90]), 40, 9, [250, 1, 128]);
@@ -37,23 +59,40 @@ test("each of PNG's five filters is undone, in RGB and RGBA", () => {
   assert.equal(samePicture(encode(picture, { channels: 3 }), encode(picture)), true, "opaque RGBA is its RGB");
 });
 
-test("letter-edge smoothing from another machine is the same picture", () => {
-  assert.equal(samePicture(BASE, encode(smoothed())), true);
+test("letters drawn a little differently on another machine are the same picture", () => {
+  assert.equal(samePicture(BASE, encode(smoothed())), true, "smoothed edges");
   assert.equal(samePicture(BASE, BASE), true);
+  // 40 rows of text, every pixel of them off by 90: 57,600 pixels the old per-pixel count saw as a change.
+  assert.equal(samePicture(encode(inked(canvas(1440, 900), 40, 0)), encode(inked(canvas(1440, 900), 40, 90))), true, "ink moved in every letter");
 });
 
 test("a real change of a few thousand pixels, a quiet recolour, or a new size is not the same", () => {
   assert.equal(samePicture(BASE, encode(paint(screen(), 500 * 1440, 3000, [255, 0, 0]))), false, "a real change");
-  assert.equal(samePicture(BASE, encode(paint(screen(), 600 * 1440, 1440 * 3, [225, 225, 225]))), false, "a 30-step recolour never passes HARD");
+  assert.equal(samePicture(BASE, encode(paint(screen(), 600 * 1440, 1440 * 40, [225, 225, 225]))), false, "a card's 30-step tint never passes HARD");
+  assert.equal(samePicture(BASE, encode(paint(screen(), 700 * 1440, 1440, [130, 130, 130]))), false, "a 1px divider drawn across, which a block's mean thins to a quarter");
+  assert.equal(samePicture(BASE, encode(paint(screen(), 700 * 1440, 1440, [230, 230, 230]))), true, "a divider of 25 steps is too faint to see as a line");
   assert.equal(samePicture(BASE, encode(paint(canvas(1440, 901), 200 * 1440, 40 * 1440, [20, 20, 20]))), false, "a new size");
 });
 
-test("the limits are counts, so a tall frame allows no more than a short one", () => {
+test("the limits are counts of blocks, so a tall frame allows no more than a short one, and a project sets its own", () => {
   const tall = () => canvas(300, 6000);
-  // 0.1% of this picture would be 1,800 pixels; HARD_MAX + 1 is a change.
-  assert.equal(samePicture(encode(tall()), encode(paint(tall(), 0, HARD_MAX + 1, [0, 0, 0]))), false);
-  assert.equal(samePicture(encode(tall()), encode(paint(tall(), 0, SOFT_MAX + 1, [230, 230, 230]))), false);
-  assert.equal(samePicture(encode(tall()), encode(paint(tall(), 0, HARD_MAX, [0, 0, 0]))), true);
+  const empty = encode(tall());
+  const { hardMax, softMax } = LIMITS;
+  assert.equal(samePicture(empty, encode(blocks(tall(), hardMax + 1, [0, 0, 0]))), false);
+  assert.equal(samePicture(empty, encode(blocks(tall(), hardMax, [0, 0, 0]))), true);
+  assert.equal(samePicture(empty, encode(blocks(tall(), softMax + 1, [230, 230, 230]))), false, "a 25-step tint");
+  assert.equal(samePicture(empty, encode(blocks(tall(), softMax, [230, 230, 230]))), true);
+  const moved = encode(blocks(tall(), 300, [0, 0, 0]));
+  assert.equal(samePicture(empty, moved), false);
+  assert.equal(samePicture(empty, moved, { hardMax: 300, softMax: 300 }), true, "a project's own limits");
+  assert.equal(samePicture(empty, moved, { hardMax: 299, softMax: 1500 }), false);
+});
+
+test("a block at the right or bottom edge is as big as the picture leaves it", () => {
+  // 7x5: blocks of 4x4, 3x4, 4x1, and 3x1. One pixel off in the 3x1 corner is a mean off by 255/3.
+  const small = () => canvas(7, 5);
+  assert.equal(samePicture(encode(small()), encode(paint(small(), 4 * 7 + 6, 1, [0, 0, 0])), { hardMax: 0, softMax: 0 }), false);
+  assert.equal(samePicture(encode(small()), encode(paint(small(), 0, 1, [240, 240, 240])), { hardMax: 0, softMax: 0 }), true, "a 15-step pixel in a 16-pixel block is under SOFT");
 });
 
 test("a PNG the decoder does not read, or no old picture, is not the same", () => {
@@ -150,6 +189,22 @@ test("render keeps a frame's PNG redrawn the same from sources unchanged since i
   done();
 });
 
+test("render and design.built take the project's limits from design.samePicture", () => {
+  const { paths, frame, done } = frameRepo();
+  const strict = merge(DEFAULTS, { design: { samePicture: { frames: { hardMax: 0, softMax: 0 } } } });
+  assert.equal(pictureKeeper({ ...paths, config: strict })(frame, encode(smoothed())), false, "no block may differ");
+  assert.equal(pictureKeeper({ ...paths, config: DEFAULTS })(frame, encode(smoothed())), true);
+  done();
+  const wrong = merge(DEFAULTS, { design: { samePicture: { frames: { hardMax: -1, softMax: 1.5 }, built: { hardMax: "100", softMax: 2_000_000 } } } });
+  assert.deepEqual(valueProblems(wrong).filter((line) => line.startsWith("design.samePicture")), [
+    "design.samePicture.frames.hardMax is a whole number of blocks from 0 to 1000000, not -1",
+    "design.samePicture.frames.softMax is a whole number of blocks from 0 to 1000000, not 1.5",
+    'design.samePicture.built.hardMax is a whole number of blocks from 0 to 1000000, not "100"',
+    "design.samePicture.built.softMax is a whole number of blocks from 0 to 1000000, not 2000000",
+  ]);
+  assert.deepEqual(valueProblems(DEFAULTS).filter((line) => line.startsWith("design.samePicture")), []);
+});
+
 test("render draws a frame whose HTML or shared file changed, however little the picture moved", () => {
   const { paths, git, frame, keeps, done } = frameRepo();
   const glyph = encode(smoothed());
@@ -243,5 +298,7 @@ test("design.built keeps its picture when the run's is the same, and copies a ch
   assert.deepEqual(kept.copied, ["docs/design/built/app/list.png", "docs/design/built/app/new.png"], "home is the same, so not copied");
   assert.ok(readFileSync(join(built, "home.png")).equals(BASE), "home's file is as it was");
   assert.ok(!readFileSync(join(built, "list.png")).equals(BASE));
+  const strict = merge(config, { design: { samePicture: { built: { hardMax: 0, softMax: 0 } } } });
+  assert.deepEqual(keepBuilt(root, strict, { home: shot }, latest).copied.slice(0, 1), ["docs/design/built/app/home.png"], "design.samePicture.built holds the copy to its own limits");
   rmSync(root, { recursive: true, force: true });
 });

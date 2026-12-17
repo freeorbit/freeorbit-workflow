@@ -4,6 +4,16 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.57.0: a frame or screen drawn on another computer keeps its PNG
+
+### Fixed
+
+- **A redraw on another computer no longer rewrites pictures nobody changed** ([#210](https://github.com/freeorbit/freeorbit-workflow/issues/210)). Chromium draws letters a little differently on each machine, in how much of each pixel a letter covers as well as at its edges, so every line of text differed in thousands of pixels and passed the old limits of 800 and 3,000. `wf design render` rewrote most frames on another machine, and `wf screens --accept` most of design.built's pictures. Pictures are now compared in 4x4 blocks, each by its mean colour, where a letter covers about as much on any machine. In one project, 133 frames redrawn on another computer from unchanged sources all kept their PNG, where 40 did before. A moved or added thing still counts, from about 100 blocks up, such as a 60x50 button, and so do a line recoloured across the picture, such as a border or divider, and a card's quiet tint. Not seen by the picture alone, so look after such a change: a letter or two, as before, and now also an icon of about 32x32 or less and a thin band's slight tint, which the old limits caught. Render still draws any frame whose HTML or shared files changed, so only design.built's app pictures rest on the picture alone.
+
+### Added
+
+- **`design.samePicture`** in `.workflow/config.json`: `frames` for `wf design render` and `built` for `wf screens --accept`, each `{ hardMax, softMax }`, the blocks past a mean off by 32 and by 12 that a picture may have and keep its file. Both default to 100 and 1,500. A project whose app pictures change from run to run raises `built`; the config check refuses a value that is not a whole number from 0 to 1,000,000.
+
 ## v1.56.0: a chunk's pull request lists its questions and their answers
 
 ### Before you update
