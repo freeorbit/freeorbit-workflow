@@ -4,6 +4,12 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.59.0: wf app presses keys on a web app
+
+### Added
+
+- **A `press <key>` step, and `wf app press`**, for a web app ([#219](https://github.com/freeorbit/freeorbit-workflow/issues/219)). It presses a key on whatever has the focus with Chromium's own keys, as a person's keyboard does: `press Enter` submits a field's form, `press Tab` and `press Shift+Tab` move the focus, and `press Escape` or an arrow reaches the page's own key handlers. A key is Enter, Tab, Escape, Backspace, Delete, Space, an arrow, Home, End, PageUp, PageDown, or one character, in any case, with short names such as `Esc` and `Up`. Control, Shift, Alt, and Meta are held with `+`, and a page's own shortcut sees the key a person's keyboard gives, such as `k` for Control+K. This computer's select all, undo, and redo work as a person's do: Control+A, Control+Z, and Control+Shift+Z, or Meta on macOS. It never copies, cuts, or pastes, since in a browser with a window that is the person's own clipboard, and Shift with a character it would change, such as Shift+1, asks for the character itself. A key it does not know fails the step and names it. On a Tauri app, whose WebKit inspector sends no keys, the step fails and says so.
+
 ## v1.58.0: wf app clicks and types on a web app as a person does
 
 ### Before you update
