@@ -1,6 +1,7 @@
 name: Bug report
 description: A command, skill, hook, or gate of the kit that does not work as its docs say.
-labels: ["bug"]
+type: Bug
+labels: ["needs-triage"]
 body:
   - type: markdown
     attributes:

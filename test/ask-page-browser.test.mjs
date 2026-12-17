@@ -87,6 +87,22 @@ async function until(expression, what, ms = 5000) {
   assert.fail(`timed out waiting for ${what}: ${expression}`);
 }
 
+/**
+ * Reload the page, and wait for the new one: a condition waited on right after
+ * location.reload() can still be true on the old page, which a slow runner
+ * then reads half torn down (macOS CI, 2026-12-17).
+ */
+async function reload() {
+  await js(`(window.__beforeReload = true, location.reload(), null)`);
+  const end = Date.now() + 5000;
+  while (Date.now() < end) {
+    // A read during the navigation itself can fail; it is tried again until the new page answers.
+    if (await js(`!window.__beforeReload && document.readyState === "complete"`).catch(() => false)) return;
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  assert.fail("timed out waiting for the page to load again");
+}
+
 /** Press a key where the focus is, as the keyboard would. */
 const press = (key, { shift = false, ctrl = false } = {}) =>
   js(`(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(key)}, shiftKey: ${shift}, ctrlKey: ${ctrl}, bubbles: true, cancelable: true })), null`);
@@ -603,7 +619,7 @@ test("a page the agent builds again keeps the draft: answers it still asks come 
   next.questions.push({ ...structuredClone(raw.questions[0]), id: "q4" });
   const built = buildPage(dirname(dirname(view)), view, next, KIT_KINDS);
   assert.notEqual(built.spec.hash, spec.hash);
-  await js(`(location.reload(), null)`);
+  await reload();
   await until(`document.querySelector("#q-q4") && document.querySelector('#q-q1 [aria-checked="true"]')`, "the newer page, with the draft");
   assert.deepEqual(await chosen("q1"), ["b"]);
   assert.deepEqual(await chosen("q2"), ["a"]);
@@ -624,12 +640,12 @@ test("a page built again after a send starts from the answers sent, and an expor
   const next = structuredClone(raw);
   next.questions.push({ ...structuredClone(raw.questions[0]), id: "q3" });
   buildPage(dirname(dirname(view)), view, next, KIT_KINDS);
-  await js(`(location.reload(), null)`);
+  await reload();
   await until(`document.querySelector("#q-q3") && document.querySelector('#q-q1 [aria-checked="true"]')`, "the newer page, with the answers sent");
   assert.deepEqual(await chosen("q1"), ["c"]);
   // With no project's key, as an exported page has, a draft under the same id is another page's.
   assert.equal(await js(`(() => { localStorage.setItem("wf-ask::${spec.id}:000000000000", JSON.stringify({ at: new Date().toISOString(), answers: { q2: { choice: "a" } } })); return Object.keys(localStorage).filter((k) => k.startsWith("wf-ask::")).length; })()`), 1);
-  await js(`(location.reload(), null)`);
+  await reload();
   await until(`document.querySelector("#q-q3")`, "the page again");
   assert.equal(await js(`Object.keys(localStorage).filter((k) => k.startsWith("wf-ask::")).length`), 1, "a keyless draft is left alone");
 });
@@ -642,7 +658,7 @@ test("a page sent and opened again shows the answers sent, says when, and a chan
   await until(`!document.querySelector(".receipt").hidden`, "the receipt");
   assert.deepEqual(sent().answers.q1, { choice: "c" });
   assert.equal(await js(`Object.keys(localStorage).filter((k) => k.includes(${JSON.stringify(spec.id)})).length`), 0, "Send drops the draft");
-  await js(`(location.reload(), null)`);
+  await reload();
   await until(`document.querySelector('#q-q1 [aria-checked="true"]')`, "the answers sent");
   assert.deepEqual([await chosen("q1"), await chosen("q2")], [["c"], ["a"]]);
   assert.ok(await js(`[...document.querySelectorAll("main .notice")].some((n) => !n.hidden && n.textContent.startsWith("Answered before, "))`), "the notice says it was sent, and when");
@@ -650,7 +666,7 @@ test("a page sent and opened again shows the answers sent, says when, and a chan
   // A change after the send is a draft: opened again, the page says it is not sent, and goes back to what was.
   await click(`#q-q1 [data-id="a"]`);
   await until(`Object.keys(localStorage).some((k) => k.includes(${JSON.stringify(spec.id)}))`, "the draft");
-  await js(`(location.reload(), null)`);
+  await reload();
   await until(`[...document.querySelectorAll(".notice")].some((n) => n.textContent.startsWith("Changed since you sent them"))`, "the changed notice");
   assert.deepEqual(await chosen("q1"), ["a"]);
   await js(`([...document.querySelectorAll(".notice button")].find((b) => b.textContent === "Back to what you sent").click(), null)`);
@@ -686,7 +702,7 @@ test("the list of questions beside the page closes and opens, by its button or B
   assert.deepEqual(await chosen("q1"), ["b"]);
 
   // It stays closed on a reload, and the button opens it again.
-  await js(`(location.reload(), null)`);
+  await reload();
   await until("document.querySelector('footer.commit') !== null && document.documentElement.dataset.rail === 'closed'", "the page again, with the list still closed");
   assert.equal(await display("nav.rail"), "none");
   await click(".rail-btn");

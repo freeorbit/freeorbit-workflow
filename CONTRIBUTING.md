@@ -10,6 +10,16 @@ Thank you for helping. The kit is the agent workflow behind Freeorbit: Claude Co
 - **A feature or a bigger change.** Open an issue first, so we can agree on the approach before you spend time on code. What the kit means to build next is in [ROADMAP.md](ROADMAP.md).
 - **Conduct.** Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
 
+## What happens to your issue
+
+A new issue gets `needs-triage`, and a first reply within a week.
+
+- **Triage.** It gets an area label, such as `area: core` or `area: stack`, for the plugin it concerns, and a status. An issue that holds a bug and a feature is split into sub-issues, so each moves on its own.
+- **A bug** gets `needs-repro`, then `confirmed` once a test in `test/` fails on `main` because of it. When it does not reproduce, or a fix needs more, it gets `needs-info` and a comment saying what is missing. One with no reply for 30 days is closed; reply there with the answer and it is reopened.
+- **A feature** gets `needs-decision`, then `accepted` when it will be built, in a coming version or on the [roadmap](ROADMAP.md), or `wontfix` with the reason. A large one may get a design doc first.
+- **The fix** lands in a pull request that says `Fixes #<n>`, so the merge closes the issue. Once the version that holds it is tagged, the issue gets a comment naming that version, which is the one to pin.
+- **A duplicate** gets `duplicate` and a link to the issue it repeats; **a question** gets `question` and a pointer to Discussions.
+
 ## Build and test
 
 The kit needs Node 24 or later and Python 3, and has no packages to install. The design and screen tests also need ImageMagick and Chrome, and skip without them, so install both before you trust a passing run.
