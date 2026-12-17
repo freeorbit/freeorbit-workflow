@@ -4,6 +4,17 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.58.0: wf app clicks and types on a web app as a person does
+
+### Before you update
+
+- **A `wf app run` that clicked a disabled button, or one under a dialog or overlay, or typed in a field that is hidden, disabled, read-only, or a checkbox, now fails at that step**, saying why. Such a step passed before only because a script pressed what no person could. Fix the steps or the page it found; nothing else in a project changes.
+
+### Fixed
+
+- **On a web app, `click` uses Chromium's own mouse and `type` its keys, one at a time** ([#218](https://github.com/freeorbit/freeorbit-workflow/issues/218)). `click` called the element's `click()` and `type` set the field's value by script, so a disabled or covered button reported ok, a field's `maxlength` was ignored, and the page saw no focus or key. Now the page sees a person's click and keys, a `maxlength` holds, typing replaces the field's text, and `type <label> ""` clears it. A list still takes the choice named. A checkbox hidden behind its label, as a styled one is, is clicked through its label.
+- **`click` fails when a person could not click**: on a disabled element, one not shown, or one under something else, which the line names. `type` fails on a field that is disabled, read-only, not shown, or that takes no caret, so its keys never land in the field that had it, and on a checkbox, radio button, or file input, which is clicked. A date, time, range, or colour picker, like a list, takes the value named as a person's choice does. These checks hold for a Tauri app too, whose WebKit inspector has no mouse or keys of its own, so there the element is still pressed and filled by script after them.
+
 ## v1.57.0: a frame or screen drawn on another computer keeps its PNG
 
 ### Fixed

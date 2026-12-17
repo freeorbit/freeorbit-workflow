@@ -37,8 +37,8 @@ Check a flow with one `run`, not one command per action. Plan the steps up front
 | `go </path>` or `go <#hash>` | Loads a path, or changes the hash, then waits for the page to settle. |
 | `back` | Goes one page back, as the browser's Back does, then waits for the page. Fails on the window's first page. |
 | `size <name or WxH>` | Sets the viewport, such as `size mobile` or `size 1024x768`, from `app.web.sizes` (desktop, tablet, and mobile by default); a width under 768 renders as a phone. |
-| `click <label> [in <group>]` | Clicks the button, link, list option, or field with that text, aria-label, or placeholder. `in <group>` picks the one beside that group's label. |
-| `type <label> <value>` | Fills a field so React sees it, found by its aria-label, `<label>`, or placeholder. |
+| `click <label> [in <group>]` | Clicks the button, link, list option, or field with that text, aria-label, or placeholder, with Chromium's own mouse, as a person does. `in <group>` picks the one beside that group's label. It fails when a person could not click it: disabled, not shown, or under something else, which it names. |
+| `type <label> <value>` | Types in a field key by key, in place of its text, found by its aria-label, `<label>`, or placeholder; the page sees focus and each key, and a maxlength holds. `""` clears it, and a list or a date, time, range, or colour picker takes the value named. It fails on a field that is disabled, read-only, not shown, or a checkbox, which is clicked. |
 | `expect <text>` / `absent <text>` | Fails unless the text is, or is not, on the page. |
 | `until <text>` | Waits up to 10 s for the text, such as a slow reply. |
 | `show <text>` / `lines <text>` | Scrolls the element that reads exactly that to the top, or prints the lines that contain the text. |

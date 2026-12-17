@@ -36,7 +36,7 @@ Check a flow with one `run`, not one command per action. Plan the steps up front
 | --- | --- |
 | `go <#hash>` | Navigates, then waits for the page to settle. |
 | `back` | Goes one page back, as a browser's Back does, then waits for the page. Fails on the window's first page. |
-| `click <label> [in <group>]` | Clicks the button, link, list option, or field with that text, aria-label, or placeholder. `in <group>` picks the one beside that group's label, such as `click Sage in Scheme`, when two share a name. |
+| `click <label> [in <group>]` | Clicks the button, link, list option, or field with that text, aria-label, or placeholder. `in <group>` picks the one beside that group's label, such as `click Sage in Scheme`, when two share a name. It fails when a person could not click it: disabled, not shown, or under something else, which it names. |
 | `type <label> <value>` | Fills a field so React sees it. A field is found by its aria-label, its `<label>`, or its placeholder, not by what is typed in it. |
 | `expect <text>` / `absent <text>` | Fails unless the text is, or is not, on the page. |
 | `until <text>` | Waits up to 10 s for the text, such as a slow reply, then for the page to settle. |
