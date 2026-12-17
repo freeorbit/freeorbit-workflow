@@ -15,6 +15,8 @@ What the proposal left open, as decided on 2026-12-17.
 | Where to start | The registry, on today's layout |
 | Ideas to build | The version bump script, the `wf features` page, and contracts as files, after research |
 | The two app skills | Kept apart: see [The app skills stay two](#the-app-skills-stay-two) |
+| `hooks.blindness` | Stays a config key: a project may still turn the guard off |
+| An off feature's doc blocks | Dropped, with no line in their place |
 
 ## Still open
 
@@ -22,9 +24,7 @@ Each is settled in the step named, before its pull request opens.
 
 1. **Tests' place.** In each feature's `test/`, or in `test/<feature>/`. Settled in step 4.
 2. **Choose pages.** In each feature's `choose.mjs`, or together in `ask`. Settled in step 5.
-3. **`hooks.blindness`.** Whether it leaves the config for a variable only the kit's tests set. Settled in step 1.
-4. **An off feature's doc blocks.** Dropped, or kept with a line saying the feature is off. Settled in step 1.
-5. **Release kinds.** Whether the one-plugin release, which renames every skill, is a major version. Settled in step 3.
+3. **Release kinds.** Whether the one-plugin release, which renames every skill, is a major version. Settled in step 3.
 
 ## The order
 
