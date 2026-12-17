@@ -1,0 +1,36 @@
+name: Idea or feature
+description: Something the kit could do, or do better.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to do
+      description: The task or problem in your project, in your own words, before any solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+    validations:
+      required: true
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      options:
+        - core
+        - review
+        - design
+        - e2e
+        - testdata
+        - release
+        - stack-tauri-rust
+        - stack-web
+        - A new one
+        - Not sure
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else

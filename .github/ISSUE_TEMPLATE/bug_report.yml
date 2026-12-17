@@ -1,0 +1,80 @@
+name: Bug report
+description: A command, skill, hook, or gate of the kit that does not work as its docs say.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. An issue is public: never paste a token, a key, a real email address, or a project's private code or data. A hook that can be bypassed, a script that reads outside the project, or a prompt that leaks data goes through SECURITY.md instead.
+  - type: input
+    id: version
+    attributes:
+      label: Kit version
+      description: The tag your project pins in package.json, such as v1.54.1.
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Where it ran
+      options:
+        - Claude Code
+        - OpenCode
+        - The wf command alone
+        - CI (GitHub Actions)
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: System
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Windows (WSL)
+    validations:
+      required: true
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      options:
+        - core (tracks, gates, guard, docs, board, ask pages)
+        - review
+        - design
+        - e2e
+        - testdata
+        - release
+        - stack-tauri-rust
+        - stack-web
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command or skill
+      description: Such as `wf done chunk`, `wf github sync`, or the pull-request skill.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did
+      description: The steps that lead to the problem, from a fresh start.
+      placeholder: |
+        1. Run npx wf docs sync
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The command's output or the agent's error, with any private details removed.
+      render: text
