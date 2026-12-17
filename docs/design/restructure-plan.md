@@ -50,7 +50,7 @@ flowchart LR
 
 ## Any time: the version bump script
 
-The smallest piece, and every later release uses it.
+The smallest piece, and every later release uses it. In pull request #228.
 
 - **What.** `npm run bump <version>` writes `version` in `package.json`, `.claude-plugin/marketplace.json`, and every `plugin.json`, and adds `## v<version>` at the top of CHANGELOG.md when it is not there.
   - It refuses a version that is not semver, or not after the current one, and prints each file it changed.
@@ -65,9 +65,9 @@ Feature-switches' phase 1, on today's layout. After it, each feature has a switc
 ### 1A. The registry and the switch
 
 - **Registry.** `lib/features.mjs` lists each feature: its ID, a one-line summary, what it requires, and its parts: commands, docs, doc blocks, gates, doc:check groups, skills, agents, and config keys.
-- **Config.** `features` in `.workflow/config.json`, each `"auto"`, `true`, or `false`, with its defaults, descriptions, and schema entry. `auto` is on when its plugin is enabled, or for `board`, `team`, and `screens` when their config is set.
+- **Config.** `features` in `.workflow/config.json`, each `"auto"`, `"on"`, or `"off"`, with its defaults, descriptions, and schema entry. Words, not `true` and `false`, so a switch is one of the config's choices like any other. `auto` is on when its plugin is enabled, or for `board`, `team`, and `screens` when their config is set.
 - **Commands.** `wf features` prints each feature, on or off, and why. `wf features check <id>` exits 0 when on and 1 with the reason when off, for skills to call.
-- **Doctor.** Fails a feature that is on while one it requires is off, and warns for an off feature with open items, such as an open ledger finding or an unanswered ask page.
+- **Doctor.** Fails a feature that is on while one it requires is off, and lists the features that are off.
 - **Registry test.** Fails any `wf` command, kit doc, skill, agent, or gate that belongs to no feature or to two, with a short list for the always-on parts.
 
 ### 1B. Docs follow the switch
@@ -84,6 +84,7 @@ Feature-switches' phase 1, on today's layout. After it, each feature has a switc
 - **Gates.** `reviewed`, `checksProven`, and `screenGate` skip with the reason; doc:check's frame, test-data, and board checks skip.
 - **Skills.** Each skill of a switchable feature starts with `npx wf features check <id>`, and stops with the reason when it is off.
 - **ai:sync.** OpenCode and Codex get only the skills of features that are on.
+- **Off with open items.** The doctor warns for a feature turned off with open items, such as an open ledger finding or an unanswered ask page.
 - **Combinations.** Tests for each feature off alone, all off, all on, and each requires edge.
 - **Release.** A minor version. Its changelog says nothing changes until a switch is set, and what a project with a plugin already off sees after `wf docs sync`.
 
