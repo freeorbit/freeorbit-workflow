@@ -5,6 +5,6 @@
 
 <!-- Before you ask for a review:
 - npm test passes, and node scripts/smoke.mjs for a change to the CLI or the hooks.
-- A change a project sees has its entry at the top of CHANGELOG.md, and the version is bumped in package.json, each plugin's plugin.json, and .claude-plugin/marketplace.json.
+- A change a project sees has its entry at the top of CHANGELOG.md, and npm run bump <version> "<title>" has set the version everywhere.
 - Each commit is signed off (git commit -s), as CONTRIBUTING.md says.
 -->

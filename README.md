@@ -120,4 +120,4 @@ claude plugin validate .                   # marketplace and plugins
 
 Skill evals in `plugins/*/evals/` are off for now: no step or CI runs them. They run only by hand, `claude plugin eval plugins/core --runs 1`, at a few cents a case.
 
-A release adds its entry at the top of [CHANGELOG.md](CHANGELOG.md), bumps `version` in `package.json`, in every plugin's `plugin.json`, and in `.claude-plugin/marketplace.json`, then tags `v<version>`; a test holds the three equal. Projects move to it by changing the tag they pin.
+A release runs `npm run bump <version> "<title>"`, which writes `version` into `package.json`, `package-lock.json`, `.claude-plugin/marketplace.json`, and every plugin's `plugin.json`, and adds the version's heading at the top of [CHANGELOG.md](CHANGELOG.md). It refuses a version that is not major.minor.patch, with an optional -pre-release, or not after the current one. Write the entry under the heading; the maintainer tags `v<version>` after the merge, and a test holds the versions equal. Projects move to it by changing the tag they pin.
