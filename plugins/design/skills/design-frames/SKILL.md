@@ -13,6 +13,8 @@ description: >-
 
 # Design frames
 
+**First, check the switch:** run `npx wf features check design`. If it exits 1, this project has design off: stop, and give the person the line it printed. If it exits 2, show that line and stop, since the config cannot be read.
+
 The design is plain files in the repo. The HTML is the source. The PNG is what the designer reviews and what the app is compared against. Run `npx wf config` for the folders and sizes this project uses; the defaults are `docs/design/frames` and `docs/design/review`, at 1280 by 800.
 
 Read the project's frames doc first, `design.doc` in the config (default `docs/design/frames.md`). It has the areas, the shared styles and tokens, the shell and its body attributes, the frame skeleton, and the look the frames are drawn in. Frame names and their stories are in each area's screen list, `<area docs>/design/screens.md` by default.

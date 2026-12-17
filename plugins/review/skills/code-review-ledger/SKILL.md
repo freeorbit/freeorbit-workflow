@@ -10,6 +10,8 @@ description: >-
 
 # Code review ledger
 
+**First, check the switch:** run `npx wf features check review`. If it exits 1, this project has review off: stop, and give the person the line it printed. If it exits 2, show that line and stop, since the config cannot be read. Its ask pages need ask pages on too: when `npx wf features check ask` exits 1, ask each of those questions in the chat instead, and skip piping into `wf ask page`.
+
 The rubric, the ledger, and the scans are in the `review` and `logs` settings of `.workflow/config.json`; `npx wf config` prints them. The agent is `code-reviewer`, which is read-only. Only this skill writes the ledger, and only through `npx wf ledger`. Verdicts go to the reviewer in **Who decides** in `AGENTS.md`.
 
 The ledger's header keeps three lines of state and a `Light runs` table:

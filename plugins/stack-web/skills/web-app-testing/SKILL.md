@@ -12,6 +12,8 @@ description: >-
 
 # Web app testing
 
+**First, check the switch:** run `npx wf features check app`. If it exits 1, this project has app off: stop, and give the person the line it printed. If it exits 2, show that line and stop, since the config cannot be read.
+
 Test changes yourself before handing back, and say what you checked. Do not ask the user to run the app for something this skill can check.
 
 Read the project's app-testing doc first, `app.doc` in `.workflow/config.json` (`npx wf config` prints it). It has the project's checks, how its servers start, its test data and how to seed it, and stubs for outside services. `app.kind` is `web`, `app.name` is set, and `app.web` names the address Chromium opens (`app.web.url`, which `wf app` needs) and the servers behind it. Commands run from the repo root, and use systemd user units, or detached processes where there is no user systemd, such as on macOS and Windows (`app.runner`), and the temporary folder, so they run outside a sandbox. On Windows the browser is Chrome or Edge, and each server's command runs in Git for Windows' sh, as `wf check`'s steps do.

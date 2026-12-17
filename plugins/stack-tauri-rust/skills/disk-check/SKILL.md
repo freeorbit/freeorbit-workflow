@@ -10,6 +10,8 @@ description: >-
 
 # Disk check
 
+**First, check the switch:** run `npx wf features check app`. If it exits 1, this project has app off: stop, and give the person the line it printed. If it exits 2, show that line and stop, since the config cannot be read.
+
 Run it. It cleans each time, then prints the free space. Incremental build data goes only when space is short, so a run does not slow the next build.
 
 ```bash

@@ -12,6 +12,8 @@ description: >-
 
 # Design test data
 
+**First, check the switch:** run `npx wf features check testdata`. If it exits 1, this project has testdata off: stop, and give the person the line it printed. If it exits 2, show that line and stop, since the config cannot be read. Its ask pages need ask pages on too: when `npx wf features check ask` exits 1, ask each of those questions in the chat instead, and skip piping into `wf ask page`.
+
 The project's process and its generator are in its test-data doc, `testdata.processDoc` in `.workflow/config.json`; read it first. The shapes of every file are in the kit's `test-data-formats.md`, in `docs.workflow`. Rule verdicts go to the reviewer, and story questions to the story's owner, in **Who decides** in `AGENTS.md`.
 
 The designer designs data: datasets, journey states, input classes, and edge-case fixtures. It writes no checks. A story's acceptance lines are its checks, each by its ID, such as `GM-07.3`, and a test or a scenario cites the line it proves.

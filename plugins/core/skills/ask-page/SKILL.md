@@ -12,6 +12,8 @@ description: >-
 
 # Ask page
 
+**First, check the switch:** run `npx wf features check ask`. If it exits 1, this project has ask off: stop, and give the person the line it printed. If it exits 2, show that line and stop, since the config cannot be read.
+
 An ask page is one HTML page built from a JSON spec. The person answers on the page, where `wf ask open` puts it, and presses Send; you get the answers from `wf ask wait`. The rules for when to ask are in `AGENTS.md`.
 
 ## Steps

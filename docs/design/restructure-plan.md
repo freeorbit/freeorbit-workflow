@@ -103,7 +103,7 @@ The `wf` plugin, still on today's folders: `plugin.json` lists each `plugins/<na
 
 - **Marketplace.** One entry, `wf`, with `"source": "./"`, and `.claude-plugin/plugin.json` at the root. The 8 `plugins/*/.claude-plugin/` manifests go.
 - **The CLI moves.** `bin/wf.mjs` to `cli/wf.mjs`, and `package.json`'s `bin` with it, since a root plugin's `bin/` goes on the Bash PATH.
-- **The deny rules.** `wf ai:sync` writes `Skill(wf:<skill>)` into `permissions.deny` for each off feature's skills, and removes them when it is on again.
+- **The deny rules.** Since 1C, `wf ai:sync` writes `Skill(<plugin>:<skill>)` for each off feature's skills; with one plugin they become `Skill(wf:<skill>)`, and the old ones are taken out.
 - **Upgrade.** `wf ai:sync` replaces the 8 `<plugin>@freeorbit-workflow` keys in `enabledPlugins` with `wf@freeorbit-workflow`, and writes an explicit `features` value for each feature from the plugins that were on.
   - After this, `auto` means on, or for `board`, `team`, and `screens`, on when their config is set.
 - **Kit.** `wf init`'s plugin answer becomes the features answer; the doctor checks the one plugin; the README's install shrinks to one line; overview.md, CONTRIBUTING, and SECURITY name the new paths.

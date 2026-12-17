@@ -338,9 +338,9 @@ const commands = {
     const { runBoard } = await import("../lib/board/index.mjs");
     const { switchedOff } = await import("../lib/features.mjs");
     const current = project();
-    // Off sends nothing to the board, from a person or from CI; wf github sync removes the board-sync workflow.
+    // The refusal before every command answers first; this holds too, so nothing goes to the board whatever else fails.
     if (switchedOff(current.config, "board")) {
-      console.log("wf board: features.board is off, so nothing goes to the board. Turn it on in .workflow/config.json to use it, or run npx wf github sync to remove the board-sync workflow.");
+      console.log("wf board: features.board is off, so nothing goes to the board. Run npx wf github sync to remove the board-sync workflow.");
       return 1;
     }
     return runBoard(current, args);
@@ -521,7 +521,36 @@ if (!command) {
   console.log(`Usage: wf <${Object.keys(commands).join(" | ")}> ...`);
   process.exit(2);
 }
+/**
+ * The line to refuse with when this command's feature is off, or null. Outside a project nothing is refused; a config
+ * that cannot be read stops the command; and a .claude/settings.json that cannot be read still leaves each "off" off.
+ */
+async function switchedOffLine(name, args) {
+  const { commandNeeds, projectStates, refusal } = await import("../lib/switches.mjs");
+  if (!commandNeeds(name, args).length) return null;
+  let root;
+  try {
+    root = projectRoot();
+  } catch {
+    return null;
+  }
+  const config = loadConfig(root);
+  const { featureStates } = await import("../lib/features.mjs");
+  let states;
+  try {
+    states = projectStates(config, root);
+  } catch {
+    states = featureStates(config, null);
+  }
+  return refusal(name, args, states);
+}
+
 try {
+  const refused = await switchedOffLine(name, args);
+  if (refused) {
+    console.log(refused);
+    process.exit(1);
+  }
   process.exit(await command(args));
 } catch (error) {
   console.error(`wf ${name}: ${error.message}`);
