@@ -12,7 +12,7 @@ Thank you for helping. The kit is the agent workflow behind Freeorbit: Claude Co
 
 ## Build and test
 
-The kit needs Node 24 or later and Python 3, and has no dependencies to install.
+The kit needs Node 24 or later and Python 3, and has no packages to install. The design and screen tests also need ImageMagick and Chrome, and skip without them, so install both before you trust a passing run.
 
 ```sh
 npm test                       # the Node and Python tests
@@ -20,7 +20,7 @@ node scripts/smoke.mjs         # the CLI and hooks end to end
 claude plugin validate .       # the marketplace and plugins
 ```
 
-CI runs the same on Linux, macOS, and Windows on each pull request. [docs/design/windows.md](docs/design/windows.md) says what Windows needs.
+On each pull request, CI runs the tests and the smoke run on Linux, macOS, and Windows, and validates the plugins on Linux. [docs/design/windows.md](docs/design/windows.md) says what Windows needs.
 
 - **No real data.** Tests and fixtures use made-up projects, people, and tokens. Never put a real token, mailbox, or a project's private code in an issue, a test, or a screenshot.
 - **Code** follows [code-standards.md](docs/workflow/code-standards.md), and docs follow [writing-docs.md](docs/workflow/writing-docs.md).
@@ -28,8 +28,8 @@ CI runs the same on Linux, macOS, and Windows on each pull request. [docs/design
 
 ## Pull requests
 
-- Work on a branch named `<scope>/<slug>`, such as `review/terraform-rubric`, and open a pull request against `main`. Pull requests are squash-merged.
-- The title is the commit subject, `<scope>: <what changed>`, where the scope is the plugin or part it touches most, such as `core`, `review`, `design`, `testdata`, or `repo` for the repository itself.
+- Work on a branch named `<scope>/<slug>`, such as `workflow/terraform-rubric`, and open a pull request against `main`. Pull requests are squash-merged.
+- The title is the commit subject, `<scope>: <what changed>`, where the scope is the part it touches most: `workflow` for the kit as a whole, a plugin such as `core`, `review`, `design`, or `testdata`, a feature such as `ask` or `screens`, or `repo` for the repository itself.
 - The body groups its bullets under fixed labels, as [message-format.md](plugins/core/skills/commit/message-format.md) says.
 - Keep one change to one pull request.
 - **A change a project sees** is a release: its entry goes at the top of [CHANGELOG.md](CHANGELOG.md), with what a project does to upgrade, and the version is bumped as the README's Develop section says. The maintainer tags it after the merge.
