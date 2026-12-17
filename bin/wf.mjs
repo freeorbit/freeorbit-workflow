@@ -263,12 +263,13 @@ const commands = {
   },
 
   async github([sub, ...args]) {
-    const { ruleset, rulesetBlocked, runGh, syncGithub, syncLabels } = await import("../lib/setup/github.mjs");
+    const { ruleset, rulesetBlocked, syncGithub } = await import("../lib/setup/github.mjs");
+    const { ghIn, syncLabels } = await import("../lib/setup/github-issues.mjs");
     const root = projectRoot();
     const config = loadConfig(root);
     if (sub === "labels") {
       const write = args.includes("--write");
-      const { problems, changed, wanted } = syncLabels(config, runGh(root), { write });
+      const { problems, changed, wanted } = syncLabels(config, ghIn(root), { write });
       for (const problem of problems) console.error(problem);
       if (!wanted) console.log("No labels to make: github.issueTemplates is off and github.labels is empty.");
       else if (!problems.length) console.log(write ? `Labels are in step (${changed} updated).` : "Labels are in step.");
