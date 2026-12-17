@@ -60,7 +60,7 @@ test("the doctor fails on wrong installs and lists each fix under its line, and 
   assert.equal(step(join(fixtures, "v2"), merge(DEFAULTS, { ai: { tools: ["opencode"] } })).note, "ai.tools has no claude");
 });
 
-test("the marketplace lists each plugin at its own version and description, and the package's version", () => {
+test("the marketplace lists each plugin at its own version and description, and the package's version, as the lockfile does", () => {
   const at = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
   const { version } = at("package.json");
   for (const entry of at(".claude-plugin/marketplace.json").plugins) {
@@ -69,6 +69,9 @@ test("the marketplace lists each plugin at its own version and description, and 
     assert.equal(own.version, version, `${entry.name} is released with the package`);
     assert.equal(entry.description, own.description, `${entry.name}'s description`);
   }
+  const lock = at("package-lock.json");
+  assert.equal(lock.version, version, "the lockfile is released with the package");
+  assert.equal(lock.packages[""].version, version, "the lockfile's root package too");
   const folders = readdirSync(new URL("../plugins/", import.meta.url)).filter((name) => existsSync(new URL(`../plugins/${name}/.claude-plugin/plugin.json`, import.meta.url)));
   assert.deepEqual(at(".claude-plugin/marketplace.json").plugins.map((entry) => entry.name).sort(), folders.sort(), "every plugin is in the marketplace");
 });

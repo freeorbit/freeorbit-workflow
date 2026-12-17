@@ -10,6 +10,7 @@
   "engines": { "node": ">=24" },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\" && python3 -I plugins/review/scripts/ledger_test.py && python3 -I plugins/review/scripts/scan_test.py && python3 -I plugins/review/scripts/perf_scan_test.py",
-    "test:windows": "node --test \"test/*.test.mjs\""
+    "test:windows": "node --test \"test/*.test.mjs\"",
+    "bump": "node scripts/bump.mjs"
   }
 }
