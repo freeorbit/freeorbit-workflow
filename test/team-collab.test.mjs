@@ -118,6 +118,9 @@ test("one shared answer per question: saved as it is made, seen by everyone, and
     assert.equal(sent.status, 200);
     const after = await state();
     assert.equal(after.state, "answered");
+    // Opened again after Send, the page still holds what was sent: the server keeps the shared answers, not the browser.
+    const again = (await call(s.port, "/atlas/ask/pick/", { headers: { Cookie: ana.cookie } })).text;
+    assert.deepEqual(JSON.parse(again.match(/<script type="application\/json" id="ask-data">([\s\S]*?)<\/script>/)[1]).working.answers, { q1: { choice: "a" }, q2: { choice: "a", note: "Tabs" } });
     assert.deepEqual(after.answers.answers, { q1: { choice: "a" }, q2: { choice: "a", note: "Tabs" } });
     assert.deepEqual([after.answers.by, after.answers.sent.by], [{ q1: "ana", q2: "ana" }, "ken"]);
     const md = answersMarkdown(spec, after.answers);

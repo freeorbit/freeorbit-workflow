@@ -634,6 +634,29 @@ test("a page built again after a send starts from the answers sent, and an expor
   assert.equal(await js(`Object.keys(localStorage).filter((k) => k.startsWith("wf-ask::")).length`), 1, "a keyless draft is left alone");
 });
 
+test("a page sent and opened again shows the answers sent, says when, and a change since says it is not sent", async () => {
+  const { spec, sent } = await openPage(choices(2));
+  await click(`#q-q1 [data-id="c"]`);
+  await click(`#q-q2 [data-id="a"]`);
+  await press("Enter", { ctrl: true });
+  await until(`!document.querySelector(".receipt").hidden`, "the receipt");
+  assert.deepEqual(sent().answers.q1, { choice: "c" });
+  assert.equal(await js(`Object.keys(localStorage).filter((k) => k.includes(${JSON.stringify(spec.id)})).length`), 0, "Send drops the draft");
+  await js(`(location.reload(), null)`);
+  await until(`document.querySelector('#q-q1 [aria-checked="true"]')`, "the answers sent");
+  assert.deepEqual([await chosen("q1"), await chosen("q2")], [["c"], ["a"]]);
+  assert.ok(await js(`[...document.querySelectorAll("main .notice")].some((n) => !n.hidden && n.textContent.startsWith("Answered before, "))`), "the notice says it was sent, and when");
+  assert.match(await js(`document.querySelector("footer").textContent`), /Send again/);
+  // A change after the send is a draft: opened again, the page says it is not sent, and goes back to what was.
+  await click(`#q-q1 [data-id="a"]`);
+  await until(`Object.keys(localStorage).some((k) => k.includes(${JSON.stringify(spec.id)}))`, "the draft");
+  await js(`(location.reload(), null)`);
+  await until(`[...document.querySelectorAll(".notice")].some((n) => n.textContent.startsWith("Changed since you sent them"))`, "the changed notice");
+  assert.deepEqual(await chosen("q1"), ["a"]);
+  await js(`([...document.querySelectorAll(".notice button")].find((b) => b.textContent === "Back to what you sent").click(), null)`);
+  assert.deepEqual(await chosen("q1"), ["c"]);
+});
+
 test("the list of questions beside the page closes and opens, by its button or B, and stays as it was left", async () => {
   await openPage(choices(3), { width: 1400 });
   const display = (selector) => js(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).display`);
