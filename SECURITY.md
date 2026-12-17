@@ -66,6 +66,15 @@ Open a private security advisory on this repository (Security, then "Report a vu
 
 What it does not do: it sends no email, and loads nothing from the web. Its state is files on a volume; backups are the host's.
 
+## This repository's own issue process
+
+The `issues` skill in `.claude/skills` and `scripts/issues.mjs` triage this repository's GitHub issues. They are not part of the kit and do not ship with it. Anyone can open an issue, and the session that runs the skill holds Bash and edits, while this repository runs no guard hook, so the boundary is held by code:
+
+- **Issue text reaches only a reader with no tools.** `scripts/issues.mjs triage` runs it as `claude -p` with every tool, MCP server, setting, and slash command off, from an empty folder, with the issues on its stdin.
+- **Only checked shapes reach the session.** The script checks each draft (fixed types, areas, verdicts, and missing fields, one line each within its words, with no command, link, or mention characters) and prints only what passes. A failed check names the issue and the rule, never the reader's text.
+- **Every GitHub write is the script's.** Labels and types from fixed lists, comments from templates with checked slots, split titles of plain words, all on this repository, after a dry run and Ken's yes.
+- **No command from an issue runs.** Reproducing a bug means a test the session writes itself, run in a throwaway folder after Ken sees each command, never in a consumer project.
+
 ## Known risks, accepted
 
 - **One person per machine.** The ask-pages server checks the Host and Origin of each request and a per-page token on every write, so another website cannot read or answer an ask. It does not tell this user from another account on the same machine: any local account can read the inbox and the answer history, and fetch a page with its token. The kit is for a developer's own machine. On a shared one, stop the server (`npx wf view stop`) when not asking. (Review 2026-11-17, SA-1.)
