@@ -41,15 +41,18 @@ A kind with an area in it carries the area's prefix from `areas` in `.workflow/c
 - **Counting on.** `<nn>` is two digits or more and `<nnn>` three or more, so a story's hundredth number follows its ninety-ninth, and `Q-1000` follows `Q-999`.
 - **Names.** A fixture, a journey state, or an input is a kebab-case name, such as `gmail-move-file-saved`, unique across the app. Code may write it with underscores; `wf id` finds both.
 - **Telling them apart.** `D-GM-101` is a decision and `DS-GM-27` a dataset; `GM-07` is a story, `R-GM-07` a rule, and `W-GM-07` a work item. A finding's prefix is never an area's.
-- **Citing.** A test names what it proves, such as `// GM-07.3` or `// R-GM-119`, so `npx wf testdata trace` can tell what nothing proves.
+- **Citing.** A test names what it proves, such as `// GM-07.3` or `// R-GM-119`, so what nothing proves can be found.
+  - `npx wf testdata trace` finds it. <!-- wf:feature testdata -->
 - **Acceptance lines.** A line's ID is its story and its place in the Acceptance list. A new line goes last, and a line taken out stays as `- Removed (<date>).`, so no other line's ID moves.
   - The decision behind a line is named in the area's `story-changes.md`, not in the line, so `wf id` on the decision still finds the line.
 - **Work items.** A step's ID is its own, kept when the step is renumbered, so its item on the board keeps the client's replies. A phase's comes from its number, so a new phase goes last. The plan doc's shape is in [writing-docs.md](writing-docs.md#plan-docs).
 - **Refs.** A ref is not the kit's: it is an outside tracker's, for a project that sets `buildOrder.ref`. It names a chunk through the chunk's Ref cell, and `wf id` finds it as it finds a kit ID.
 - **Checks.** A `C-` ID is from before v0.69.0, when the test-data designer wrote checks beside the stories. A test that cites one still names it; nothing new gets one.
 
+<!-- wf:feature testdata -->
 ## Old IDs
 
 Before v0.64.0 the test-data IDs had no area: `R-12`, `C-41`, `G-03`, and datasets `D27`. Two areas could both have an `R-76`, and `npx wf doc:check` warns for them.
 
 `npx wf testdata rename-ids [area]` qualifies them, in the spec and everywhere they are cited. It is a dry run until `--write`. A mention whose place does not say which area it means is listed for a person, never guessed.
+<!-- /wf:feature testdata -->

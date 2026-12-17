@@ -203,8 +203,10 @@ const commands = {
       return 2;
     }
     const root = projectRoot();
-    const changed = syncDocs(root, loadConfig(root));
-    console.log(changed.length ? changed.map((file) => `${file}: written`).join("\n") : "Workflow docs already match the kit.");
+    const notes = [];
+    const changed = syncDocs(root, loadConfig(root), undefined, { note: (line) => notes.push(line) });
+    for (const line of [...changed.map((file) => `${file}: written`), ...notes]) console.log(line);
+    if (!changed.length && !notes.length) console.log("Workflow docs already match the kit.");
     return 0;
   },
 
@@ -401,7 +403,7 @@ const commands = {
     const templates = Object.fromEntries(["threat-model", "hot-paths"].map((name) => [name, readFileSync(join(KIT_ROOT, "templates", `${name}.md`), "utf8")]));
     for (const [path, what] of writeStarter(root, answers, { templates })) console.log(`${path}: ${what}`);
     const config = loadConfig(root);
-    for (const path of syncDocs(root, config)) console.log(`${path}: written`);
+    for (const path of syncDocs(root, config, undefined, { note: (line) => console.log(line) })) console.log(`${path}: written`);
     const { problems } = await reconcile(root, { write: true, tools: config.ai.tools });
     for (const problem of problems) console.error(problem);
     for (const line of install(root)) console.log(line);
@@ -492,13 +494,13 @@ const commands = {
       console.log(`Usage: ${usage}`);
       return 2;
     }
-    const { featureStates, featuresReport, checkFeature, requireProblems } = await import("../lib/features.mjs");
-    const { enabledPlugins } = await import("../lib/setup/ai.mjs");
+    const { featuresReport, checkFeature, requireProblems } = await import("../lib/features.mjs");
+    const { projectStates } = await import("../lib/switches.mjs");
     // A skill reads exit 1 as off and skips its step, so a config it cannot read is 2, never 1.
     let states;
     try {
       const root = projectRoot();
-      states = featureStates(loadConfig(root), enabledPlugins(root));
+      states = projectStates(loadConfig(root), root);
     } catch (error) {
       console.log(`wf features: ${error.message}`);
       return 2;

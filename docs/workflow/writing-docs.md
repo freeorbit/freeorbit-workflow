@@ -74,7 +74,7 @@ Acceptance:
 - Acceptance is testable. "Given / when / then" or a plain checklist both work.
 - Each acceptance line is a check with an ID by its place: the story's ID, a dot, and the line's number in the list. A test cites the line it proves.
   - Add a new line last, and leave one taken out as `- Removed (<date>).`, so no other line's ID moves.
-  - The client reads the lines on the board, so a line holds no date and no decision ID. When a line is added or changed, the note goes in the area's `story-changes.md`.
+  - The client reads the lines on the board, so a line holds no date and no decision ID. When a line is added or changed, the note goes in the area's `story-changes.md`. <!-- wf:feature board -->
 - `Risk: high (<why>)` at the end of a line marks one about money, privacy, irreversible steps, outside input, evidence, or workspaces, so its test data gets edge cases.
   - A story whose every line is high takes the tag once, on a line of its own before Acceptance. No tag is low.
 <!-- wf:local story-rules -->
@@ -90,7 +90,7 @@ An area may have a plan doc for the work that is not a story: research, rounds o
 
 - **Only work that is not a story.** A step leaves behind knowledge, a decision, or a tool. What a person can check by using the product is a story, built in the order the build order gives, and never repeated as a step.
 - **It ends where the build order takes over.** A phase that would be "build these stories" is left out; a step that unblocks a story names it under Unblocks.
-- **Shown to the client.** With `board.workItems.plans` listing it, each phase and step is a work item on the client's board, apart from the stories. `npx wf doc:check` checks its shape. An area with several lists them by key, and each shows as its own group, named by its `# <Title>: plan` heading.
+- **Shown to the client.** With `board.workItems.plans` listing it, each phase and step is a work item on the client's board, apart from the stories. `npx wf doc:check` checks its shape. An area with several lists them by key, and each shows as its own group, named by its `# <Title>: plan` heading. <!-- wf:feature board -->
 
 ```markdown
 ## Phase 1. Understand the documents

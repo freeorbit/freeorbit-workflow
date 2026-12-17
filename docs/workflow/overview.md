@@ -53,12 +53,12 @@ flowchart LR
 | Plugin | What it adds | Detail |
 | --- | --- | --- |
 | core | The guard, the ask-page, commit, pull-request, doc-find, handoff, handoff-resume, workflow-init, workflow-doctor, and board-feedback skills, and the `feedback-reader` agent | [ai-tools.md](ai-tools.md), [branches.md](branches.md) |
-| review | The `code-review-ledger` skill and the read-only `code-reviewer` agent, with the findings ledger | [code-standards.md](code-standards.md), [performance-standards.md](performance-standards.md), [data-standards.md](data-standards.md) |
-| design | Frames as HTML or exported PNG, their review pictures, and the screen review with the `screen-reader` agent | [four-steps.md](four-steps.md#step-2-design-frames) |
-| testdata | The `test-data-designer` agent and a seeded generator, so development never uses real personal data | [test-data-process.md](test-data-process.md) |
-| e2e | The `e2e-tester` agent, which follows the stories through the running app | [test-data-process.md](test-data-process.md) |
-| stack-web, stack-tauri-rust | How `wf app` drives a web app, with the `web-app-testing` skill, or a Tauri and Rust app, with `app-testing` and `disk-check` for Rust build leftovers | [tools.md](tools.md) |
-| release | The release skill and the project's release commands | [releasing.md](releasing.md) |
+| review | The `code-review-ledger` skill and the read-only `code-reviewer` agent, with the findings ledger | [code-standards.md](code-standards.md), [performance-standards.md](performance-standards.md), [data-standards.md](data-standards.md) <!-- wf:feature review --> |
+| design | Frames as HTML or exported PNG, their review pictures, and the screen review with the `screen-reader` agent | [four-steps.md](four-steps.md#step-2-design-frames) <!-- wf:feature design --> |
+| testdata | The `test-data-designer` agent and a seeded generator, so development never uses real personal data | [test-data-process.md](test-data-process.md) <!-- wf:feature testdata --> |
+| e2e | The `e2e-tester` agent, which follows the stories through the running app | [test-data-process.md](test-data-process.md) <!-- wf:feature e2e --> <!-- wf:feature testdata --> |
+| stack-web, stack-tauri-rust | How `wf app` drives a web app, with the `web-app-testing` skill, or a Tauri and Rust app, with `app-testing` and `disk-check` for Rust build leftovers | [tools.md](tools.md) <!-- wf:feature app --> |
+| release | The release skill and the project's release commands | [releasing.md](releasing.md) <!-- wf:feature release --> |
 
 ## An area's four steps
 
@@ -99,6 +99,7 @@ flowchart TD
 - `wf signoffs` keeps a merge waiting while a question under the chunk's heading has no answer from its role.
 - The chunk's row moves to the done list with a "For the client" sentence, which the board posts once its stories are built.
 
+<!-- wf:feature board -->
 ## The client board
 
 The board shows the stories one way, from the repo to monday.com. The repo stays the source of truth, and the client's say comes back as open questions.
@@ -117,6 +118,7 @@ flowchart LR
 - Build status is the repo's, and the last label is Built. Client review belongs to the people and is never synced.
 - The token is a person's own. CI reads it from the `board` GitHub Environment, limited to `main`, and a local run reads it from the environment or a gitignored `.env`.
 - `board.show` switches each extra on or off: delivery notes, frames, built screens, and client questions.
+<!-- /wf:feature board -->
 
 ## Where things are kept
 
@@ -129,9 +131,9 @@ flowchart LR
 | Where the work stands | `docs/log/build-order.md` and the done list, through `wf doc:facts status` |
 | Agreed decisions | `docs/log/decisions/`, through `wf decision add` |
 | Open questions | `docs/log/open-questions.md`, one table per chunk, through `wf question add` |
-| Review findings | The findings ledger, through `wf ledger` |
+| Review findings | The findings ledger, through `wf ledger` <!-- wf:feature review --> |
 | Issues hit and their fixes | `docs/log/troubleshooting.md` |
-| Synthetic test data | The area's `test-data/` folder and the generator in `testdata.dir` |
+| Synthetic test data | The area's `test-data/` folder and the generator in `testdata.dir` <!-- wf:feature testdata --> |
 
 ## Commands by moment
 
@@ -142,5 +144,5 @@ flowchart LR
 | Starting work | `wf ready <track>`, `wf screens --gate`, `wf question add`, `wf decision add` |
 | Building | `wf app`, `wf try`, `wf testdata`, `wf design render`, `wf check` |
 | Ending a chunk | `wf scan`, `wf ledger`, `wf screens`, `wf done <track>`, `wf signoffs` |
-| Releasing | `wf release` |
-| The client board | `wf board setup`, `wf board plan`, `wf board sync`, `wf board feedback`, `wf board reply` |
+| Releasing | `wf release` <!-- wf:feature release --> |
+| The client board | `wf board setup`, `wf board plan`, `wf board sync`, `wf board feedback`, `wf board reply` <!-- wf:feature board --> |

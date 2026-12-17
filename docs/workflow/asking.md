@@ -30,6 +30,8 @@ Look first. Ask before writing the plan or the code that depends on the answer w
 
 How to ask, and how to show a visual question, are in [AGENTS.md]({{path:/AGENTS.md}}) in full. They apply at a moment when nothing else would load them, so they are always on. Without the question tool or a browser pane, ask in the message.
 
+<!-- wf:feature ask -->
 ## Ask pages
 
 An ask page holds any number of questions, with their pictures, on one page, which `wf ask open` opens where the person looks. The steps, the spec, and what the page can do are in the kit's `ask-page` skill; `npx wf ask templates` lists the templates.
+<!-- /wf:feature ask -->

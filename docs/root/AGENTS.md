@@ -6,20 +6,28 @@ On this machine, decide what you can from the repo, these rules, and the chat. W
 - **When not.** Take a sensible default that is cheap to change, and say what you assumed. Do not ask what the repo, the rules, or the chat already answers, or re-ask what was already answered.
 - **How.** Ask at the fork. Recommend one option and say why. Stop only the work that depends on the answer. Their answer in a later message, or on an ask page, is the decision. An unstated assumption is not.
   - Up to four quick questions with no picture, whose options each explain themselves in a line, go to the structured question tool when it is available, or in the message.
+<!-- wf:feature ask -->
   - The rest go on an ask page, the whole batch on one page:
     - More than four questions, or any visual one.
     - Any that needs more than a line per option, even one of four or fewer: a recommendation whose reasoning runs past a line, trade-offs between options, a table, or a preview longer than a few lines.
   - Build the page with the kit's `ask-page` skill: `npx wf ask page <spec>`, then `npx wf ask open <id>`, which opens it or prints its address to give the person, then `npx wf ask wait <id>` in the background. Ask nothing more in the chat while it waits.
   - Group them: one page for what blocks the same piece of work, related questions together under what they decide, and questions of the same shape as one. The skill says how.
+<!-- /wf:feature ask -->
+<!-- wf:feature !ask -->
+  - The rest go in the chat, in one message: each question with its options, your recommendation, and why.
+<!-- /wf:feature !ask -->
 - **Show what a visual question is about.** A question about a frame, a screen, or an image comes with its picture, with numbered boxes around what to look at. So does a picture sent for review, such as a new or redrawn frame. Never send a bare screenshot or a crop made by hand.
+<!-- wf:feature design -->
   - **Make every picture with `npx wf design annotate <spec>`**, with the design plugin; its spec is in the kit's `design-frames` skill.
     - Each picture gets its letter and frame name, and boxes: blue to look, red for a bug, amber for drift, green for fine, purple for new or changed.
     - When nothing fits, add a kind under `design.kinds` in [.workflow/config.json](.workflow/config.json), never changing an existing one.
-  - **With a browser pane, ask on an ask page.** `npx wf design annotate <spec> --ask` gives each picture with its boxes as data, and a frame and the app as one compare pair, never the joined sheet. Then follow the `ask-page` skill's steps, which open the page or give its address.
+  - **With a browser pane, ask on an ask page.** `npx wf design annotate <spec> --ask` gives each picture with its boxes as data, and a frame and the app as one compare pair, never the joined sheet. Then follow the `ask-page` skill's steps, which open the page or give its address. <!-- wf:feature ask -->
+  - **Ask in the chat**, with a browser pane or without, as below. <!-- wf:feature !ask -->
   - **Without a pane, ask in the chat.** Send one labelled sheet just before the question, so it stays in view.
     - A comparison is one sheet, such as the frame on the left and the app on the right, and several questions share it.
     - Each question says where to look, such as "sheet A, box 2". Option previews hold text only, so a layout choice can add a rough text sketch.
   - **A picture only shown, with no question:** open the address `annotate` prints in the browser pane.
+<!-- /wf:feature design -->
 <!-- wf:local asking-pictures -->
 - The full list of when to ask and when not is in [asking.md]({{docs.workflow}}/asking.md).
 - **Missing packages.** Never install a system package, and that includes sudo, a package manager, `npm -g`, `cargo install`, pip outside a project, and an install under `/tmp`. Name what is missing, give the install command, and wait for the person at this computer, or ask when it would only make the job easier. The steps are in [tools.md]({{docs.workflow}}/tools.md#missing-packages).
@@ -48,9 +56,10 @@ Efficiency that leads to our outcome is how we work, in every chat and every tas
 ## Rules
 
 - **Four steps.** Follow [four-steps.md]({{docs.workflow}}/four-steps.md), for each area on its own. A later step can send the work back to design. Do not pick a stack or architecture before Step 3. Log an early idea in [open-questions.md]({{logs.openQuestions}}).
-- **Chunks.** Run the [chunk-start]({{docs.workflow}}/four-steps.md#chunk-start) and [chunk-end]({{docs.workflow}}/four-steps.md#chunk-end) steps. Ask once at the start, each question to the role that owns it, and do not build the part that depends on an answer. Chunk end runs the `code-review-ledger` skill before the commit proposal.
+- **Chunks.** Run the [chunk-start]({{docs.workflow}}/four-steps.md#chunk-start) and [chunk-end]({{docs.workflow}}/four-steps.md#chunk-end) steps. Ask once at the start, each question to the role that owns it, and do not build the part that depends on an answer.
+  - Chunk end runs the `code-review-ledger` skill before the commit proposal. <!-- wf:feature review -->
 <!-- wf:local data -->
-- **Code** follows [code-standards.md]({{docs.workflow}}/code-standards.md), code on a hot path [performance-standards.md]({{docs.workflow}}/performance-standards.md), and schemas, migrations, and data models [data-standards.md]({{docs.workflow}}/data-standards.md).
+- **Code** follows [code-standards.md]({{docs.workflow}}/code-standards.md), code on a hot path [performance-standards.md]({{docs.workflow}}/performance-standards.md), and schemas, migrations, and data models [data-standards.md]({{docs.workflow}}/data-standards.md). <!-- wf:feature review -->
 <!-- wf:local design -->
 - **Branches.** Nothing is committed or pushed to `main`. Work goes on a branch named as [branches.md]({{docs.workflow}}/branches.md) says, `<scope>/<slug>` unless `branches.pattern` names another form, and lands by pull request.
 - **Commits** follow the `commit` skill, and pull requests the `pull-request` skill. One yes covers a pull request and the push it needs; a merge needs its own yes.
@@ -78,6 +87,6 @@ Efficiency that leads to our outcome is how we work, in every chat and every tas
 | Raw research | a new file under `docs/research/` |
 | An issue we hit, with its cause and fix | `{{logs.troubleshooting}}` |
 | Real wasted effort, and the change it led to | `{{logs.efficiencyLog}}` |
-| Synthetic test data for an area | the area's `test-data/` folder, page-sized files by flow area, with its rules beside its datasets, process in `{{docs.workflow}}/test-data-process.md` |
+| Synthetic test data for an area | the area's `test-data/` folder, page-sized files by flow area, with its rules beside its datasets, process in `{{docs.workflow}}/test-data-process.md` <!-- wf:feature testdata --> |
 
 <!-- wf:local notes -->
