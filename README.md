@@ -110,6 +110,8 @@ Each kit version, what it changed, and what a project does to upgrade to it are 
 
 ## Develop
 
+How to report a bug, propose a change, and sign your commits is in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ```sh
 npm test                                   # unit tests
 claude plugin validate .                   # marketplace and plugins
