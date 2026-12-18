@@ -4,8 +4,9 @@
 // names a path: a file of the project, read by codeFile below.
 
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { relative, resolve, sep } from "node:path";
 
+import { below, realWithin } from "../../../shared/files.mjs";
 import { isSecret } from "../../guard/guard.mjs";
 import { decisionFiles, rows as decisionRows } from "../../../lib/logs/decisions.mjs";
 import { questionRows } from "../../../lib/logs/questions.mjs";
@@ -15,13 +16,10 @@ import { questionRows } from "../../../lib/logs/questions.mjs";
  * path from the config is read only inside the work tree, through no link
  * that leads out, as the kit's scripts promise (SECURITY.md).
  */
-/** Whether `path` lies inside `base`, and is not `base` itself. */
-const inside = (base, path) => { const r = relative(base, path); return Boolean(r) && !r.startsWith("..") && !isAbsolute(r); };
-
 const read = (root, rel) => {
   const file = resolve(root, String(rel ?? ""));
-  if (!inside(resolve(root), file) || !existsSync(file)) return null;
-  return inside(realpathSync(root), realpathSync(file)) ? readFileSync(file, "utf8") : null;
+  if (!below(resolve(root), file) || !existsSync(file)) return null;
+  return realWithin(root, file, { below: true }) ? readFileSync(file, "utf8") : null;
 };
 // Files a code block never shows, as they may hold secrets: the guard's one
 // list (SECRET_GLOBS), and beside it the git folder, certificates, and
@@ -38,14 +36,13 @@ const CODE_BYTES = 1024 * 1024;
 export function codeFile(root, rel) {
   const name = String(rel ?? "");
   const file = resolve(root, name);
-  if (!name || !inside(resolve(root), file)) throw new Error(`${name || "a code block's file"} is outside the project; a code block shows a file in it`);
+  if (!name || !below(resolve(root), file)) throw new Error(`${name || "a code block's file"} is outside the project; a code block shows a file in it`);
   const secret = (path) => path.split(sep).some(SECRET_PART);
   if (secret(relative(resolve(root), file))) throw new Error(`${name} may hold secrets, so a code block does not show it`);
   if (!existsSync(file)) throw new Error(`${name} does not exist`);
-  const real = realpathSync(file);
-  const realRoot = realpathSync(root);
-  if (!inside(realRoot, real)) throw new Error(`${name} leads out of the project`);
-  if (secret(relative(realRoot, real))) throw new Error(`${name} leads to a file that may hold secrets, so a code block does not show it`);
+  const real = realWithin(root, file, { below: true });
+  if (!real) throw new Error(`${name} leads out of the project`);
+  if (secret(relative(realpathSync.native(root), real))) throw new Error(`${name} leads to a file that may hold secrets, so a code block does not show it`);
   const stat = statSync(real);
   if (!stat.isFile()) throw new Error(`${name} is not a file`);
   if (stat.size > CODE_BYTES) throw new Error(`${name} is over 1 MB; show it some other way`);
@@ -63,9 +60,9 @@ const SQL_LIMITS = { files: 400, bytes: 20 * 2 ** 20 };
 export function sqlFolder(root, rel) {
   const name = String(rel ?? "").replace(/\/+$/, "");
   const dir = resolve(root, name);
-  if (!name || !inside(resolve(root), dir)) throw new Error(`${name || "a migrations folder"} is outside the project; migrations are read from a folder in it`);
+  if (!name || !below(resolve(root), dir)) throw new Error(`${name || "a migrations folder"} is outside the project; migrations are read from a folder in it`);
   if (!existsSync(dir)) throw new Error(`${name} does not exist`);
-  if (!inside(realpathSync(root), realpathSync(dir))) throw new Error(`${name} leads out of the project`);
+  if (!realWithin(root, dir, { below: true })) throw new Error(`${name} leads out of the project`);
   if (!statSync(dir).isDirectory()) throw new Error(`${name} is not a folder`);
   // Counted, and their sizes added up, before any is read.
   const files = readdirSync(dir).filter((f) => f.toLowerCase().endsWith(".sql")).sort();

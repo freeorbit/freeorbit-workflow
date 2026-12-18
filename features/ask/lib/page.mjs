@@ -3,11 +3,11 @@
 // script and style, inlined, so the same page can be exported whole.
 
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
-import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { within, writeWhole } from "../../../shared/files.mjs";
+import { below, realWithin, writeWhole } from "../../../shared/files.mjs";
 import { ANSWERS_MARK, answersTag, TOKEN_MARK } from "./view/serve.mjs";
 import { SETTINGS_MARK } from "./view/settings.mjs";
 import { askDir, answersPath, DROPPED_ON_CHANGE, readSpec } from "./store.mjs";
@@ -27,14 +27,12 @@ const IMAGES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg
 /** A picture's file, inside the project and reached through no link. Throws otherwise. */
 export function pictureFile(root, image) {
   const file = resolve(root, image);
-  const rel = relative(root, file);
-  if (!rel || rel.startsWith("..") || isAbsolute(rel)) throw new Error(`${image} is outside the project; a picture is a file in it`);
+  if (!below(root, file)) throw new Error(`${image} is outside the project; a picture is a file in it`);
   if (!IMAGES[extname(file).toLowerCase()]) throw new Error(`${image} is not a picture: png, jpg, gif, webp, or svg`);
   if (!existsSync(file)) throw new Error(`${image} does not exist`);
   if (lstatSync(file).isSymbolicLink()) throw new Error(`${image} is a link; a picture is read through none`);
-  const real = realpathSync(file);
-  const realRoot = realpathSync(root);
-  if (!within(realRoot, real)) throw new Error(`${image} leads out of the project`);
+  const real = realWithin(root, file);
+  if (!real) throw new Error(`${image} leads out of the project`);
   return real;
 }
 

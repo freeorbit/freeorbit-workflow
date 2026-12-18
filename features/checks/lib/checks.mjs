@@ -17,11 +17,12 @@
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 import { cachesOn, chosen, groupsOf, setsEveryStep, stepsIn } from "./checkgroups.mjs";
 import { inputsHash, keepPass, projectFiles, readPasses, salt } from "./checkpass.mjs";
 import { matcher } from "../../../lib/config/config.mjs";
+import { below } from "../../../shared/files.mjs";
 import { shell } from "../../../shared/shell.mjs";
 import { branchChanges } from "../../git/lib/changes.mjs";
 
@@ -169,8 +170,7 @@ export function runChecks(root, config, args, log = console.log, run = null, cha
     return 2;
   }
   const logs = resolve(root, config.check.logs);
-  const inside = relative(resolve(root), logs);
-  if (!inside || inside.startsWith("..") || resolve(inside) === inside) {
+  if (!below(resolve(root), logs)) {
     log(`check.logs is ${config.check.logs}, which is not a folder inside the project.`);
     return 2;
   }

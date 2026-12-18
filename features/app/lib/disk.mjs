@@ -18,13 +18,14 @@
 
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, rmSync, statfsSync, statSync } from "node:fs";
-import { isAbsolute, join, relative } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { agentBase } from "./appsettings.mjs";
 import { onTeamServer, prunable } from "../../ask/lib/prune.mjs";
 import { ASK_STORE, askPaths } from "../../ask/lib/store.mjs";
 import { VIEW_DIR } from "../../ask/lib/view/view.mjs";
 import { heldLately } from "./holder.mjs";
 import { processRunner } from "./runner.mjs";
+import { below } from "../../../shared/files.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
 import { imageRunning } from "../../../shared/windows.mjs";
 
@@ -37,18 +38,13 @@ function askStore(root) {
   return ASK_STORE.map((name) => join(view, name)).filter((path) => existsSync(path)).map((path) => realpathSync.native(path));
 }
 
-const inside = (folder, path) => {
-  const rel = relative(folder, path);
-  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
-};
-
 /** Everything under `full` but the asks, each part whole. */
 function partsBut(full, asks) {
   const parts = [];
   for (const name of readdirSync(full)) {
     const part = join(full, name);
     if (asks.includes(part)) continue;
-    if (asks.some((kept) => inside(part, kept))) parts.push(...partsBut(part, asks));
+    if (asks.some((kept) => below(part, kept))) parts.push(...partsBut(part, asks));
     else parts.push(part);
   }
   return parts;
@@ -56,7 +52,7 @@ function partsBut(full, asks) {
 
 /** What step 1 removes of the leftover at real path `full`: its parts, whether it keeps asks, and the bytes that go, one size less the asks, not one for each part. */
 export function leftoverParts(full, asks) {
-  const kept = asks.filter((path) => inside(full, path));
+  const kept = asks.filter((path) => below(full, path));
   if (!kept.length) return { parts: [full], keeping: false, bytes: sizeOf(full) };
   return { parts: partsBut(full, asks), keeping: true, bytes: Math.max(0, sizeOf(full) - kept.reduce((sum, path) => sum + sizeOf(path), 0)) };
 }

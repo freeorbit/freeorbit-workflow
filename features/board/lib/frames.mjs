@@ -14,23 +14,22 @@
 // picture's own folder is ever read, and never through a link.
 
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { within } from "../../../shared/files.mjs";
+import { realWithin, within } from "../../../shared/files.mjs";
 
 import { parseScreens } from "../../../lib/docs/screens.mjs";
 
 /** A picture's bytes, only from a real .png file inside the review folder. Throws on anything else. */
 export function readPicture(root, reviewDir, path) {
-  const review = realpathSync(resolve(root, reviewDir));
   const full = resolve(root, path);
   if (!path.endsWith(".png")) throw new Error(`${path} is not a .png`);
   // Outside the folder by its path alone is refused before the file is touched.
   if (!within(resolve(root, reviewDir), full)) throw new Error(`${path} is outside ${reviewDir}`);
   if (lstatSync(full).isSymbolicLink()) throw new Error(`${path} is a link; frame pictures are read only as files`);
-  const real = realpathSync(full);
-  if (!within(review, real)) throw new Error(`${path} is outside ${reviewDir}`);
+  const real = realWithin(resolve(root, reviewDir), full);
+  if (!real) throw new Error(`${path} is outside ${reviewDir}`);
   return readFileSync(real);
 }
 

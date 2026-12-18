@@ -36,7 +36,7 @@ import { extname, join, relative, resolve, sep } from "node:path";
 import { inboxHtml } from "./inbox.mjs";
 import { pageToken as signPage, waitingSince } from "./waiting.mjs";
 import { answersPath, archivedAsked, archivePath, askDir, ID, isArchived, readSpec } from "../store.mjs";
-import { writeWholeAsync } from "../../../../shared/files.mjs";
+import { realWithinOf, within, writeWholeAsync } from "../../../../shared/files.mjs";
 import { jsonForScript } from "../../../../shared/html.mjs";
 import { cleanSettings, SETTINGS_MARK, SETTINGS_MAX, settingsScript } from "./settings.mjs";
 
@@ -86,15 +86,12 @@ export function servedFile(dir, urlPath) {
   if (path.includes("\0")) return null;
   // The native form, as the file's below: on Windows it gives a subst or mapped drive's real path and each part's long name.
   const root = realpathSync.native(dir);
-  let file = resolve(root, `.${path}`);
-  if (file !== root && !file.startsWith(root + sep)) return null;
-  if (!existsSync(file)) return null;
-  const real = realpathSync.native(file);
-  if (real !== root && !real.startsWith(root + sep)) return null;
-  if (statSync(real).isDirectory()) {
-    file = join(real, "index.html");
-    return existsSync(file) && realpathSync.native(file).startsWith(root + sep) ? realpathSync.native(file) : null;
-  }
+  const file = resolve(root, `.${path}`);
+  if (!within(root, file)) return null;
+  const inRoot = realWithinOf(root);
+  const real = inRoot(file);
+  if (!real) return null;
+  if (statSync(real).isDirectory()) return inRoot(join(real, "index.html"), { below: true });
   return real;
 }
 
