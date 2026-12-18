@@ -25,6 +25,8 @@ jobs:
     # A step that hangs fails here, not at GitHub's six hours.
     timeout-minutes: 20
     strategy:
+      # A part that fails leaves the others running, so one flaky part is rerun alone.
+      fail-fast: false
       matrix:
         shard: [1, 2, 3]
     steps:
@@ -61,6 +63,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     strategy:
+      # A part that fails leaves the others running, so one flaky part is rerun alone.
+      fail-fast: false
       matrix:
         shard: [1, 2]
     steps:
@@ -94,6 +98,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
+      # A part that fails leaves the others running, so one flaky part is rerun alone.
+      fail-fast: false
       matrix:
         shard: [1, 2, 3]
     defaults:
