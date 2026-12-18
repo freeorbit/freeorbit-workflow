@@ -383,13 +383,14 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `asks.mjs`: What design adds to ask pages: each frame's picture, by the frame's name, for the chunk page's panel.
 - `commands.mjs`: The wf commands the design feature adds: `wf design <render | check | storyboard | annotate>`, design frames, their pictures, and question sheets.
-- `docchecks.mjs`: The design feature's own doc:check and doc:facts lines, for every project with screen lists: each frame has its row in its area's screen list and each row its frame, a frame sits in its section's fol…
+- `docchecks.mjs`: What design adds to doc:check and doc:facts: each frame and its screen-list row, and the storyboards; and the screens' status line.
 - `feature.json`
 
 ## features/design/lib/
 
 - `annotate.mjs`: `wf design annotate`: label pictures for a visual question to a person, mark where to look, and join them into one sheet.
 - `check.mjs`: `wf design check`: open design frames at each window size in `design.check.sizes` and list what runs past the window or is cut off inside its box.
+- `docchecks.mjs`: The design feature's own doc:check and doc:facts lines, for every project with screen lists: each frame has its row in its area's screen list and each row its frame, a frame sits in its section's fol…
 - `frames.mjs`: Where each design frame and its picture live.
 - `index.mjs`: `wf design <render | check | annotate | storyboard>`: the design module's commands, each reading the folders and sizes in `design` in the config.
 - `render.mjs`: `wf design render`: each HTML frame to its PNG review copy, through headless Chromium's debugging protocol.
@@ -535,6 +536,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `choose.mjs`: The code review's choice page: light, deep, full, or defer, from the ledger's state and the changes since, with the performance and verify passes as options.
 - `commands.mjs`: The wf commands the review feature adds: `wf scan`, the scans a code review reads, and `wf ledger`, its findings ledger.
+- `docchecks.mjs`: What review adds to doc:check: its threat model and hot-paths doc, drafted once an area is past Step 3.
 - `doctor.mjs`: What review adds to wf doctor: whether the review ledger is in its folder.
 - `feature.json`
 - `gates.mjs`: The track gates review adds, and the one question the screen review asks of it: whether the code review covers HEAD.
@@ -548,6 +550,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `languages.mjs`: The languages a project's code is in, each with its own rubric: rules that sharpen the generic code, performance, and data standards for that language.
 - `review.mjs`: The review module's scripts.
+- `threatmodel.mjs`: Whether a project past Step 3 has drafted its threat model and its hot-paths doc, the two docs the code review reads: doc:check's line for each still missing or still the kit's empty template.
 
 ## features/review/scripts/
 
@@ -580,6 +583,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `choose.mjs`: The chunk-end screen review's choice page: light, targeted, deep, or defer, from the project's screens.scope lists and the record's state, with where the apps show, the areas, and the pictures a proj…
 - `commands.mjs`: The wf commands the screens feature adds: `wf screens <step> ...`, the screen check against the design frames.
 - `feature.json`
+- `gates.mjs`: The track gate the screens add: the chunk's frames pass the screen gate for this end of the chunk.
 - `guard.json`
 
 ## features/screens/agents/
@@ -730,6 +734,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## shared/
 
 - `annotate-kinds.json`: The kinds of box an annotated picture draws, each with its colour and word.
+- `checkresult.mjs`: A check's result as the tracks and their gates say it: OK with an optional note, FAIL with why, or SKIP with why.
 - `files.mjs`: Writing a file so no reader sees half of it, through a temporary file and a rename; whether a path is inside a folder, as written or where its links lead; and a project's paths as the kit shows them,…
 - `html.mjs`: Text made safe to put in HTML the kit writes, its entities escaped.
 - `kinds.mjs`: The kinds of mark on a picture: what a box or a pin means, and its colour.

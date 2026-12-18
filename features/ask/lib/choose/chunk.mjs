@@ -120,7 +120,8 @@ export function chunkContext(root, config, doneIds) {
   let pictures = new Map();
   try {
     // Design's own frames while design is on, through its asks.mjs.
-    if (featuresOn(config, root).has("design")) pictures = hook("design", "asks").framePictures(root, config);
+    const design = hook("design", "asks", featuresOn(config, root));
+    if (design) pictures = design.framePictures(root, config);
   } catch {
     // No design folder: the panel shows no frames.
   }

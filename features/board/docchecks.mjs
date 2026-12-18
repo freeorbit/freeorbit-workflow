@@ -1,5 +1,6 @@
 // What the board adds to doc:check: its settings, while a board is set, as the board-sync workflow and its shell step
-// would carry them. doc:check finds this file through the registry's hook() while board is on.
+// would carry them. doc:check finds this file through the registry's hook() while board is on, and wf github sync
+// while it writes the board-sync workflow.
 
 import { boardProblems } from "./lib/settings.mjs";
 

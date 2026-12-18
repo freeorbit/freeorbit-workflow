@@ -4,8 +4,8 @@
 import { featuresOn } from "../../config/lib/switches.mjs";
 import { hook } from "../../index.mjs";
 
-/** { covers, head } for the project at `root`: covers is true with review off, and head is then "". */
+/** { covers, head, off } for the project at `root`: with review off, covers is true, head "", and off true. */
 export function reviewCoversHead(root, config) {
-  if (!featuresOn(config, root).has("review")) return { covers: true, head: "" };
-  return hook("review", "gates").coversHead(root, config);
+  const review = hook("review", "gates", featuresOn(config, root));
+  return review ? review.coversHead(root, config) : { covers: true, head: "", off: true };
 }

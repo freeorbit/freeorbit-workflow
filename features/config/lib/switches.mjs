@@ -58,6 +58,3 @@ export function refusal(name, args, states) {
   const why = off.map((state) => `${state.id} is off (${state.why})`).join("; ");
   return `wf ${name}: ${why}, so it does nothing. Turn it on in features in .workflow/config.json, or on a page with npx wf features --ask | npx wf ask page -; npx wf features lists each.`;
 }
-
-/** The feature a track gate belongs to, or null for one that is always on. */
-export const gateOwner = (gate) => ownerOf("gates", gate);

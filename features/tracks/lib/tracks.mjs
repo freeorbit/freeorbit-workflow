@@ -25,7 +25,8 @@ import { isRef, refOf, refPattern } from "../../git/lib/refs.mjs";
 import { nameForm } from "../../git/lib/hooks.mjs";
 import { branchChanges } from "../../git/lib/changes.mjs";
 import { gitProgram, shell, spawnProgram } from "../../../shared/shell.mjs";
-import { featuresOn, gateOwner } from "../../config/lib/switches.mjs";
+import { featuresOn } from "../../config/lib/switches.mjs";
+import { fail, ok, passes, skip } from "../../../shared/checkresult.mjs";
 import { FEATURE_IDS, hooks } from "../../index.mjs";
 
 const WF = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
@@ -53,10 +54,6 @@ function rowOf(ctx) {
   return findChunk([ctx.read(ctx.config.buildOrder.file)], ctx.chunk);
 }
 
-const ok = (note = "") => ({ status: "OK", note });
-const fail = (note) => ({ status: "FAIL", note });
-const skip = (note) => ({ status: "SKIP", note });
-const passes = (result) => result.status === 0;
 
 /** The outside calls a check makes; a test passes stand-ins in `io`. */
 function context(root, config, track, phase, chunk, io, flags = []) {
@@ -75,8 +72,8 @@ function context(root, config, track, phase, chunk, io, flags = []) {
     head: io.head ?? (() => git(root, "rev-parse", "--short", "HEAD").stdout.trim()),
     files: io.files ?? (() => branchChanges(root, config.design.base)),
     root,
-    // A test's stand-in for which commits only edit the ledger; review's gate reads the ledgers' history without one.
-    ledgerOnlyAfter: io.ledgerOnlyAfter,
+    // A test's stand-ins, for a feature's gate to read, such as which commits only edit the ledger for review's.
+    io,
   };
 }
 
@@ -157,17 +154,18 @@ const OWN = {
     return fail(fails.length ? `${fails.slice(0, 3).join("; ")}${fails.length > 3 ? `; and ${fails.length - 3} more` : ""}; \`wf ask model-check --chunk ${ctx.chunk}\` lists them` : `\`wf ask model-check --chunk ${ctx.chunk}\` could not run: ${String(run.stderr || `exit ${run.status}`).trim().split("\n").pop()}`);
   }],
   // At chunk start a frame waiting on this chunk is the plan; at chunk end it is one not reached.
-  screenGate: ["the chunk's frames pass the screen gate for this end of the chunk", (ctx) => {
-    if (!ctx.config.screens.scope) return skip("no screen list in this project");
-    if (!ctx.chunk) return skip("no chunk named");
-    const args = ["screens", "--gate", ctx.chunk, ...(ctx.phase === "ready" ? ["--start"] : [])];
-    return passes(ctx.wf(args)) ? ok() : fail(`\`wf ${args.join(" ")}\` lists frames`);
-  }],
 };
 
-/** Each scripted check, by name: the tracks' own, then each feature's from its gates.mjs; one of a feature that is off is
- * skipped where it is asked for. */
-export const CHECKS = { ...OWN, ...Object.assign({}, ...hooks("gates", new Set(FEATURE_IDS)).map((feature) => feature.gates)) };
+/** Each feature's gates, from its gates.mjs, by name, with the feature each is: every feature's, so one that is off is named. */
+const FEATURE_GATES = hooks("gates", new Set(FEATURE_IDS)).flatMap(({ id, gates }) => Object.entries(gates ?? {}).map(([name, gate]) => [name, gate, id]));
+const clash = FEATURE_GATES.find(([name], i) => Object.hasOwn(OWN, name) || FEATURE_GATES.findIndex(([other]) => other === name) !== i);
+if (clash) throw new Error(`the gate ${clash[0]} is named twice, by the tracks or by two features' gates.mjs`);
+
+/** Each scripted check, by name: the tracks' own, then each feature's. */
+export const CHECKS = { ...OWN, ...Object.fromEntries(FEATURE_GATES.map(([name, gate]) => [name, gate])) };
+
+/** The feature each feature gate is, by the gate's name; a gate of a feature that is off is skipped where it is asked for. */
+export const GATE_OWNERS = Object.fromEntries(FEATURE_GATES.map(([name, , id]) => [name, id]));
 
 /** Each track's lists: a check's name, or a question for the agent to answer. */
 const LISTS = {
@@ -246,7 +244,7 @@ export function steps(root, config, track, phase, chunk, io = {}, flags = []) {
     if (!CHECKS[item]) return item;
     const [label, check] = CHECKS[item];
     // A gate of a feature that is off is not asked for: the code review with review off, say.
-    const owner = gateOwner(item);
+    const owner = GATE_OWNERS[item];
     if (owner && !on.has(owner)) return [label, () => skip(`${owner} is off`)];
     return [label, () => check(ctx)];
   });

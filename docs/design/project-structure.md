@@ -117,6 +117,8 @@ features/review/
 ├── commands.mjs        the wf commands it adds: { scan, ledger }
 ├── gates.mjs           the track gates it adds: reviewed
 ├── docchecks.mjs       what it adds to doc:check
+├── doctor.mjs          what it adds to wf doctor
+├── asks.mjs            what it adds to ask pages
 ├── choose.mjs          wf choose review
 ├── guard.json          its blind agents' policies, which the guard gathers
 ├── lib/                its code: scan.mjs, ledger.mjs, languages.mjs
@@ -149,7 +151,7 @@ features/review/
 - **Imports go one way.** `shared/` imports no feature. A feature imports `shared/`, the always-on features, and those in its `requires`. A test reads the imports.
 - **Every synced doc and block has one feature.** The registry test from feature-switches.md, now reading `feature.json`.
 - **Every file says what it does.** Its first comment line, which `MAP.md` collects; a test fails a missing line or a stale map.
-- **Hook points are files, not imports.** The tracks find `gates.mjs`, doc:check finds `docchecks.mjs`, the guard finds `guard.json`. A feature that is off is skipped at that one place.
+- **Hook points are files, not imports.** The tracks find `gates.mjs`, doc:check finds `docchecks.mjs`, wf doctor finds `doctor.mjs`, ask pages find `asks.mjs`, the guard finds `guard.json`; `hook(id, name, on)` in the registry gives none while the feature is off. A feature that is off is skipped at that one place.
 
 ### Why synced docs stay in one tree
 

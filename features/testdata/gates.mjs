@@ -1,12 +1,9 @@
 // The track gate test data adds: every acceptance line the chunk end holds is proven. The tracks find this file
 // through the registry's hook(), while testdata is on.
 
+import { fail, ok, passes, skip } from "../../shared/checkresult.mjs";
 import { LOW_NOTE } from "./lib/trace.mjs";
 
-const ok = (note = "") => ({ status: "OK", note });
-const fail = (note) => ({ status: "FAIL", note });
-const skip = (note) => ({ status: "SKIP", note });
-const passes = (result) => result.status === 0;
 
 /** Each gate, by its name in a track's list: its label and its check of the tracks' context. */
 export const gates = {

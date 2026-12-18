@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { problems as frameProblems, status as screensStatus } from "../docchecks.mjs";
+import { frameProblems, screensStatus } from "../lib/docchecks.mjs";
 import { storyboard } from "../lib/storyboard.mjs";
 
 const CONFIG = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }] });

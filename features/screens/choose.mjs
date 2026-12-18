@@ -65,7 +65,7 @@ export const point = {
 /** The screen review's launch spec, from the project at `root`; `args` may name the agent's sample, --sample @<file>. */
 export async function screensSpec(root, config, args = []) {
   const { state, names, light, deep, targeted, untraced, deepOnly, waiting, shared, split, unaccepted, lostExtra, minutes, pace } = await scopeFacts(root, config);
-  const reviewed = reviewCoversHead(root, config).covers;
+  const { covers: reviewed, off: reviewOff } = reviewCoversHead(root, config);
   // A targeted run is offered when the project's module traced the change to fewer screens than the deep list, and more than the light one.
   const narrowed = narrows(light.size, deep.size, targeted?.size ?? null);
   const advice = screensAdvice({ light: light.size, deep: deep.size, deepOnly, waiting, shared, targeted: narrowed ? targeted.size : null, untraced: untraced.length });
@@ -139,7 +139,7 @@ export async function screensSpec(root, config, args = []) {
             : [{ label: "Only through shared code", value: "0", tone: "info", note: "a light run leaves these" }]),
           ...(unaccepted ? [{ label: "Never accepted", value: String(unaccepted), tone: "warn", note: "or a lost mark; due until accepted" }] : []),
           ...(lostExtra ? [{ label: "Lost Narrow or Stress marks", value: String(lostExtra), tone: "warn", note: "due when a run takes them" }] : []),
-          { label: "Code review", value: reviewed ? "covers HEAD" : "not at HEAD", tone: reviewed ? "ok" : "warn" },
+          { label: "Code review", value: reviewOff ? "review is off" : reviewed ? "covers HEAD" : "not at HEAD", tone: reviewOff ? "info" : reviewed ? "ok" : "warn" },
           { label: "The times", value: pace.measured ? `${pace.seconds} s a screen` : "a guess", tone: pace.measured ? "info" : "warn", note: paceWords(pace) },
         ],
       },

@@ -127,8 +127,9 @@ export function doctorSteps(root, project, io = {}) {
       return fail(`screens.headless, screens.jobsMax, and screens.display do nothing since v0.87.0; write "screens": { "runs": ${JSON.stringify(moved)} } in their place`);
     }],
     ["the review ledger is in its folder", () => {
-      if (!featuresOn(config, root).has("review")) return skip("review is off; npx wf features says why");
-      const line = hook("review", "doctor").ledgerLine(root, config);
+      const review = hook("review", "doctor", featuresOn(config, root));
+      if (!review) return skip("review is off; npx wf features says why");
+      const line = review.ledgerLine(root, config);
       return line ? fail(line) : ok();
     }],
     ["the ask-pages server takes ask pages' answers", () => {

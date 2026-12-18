@@ -11,10 +11,9 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { hook } from "../../index.mjs";
 import { cachesOn, groupProblems, groupsOf, prSteps, runsAll, SETS_EVERY_STEP } from "../../checks/lib/checkgroups.mjs";
 import { globRegex, parseJson, readText } from "../../config/lib/config.mjs";
-import { switchedOff } from "../../index.mjs";
+import { hook, switchedOff } from "../../index.mjs";
 import { bugForm, issueConfig, issueSettingsProblems, storyForm } from "./github-issues.mjs";
 import { MARK, quoted } from "./github-text.mjs";
 
@@ -460,7 +459,8 @@ export function syncGithub(root, config, { write = false } = {}) {
   const settings = [...checkSettingsProblems(config, root), ...issueSettingsProblems(config)];
   if (settings.length) return { problems: settings, changed: 0 };
   // The board's names go into the board-sync workflow and its shell step, so a bad one writes nothing.
-  const board = hook("board", "docchecks")?.problems({ config }) ?? [];
+  // Board's names are checked while the board-sync workflow is written: not with board switched off.
+  const board = hook("board", "docchecks", new Set(switchedOff(config, "board") ? [] : ["board"]))?.problems({ config }) ?? [];
   if (board.length) return { problems: board, changed: 0 };
   if (config.board?.boardId && !config.github.check.setup.length) {
     try {

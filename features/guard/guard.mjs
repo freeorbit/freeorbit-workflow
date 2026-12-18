@@ -505,7 +505,8 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  // Exit 2 blocks the call on any Claude Code build, with or without onFailure: block.
+  // Exit 2 blocks the call on any Claude Code build, with or without onFailure: block. No await at the top, so the
+  // registry's hook() can require a hook file whose imports reach this one.
   main().catch((error) => {
     process.stderr.write(`The blind agents' guard failed, so the call is blocked: ${error.message}\n`);
     process.exit(2);
