@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 
-import { isSecret } from "../../../plugins/core/hooks/guard.mjs";
+import { isSecret } from "../../guard/guard.mjs";
 import { decisionFiles, rows as decisionRows } from "../../../lib/logs/decisions.mjs";
 import { questionRows } from "../../../lib/logs/questions.mjs";
 

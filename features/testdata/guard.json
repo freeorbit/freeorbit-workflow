@@ -1,0 +1,8 @@
+{
+  "test-data-designer": {
+    "read": [".workflow/config.json", "{config docs.workflow or docs/workflow}/test-data-formats.md", "{areas}/overview.md", "{areas}/user-stories.md", "{areas}/user-flows.md", "{areas}/test-data/**", "{config testdata.reads}"],
+    "search": ["{areas}/test-data"],
+    "bash": false,
+    "web": "any"
+  }
+}

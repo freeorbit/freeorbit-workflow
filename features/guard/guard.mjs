@@ -18,25 +18,14 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import nodePath, { dirname, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-/** The agents this guards, by name without the plugin prefix. */
+import { policyFor } from "./policy.mjs";
+
+/**
+ * The agents this guards, by name without the plugin prefix. It is listed here, not read from the features, so a call
+ * is judged before anything is read, and a policy file gone or broken blocks the agent rather than freeing it; a kit
+ * test holds it equal to the agents in features/<id>/agents/.
+ */
 export const GUARDED = ["e2e-tester", "test-data-designer", "screen-reader", "code-reviewer", "feedback-reader"];
-
-/** The one file the feedback reader reads: the board comments `wf board feedback --brief` wrote (SB-3). */
-export const FEEDBACK_FILE = ".cache/board/feedback.json";
-
-/** Hosts the code reviewer may fetch when the config names none: advisory and official sources only. */
-export const WEB_DOMAINS = [
-  "osv.dev",
-  "github.com",
-  "nvd.nist.gov",
-  "rustsec.org",
-  "crates.io",
-  "docs.rs",
-  "npmjs.com",
-  "www.npmjs.com",
-  "registry.npmjs.org",
-  "pypi.org",
-];
 
 /**
  * File names that may hold a secret, in every folder: the one list. The guard
@@ -215,50 +204,6 @@ export function patternProblem(pattern) {
   }
   return null;
 }
-
-/**
- * The product plan, as globs from the project root: the stories, the flows, the frames and their pictures, the
- * test-data specs, and research notes, from the config with the kit's defaults where it sets none.
- */
-function planFiles(config, docs) {
-  const design = config.design ?? {};
-  return [
-    ...(config.stories?.files ?? ["docs/app/user-stories.md", "docs/plugins/*/user-stories.md"]),
-    "**/user-stories.md", "**/user-flows.md",
-    ...docs(["test-data/**"]),
-    `${design.frames ?? "docs/design/frames"}/**`,
-    `${design.review ?? "docs/design/review"}/**`,
-    "docs/research/**",
-  ];
-}
-
-/** What each agent may read, as globs from the project root, and whether it may search a folder. */
-export function policies(config) {
-  const areas = (config.areas ?? []).filter((area) => area.docs);
-  const docs = (names) => areas.flatMap((area) => names.map((name) => `${area.docs}/${name}`));
-  const e2eReads = config.e2e?.reads ?? [];
-  const testdataReads = config.testdata?.reads ?? [];
-  return {
-    "e2e-tester": {
-      read: [...docs(["overview.md", "user-stories.md", "user-flows.md", "design/screens.md", "test-data/**"]), ...e2eReads, ".cache/e2e/**"],
-      search: [...docs(["test-data"]), ".cache/e2e"],
-      bash: "e2e",
-      web: false,
-    },
-    "test-data-designer": {
-      read: [".workflow/config.json", `${config.docs?.workflow ?? "docs/workflow"}/test-data-formats.md`, ...docs(["overview.md", "user-stories.md", "user-flows.md", "test-data/**"]), ...testdataReads],
-      search: docs(["test-data"]),
-      bash: false,
-      web: "any",
-    },
-    "screen-reader": { read: [".cache/screens/**"], search: [], bash: false, web: false },
-    // It judges the code against the rubric, never against the plan, so the plan's files are not among what it reads.
-    "code-reviewer": { read: ["**"], notRead: planFiles(config, docs), search: ["**"], bash: false, web: config.review?.webDomains?.length ? config.review.webDomains : WEB_DOMAINS },
-    // It reads outside text, the board's comments, so it holds no other tool (SEC-MODEL): one file, and nothing else.
-    "feedback-reader": { read: [FEEDBACK_FILE], search: [], bash: false, web: false, tools: ["Read"] },
-  };
-}
-
 
 // Outside quotes the shell expands these, or reads them as syntax, so the
 // guard would check text other than what runs (SEC-077).
@@ -491,7 +436,7 @@ export function decide(input, root, config) {
   const name = agentName(input);
   if (!name || !GUARDED.includes(name)) return null;
   if (config.hooks?.blindness === false) return null;
-  const policy = policies(config)[name];
+  const policy = policyFor(name, config);
   const tool = input.tool_name;
   const args = input.tool_input ?? {};
   const deny = (why) => `${name} is blind (W-08): ${why}.`;

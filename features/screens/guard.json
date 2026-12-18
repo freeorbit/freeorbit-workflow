@@ -1,0 +1,3 @@
+{
+  "screen-reader": { "read": [".cache/screens/**"], "search": [], "bash": false, "web": false }
+}

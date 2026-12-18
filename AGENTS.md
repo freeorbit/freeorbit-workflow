@@ -18,7 +18,9 @@ A file goes where its owner's other files are; this table says where each kind l
 | Code no feature owns: processes, the shell, files, locks, HTML, words, Windows, the browser's protocol | `shared/`, its tests in `shared/test/` |
 | Code of a feature that has moved, or of an always-on part that has, such as ask (no `feature.json`; its parts are in `ALWAYS_ON`) | `features/<id>/`: `feature.json` (its registry entry), `commands.mjs`, `choose.mjs`, `lib/`, `scripts/` (what runs in a project outside Node, with its Python tests beside it), `skills/`, `agents/`, `templates/`, `test/` |
 | Code of a feature not moved yet, or of the always-on parts | `lib/`, beside the part's other files |
-| A skill, an agent, or the guard not moved yet | `plugins/<part>/skills/`, `agents/`, or `hooks/`; every skills folder and agent is listed in `.claude-plugin/plugin.json` |
+| A skill not moved yet | `plugins/<part>/skills/`; every skills folder and agent is listed in `.claude-plugin/plugin.json` |
+| The guard | `features/guard/`: `guard.mjs`, the hook, `policy.mjs`, which reads the policies, and `hooks.json` |
+| A blind agent's policy, what it may read, search, run, and fetch | its feature's `guard.json`, keyed by the agent's name; the agent's name goes in `GUARDED` in `features/guard/guard.mjs` too |
 | A doc a project receives | `docs/workflow/`, `docs/root/`, `docs/languages/`, or `docs/data-engines/` |
 | A doc about the kit itself, such as a design | `docs/design/` |
 | A template a command copies into a project, or a project builds from | its feature's `templates/` once the feature has moved, else `templates/` |
@@ -32,8 +34,8 @@ A file goes where its owner's other files are; this table says where each kind l
 
 Imports go one way, from a feature to the shared code it builds on, so a feature can move or switch off alone.
 
-- **`shared/`** imports only Node's own modules, other `shared/` files, and the guard (`plugins/core/hooks/guard.mjs`), which is self-contained. A kit test fails any other import.
-- **The guard** imports only Node's own modules, so it runs from Claude Code's plugin copy whatever else breaks.
+- **`shared/`** imports only Node's own modules, other `shared/` files, and the guard (`features/guard/guard.mjs`), which is self-contained. A kit test fails any other import.
+- **The guard** imports only Node's own modules, so it runs from Claude Code's plugin copy whatever else breaks. It reads each feature's `guard.json` as data, and a policy it cannot find or apply blocks the agent.
 - **`lib/features.mjs`** imports no kit code, only Node's, and reads each `feature.json` as data, so the config can read its IDs and switch words. A test holds this, and the guard's imports.
 - **A feature's `commands.mjs`** imports its own code inside each command, since `bin/wf.mjs` loads every one at start, the branch hooks' runs too. A test holds this.
 - **A feature** imports `shared/`, the always-on parts, and the features it requires. `test/layout.test.mjs` lists each import that crosses into another feature, as a warning until step 6.

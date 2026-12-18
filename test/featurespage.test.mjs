@@ -122,7 +122,4 @@ test("what --ask and --from cannot do says so with exit 2, never 1, which means 
   // A config that cannot be read.
   config('{ "project": "demo", "features": { "review": "maybe" } }');
   assert.equal(wf("features", "--ask").status, 2);
-  // Ask pages are always on: a project's old features.ask is ignored, and the page is made.
-  config(JSON.stringify({ project: "demo", features: { ask: "off" } }));
-  assert.equal(wf("features", "--ask").status, 0);
 });

@@ -8,7 +8,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/plugins/core/hooks/guard.mjs"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/features/guard/guard.mjs"],
             "timeout": 10,
             "onFailure": "block"
           }

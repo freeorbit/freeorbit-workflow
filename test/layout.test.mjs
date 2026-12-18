@@ -25,7 +25,7 @@ test("shared/ imports only Node's own modules, other shared files, and the self-
     if (spec.startsWith("node:")) return true;
     if (!spec.startsWith(".")) return false;
     const target = join(from, "..", spec).slice(KIT.length).split("\\").join("/");
-    return target.startsWith("shared/") || target === "plugins/core/hooks/guard.mjs";
+    return target.startsWith("shared/") || target === "features/guard/guard.mjs";
   };
   const bad = files
     .filter((file) => file.startsWith("shared/") && /\.m?js$/.test(file))
@@ -73,7 +73,9 @@ const importsOf = (file) => [...read(file).matchAll(/(?:\bfrom\s*|\bimport\s*\(\
 
 test("the guard imports only Node's own modules, and the feature registry nothing at all", () => {
   // shared/ may import the guard only because it is self-contained, and the config reads the registry at load.
-  assert.deepEqual(importsOf("plugins/core/hooks/guard.mjs").filter((spec) => !spec.startsWith("node:")), []);
+  // Its policy loader is its one import; it reads features/, its own parent, for each feature's guard.json, as data.
+  assert.deepEqual(importsOf("features/guard/guard.mjs").filter((spec) => !spec.startsWith("node:")), ["./policy.mjs"]);
+  assert.deepEqual(importsOf("features/guard/policy.mjs").filter((spec) => !spec.startsWith("node:") && spec !== "../"), []);
   // It reads features/ for each moved feature's feature.json, as data, and imports no kit code.
   assert.deepEqual(importsOf("lib/features.mjs").filter((spec) => !spec.startsWith("node:") && spec !== "../features/"), []);
 });

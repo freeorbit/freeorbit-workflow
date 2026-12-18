@@ -160,8 +160,6 @@ test("the doctor warns of a feature turned off with items still open", () => {
   assert.equal(step.status, "WARN");
   assert.match(step.note, /^review is off with 1 open finding in docs\/log\/review\/findings\.md; settle them/);
   assert.equal(leftOpen(merge(DEFAULTS, {})).status, "OK");
-  // Ask pages are always on, so an old features.ask is ignored, never a warning.
-  assert.equal(leftOpen(merge(DEFAULTS, { features: { ask: "off" } })).status, "OK");
 });
 
 

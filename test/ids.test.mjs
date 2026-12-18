@@ -11,7 +11,7 @@ import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { storyIds } from "../lib/docs/shape.mjs";
 import { findId, idLines } from "../lib/idfind.mjs";
 import { idKinds, kindOf, qualify, within } from "../lib/ids.mjs";
-import { rootOf } from "../plugins/core/hooks/guard.mjs";
+import { rootOf } from "../features/guard/guard.mjs";
 import { codeFolders } from "./fixtures/kit.mjs";
 
 const AREAS = [
