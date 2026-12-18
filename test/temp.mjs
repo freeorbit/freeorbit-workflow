@@ -14,7 +14,16 @@ export async function globalSetup() {
   for (const name of ["TMPDIR", "TEMP", "TMP"]) process.env[name] = root;
 }
 
-/** Remove the run's folder, waiting out a browser's helpers that still write as they exit. */
+/**
+ * Remove the run's folder, waiting out a browser's helpers that still write as they exit. One that still cannot go, as a
+ * file a process holds on Windows, is said and left: the tests passed or failed on their own, and a red run with no
+ * line would say neither.
+ */
 export async function globalTeardown() {
-  if (root) rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  if (!root) return;
+  try {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (error) {
+    console.error(`The test run's temp folder ${root} could not be removed (${error.code ?? error.message}); remove it by hand.`);
+  }
 }

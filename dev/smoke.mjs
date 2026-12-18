@@ -17,7 +17,8 @@ import { fileURLToPath } from "node:url";
 
 const KIT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const WF = join(KIT, "bin", "wf.mjs");
-// One folder for the whole run, the temp of everything it starts, Chromium's too, so a run that passes leaves nothing.
+// One folder for the whole run, the temp of everything it starts, so a run that passes leaves nothing there. wf app's own
+// state folder, <temp>/wfsmoke-agent on Linux and macOS, keeps its fixed name, and an app systemd starts uses /tmp.
 const space = mkdtempSync(join(tmpdir(), "wf-smoke-"));
 for (const name of ["TMPDIR", "TEMP", "TMP"]) process.env[name] = space;
 const root = mkdtempSync(join(space, "wf smoke "));
@@ -164,7 +165,13 @@ await step("wf try lists the project's scenarios and plans one", () => {
   if (!/seed signed-out/.test(dry) || !/user-data-dir=.*signed-out/.test(dry)) throw new Error(`no plan:\n${dry}`);
 });
 
-// Chromium's helpers can still be writing as they exit, so the removal waits them out.
-if (!failed) rmSync(space, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+// Chromium's helpers can still be writing as they exit, so the removal waits them out, and one that still fails is said.
+if (!failed) {
+  try {
+    rmSync(space, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (error) {
+    console.log(`The run's folder ${space} could not be removed (${error.code ?? error.message}); remove it by hand.`);
+  }
+}
 console.log(failed ? `${failed} steps failed; the project is in ${root}` : "The smoke run passed.");
 process.exit(failed ? 1 : 0);
