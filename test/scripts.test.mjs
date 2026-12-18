@@ -29,3 +29,18 @@ test("bin/wf.mjs holds no command, and statically imports only the config (P-7, 
   assert.deepEqual(statics, ["../features/config/lib/config.mjs"]);
   assert.match(source, /^const commands = \{\};$/m, "every command is in a features/<id>/commands.mjs");
 });
+
+test("each CI job runs every test file and Python suite npm test runs", () => {
+  // CI names them itself, since a flag after npm test's globs is read as one more glob; a glob that matches nothing passes.
+  const script = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts.test;
+  const workflow = readFileSync(new URL("../.github/workflows/check.yml", import.meta.url), "utf8");
+  const globs = [...script.matchAll(/"[^"]+\.test\.mjs"/g)].map((m) => m[0]).join(" ");
+  const runs = [...workflow.matchAll(/node --test (?:--\S+ )*(.+?) \|\|/g)].map((m) => m[1]);
+  assert.deepEqual(runs, [globs, globs, globs], "the check, macos, and windows jobs");
+  const suites = [...script.matchAll(/python3 -I (\S+_test\.py)/g)].map((m) => m[1]);
+  assert.ok(suites.length >= 3, "npm test runs the Python suites");
+  for (const suite of suites) {
+    assert.equal(workflow.split(`python3 -I ${suite}`).length - 1, 2, `${suite} on Linux and macOS`);
+    assert.equal(workflow.split(`py -3 -I ${suite}`).length - 1, 1, `${suite} on Windows`);
+  }
+});

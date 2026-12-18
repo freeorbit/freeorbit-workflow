@@ -70,7 +70,7 @@ Windows runs the process runner, as macOS does. `app.runner: "systemd"` there is
 
 ## The CI
 
-- **The `windows` job** runs `npm run test:windows`: the core's tests, and those of `wf app`, `screens`, `try`, and `design`, with Chrome and Edge from the runner's image, and ImageMagick from Chocolatey.
+- **The `windows` job** runs `npm run test:windows`: the core's tests, and those of `wf app`, `screens`, `try`, and `design`, with Chrome, Edge, and ImageMagick from the runner's image.
 - **The smoke run** runs there too: `wf init`, the hooks, the web driver against a small page served by Node, and `wf try`.
 
 ## Later: the tauri kind on Windows

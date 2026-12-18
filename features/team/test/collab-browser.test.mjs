@@ -139,7 +139,12 @@ test("two people on one page see each other's answers, places, threads, and send
   await click(kenB, "footer .send, footer button", "Send");
   await until(anaB, `!document.querySelector(".sent-by").hidden`, "who sent it, on ana's page", 8000);
   assert.match(await js(anaB, `document.querySelector(".sent-by").textContent`), /Sent to the agent by ken/);
-  const sent = await (await api("/__team/api/atlas/pick", { token: kenToken })).json();
+  // The page hears of the send as it is saved; the state the agent reads follows the saved answers, so it is polled, as the agent's wait does.
+  let sent;
+  for (const end = Date.now() + 5000; ; await new Promise((r) => setTimeout(r, 100))) {
+    sent = await (await api("/__team/api/atlas/pick", { token: kenToken })).json();
+    if (sent.state === "answered" || Date.now() > end) break;
+  }
   assert.equal(sent.state, "answered");
   assert.deepEqual(sent.answers.answers.q1, { choice: "b" });
   assert.equal(sent.answers.sent.by, "ken");

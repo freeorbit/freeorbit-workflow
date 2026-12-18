@@ -25,9 +25,19 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - run: npm test
-      # The Actions runner has no user systemd, so this is the process runner, as on macOS.
-      - run: node scripts/smoke.mjs
+      # The Actions runner has no user systemd, so the smoke run is the process runner's, as on macOS.
+      # The Python suites and the smoke run start beside the tests, so their time hides under the tests'. node --test runs
+      # 4 files at once, past the runner's cores less one, as most test files wait more than they compute. The files are
+      # npm test's, which test/scripts.test.mjs holds equal.
+      - run: |
+          { python3 -I features/review/scripts/ledger_test.py && python3 -I features/review/scripts/scan_test.py && python3 -I features/review/scripts/perf_scan_test.py && node scripts/smoke.mjs; } > "$RUNNER_TEMP/beside.log" 2>&1 &
+          beside=$!
+          tests=0; node --test --test-concurrency=4 "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
+          side=0; wait $beside || side=$?
+          exit $(( tests || side ))
+      # What the Python suites and the smoke run said, also when the step above failed, was stopped, or timed out.
+      - if: always()
+        run: cat "$RUNNER_TEMP/beside.log" 2>/dev/null || true
       - run: npm install --global @anthropic-ai/claude-code@2.1.316
       - run: claude plugin validate .
 
@@ -43,11 +53,21 @@ jobs:
         with:
           node-version: 24
       - run: brew install imagemagick
-      - run: npm test
-      - run: node scripts/smoke.mjs
+      # The Python suites and the smoke run start beside the tests, so their time hides under the tests'. node --test runs
+      # 4 files at once, past the runner's cores less one, as most test files wait more than they compute. The files are
+      # npm test's, which test/scripts.test.mjs holds equal.
+      - run: |
+          { python3 -I features/review/scripts/ledger_test.py && python3 -I features/review/scripts/scan_test.py && python3 -I features/review/scripts/perf_scan_test.py && node scripts/smoke.mjs; } > "$RUNNER_TEMP/beside.log" 2>&1 &
+          beside=$!
+          tests=0; node --test --test-concurrency=4 "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
+          side=0; wait $beside || side=$?
+          exit $(( tests || side ))
+      # What the Python suites and the smoke run said, also when the step above failed, was stopped, or timed out.
+      - if: always()
+        run: cat "$RUNNER_TEMP/beside.log" 2>/dev/null || true
 
   # A team member on Windows: the whole kit (docs/design/windows.md), with Git for Windows' sh, the py launcher,
-  # the runner's own Chrome and Edge, and ImageMagick from Chocolatey: every test file, the Python suites, and the smoke run.
+  # the runner's own Chrome, Edge, and ImageMagick: every test file, the Python suites, and the smoke run.
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -61,11 +81,17 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - run: choco install imagemagick --no-progress --yes
-      # Chocolatey adds ImageMagick to the machine's PATH, which this job's later steps do not read, so its folder is added here.
+      # The runner's image has ImageMagick in Program Files, where this job's steps do not find it, so its folder is added to their PATH.
       - run: cygpath -w "$(ls -d "/c/Program Files/ImageMagick-"* | head -1)" >> "$GITHUB_PATH"
-      - run: npm run test:windows
-      - run: py -3 -I features/review/scripts/ledger_test.py
-      - run: py -3 -I features/review/scripts/scan_test.py
-      - run: py -3 -I features/review/scripts/perf_scan_test.py
-      - run: node scripts/smoke.mjs
+      # The Python suites and the smoke run start beside the tests, so their time hides under the tests'. node --test runs
+      # 4 files at once, past the runner's cores less one, as most test files wait more than they compute. The files are
+      # npm test's, which test/scripts.test.mjs holds equal.
+      - run: |
+          { py -3 -I features/review/scripts/ledger_test.py && py -3 -I features/review/scripts/scan_test.py && py -3 -I features/review/scripts/perf_scan_test.py && node scripts/smoke.mjs; } > "$RUNNER_TEMP/beside.log" 2>&1 &
+          beside=$!
+          tests=0; node --test --test-concurrency=4 "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
+          side=0; wait $beside || side=$?
+          exit $(( tests || side ))
+      # What the Python suites and the smoke run said, also when the step above failed, was stopped, or timed out.
+      - if: always()
+        run: cat "$RUNNER_TEMP/beside.log" 2>/dev/null || true

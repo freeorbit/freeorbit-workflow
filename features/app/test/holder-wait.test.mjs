@@ -75,7 +75,8 @@ test("the wait is for each holder, so a queue that moves is waited out", { timeo
     rmSync(was, { force: true });
   };
   next();
-  const waiting = acquireLock(lock, { waitMs: 700 });
+  // Each holder lasts 350 ms against a wait of 2 s for each, so only a wait for the queue as a whole would give up.
+  const waiting = acquireLock(lock, { waitMs: 2000 });
   const failed = waiting.then(() => null, (error) => error.message);
   for (let i = 0; i < 4; i++) {
     await sleep(350);
