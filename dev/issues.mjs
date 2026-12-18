@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // This repository's own issue process, for the `issues` skill in .claude/skills.
-// Not shipped with the kit: package.json's files leave scripts/ out.
+// Not shipped with the kit: package.json's files leave dev/ out.
 //
 //   node dev/issues.mjs triage [<n> ...]        read the issues waiting for triage, or those named, and print checked drafts
 //   node dev/issues.mjs brief <n>               the checked brief and steps of a triaged issue
