@@ -10,7 +10,7 @@ import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const WF = fileURLToPath(new URL("../bin/wf.mjs", import.meta.url));
+const WF = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
 
 const QUESTIONS = `# Open questions
 

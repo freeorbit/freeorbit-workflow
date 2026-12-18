@@ -11,7 +11,7 @@ import { feedback, replyBatch, replyGroups } from "../lib/feedback.mjs";
 import { answeredReply, deliveredNote, isBot, loggedReply, notedReply, questionNote } from "../lib/voice.mjs";
 import { hasBotReply } from "../lib/feedback.mjs";
 import { questionProblems } from "../../../lib/logs/questions.mjs";
-import { signoffs } from "../../../lib/logs/signoffs.mjs";
+import { signoffs } from "../../tracks/lib/signoffs.mjs";
 import { updatesFor } from "./fixtures/monday-keeps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));

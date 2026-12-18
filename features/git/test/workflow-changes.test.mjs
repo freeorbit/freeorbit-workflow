@@ -15,7 +15,7 @@ import { runChecks } from "../../checks/lib/checks.mjs";
 import { merge } from "../../../lib/config/config.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
 import { syncGithub } from "../lib/github.mjs";
-import { changedFiles } from "../../../lib/tracks.mjs";
+import { branchChanges } from "../lib/changes.mjs";
 
 const STEPS = [
   { name: "docs", command: "a" },
@@ -151,7 +151,7 @@ test("a file that sets every step runs each group's job and, inside it, each of 
     for (const group of ["web", "api"]) {
       const ran = [];
       const run = (command) => (ran.push(command), { status: 0, stdout: "" });
-      const changes = () => changedFiles(root, "main", { GITHUB_EVENT_NAME: "pull_request" });
+      const changes = () => branchChanges(root, "main", { GITHUB_EVENT_NAME: "pull_request" });
       assert.equal(runChecks(root, config, ["--group", group], () => {}, run, changes, {}), 0);
       assert.deepEqual(ran, group === "web" ? ["b", "c"] : ["d"], `${file}: the ${group} job runs its steps`);
     }
@@ -172,7 +172,7 @@ test("with a cache, a push to the base runs every group and every step in it", (
   assert.deepEqual(ran, ["b", "c"]);
   assert.ok(out.includes("web: runs, since a push to the base branch runs every step, so each group's cache is saved whole"), out.join("\n"));
   ran.length = 0;
-  const changes = () => changedFiles(root, "main", {});
+  const changes = () => branchChanges(root, "main", {});
   runChecks(root, using(), ["--group", "web"], () => {}, run, changes, { GITHUB_EVENT_NAME: "push" });
   assert.deepEqual(ran, [], "with no cache, a push is read as any branch is, from what it changed");
 });

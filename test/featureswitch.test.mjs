@@ -10,7 +10,7 @@ import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { FEATURE_IDS, FEATURES, featureStates } from "../lib/features.mjs";
 import { commandNeeds, refusal } from "../lib/switches.mjs";
-import { CHECKS, steps } from "../lib/tracks.mjs";
+import { CHECKS, steps } from "../features/tracks/lib/tracks.mjs";
 import { problems } from "../lib/docs/check.mjs";
 import { project as loadProject } from "../lib/config/config.mjs";
 import { plan, reconcile } from "../lib/setup/ai.mjs";

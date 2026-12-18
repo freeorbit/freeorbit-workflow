@@ -23,7 +23,7 @@ import { cachesOn, chosen, groupsOf, setsEveryStep, stepsIn } from "./checkgroup
 import { inputsHash, keepPass, projectFiles, readPasses, salt } from "./checkpass.mjs";
 import { matcher } from "../../../lib/config/config.mjs";
 import { shell } from "../../../shared/shell.mjs";
-import { changedFiles } from "../../../lib/tracks.mjs";
+import { branchChanges } from "../../git/lib/changes.mjs";
 
 export const USAGE = `Usage: wf check [--all | --slow] [--fresh] [--group <name>] [--list-groups] [--stream]
   --all          run the slow steps too, and the steps with paths whatever changed
@@ -202,7 +202,7 @@ export function runChecks(root, config, args, log = console.log, run = null, cha
   const deploying = flags.slow && !flags.all && inCI(env) && env.GITHUB_EVENT_NAME !== "pull_request";
   let changed;
   const changedNow = () => {
-    if (changed === undefined) changed = pushed || deploying ? null : (changes ?? (() => changedFiles(root, config.design.base, env)))();
+    if (changed === undefined) changed = pushed || deploying ? null : (changes ?? (() => branchChanges(root, config.design.base, env)))();
     return changed;
   };
   // A pass is remembered for a step with paths, by a hash of its inputs, taken before it runs and again after it passes.

@@ -20,10 +20,10 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { words } from "../docs/table.mjs";
-import { blockingRows } from "./questions.mjs";
-import { lf, readText } from "../config/config.mjs";
-import { spawnProgram } from "../../shared/shell.mjs";
+import { words } from "../../../lib/docs/table.mjs";
+import { blockingRows } from "../../../lib/logs/questions.mjs";
+import { lf, readText } from "../../../lib/config/config.mjs";
+import { spawnProgram } from "../../../shared/shell.mjs";
 
 export const PR_BODY = "the pull request";
 
