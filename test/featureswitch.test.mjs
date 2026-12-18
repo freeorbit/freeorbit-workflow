@@ -81,9 +81,12 @@ test("the CLI refuses before the command runs, and outside a project refuses not
   assert.match(run.stdout, /^wf release: release is off \(features\.release is off\), so it does nothing\./);
   const outside = mkdtempSync(join(tmpdir(), "wf-switch-outside-"));
   roots.push(outside);
-  // Not a project, so no switch can be read: the command runs and says its own usage.
-  const loose = spawnSync(process.execPath, [WF, "release"], { cwd: outside, encoding: "utf8" });
-  assert.doesNotMatch(loose.stdout, /is off/);
+  // Not a project, so no switch can be read: the command runs and says its own usage, and prints nothing of git's
+  // asking whether it is in one (GIT_CEILING_DIRECTORIES keeps git from finding a repository above the temp folder).
+  const loose = spawnSync(process.execPath, [WF, "release"], { cwd: outside, encoding: "utf8", env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() } });
+  assert.match(loose.stdout, /^Usage: wf release /);
+  assert.equal(loose.stderr, "");
+  assert.equal(loose.status, 2);
 });
 
 test("a feature's track gates skip while it is off, and every other gate still runs", () => {

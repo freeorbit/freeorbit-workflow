@@ -36,16 +36,16 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { answersMarkdown, askState, checkAnswers } from "../ask/answers.mjs";
-import { BLOCK_LIMITS } from "../ask/blocks.mjs";
-import { addReply, keepRound, LIVE_LIMITS, LIVE_STATES, readLive, readReplies, rounds, writeLive } from "../ask/live.mjs";
-import { addAsk, addMore, markTold, moreOf, untoldAsks, withMore } from "../ask/more.mjs";
-import { pageHtml } from "../ask/page.mjs";
-import { answersPath, askDir, ID, isArchived, readSpec, removeAskAsync } from "../ask/store.mjs";
-import { writeWhole } from "../../shared/files.mjs";
-import { ANSWERED_DAYS, PAGE_CSP, serve } from "../view/serve.mjs";
-import { SETTINGS_MARK, settingsScript } from "../view/settings.mjs";
-import { SEEN_MS } from "../view/waiting.mjs";
+import { answersMarkdown, askState, checkAnswers } from "../../../lib/ask/answers.mjs";
+import { BLOCK_LIMITS } from "../../../lib/ask/blocks.mjs";
+import { addReply, keepRound, LIVE_LIMITS, LIVE_STATES, readLive, readReplies, rounds, writeLive } from "../../../lib/ask/live.mjs";
+import { addAsk, addMore, markTold, moreOf, untoldAsks, withMore } from "../../../lib/ask/more.mjs";
+import { pageHtml } from "../../../lib/ask/page.mjs";
+import { answersPath, askDir, ID, isArchived, readSpec, removeAskAsync } from "../../../lib/ask/store.mjs";
+import { writeWhole } from "../../../shared/files.mjs";
+import { ANSWERED_DAYS, PAGE_CSP, serve } from "../../../lib/view/serve.mjs";
+import { SETTINGS_MARK, settingsScript } from "../../../lib/view/settings.mjs";
+import { SEEN_MS } from "../../../lib/view/waiting.mjs";
 import { cleanKinds, drawableBlocks, specProblem } from "./check.mjs";
 import { inProject, maySee, openTeam, PROJECT, TEAM_LIMITS, waitsOn } from "./store.mjs";
 import { openCollab } from "./collab.mjs";

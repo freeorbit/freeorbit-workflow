@@ -8,7 +8,6 @@ import { fileURLToPath } from "node:url";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { doctorSteps } from "../lib/setup/doctor.mjs";
-import { codeFolders } from "./fixtures/kit.mjs";
 import { enabledKitPlugins, entriesOf, installedPlugins, pluginReport } from "../lib/setup/plugins.mjs";
 
 const fixtures = fileURLToPath(new URL("./fixtures/claude/", import.meta.url));
@@ -99,12 +98,3 @@ test("what the root plugin puts on every machine stays small: bin/ holds only wf
   for (const script of ["preinstall", "install", "postinstall", "prepare", "prepack", "postpack"]) assert.equal(pkg.scripts?.[script], undefined, script);
 });
 
-test("the team server's image copies every folder of code the package ships", () => {
-  // A folder of code left out of the image is an import that fails when the server starts.
-  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  const docker = readFileSync(new URL("../templates/team-server/Dockerfile", import.meta.url), "utf8");
-  // Worked out from what the package ships, so a new folder of code fails here until the image copies it.
-  const code = codeFolders();
-  assert.ok(code.includes("lib") && code.includes("shared"), code.join(", "));
-  for (const folder of code) assert.match(docker, new RegExp(`^COPY ${folder} \\./${folder}$`, "m"), `${folder} is shipped but not copied into the image`);
-});

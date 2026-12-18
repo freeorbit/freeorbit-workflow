@@ -13,15 +13,15 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { buildPage } from "../ask/page.mjs";
-import { LIMITS } from "../ask/advice.mjs";
-import { readSpec } from "../ask/store.mjs";
-import { loadConfig, projectRoot, readText } from "../config/config.mjs";
-import { localToday } from "../docs/check.mjs";
-import { writeWhole } from "../../shared/files.mjs";
-import { noteAnswer, questionRows } from "../logs/questions.mjs";
-import { kindsFor } from "../view/kinds.mjs";
-import { VIEW_DIR } from "../view/view.mjs";
+import { buildPage } from "../../../lib/ask/page.mjs";
+import { LIMITS } from "../../../lib/ask/advice.mjs";
+import { readSpec } from "../../../lib/ask/store.mjs";
+import { loadConfig, projectRoot, readText } from "../../../lib/config/config.mjs";
+import { localToday } from "../../../lib/docs/check.mjs";
+import { writeWhole } from "../../../shared/files.mjs";
+import { noteAnswer, questionRows } from "../../../lib/logs/questions.mjs";
+import { kindsFor } from "../../../lib/view/kinds.mjs";
+import { VIEW_DIR } from "../../../lib/view/view.mjs";
 import { call, pageState, publishPage, sayOrigin, teamFor } from "./client.mjs";
 import { prsByBranch } from "./origin.mjs";
 

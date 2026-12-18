@@ -14,7 +14,7 @@ import { buildPage } from "../lib/ask/page.mjs";
 import { modelData, schemaDiff, schemaOf } from "../lib/ask/erd.mjs";
 import { codeFile, sqlFolder } from "../lib/ask/sources.mjs";
 import { KIT_KINDS } from "../lib/design/annotate.mjs";
-import { specProblem } from "../lib/team/check.mjs";
+import { specProblem } from "../features/team/lib/check.mjs";
 
 const CORE = `
 CREATE TABLE app (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, made_at TEXT NOT NULL DEFAULT 'now') STRICT;

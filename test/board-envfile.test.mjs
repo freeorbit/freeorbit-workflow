@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { tokenFrom } from "../lib/board/envfile.mjs";
-import { teamFor } from "../lib/team/client.mjs";
+import { teamFor } from "../features/team/lib/client.mjs";
 
 const NAME = "MONDAY_API_TOKEN";
 const gitWith = ({ tracked = "", rule = ".gitignore:3:.env\t.env" } = {}) => (args) =>

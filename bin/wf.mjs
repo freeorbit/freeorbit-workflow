@@ -249,11 +249,6 @@ const commands = {
     const { runView } = await import("../lib/view/command.mjs");
     return runView(args);
   },
-  async team(args) {
-    const { runTeam } = await import("../lib/team/command.mjs");
-    return runTeam(args);
-  },
-
   async app(args) {
     const { runApp } = await import("../lib/app/driver.mjs");
     const root = projectRoot();
@@ -321,7 +316,7 @@ const commands = {
 
   async question(args) {
     if (args[0] === "inbox" || args[0] === "pull" || args[0] === "publish") {
-      const { runTeamQuestion } = await import("../lib/team/questions.mjs");
+      const { runTeamQuestion } = await import("../features/team/lib/questions.mjs");
       return runTeamQuestion(args);
     }
     if (args[0] === "table" && args.length === 1) {

@@ -1,4 +1,4 @@
-// A team server takes a page only as the kit makes one (lib/team/check.mjs):
+// A team server takes a page only as the kit makes one (features/team/lib/check.mjs):
 // every page the kit's own examples build passes, and a page past the kit's
 // limits, which no kit made, is refused before any viewer draws it.
 
@@ -9,11 +9,11 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { buildPage } from "../lib/ask/page.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
-import { specProblem } from "../lib/team/check.mjs";
+import { buildPage } from "../../../lib/ask/page.mjs";
+import { KIT_KINDS } from "../../../lib/design/annotate.mjs";
+import { specProblem } from "../lib/check.mjs";
 
-const EXAMPLES = fileURLToPath(new URL("../plugins/core/skills/ask-page/examples/", import.meta.url));
+const EXAMPLES = fileURLToPath(new URL("../../../plugins/core/skills/ask-page/examples/", import.meta.url));
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
 /** The page an example builds, with a one-pixel stand-in for each picture it names. */
@@ -68,7 +68,7 @@ test("a page past the kit's limits is refused: blocks a page, list and text size
 });
 
 test("a page past 4 MB is refused, though each block is within its limits", async () => {
-  const { SPEC_MAX } = await import("../lib/team/check.mjs");
+  const { SPEC_MAX } = await import("../lib/check.mjs");
   const spec = built("status.json");
   const q = (i) => ({ ...spec.questions[0], id: `q${i}`, text: "x".repeat(1999), more: Array.from({ length: 20 }, () => ({ type: "text", title: "", note: "", html: "m".repeat(19_000) })) });
   const wide = { ...spec, questions: Array.from({ length: 12 }, (_, i) => q(i)) };

@@ -18,10 +18,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { checkAnswers } from "../ask/answers.mjs";
-import { RULES } from "../ask/rules.mjs";
-import { answersPath, askDir, samePeople } from "../ask/store.mjs";
-import { writeWhole } from "../../shared/files.mjs";
+import { checkAnswers } from "../../../lib/ask/answers.mjs";
+import { RULES } from "../../../lib/ask/rules.mjs";
+import { answersPath, askDir, samePeople } from "../../../lib/ask/store.mjs";
+import { writeWhole } from "../../../shared/files.mjs";
 
 export const COLLAB_LIMITS = {
   thread: 2000, // characters in a line

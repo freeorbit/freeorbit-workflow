@@ -10,9 +10,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { runAsk } from "../lib/ask/index.mjs";
-import { teamFor } from "../lib/team/client.mjs";
-import { teamServe } from "../lib/team/server.mjs";
+import { runAsk } from "../../../lib/ask/index.mjs";
+import { teamFor } from "../lib/client.mjs";
+import { teamServe } from "../lib/server.mjs";
+import { codeFolders } from "../../../test/fixtures/kit.mjs";
 
 process.env.WF_ASK_NO_SERVER = "1";
 process.env.WF_STATE_DIR = mkdtempSync(join(tmpdir(), "wf-team-kit-state-"));
@@ -138,7 +139,7 @@ test("with a team server: page publishes, wait wakes on an ask and on answers, a
 });
 
 test("wf team: an admin invites and revokes from their kit; serve starts from the host's settings", async () => {
-  const { runTeam, serveSettings } = await import("../lib/team/command.mjs");
+  const { runTeam, serveSettings } = await import("../lib/command.mjs");
   assert.throws(() => serveSettings({}), /WF_TEAM_ORIGIN/);
   assert.throws(() => serveSettings({ WF_TEAM_ORIGIN: "http://asks.example.com", WF_TEAM_ADMIN_TOKEN: "c".repeat(40) }), /plain HTTP is refused/);
   assert.throws(() => serveSettings({ WF_TEAM_ORIGIN: "https://asks.example.com" }), /WF_TEAM_ADMIN_TOKEN/);
@@ -174,9 +175,9 @@ test("wf team: an admin invites and revokes from their kit; serve starts from th
 });
 
 test("a question left for later goes to the team server; its role answers it there, and pull brings the answer to the log", async () => {
-  const { DEFAULTS } = await import("../lib/config/defaults.mjs");
-  const { emptyOpen, emptyResolved } = await import("../lib/logs/questions.mjs");
-  const { runTeamQuestion } = await import("../lib/team/questions.mjs");
+  const { DEFAULTS } = await import("../../../lib/config/defaults.mjs");
+  const { emptyOpen, emptyResolved } = await import("../../../lib/logs/questions.mjs");
+  const { runTeamQuestion } = await import("../lib/questions.mjs");
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   const s = await teamServe({ dir: mkdtempSync(join(tmpdir(), "wf-team-q-")), origin, port, host: "127.0.0.1", adminToken: ADMIN, secureCookie: false, log: () => {} });
@@ -258,8 +259,8 @@ test("an unreachable team server says what to check, and wait stops on a page pu
       writeFileSync(join(root, "q.json"), JSON.stringify(page("down", { title: "Another" })));
       await runAsk(["page", "q.json"], log);
       writeFileSync(join(root, "p.json"), JSON.stringify(page("down")));
-      const { buildPage } = await import("../lib/ask/page.mjs");
-      const { KIT_KINDS } = await import("../lib/design/annotate.mjs");
+      const { buildPage } = await import("../../../lib/ask/page.mjs");
+      const { KIT_KINDS } = await import("../../../lib/design/annotate.mjs");
       buildPage(root, join(root, ".cache/view"), page("down"), KIT_KINDS);
       const out = [];
       assert.equal(await runAsk(["wait", "down", "--timeout", "3"], (l) => out.push(l)), 1);
@@ -360,4 +361,14 @@ test("the team token is read from a .env git ignores, as the board's is, and nev
   spawnSync("git", ["add", "-f", ".env"], { cwd: root });
   assert.throws(() => teamFor(config, {}, root), /\.env is tracked by git/);
   assert.throws(() => teamFor(config, {}, mkdtempSync(join(tmpdir(), "wf-team-noenv-"))), /WF_TEAM_TOKEN is not set: put the token .* in a gitignored \.env/);
+});
+
+test("the team server's image copies every folder of code the package ships", () => {
+  // A folder of code left out of the image is an import that fails when the server starts.
+  const pkg = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8"));
+  const docker = readFileSync(new URL("../templates/team-server/Dockerfile", import.meta.url), "utf8");
+  // Worked out from what the package ships, so a new folder of code fails here until the image copies it.
+  const code = codeFolders();
+  assert.ok(code.includes("lib") && code.includes("shared"), code.join(", "));
+  for (const folder of code) assert.match(docker, new RegExp(`^COPY ${folder} \\./${folder}$`, "m"), `${folder} is shipped but not copied into the image`);
 });

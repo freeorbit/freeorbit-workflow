@@ -15,7 +15,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { writeWhole } from "../../shared/files.mjs";
+import { writeWhole } from "../../../shared/files.mjs";
 
 /** A person's name on the server: letters, digits, dots, dashes, and underscores. */
 export const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;

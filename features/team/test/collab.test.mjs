@@ -10,11 +10,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { answersMarkdown } from "../lib/ask/answers.mjs";
-import { buildPage } from "../lib/ask/page.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
-import { COLLAB_LIMITS } from "../lib/team/collab.mjs";
-import { teamServe } from "../lib/team/server.mjs";
+import { answersMarkdown } from "../../../lib/ask/answers.mjs";
+import { buildPage } from "../../../lib/ask/page.mjs";
+import { KIT_KINDS } from "../../../lib/design/annotate.mjs";
+import { COLLAB_LIMITS } from "../lib/collab.mjs";
+import { teamServe } from "../lib/server.mjs";
 
 const ADMIN = "c".repeat(40);
 const PASSWORD = "correct horse battery";

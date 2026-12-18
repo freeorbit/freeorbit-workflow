@@ -4,11 +4,11 @@
 // attributes, so this keeps a bad page from breaking the inbox or the page
 // for others, and a hash or a picture name from naming any other file.
 
-import { BLOCK_KINDS, BLOCK_LIMITS } from "../ask/blocks.mjs";
-import { ERD_LIMITS as E } from "../ask/erd.mjs";
-import { HASH } from "../ask/live.mjs";
-import { ID } from "../ask/store.mjs";
-import { TYPES } from "../ask/questions.mjs";
+import { BLOCK_KINDS, BLOCK_LIMITS } from "../../../lib/ask/blocks.mjs";
+import { ERD_LIMITS as E } from "../../../lib/ask/erd.mjs";
+import { HASH } from "../../../lib/ask/live.mjs";
+import { ID } from "../../../lib/ask/store.mjs";
+import { TYPES } from "../../../lib/ask/questions.mjs";
 
 const QID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const PICTURE_SRC = /^p\/\d{1,3}\.(png|jpe?g|gif|webp|svg)$/;

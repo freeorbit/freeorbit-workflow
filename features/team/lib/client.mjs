@@ -1,18 +1,18 @@
 // The kit's side of a team server: what `wf ask` sends to it and reads from
 // it when the project's config names one (`teamServer`). The server is
-// lib/team/server.mjs; the design is docs/design/team-server.md.
+// features/team/lib/server.mjs; the design is docs/design/team-server.md.
 
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { askDir } from "../ask/store.mjs";
-import { tokenFrom } from "../board/envfile.mjs";
-import { loadConfig } from "../config/config.mjs";
-import { switchedOff } from "../features.mjs";
-import { laterRoles } from "../roles.mjs";
+import { askDir } from "../../../lib/ask/store.mjs";
+import { tokenFrom } from "../../../lib/board/envfile.mjs";
+import { loadConfig } from "../../../lib/config/config.mjs";
+import { switchedOff } from "../../../lib/features.mjs";
+import { laterRoles } from "../../../lib/roles.mjs";
 import { prFor } from "./origin.mjs";
-import { gitProgram } from "../../shared/shell.mjs";
+import { gitProgram } from "../../../shared/shell.mjs";
 
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
 

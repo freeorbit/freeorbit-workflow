@@ -6,13 +6,13 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { answersMarkdown } from "../ask/answers.mjs";
-import { keepRound, writeReplies } from "../ask/live.mjs";
-import { withMore, withOptions } from "../ask/more.mjs";
-import { readAnswers } from "../ask/page.mjs";
-import { answersPath, askDir, otherSession, readSpec } from "../ask/store.mjs";
-import { writeWhole } from "../../shared/files.mjs";
-import { sleep } from "../../shared/process.mjs";
+import { answersMarkdown } from "../../../lib/ask/answers.mjs";
+import { keepRound, writeReplies } from "../../../lib/ask/live.mjs";
+import { withMore, withOptions } from "../../../lib/ask/more.mjs";
+import { readAnswers } from "../../../lib/ask/page.mjs";
+import { answersPath, askDir, otherSession, readSpec } from "../../../lib/ask/store.mjs";
+import { writeWhole } from "../../../shared/files.mjs";
+import { sleep } from "../../../shared/process.mjs";
 import { markWaiting as markTeamWaiting, pageState, sayOrigin, teamFor, tellTold, Unreachable } from "./client.mjs";
 
 /**
