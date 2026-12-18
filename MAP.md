@@ -411,7 +411,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `extensions.mjs`: A project's own checks and facts, loaded from the modules its config lists under `extensions`, as paths from the project root.
 - `facts.mjs`: Where the work stands, and how the docs are growing, as facts for a person or a model to judge.
 - `lanes.mjs`: Lanes: one chunk split so a front-end and a back-end developer build at once, each in a worktree of their own.
-- `languages.mjs`: The languages a project's code is in, each with its own rubric: rules that sharpen the generic code, performance, and data standards for that language.
+- `languages.mjs`: The languages a project's files show, from its manifests and file names, as globs for review.languages: what wf docs languages suggests.
 - `plan.mjs`: Reads an area's plan doc: the work before and around its stories that is not a story, in the shape writing-docs.md#plan-docs gives:
 - `screens.mjs`: The one list of screens to check, read from every screens.md, and where a screen's built picture is kept.
 - `shape.mjs`: Pure readers of a Markdown doc's shape: links, headings, blocks, and the table and log forms the workflow's logs keep.
@@ -543,6 +543,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/review/lib/
 
+- `languages.mjs`: The languages a project's code is in, each with its own rubric: rules that sharpen the generic code, performance, and data standards for that language.
 - `review.mjs`: The review module's scripts.
 
 ## features/review/scripts/
@@ -569,7 +570,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/review/test/
 
-- Tests: `choose.test.mjs`, `cli.test.mjs`, `review.test.mjs`, `threat-model.test.mjs`
+- Tests: `choose.test.mjs`, `cli.test.mjs`, `languages.test.mjs`, `review.test.mjs`, `threat-model.test.mjs`
 
 ## features/screens/
 
@@ -662,7 +663,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/team/test/
 
-- Tests: `check.test.mjs`, `collab-browser.test.mjs`, `collab.test.mjs`, `kit.test.mjs`, `origin.test.mjs`, `server.test.mjs`, `token.test.mjs`
+- Tests: `check.test.mjs`, `collab-browser.test.mjs`, `collab.test.mjs`, `kit.test.mjs`, `origin.test.mjs`, `server.test.mjs`
 
 ## features/testdata/
 

@@ -6,7 +6,9 @@
 //
 // "none, <chunk>: <reason>" means nothing reaches it yet, and names the chunk
 // that will. "cannot: <reason>" means run steps cannot hold that state at all,
-// such as a hover. It reads the repo's shape and no one feature.
+// such as a hover. It reads the repo's shape and no one feature's code; where a
+// built picture is kept, and which rows an item shows by board.screenshots.rows,
+// are here as both board and screens read them.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";

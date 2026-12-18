@@ -10,7 +10,7 @@ import path from "node:path";
 import { KIT_ROOT } from "../../../shared/kit.mjs";
 import { movedScan } from "../../setup/lib/ai.mjs";
 import { globRegex, matcher } from "../../config/lib/config.mjs";
-import { languagesIn, languagesText } from "../../docs/lib/languages.mjs";
+import { languagesIn, languagesText } from "./languages.mjs";
 
 export const SCAN_DIR = ".cache/review-scan";
 export const SCRIPTS = path.join(KIT_ROOT, "features", "review", "scripts");
