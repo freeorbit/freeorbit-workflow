@@ -54,7 +54,8 @@ window.wfAskShared = (() => {
       const settings = Object.fromEntries(keys.map((k) => [k, kept.has(k) ? kept.get(k) : null]));
       const again = () => keys.forEach((k) => this.changed.add(k));
       fetch("/__hub/settings", { method: "POST", keepalive: true, signal: AbortSignal.timeout(5000), headers: { "Content-Type": "application/json", "X-WF-Token": token }, body: JSON.stringify({ key, id, settings }) })
-        .then((res) => { if (!res.ok) again(); }, again);
+        // One the server refused as too large is not sent again: it would hold up every later change.
+        .then((res) => { if (!res.ok && res.status !== 422) again(); }, again);
     },
   };
   if (served) addEventListener("pagehide", () => keeper.flush());
@@ -112,6 +113,20 @@ window.wfAskShared = (() => {
     off() {
       const v = store.get("wf-ask:own", null);
       return new Set((Array.isArray(v?.off) ? v.off : []).filter((n) => MINE.some(([m]) => m === n)));
+    },
+    /**
+     * Settings this browser has from before a team server kept them for the
+     * person, when the server holds none of theirs yet: the page offers to
+     * bring them up, once, for the person to say they are theirs.
+     */
+    bringable() {
+      if (!personal || kept.size) return [];
+      return KEPT.filter((k) => { try { return localStorage.getItem(k) != null; } catch { return false; } });
+    },
+    bring() {
+      for (const k of this.bringable()) {
+        try { const v = JSON.parse(localStorage.getItem(k)); kept.set(k, v); keeper.later(k); } catch { /* left as it was */ }
+      }
     },
     /** Show a thing again, or switch it off. */
     set(name, shown) {

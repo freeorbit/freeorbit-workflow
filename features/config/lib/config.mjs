@@ -101,6 +101,9 @@ export function valueProblems(config, given = config) {
   for (const [name, globs] of Object.entries(config.review?.languages ?? {})) {
     if (!Array.isArray(globs) || !globs.length || globs.some((glob) => typeof glob !== "string" || !glob)) problems.push(`review.languages.${name} is a list of globs, such as ["**/*.rs"], not ${JSON.stringify(globs)}`);
   }
+  // How a person is told an agent waits: on or off, and after how many whole minutes again.
+  if (typeof config.ask?.notify !== "boolean") problems.push(`ask.notify is true or false, not ${JSON.stringify(config.ask?.notify)}`);
+  if (!Number.isInteger(config.ask?.remind) || config.ask.remind < 0) problems.push(`ask.remind is a whole number of minutes, 0 or more, not ${JSON.stringify(config.ask?.remind)}`);
   const engines = config.review?.dataEngines;
   if (!Array.isArray(engines) || engines.some((name) => typeof name !== "string" || !name)) problems.push(`review.dataEngines is a list of names, such as ["postgres"], not ${JSON.stringify(engines)}`);
   problems.push(...githubProblems(config.github ?? {}));
@@ -225,8 +228,8 @@ export function userConfig(env = process.env) {
   if (!given || typeof given !== "object" || Array.isArray(given)) throw new Error(`${path}: a person's own config is a JSON object, such as {"ask": {"open": "system"}}`);
   // $schema, as the project's file may carry, says only how an editor checks it.
   const { $schema: _, ...own } = given;
-  const others = [...unknownKeys(own), ...leaves(own).filter((key) => key && !PERSONAL.includes(key))];
-  if (others.length) throw new Error(`${path}: ${[...new Set(others)].join(", ")} ${others.length === 1 ? "is" : "are"} not a person's to set; it takes only ${PERSONAL.join(", ")}, and the rest is the project's, in ${CONFIG_PATH}`);
+  const others = [...new Set([...unknownKeys(own), ...leaves(own).filter((key) => key && !PERSONAL.includes(key))])];
+  if (others.length) throw new Error(`${path}: ${others.join(", ")} ${others.length === 1 ? "is" : "are"} not a person's to set; it takes only ${PERSONAL.join(", ")}, and the rest is the project's, in ${CONFIG_PATH}`);
   // Each value checked as the project's are, and said against this file.
   const problems = valueProblems(merge(DEFAULTS, own), own);
   if (problems.length) throw new Error(`${path}: ${problems.join("; ")}`);

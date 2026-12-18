@@ -45,7 +45,7 @@
     const all = [h("span", { class: "origin-line" }, ...line), ...(served ? [line.length ? h("span", { class: "origin-line" }, " · ") : "", h("a", { href: "/" }, "All asks")] : [])];
     whoEl.replaceChildren(...all);
     // The line is cut to the header's width; all of it shows on hover.
-    whoEl.title = whoEl.textContent;
+    whoEl.title = off.has("origin") ? "" : whoEl.textContent;
   }
 
   // The work it came from has merged or closed: the page says so, as the asker's kit last saw it.

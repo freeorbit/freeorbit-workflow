@@ -32,7 +32,8 @@ export function cleanSettings(raw) {
   const unknown = Object.keys(raw).filter((key) => !SETTINGS_KEYS.includes(key));
   if (unknown.length) return { error: `not a kept setting: ${unknown.join(", ")}` };
   const settings = Object.fromEntries(SETTINGS_KEYS.filter((key) => raw[key] !== undefined).map((key) => [key, raw[key]]));
-  if (JSON.stringify(settings).length > SETTINGS_MAX) return { error: `settings are at most ${SETTINGS_MAX / 1024} KB` };
+  // Bytes, as the file is read back by its size.
+  if (Buffer.byteLength(JSON.stringify(settings)) > SETTINGS_MAX) return { error: `settings are at most ${SETTINGS_MAX / 1024} KB` };
   return { settings };
 }
 
@@ -58,7 +59,7 @@ export function writeSettings(changed, file, kept = readSettings(file)) {
   for (const [key, value] of Object.entries(next)) if (value === null) delete next[key];
   // What is kept, all of it, stays within what is read back, so no save makes the settings vanish at the next start.
   const text = `${JSON.stringify(next)}\n`;
-  if (text.length > SETTINGS_MAX) throw Object.assign(new Error(`settings are at most ${SETTINGS_MAX / 1024} KB in all`), { status: 422 });
+  if (Buffer.byteLength(text) > SETTINGS_MAX) throw Object.assign(new Error(`settings are at most ${SETTINGS_MAX / 1024} KB in all`), { status: 422 });
   mkdirSync(join(file, ".."), { recursive: true, mode: 0o700 });
   writeWhole(file, text);
   return next;

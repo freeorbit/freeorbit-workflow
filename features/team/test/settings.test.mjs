@@ -92,6 +92,9 @@ test("a person's settings saved from one browser are in every page and inbox the
   const over = await call(port, "/__hub/settings", { method: "POST", headers: headers({ Cookie: ana.cookie, "X-WF-Token": token }), body: { key: "atlas", id: "pick", settings: more } });
   assert.equal(over.status, 422);
   assert.match(over.json().error, /at most 16 KB in all/);
+  // The limit is in bytes, as the file is read back: text of two bytes a letter counts twice.
+  const wide = { "wf-ask:look": { x: "é".repeat(8400) } };
+  assert.equal((await call(port, "/__hub/settings", { method: "POST", headers: headers({ Cookie: ana.cookie, "X-WF-Token": token }), body: { key: "atlas", id: "pick", settings: wide } })).status, 422);
   // A save is a write, held to the person's limit.
   let limited = 0;
   for (let i = 0; i < 130 && !limited; i++) if ((await call(port, "/__hub/settings", { method: "POST", headers: headers({ Cookie: bo.cookie, "X-WF-Token": token }), body: { key: "atlas", id: "pick", settings: { "wf-ask:notify": i % 2 === 0 } } })).status === 429) limited = i;

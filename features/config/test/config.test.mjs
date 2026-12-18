@@ -141,7 +141,9 @@ test("a person's own config sets what the project leaves out of how they are tol
   writeFileSync(own, JSON.stringify({ ask: { off: ["bulk"] }, docs: { cellWords: 99 } }));
   assert.throws(() => loadConfig(root, env), /me\.json: ask\.off, docs\.cellWords are not a person's to set/);
   writeFileSync(own, JSON.stringify({ "ask.notify": false }));
-  assert.throws(() => loadConfig(root, env), /ask\.notify are not a person's to set|ask\.notify is not a person's to set/, "a dotted key is not a setting");
+  assert.throws(() => loadConfig(root, env), /ask\.notify is not a person's to set/, "a dotted key is not a setting");
+  writeFileSync(own, JSON.stringify({ ask: { notify: "no", remind: -5 } }));
+  assert.throws(() => loadConfig(root, env), /me\.json: ask\.notify is true or false, not "no"; ask\.remind is a whole number of minutes/);
   // And a value of theirs is checked as the project's is, and said against their file.
   writeFileSync(own, JSON.stringify({ ask: { open: "somewhere" } }));
   assert.throws(() => loadConfig(root, env), /me\.json: ask\.open is/);

@@ -12,7 +12,7 @@ To upgrade, pin the version's tag in the project, as [Install in a project](READ
 
 1. Pin `v2.6.0` in `package.json` and `.claude/settings.json`, and run the package install.
 2. Run `npx wf docs sync`: `ai-tools.md` names a person's own config.
-3. A project with a team server rebuilds its server's image from this version, which keeps each member's settings.
+3. A project with a team server rebuilds its server's image from this version, which keeps each member's settings. Each member's settings were in their browser until now: the first page they open offers to keep them, and until they say so their look, inbox filters, and notifications start as new. Notifications are off until then.
 
 ### Added
 

@@ -193,7 +193,7 @@
   const header = h("header", { class: "top" },
     h("div", { class: "row" },
       railBtn,
-      h("div", { class: "titles" }, h("h1", { title: spec.title }, spec.title), who || served ? h("div", { class: "who" }, who ? `Asked from ${who}` : "", served ? [who ? " · " : "", h("a", { href: "/" }, "All asks")] : null) : null),
+      h("div", { class: "titles" }, h("h1", { title: spec.title }, spec.title), who || served ? h("div", { class: "who" }, who ? h("span", { class: "origin-line" }, `Asked from ${who}`) : "", served ? [who ? h("span", { class: "origin-line" }, " · ") : "", h("a", { href: "/" }, "All asks")] : null) : null),
       sentEl, savedEl, asksBox, progressPill, menuBtn),
     h("div", { class: "bar", "aria-hidden": "true" }, progressBar));
   const rail = h("nav", { class: "rail outline", id: "rail", "aria-label": "Questions" });
