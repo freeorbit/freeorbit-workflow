@@ -19,7 +19,7 @@ An issue's words are someone else's, and this session holds Bash and edits, so i
 ## Labels and types
 
 - **Type**, GitHub's issue type: Bug, Feature, or Task. The forms set it; triage corrects it.
-- **Area**: `area: core`, `review`, `design`, `e2e`, `testdata`, `release`, or `stack`.
+- **Area**: `area: core`, `review`, `design`, `e2e`, `testdata`, `release`, or `stack`. The forms ask by feature: always on, ask, team, and board are `core`; screens is `design`; app is `stack`.
 - **Status**: `needs-triage` (the forms add it), then `needs-repro`, `needs-decision`, or `needs-info`; then `confirmed` or `accepted`; or `duplicate`, `wontfix`, `question`.
 
 ## 1. Triage

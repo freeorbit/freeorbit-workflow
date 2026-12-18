@@ -140,7 +140,7 @@ Then ask for the review of its rules: `npx wf testdata review <area> [--chunk <t
 
 Build the data the current chunk needs with the project's seeded generator, as its test-data doc says: scenarios, generated datasets, and fixtures. Data for a later chunk waits for that chunk. A combined fixture row is expanded by the generator, pairwise when every combination is too many. Input classes are tested once, where their rule lives: one test walks the rows of the table, or a property test covers the class; they need no fixture file and no journey state.
 
-With the design plugin's screen review, a new scenario goes on the area's screen list in the same change: as the Reach of each frame whose state it holds, replacing that frame's `none, <chunk>`, or as a row under "Screens with no frame". `npx wf screens --check` fails a scenario on no row.
+With the screen check on, a new scenario goes on the area's screen list in the same change: as the Reach of each frame whose state it holds, replacing that frame's `none, <chunk>`, or as a row under "Screens with no frame". `npx wf screens --check` fails a scenario on no row.
 
 ## Maintenance, only when asked or when `doc:check` advises it
 

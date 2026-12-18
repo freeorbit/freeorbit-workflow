@@ -24,7 +24,7 @@ Each is settled in the step named, before its pull request opens.
 
 1. **Tests' place.** In each feature's `test/`, or in `test/<feature>/`. Settled in step 4.
 2. **Choose pages.** In each feature's `choose.mjs`, or together in `ask`. Settled in step 5.
-3. **Release kinds.** Whether the one-plugin release, which renames every skill, is a major version. Settled in step 3.
+3. **Release kinds.** Settled on 2026-12-18: the one-plugin release is v2.0.0.
 
 ## The order
 
@@ -102,7 +102,7 @@ Needs step 1, and `ask` on.
 The `wf` plugin, still on today's folders: `plugin.json` lists each `plugins/<name>/skills` folder and each agent file, so no skill moves yet.
 
 - **Marketplace.** One entry, `wf`, with `"source": "./"`, and `.claude-plugin/plugin.json` at the root. The 8 `plugins/*/.claude-plugin/` manifests go.
-- **The CLI moves.** `bin/wf.mjs` to `cli/wf.mjs`, and `package.json`'s `bin` with it, since a root plugin's `bin/` goes on the Bash PATH.
+- **The CLI stays in `bin/`.** Decided on 2026-12-18: a root plugin's `bin/` goes on Claude's Bash PATH, but the file is `wf.mjs`, so no second `wf` shadows `npx wf`; and every project's `.claude/launch.json` runs `bin/wf.mjs` for the ask-pages server, which a move would break.
 - **The deny rules.** Since 1C, `wf ai:sync` writes `Skill(<plugin>:<skill>)` for each off feature's skills; with one plugin they become `Skill(wf:<skill>)`, and the old ones are taken out.
 - **Upgrade.** `wf ai:sync` replaces the 8 `<plugin>@freeorbit-workflow` keys in `enabledPlugins` with `wf@freeorbit-workflow`, and writes an explicit `features` value for each feature from the plugins that were on.
   - After this, `auto` means on, or for `board`, `team`, and `screens`, on when their config is set.

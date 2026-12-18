@@ -60,18 +60,37 @@ test("the doctor fails on wrong installs and lists each fix under its line, and 
   assert.equal(step(join(fixtures, "v2"), merge(DEFAULTS, { ai: { tools: ["opencode"] } })).note, "ai.tools has no claude");
 });
 
-test("the marketplace lists each plugin at its own version and description, and the package's version, as the lockfile does", () => {
+test("the marketplace lists the one wf plugin at the package's version, and its manifest names every skill folder, agent, and the guard", () => {
   const at = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
   const { version } = at("package.json");
-  for (const entry of at(".claude-plugin/marketplace.json").plugins) {
-    const own = at(`${entry.source.slice(2)}/.claude-plugin/plugin.json`);
-    assert.equal(entry.version, own.version, `${entry.name}'s version`);
-    assert.equal(own.version, version, `${entry.name} is released with the package`);
-    assert.equal(entry.description, own.description, `${entry.name}'s description`);
-  }
   const lock = at("package-lock.json");
   assert.equal(lock.version, version, "the lockfile is released with the package");
   assert.equal(lock.packages[""].version, version, "the lockfile's root package too");
-  const folders = readdirSync(new URL("../plugins/", import.meta.url)).filter((name) => existsSync(new URL(`../plugins/${name}/.claude-plugin/plugin.json`, import.meta.url)));
-  assert.deepEqual(at(".claude-plugin/marketplace.json").plugins.map((entry) => entry.name).sort(), folders.sort(), "every plugin is in the marketplace");
+  const [entry, ...more] = at(".claude-plugin/marketplace.json").plugins;
+  assert.deepEqual(more, [], "one plugin");
+  const own = at(".claude-plugin/plugin.json");
+  assert.equal(entry.name, "wf");
+  assert.equal(entry.source, "./", "the repository root is the plugin");
+  assert.equal(own.name, entry.name, "the entry and the manifest share the name, as Claude Code needs");
+  assert.equal(entry.version, version);
+  assert.equal(own.version, version);
+  assert.equal(entry.description, own.description);
+  const plugins = readdirSync(new URL("../plugins/", import.meta.url));
+  const has = (path) => existsSync(new URL(`../${path}`, import.meta.url));
+  assert.deepEqual(plugins.filter((name) => has(`plugins/${name}/.claude-plugin`)), [], "no folder keeps a manifest of its own");
+  // A new skill folder or agent the manifest leaves out would never load in Claude Code.
+  assert.deepEqual(own.skills, plugins.filter((name) => has(`plugins/${name}/skills`)).sort().map((name) => `./plugins/${name}/skills`));
+  const agents = plugins.sort().flatMap((name) => (has(`plugins/${name}/agents`) ? readdirSync(new URL(`../plugins/${name}/agents/`, import.meta.url)).filter((file) => file.endsWith(".md")).sort().map((file) => `./plugins/${name}/agents/${file}`) : []));
+  assert.deepEqual(own.agents, agents);
+  assert.ok(has(own.hooks.slice(2)), "the guard's hooks file is where the manifest says");
+  assert.match(readFileSync(new URL(`../${own.hooks.slice(2)}`, import.meta.url), "utf8"), /\$\{CLAUDE_PLUGIN_ROOT\}\/plugins\/core\/hooks\/guard\.mjs/);
+});
+
+test("what the root plugin puts on every machine stays small: bin/ holds only wf.mjs, and the package nothing to install or run", () => {
+  // Claude Code copies the whole repository as the plugin, puts bin/ first on its Bash PATH, and installs a package's
+  // dependencies into the copy, so a second file in bin/ or a dependency would reach every project unseen.
+  assert.deepEqual(readdirSync(new URL("../bin/", import.meta.url)), ["wf.mjs"]);
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  for (const key of ["dependencies", "optionalDependencies", "peerDependencies", "bundleDependencies"]) assert.equal(pkg[key], undefined, key);
+  for (const script of ["preinstall", "install", "postinstall", "prepare", "prepack", "postpack"]) assert.equal(pkg.scripts?.[script], undefined, script);
 });

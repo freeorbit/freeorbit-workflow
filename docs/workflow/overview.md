@@ -6,7 +6,7 @@ How the pieces of the workflow kit fit together, for a person or an agent new to
 
 The kit has three parts that work on one project repo:
 
-- **The plugins.** Skills, blind agents, and a guard hook for Claude Code, also shared with OpenCode. They hold the judgement: when to ask, how to review, how to draw a frame.
+- **The plugin.** One, `wf`: skills, blind agents, and a guard hook for Claude Code, also shared with OpenCode. They hold the judgement: when to ask, how to review, how to draw a frame.
 - **The `wf` command.** `npx wf ...`, installed as the `freeorbit-workflow` package and pinned to a tag. It holds the facts and the mechanics: checks, logs, the next ID, the app driver, GitHub files, and the client board.
 - **The docs.** `wf docs sync` writes the workflow docs, this one included, into `docs/workflow/`, and `AGENTS.md` and `CLAUDE.md` into the root. The project's own parts sit between `wf:local` markers and survive each sync.
 
@@ -48,17 +48,20 @@ flowchart LR
 - The skills call `wf` for anything that can be counted or checked, so a model judges facts instead of re-deriving them.
 - A blind agent sees only what its prompt allows, so its finding is not shaped by the code or the frame it checks. In Claude Code the guard hook enforces that; OpenCode runs no hooks, so there its prompt is the limit.
 
-## The plugins
+## The plugin and its features
 
-| Plugin | What it adds | Detail |
+One Claude Code plugin, `wf`, holds every skill, blind agent, and the guard; each skill is `/wf:<skill>`. A project turns off what it does not use with `features` in `.workflow/config.json`, as `npx wf features` shows.
+
+| Feature | What it adds | Detail |
 | --- | --- | --- |
-| core | The guard, the ask-page, commit, pull-request, doc-find, handoff, handoff-resume, workflow-init, workflow-doctor, and board-feedback skills, and the `feedback-reader` agent | [ai-tools.md](ai-tools.md), [branches.md](branches.md) |
+| Always on | The guard, and the commit, pull-request, doc-find, handoff, handoff-resume, workflow-init, and workflow-doctor skills | [ai-tools.md](ai-tools.md), [branches.md](branches.md) |
 | review | The `code-review-ledger` skill and the read-only `code-reviewer` agent, with the findings ledger | [code-standards.md](code-standards.md), [performance-standards.md](performance-standards.md), [data-standards.md](data-standards.md) <!-- wf:feature review --> |
-| design | Frames as HTML or exported PNG, their review pictures, and the screen review with the `screen-reader` agent | [four-steps.md](four-steps.md#step-2-design-frames) <!-- wf:feature design --> |
+| design, screens | Frames as HTML or exported PNG, their review pictures, and the screen review with the `screen-reader` agent | [four-steps.md](four-steps.md#step-2-design-frames) <!-- wf:feature design --> |
 | testdata | The `test-data-designer` agent and a seeded generator, so development never uses real personal data | [test-data-process.md](test-data-process.md) <!-- wf:feature testdata --> |
 | e2e | The `e2e-tester` agent, which follows the stories through the running app | [test-data-process.md](test-data-process.md) <!-- wf:feature e2e --> <!-- wf:feature testdata --> |
-| stack-web, stack-tauri-rust | How `wf app` drives a web app, with the `web-app-testing` skill, or a Tauri and Rust app, with `app-testing` and `disk-check` for Rust build leftovers | [tools.md](tools.md) <!-- wf:feature app --> |
+| app | How `wf app` drives a web app, with the `web-app-testing` skill, or a Tauri and Rust app, with `app-testing` and `disk-check` for Rust build leftovers | [tools.md](tools.md) <!-- wf:feature app --> |
 | release | The release skill and the project's release commands | [releasing.md](releasing.md) <!-- wf:feature release --> |
+| ask, team, board | Ask pages and the `ask-page` skill, the team server, and the client's board with the `board-feedback` skill and `feedback-reader` agent | [asking.md](asking.md) |
 
 ## An area's four steps
 

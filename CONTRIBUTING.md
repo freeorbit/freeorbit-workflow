@@ -1,6 +1,6 @@
 # Contributing to the Freeorbit workflow
 
-Thank you for helping. The kit is the agent workflow behind Freeorbit: Claude Code and OpenCode plugins, and the `wf` scripts they run. Bug reports, fixes, rubrics, and docs are all welcome.
+Thank you for helping. The kit is the agent workflow behind Freeorbit: one Claude Code plugin, `wf`, also shared with OpenCode, and the `wf` scripts it runs. Bug reports, fixes, rubrics, and docs are all welcome.
 
 ## Before you start
 
@@ -14,7 +14,7 @@ Thank you for helping. The kit is the agent workflow behind Freeorbit: Claude Co
 
 A new issue gets `needs-triage`, and a first reply within a week.
 
-- **Triage.** It gets an area label, such as `area: core` or `area: stack`, for the plugin it concerns, and a status. An issue that holds a bug and a feature is split into sub-issues, so each moves on its own.
+- **Triage.** It gets an area label, such as `area: core` or `area: stack`, for the part it concerns, and a status. An issue that holds a bug and a feature is split into sub-issues, so each moves on its own.
 - **A bug** gets `needs-repro`, then `confirmed` once a test in `test/` fails on `main` because of it. When it does not reproduce, or a fix needs more, it gets `needs-info` and a comment saying what is missing. One with no reply for 30 days is closed; reply there with the answer and it is reopened.
 - **A feature** gets `needs-decision`, then `accepted` when it will be built, in a coming version or on the [roadmap](ROADMAP.md), or `wontfix` with the reason. A large one may get a design doc first.
 - **The fix** lands in a pull request that says `Fixes #<n>`, so the merge closes the issue. Once the version that holds it is tagged, the issue gets a comment naming that version, which is the one to pin.
@@ -27,10 +27,10 @@ The kit needs Node 24 or later and Python 3, and has no packages to install. The
 ```sh
 npm test                       # the Node and Python tests
 node scripts/smoke.mjs         # the CLI and hooks end to end
-claude plugin validate .       # the marketplace and plugins
+claude plugin validate .       # the marketplace and the wf plugin
 ```
 
-On each pull request, CI runs the tests and the smoke run on Linux, macOS, and Windows, and validates the plugins on Linux. [docs/design/windows.md](docs/design/windows.md) says what Windows needs.
+On each pull request, CI runs the tests and the smoke run on Linux, macOS, and Windows, and validates the plugin on Linux. [docs/design/windows.md](docs/design/windows.md) says what Windows needs.
 
 - **No real data.** Tests and fixtures use made-up projects, people, and tokens. Never put a real token, mailbox, or a project's private code in an issue, a test, or a screenshot.
 - **Code** follows [code-standards.md](docs/workflow/code-standards.md), and docs follow [writing-docs.md](docs/workflow/writing-docs.md). In a kit doc a project receives, a line only one feature needs carries a `wf:feature` marker, as [featureblocks.mjs](lib/docs/featureblocks.mjs) says, so sync drops it when that feature is off.
@@ -39,7 +39,7 @@ On each pull request, CI runs the tests and the smoke run on Linux, macOS, and W
 ## Pull requests
 
 - Work on a branch named `<scope>/<slug>`, such as `workflow/terraform-rubric`, and open a pull request against `main`. Pull requests are squash-merged.
-- The title is the commit subject, `<scope>: <what changed>`, where the scope is the part it touches most: `workflow` for the kit as a whole, a plugin such as `core`, `review`, `design`, or `testdata`, a feature such as `ask` or `screens`, or `repo` for the repository itself.
+- The title is the commit subject, `<scope>: <what changed>`, where the scope is the part it touches most: `workflow` for the kit as a whole, a part such as `core`, `review`, `design`, or `testdata`, a feature such as `ask` or `screens`, or `repo` for the repository itself.
 - The body groups its bullets under fixed labels, as [message-format.md](plugins/core/skills/commit/message-format.md) says.
 - Keep one change to one pull request.
 - **A change a project sees** is a release: its entry goes at the top of [CHANGELOG.md](CHANGELOG.md), with what a project does to upgrade, and `npm run bump <version> "<title>"` sets the version everywhere, as the README's Develop section says. The maintainer tags it after the merge.

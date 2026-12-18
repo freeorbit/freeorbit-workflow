@@ -4,13 +4,11 @@ What the kit means to build, with no dates. What each release changed is in [CHA
 
 ## Later
 
-### Feature switches
+### A layout by feature
 
-Each feature gets its own switch, so a project turns off what it does not use, and nothing left on still asks for it. The audit behind it, with the options weighed, is [feature-switches.md](docs/design/feature-switches.md).
+The kit's files move so each feature's parts sit in one folder: `features/<id>/` for its code, commands, skills, agents, and tests, `shared/` for code no feature owns, and `sync/` for what `wf docs sync` writes. The feature switches (v1.60.0 to v1.63.0) and the one `wf` plugin (v2.0.0) are built; this is what is left of [restructure-plan.md](docs/design/restructure-plan.md).
 
-- **Why.** A plugin switch reaches only Claude Code's skills, agents, and hook, and `wf ai:sync`. The CLI, `wf docs sync`, `doc:check`, and the track gates ignore it: without the review plugin, `wf done chunk` never passes, and the synced AGENTS.md still names the review and design skills.
-- **Proposed.** A registry in `lib/features.mjs` lists each feature's commands, docs, gates, skills, and agents, and what it requires. A `features` key in `.workflow/config.json` switches each, `auto` by default: on when its plugin is enabled or its config is set, so an upgrade changes nothing.
-- **What off does.** Docs sync drops the feature's blocks, its commands and gates skip with a reason, and the doctor fails a feature left on without one it requires. A test fails any command, doc, skill, or gate that belongs to no feature.
-- **After that.** One plugin, `wf`, and a layout by feature: [project-structure.md](docs/design/project-structure.md) proposes them, and [restructure-plan.md](docs/design/restructure-plan.md) lists every step, the switches first.
-- **Never switched.** The guard and the secret deny rules are no feature; `hooks.blindness` stays the one key that turns the guard off.
-- **Decided.** The registry, one plugin, the layout, and the feature IDs, on 2026-12-17; what is still open is in the plan.
+- **Step 4.** `shared/`, a one-line purpose at the top of every file, a generated `MAP.md`, the kit's own `AGENTS.md`, and the import rule as a warning.
+- **Step 5.** One feature at a time into `features/<id>/`, leaves first, each on a quiet `main`.
+- **Step 6.** The import and owner rules fail rather than warn; the old folders go.
+- **Contracts.** Research first, in `docs/design/contracts.md`: where one feature reads another's output, and how each format stays open to more.

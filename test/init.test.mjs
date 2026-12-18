@@ -57,8 +57,8 @@ test("package.json, settings, and .gitignore keep the project's own entries", ()
   assert.equal(pkg.scripts.check, "mine");
   assert.equal(pkg.scripts.prepare, "wf hooks install");
   assert.equal(pinnedTag(pkg), "v9.9.9");
-  const settings = JSON.parse(withSettings('{"enabledPlugins":{"x@y":true}}', ["core"], "v9.9.9"));
-  assert.deepEqual(Object.keys(settings.enabledPlugins), ["x@y", "core@freeorbit-workflow"]);
+  const settings = JSON.parse(withSettings('{"enabledPlugins":{"x@y":true}}', "v9.9.9"));
+  assert.deepEqual(Object.keys(settings.enabledPlugins), ["x@y", "wf@freeorbit-workflow"]);
   assert.equal(settings.extraKnownMarketplaces["freeorbit-workflow"].source.ref, "v9.9.9");
   assert.equal(withIgnore("dist/\n"), "dist/\n\n# The workflow kit's working folders.\nnode_modules/\n.cache/\n");
   assert.equal(withIgnore("node_modules/\n.cache/\n"), "node_modules/\n.cache/\n");
@@ -208,4 +208,10 @@ test("a repository whose base branch is not main keeps it: the hooks protect it,
   assert.deepEqual(master.branches.protected, ["master", "release/\\d+\\.\\d+"]);
   assert.equal(master.board.branch, "master");
   assert.equal(configFrom({ ...answers, base: "main" }).branches, undefined);
+});
+
+test("the parts picked at init become switches: what was not picked starts off", () => {
+  const config = configFrom({ project: "demo", people: [], areas: [], plugins: ["core", "review", "stack-web"] });
+  assert.deepEqual(config.features, { testdata: "off", design: "off", e2e: "off", release: "off" });
+  assert.equal(configFrom({ project: "demo", people: [], areas: [], plugins: ["core", "review", "testdata", "design", "stack-web", "e2e", "release"] }).features, undefined, "every part picked: no switch written");
 });

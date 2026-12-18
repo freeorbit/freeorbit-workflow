@@ -4,7 +4,7 @@
 // not only asked for: each may read, search, run, and fetch only what its
 // policy allows. Any other agent, and the main session, pass untouched.
 //
-// It runs from the installed plugin, which holds only this folder, so it uses
+// It runs from the installed plugin's copy, and stays self-contained, so it uses
 // nothing but Node's standard library and reads the project's
 // .workflow/config.json itself. The hook sets onFailure: block, so a crash
 // blocks the call rather than letting it through; for an agent this does not
@@ -99,7 +99,7 @@ export function isSecret(path) {
   return [name, windowsName(name)].some((each) => SECRET_GLOBS.some((pattern) => secretGlob(pattern).test(each)));
 }
 
-/** The agent's name from the hook input, without a plugin prefix such as "e2e:". */
+/** The agent's name from the hook input, without a plugin prefix such as "wf:", or a 1.x one such as "e2e:". */
 export function agentName(input) {
   const type = input?.agent_type;
   return typeof type === "string" && type ? type.split(":").pop() : null;
