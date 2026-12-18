@@ -7,6 +7,7 @@ How to change the freeorbit-workflow kit itself: where a file goes, what it may 
 [MAP.md](MAP.md) lists every file by folder with what it is for. Search it for a folder's `## <folder>/` heading, or for a word, before searching the code; it is long, so never read it whole. Run `npm run map` after adding, moving, or removing a file, or changing its first line.
 
 - **The plan.** [restructure-plan.md](docs/design/restructure-plan.md) says where the layout is going, and which step it is at.
+- **The hot paths.** [hot-paths.md](docs/design/hot-paths.md) is the kit's hot-paths doc, the one a project's `review.hotPaths` would name: the guard hook's budgets, and `node scripts/guard-timing.mjs` to measure them.
 - **The features.** `lib/features.mjs` is the registry: each feature's commands, skills, agents, docs, gates, and config keys, its entry inline until it moves, then in `features/<id>/feature.json`, which the registry reads from the folder. A new part belongs to one feature, or to `ALWAYS_ON`, or a kit test fails.
 
 ## Where a file goes

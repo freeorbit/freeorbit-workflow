@@ -487,7 +487,8 @@ async function main() {
   for await (const chunk of process.stdin) raw += chunk;
   const input = JSON.parse(raw);
   const name = agentName(input);
-  // Most calls are the main session's or an unguarded agent's: decide them before anything can fail.
+  // Most calls are the main session's or an unguarded agent's: decide them before anything can fail, and before any
+  // file is read, as docs/design/hot-paths.md budgets and features/guard/test/unguarded.test.mjs holds.
   if (!name || !GUARDED.includes(name)) return;
   const root = rootOf(input.cwd, process.env.CLAUDE_PROJECT_DIR);
   const file = join(root, ".workflow", "config.json");
