@@ -4,6 +4,24 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.1.5: one check for a path written in the config
+
+The places that judge a path written as text, with no folder to resolve it against, now ask one function, `relativeInside` in `shared/files.mjs`, beside v2.1.4's `within` and `below`. One config serves every platform, so a path is judged alike on each: it is inside only when it is relative, starts with neither `/` nor `\` nor a drive such as `C:`, and has no `..` part, nor a part Windows may open as `..`, such as `...`, `.. `, or `..:s`. Before, each place wrote its own test, and some let a drive or a leading `\` through. Nothing refused before is let in; a name that starts with two dots, such as `..notes.md`, was and stays inside.
+
+### Upgrading
+
+1. Pin `v2.1.5` in `package.json` and `.claude/settings.json`, and run the package install.
+2. If `hooks.chain` in `.workflow/config.json` is a folder written with a leading `\`, a drive such as `C:`, or a part such as `...`, write it as a folder from the project root, such as `tools/hooks`. Until then every `wf` command that reads the config stops and names it.
+
+### Security
+
+- A path in the config, or one given to a command, that starts with `\` or a drive such as `C:` (on Windows, `C:x` is a path on that drive's own current folder), or has a part Windows may open as `..`, is refused by:
+  - every `wf` command, for `hooks.chain`, which before refused `/` and a drive but not a leading `\`;
+  - `wf init`, for an area's `docs` folder and every file it would write from the answers, which before let `C:x` through on Windows and `C:\x` on Linux and macOS;
+  - `doc:check`, `wf board`, and `wf github`, for the plan docs under `board.workItems.plans`;
+  - `wf disk`, for a pattern in `disk.stale.units`, which it skips and names, and which before let `\x` and `C:x` through on Linux and macOS;
+  - `wf screens --sample @<file>`, for a sample file named with a part such as `...`.
+
 ## v2.1.4: one check for a path inside the project
 
 Every place the kit resolves a path and decides whether it is inside the project, or inside one of its folders, now asks the same functions in `shared/files.mjs`: `within` and `below` judge the path as written, and `realWithin` where its links lead. They disagreed on a few edges before. Nothing that leads out of the project is let out now, but two kinds of path inside it that some checks refused are let in: a name that only starts with two dots, such as `..notes.md`, and, on Windows, a link inside the project that names a folder in it by another case of its letters, an 8.3 short name, or a subst drive. One check refuses more: `wf app` no longer writes a shot through a `.cache` that is itself a link out of the project.

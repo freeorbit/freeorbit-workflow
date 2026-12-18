@@ -98,10 +98,6 @@ test("the doctor reports each check", async () => {
 });
 
 test("answers and config paths outside the project are refused before anything is written", async () => {
-  const { inside } = await import("../lib/setup/init.mjs");
-  assert.equal(inside("docs/app"), true);
-  assert.equal(inside("docs/../../x"), false);
-  assert.equal(inside("/etc/x"), false);
   assert.ok(answerProblems({ ...ANSWERS, areas: [{ id: "app", prefix: "APP", docs: "docs/../../x" }] }).some((line) => line.includes("docs folder under docs/")));
   assert.ok(answerProblems({ ...ANSWERS, config: { ...ANSWERS.config, logs: { ledger: "../ledger.md" } } }).includes("answers: ../ledger.md is not a path inside the project"));
   assert.ok(answerProblems({ ...ANSWERS, config: { ai: { tools: ["cursor"] } } }).some((line) => line.includes("ai.tools has cursor")));

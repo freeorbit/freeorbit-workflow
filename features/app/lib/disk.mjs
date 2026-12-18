@@ -25,7 +25,7 @@ import { ASK_STORE, askPaths } from "../../ask/lib/store.mjs";
 import { VIEW_DIR } from "../../ask/lib/view/view.mjs";
 import { heldLately } from "./holder.mjs";
 import { processRunner } from "./runner.mjs";
-import { below } from "../../../shared/files.mjs";
+import { below, relativeInside } from "../../../shared/files.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
 import { imageRunning } from "../../../shared/windows.mjs";
 
@@ -158,7 +158,7 @@ function usedSince(path, cutoff) {
 /** Why a unit pattern may not be used, or "": a path inside the project, with no . or .. part, and a fixed folder before its first wildcard. */
 export function unitPatternProblem(pattern) {
   const parts = String(pattern).split("/");
-  if (isAbsolute(String(pattern)) || parts.some((p) => p === "" || p === "." || p === "..")) return `${pattern}: a unit pattern is a path inside the project, with no . or .. part`;
+  if (!relativeInside(String(pattern)) || parts.some((p) => p === "" || p === ".")) return `${pattern}: a unit pattern is a path inside the project, with no . or .. part`;
   if (!parts.length || /[*?]/.test(parts[0])) return `${pattern}: a unit pattern starts with a folder git ignores, before any * or ?`;
   return "";
 }
