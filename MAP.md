@@ -689,7 +689,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## shared/
 
 - `annotate-kinds.json`: The kinds of box an annotated picture draws, each with its colour and word.
-- `files.mjs`: Writing a file so no reader sees half of it, through a temporary file and a rename; and a project's paths as the kit shows them, with /.
+- `files.mjs`: Writing a file so no reader sees half of it, through a temporary file and a rename; whether a path is inside a folder, as written or where its links lead; and a project's paths as the kit shows them,…
 - `html.mjs`: Text made safe to put in HTML the kit writes, its entities escaped.
 - `kinds.mjs`: The kinds of mark on a picture: what a box or a pin means, and its colour.
 - `lock.mjs`: A lock that processes share, each taker with its own stale age, wait, and message.

@@ -7,6 +7,8 @@ import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import path from "node:path";
 
+import { below } from "../../../../shared/files.mjs";
+
 export const VIEW_DIR = ".cache/view";
 export const VIEW_PORT = Number(process.env.WF_VIEW_PORT) || 8765;
 export const SERVER = {
@@ -98,7 +100,9 @@ export function projectKey(root) {
 
 /** A sheet or page's address on the shared server, or null when it is not under the served folder. */
 export function viewAddress(root, page, port = VIEW_PORT) {
-  const inside = path.relative(path.join(root, VIEW_DIR), path.resolve(root, page));
-  if (!inside || inside.startsWith("..") || path.isAbsolute(inside)) return null;
+  const served = path.join(root, VIEW_DIR);
+  const file = path.resolve(root, page);
+  if (!below(served, file)) return null;
+  const inside = path.relative(served, file);
   return `http://127.0.0.1:${port}/${projectKey(root)}/${inside.split(path.sep).map(encodeURIComponent).join("/")}`;
 }

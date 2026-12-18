@@ -1,9 +1,10 @@
 // Writing a file so no reader sees half of it, through a temporary file and a
-// rename; and a project's paths as the kit shows them, with /.
+// rename; whether a path is inside a folder, as written or where its links
+// lead; and a project's paths as the kit shows them, with /.
 
-import { renameSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { rename, rm, writeFile } from "node:fs/promises";
-import { isAbsolute, relative, sep } from "node:path";
+import nodePath, { relative, sep } from "node:path";
 
 /** Windows' word for a file another program, such as an indexer or a reader, has open a moment. */
 const BUSY = ["EPERM", "EBUSY", "EACCES"];
@@ -28,10 +29,73 @@ export function replaceFile(part, file, platform = process.platform, rename = re
   }
 }
 
-/** Whether a path is inside a folder, or is it: not above it, and not on another drive, which relative gives back whole on Windows. */
-export function within(dir, path) {
-  const rel = relative(dir, path);
-  return !rel.startsWith("..") && !isAbsolute(rel);
+/**
+ * Whether relative's answer leads out of the folder: .. or a path under it, or a path on another drive, which relative
+ * gives back whole on Windows. A name that only starts with two dots, such as ..x, is inside. On Windows a first part of
+ * two dots and then only dots or spaces, or a stream, such as ... or ..:s, is out too, as Windows may open it as ..
+ */
+function leadsOut(rel, p) {
+  if (rel === ".." || rel.startsWith(`..${p.sep}`) || p.isAbsolute(rel)) return true;
+  return p.sep === "\\" && /^\.\.[. ]*(?::|\\|$)/.test(rel);
+}
+
+/**
+ * Whether a path is inside a folder, or is it, by its path alone: links are not followed, and on Windows the case of
+ * the letters is not compared, as relative compares there. `p` is node:path, or path.win32 in a test.
+ */
+export function within(dir, path, p = nodePath) {
+  return !leadsOut(p.relative(dir, path), p);
+}
+
+/** Whether a path is inside a folder and is not the folder itself, by its path alone, as within judges it. */
+export function below(dir, path, p = nodePath) {
+  const rel = p.relative(dir, path);
+  return rel !== "" && !leadsOut(rel, p);
+}
+
+/** A path as the system names it, links followed, and on Windows each part's long name and case; null when it cannot be followed. */
+function realOrNull(path) {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return null;
+  }
+}
+
+/** Whether something is at a path as itself, a link to nothing included. */
+function there(path) {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The path a path really leads to, when that is inside a folder, both followed through their links to the names the
+ * system gives them; else null. A link to nothing is null, since it could be made to point anywhere before the path is
+ * used. `below` leaves the folder itself out. A path that is not there is null, unless `missing`: then the deepest part
+ * of it that is there is followed, and the rest kept as written after it, as for a file about to be written. Throws when
+ * the folder is not there.
+ */
+export function realWithin(dir, path, { below: strict = false, missing = false } = {}) {
+  const top = realpathSync.native(dir);
+  const inside = (real) => ((strict ? below : within)(top, real) ? real : null);
+  const full = nodePath.resolve(path);
+  const real = realOrNull(full);
+  if (real !== null) return inside(real);
+  if (!missing) return null;
+  const rest = [];
+  for (let at = full; ; ) {
+    if (there(at)) return null;
+    const up = nodePath.dirname(at);
+    if (up === at) return null;
+    rest.unshift(nodePath.basename(at));
+    at = up;
+    const head = realOrNull(at);
+    if (head !== null) return inside(nodePath.join(head, ...rest));
+  }
 }
 
 /** A file's path from the project root with / on every platform, as the kit shows and stores a project's paths. */

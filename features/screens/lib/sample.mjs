@@ -13,8 +13,10 @@
 // other line is a screen's name. A sample shows that a change moved
 // something, never that it moved nothing: the screens it leaves stay due.
 
-import { closeSync, constants as fsConstants, fstatSync, openSync, readSync, realpathSync } from "node:fs";
-import { join, sep } from "node:path";
+import { closeSync, existsSync, constants as fsConstants, fstatSync, openSync, readSync } from "node:fs";
+import { join } from "node:path";
+
+import { realWithin } from "../../../shared/files.mjs";
 
 /** A sample file's path: inside the project, of plain characters, so it can sit in a command as it is. */
 const FILE = /^[A-Za-z0-9_.][A-Za-z0-9_./-]{0,199}$/;
@@ -41,8 +43,8 @@ export function sampleFile(args) {
  * path is refused before any read could wait on it.
  */
 function readWithin(root, path) {
-  const real = realpathSync.native(path);
-  if (!real.startsWith(`${realpathSync.native(root)}${sep}`)) throw new Error("outside");
+  const real = realWithin(root, path, { below: true });
+  if (!real) throw new Error(existsSync(path) ? "outside" : "not there");
   // Opened without waiting, so a pipe with no writer does not hold the command; the handle's own stat says what it is.
   const fd = openSync(real, fsConstants.O_RDONLY | fsConstants.O_NONBLOCK);
   try {

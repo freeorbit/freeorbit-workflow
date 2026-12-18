@@ -5,10 +5,11 @@
 
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { profileFlags, REDUCED_MOTION } from "../../../shared/browser/flags.mjs";
 import { browserFor } from "../../../lib/config/platform.mjs";
+import { below, within } from "../../../shared/files.mjs";
 import { sh } from "../../../shared/process.mjs";
 import { launch } from "../../../shared/shell.mjs";
 
@@ -21,8 +22,7 @@ import { launch } from "../../../shared/shell.mjs";
  */
 export function agentBase(name, platform = process.platform, { temp = tmpdir(), home = homedir() } = {}) {
   if (platform !== "win32") return `/tmp/${name}-agent`;
-  const inside = relative(home, temp);
-  const own = inside && !inside.startsWith("..") && !isAbsolute(inside) ? temp : join(home, "AppData", "Local", "Temp");
+  const own = below(home, temp) ? temp : join(home, "AppData", "Local", "Temp");
   return join(own, `${name}-agent`);
 }
 
@@ -166,11 +166,7 @@ export function databasePath(databases, appData, name) {
 export function shotPath(s, out) {
   if (typeof out !== "string" || !out.endsWith(".png")) throw new Error(`a shot is saved as a .png file, not ${out || "nothing"}`);
   const file = resolve(s.root, out);
-  const under = (path, dir) => {
-    const rel = relative(dir, path);
-    return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
-  };
-  const dir = [s.state, join(s.root, ".cache", "e2e"), join(s.root, ".cache", "screens")].find((each) => under(file, each));
+  const dir = [s.state, join(s.root, ".cache", "e2e"), join(s.root, ".cache", "screens")].find((each) => below(each, file));
   if (!dir) throw new Error(`a shot is saved under the run's state folder (${s.state}) .cache/e2e/, or .cache/screens/, not ${out}`);
   let link = false;
   try {
@@ -182,7 +178,7 @@ export function shotPath(s, out) {
   if (existsSync(head)) {
     const real = realpathSync(head);
     const realDir = existsSync(dir) ? realpathSync(dir) : dir;
-    if (real !== realDir && !under(real, realDir)) throw new Error(`${out} leads through a link out of ${dir}; a shot never writes through one`);
+    if (!within(realDir, real)) throw new Error(`${out} leads through a link out of ${dir}; a shot never writes through one`);
   }
   return file;
 }

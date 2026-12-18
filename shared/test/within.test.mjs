@@ -1,0 +1,122 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path, { join } from "node:path";
+import { test } from "node:test";
+
+import { below, realWithin, within } from "../files.mjs";
+
+// [folder, path, within, below]: one row for each edge the kit's checks once disagreed on.
+const POSIX = [
+  ["/p", "/p", true, false],
+  ["/p", "/p/", true, false],
+  ["/p", "/p/a.md", true, true],
+  ["/p", "/p/a/b/c.md", true, true],
+  ["/p", "/p/..x.mjs", true, true],
+  ["/p", "/p/..x/y", true, true],
+  ["/p", "/p/...", true, true],
+  ["/p", "/p/.. ", true, true],
+  ["/p", "/p/a/../b", true, true],
+  ["/p", "/p/..", false, false],
+  ["/p", "/p/../x", false, false],
+  ["/p", "/p/a/../../x", false, false],
+  ["/p", "/px/a", false, false],
+  ["/p", "/", false, false],
+  ["/p", "/q/p/a", false, false],
+  ["/p", "/P/a", false, false],
+  ["/", "/a", true, true],
+];
+
+const WINDOWS = [
+  ["C:\\p", "C:\\p", true, false],
+  ["C:\\p", "C:\\p\\a.md", true, true],
+  ["C:\\p", "C:/p/a/b.md", true, true],
+  ["C:\\p", "C:\\p\\..x.mjs", true, true],
+  ["C:\\p", "C:\\p\\..x\\y", true, true],
+  ["C:\\p", "C:\\p\\..x:s", true, true],
+  // The case of the letters is not compared, as Windows' disks find a file whatever the case.
+  ["C:\\p", "c:\\P\\a.md", true, true],
+  ["C:\\Users\\Me\\p", "C:\\USERS\\me\\P\\a", true, true],
+  // Another drive, or a share, is outside, though relative gives back its whole path.
+  ["C:\\p", "D:\\p\\a.md", false, false],
+  ["C:\\p", "\\\\host\\share\\p\\a", false, false],
+  ["\\\\host\\share\\p", "\\\\host\\share\\p\\a", true, true],
+  ["\\\\host\\share\\p", "\\\\other\\share\\p\\a", false, false],
+  ["C:\\p", "C:\\p\\..", false, false],
+  ["C:\\p", "C:\\p\\..\\x", false, false],
+  ["C:\\p", "C:\\px\\a", false, false],
+  // Names Windows may open as .., its trailing dots and spaces trimmed, or the part before a stream.
+  ["C:\\p", "C:\\p\\...", false, false],
+  ["C:\\p", "C:\\p\\.. ", false, false],
+  ["C:\\p", "C:\\p\\... \\x", false, false],
+  ["C:\\p", "C:\\p\\..:s", false, false],
+  ["C:\\p", "C:\\p\\a\\...", true, true],
+];
+
+test("within and below judge a path by its path alone, on Linux and macOS", () => {
+  for (const [dir, file, inside, under] of POSIX) {
+    assert.equal(within(dir, file, path.posix), inside, `within(${dir}, ${file})`);
+    assert.equal(below(dir, file, path.posix), under, `below(${dir}, ${file})`);
+  }
+});
+
+test("within and below judge a path by its path alone, on Windows: another drive, a share, case, and names Windows trims", () => {
+  for (const [dir, file, inside, under] of WINDOWS) {
+    assert.equal(within(dir, file, path.win32), inside, `within(${dir}, ${file})`);
+    assert.equal(below(dir, file, path.win32), under, `below(${dir}, ${file})`);
+  }
+});
+
+const links = { skip: process.platform === "win32" && "Windows makes no symbolic link without the right to" };
+
+/** A project with a file, a ..x file, a folder, and a folder outside it, both by their real paths. */
+function project() {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "wf-within-")));
+  const root = join(base, "p");
+  const away = join(base, "away");
+  mkdirSync(join(root, "docs"), { recursive: true });
+  mkdirSync(away);
+  writeFileSync(join(root, "docs", "a.md"), "a");
+  writeFileSync(join(root, "..x.mjs"), "x");
+  writeFileSync(join(away, "secret.md"), "s");
+  return { root, away };
+}
+
+test("realWithin gives the real path of a file inside the folder, a ..x name included, and null for one outside", () => {
+  const { root, away } = project();
+  assert.equal(realWithin(root, join(root, "docs", "a.md")), join(root, "docs", "a.md"));
+  assert.equal(realWithin(root, join(root, "..x.mjs")), join(root, "..x.mjs"));
+  assert.equal(realWithin(root, join(root, "..", "away", "secret.md")), null);
+  assert.equal(realWithin(root, join(away, "secret.md")), null);
+  assert.equal(realWithin(root, root), root);
+  assert.equal(realWithin(root, root, { below: true }), null);
+  assert.equal(realWithin(root, join(root, "docs"), { below: true }), join(root, "docs"));
+});
+
+test("realWithin refuses a path that is not there, unless missing, when the deepest part there is judged", () => {
+  const { root } = project();
+  assert.equal(realWithin(root, join(root, "docs", "new.md")), null);
+  assert.equal(realWithin(root, join(root, "docs", "new.md"), { missing: true }), join(root, "docs", "new.md"));
+  assert.equal(realWithin(root, join(root, "new", "deep", "b.md"), { missing: true }), join(root, "new", "deep", "b.md"));
+  assert.equal(realWithin(root, join(root, "..", "new.md"), { missing: true }), null);
+  assert.throws(() => realWithin(join(root, "nowhere"), join(root, "docs", "a.md")), /ENOENT/);
+});
+
+test("realWithin follows links: one that stays inside is the file it leads to, one that leads out or nowhere is null", links, () => {
+  const { root, away } = project();
+  symlinkSync(join(root, "docs", "a.md"), join(root, "in.md"));
+  symlinkSync(join(away, "secret.md"), join(root, "out.md"));
+  symlinkSync(away, join(root, "outdir"));
+  symlinkSync(join(root, "gone.md"), join(root, "dangling.md"));
+  symlinkSync(root, join(root, "self"));
+  assert.equal(realWithin(root, join(root, "in.md")), join(root, "docs", "a.md"));
+  assert.equal(realWithin(root, join(root, "out.md")), null);
+  assert.equal(realWithin(root, join(root, "outdir", "secret.md")), null);
+  assert.equal(realWithin(root, join(root, "outdir", "new.md"), { missing: true }), null);
+  assert.equal(realWithin(root, join(root, "dangling.md")), null);
+  assert.equal(realWithin(root, join(root, "dangling.md"), { missing: true }), null);
+  assert.equal(realWithin(root, join(root, "self"), { below: true }), null);
+  // The folder is followed too, so a link to the project is the project.
+  symlinkSync(root, join(away, "link-to-p"));
+  assert.equal(realWithin(join(away, "link-to-p"), join(root, "docs", "a.md")), join(root, "docs", "a.md"));
+});

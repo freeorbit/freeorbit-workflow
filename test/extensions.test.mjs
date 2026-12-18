@@ -15,6 +15,15 @@ test("a project's extension modules load from inside it, in the order listed", a
   assert.deepEqual([a.checks(), b.status()], [["a"], ["b"]]);
 });
 
+test("an extension whose name only starts with two dots is inside the project, and loads", async () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-ext-"));
+  mkdirSync(join(root, "..tools"));
+  writeFileSync(join(root, "..checks.mjs"), "export const checks = () => ['dots'];\n");
+  writeFileSync(join(root, "..tools", "c.mjs"), "export const checks = () => ['folder'];\n");
+  const [a, b] = await loadExtensions({ root, config: { extensions: ["..checks.mjs", "..tools/c.mjs"] } });
+  assert.deepEqual([a.checks(), b.checks()], [["dots"], ["folder"]]);
+});
+
 test("an extension path that climbs out, names the root or a folder, is missing, or is absolute is refused, never run", () => {
   const root = mkdtempSync(join(tmpdir(), "wf-ext-"));
   const away = mkdtempSync(join(tmpdir(), "wf-ext-away-"));
