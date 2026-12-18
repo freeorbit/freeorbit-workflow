@@ -214,7 +214,9 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
     const origin = readJson(join(askDir(p.view, id), "origin.json")) ?? {};
     // The inbox has the state alone; when it was looked at goes on the page, so a look that finds the same state draws no inbox again.
     const work = origin.pr ? { pr: origin.pr, prState: origin.prState } : null;
-    const line = { id, title: spec.title, template: spec.template, questions: spec.questions.length, open, state, asked, sent: answers?.submitted ?? null, asker: spec.asker ?? null, ...(origin.by ? { askedBy: origin.by } : {}), ...(work ? { origin: work } : {}), last: Math.max(Date.parse(asked), answeredAt), ...(isArchived(p.view, id, asked) ? { archived: true } : {}), ...(live ? { live: { state: live.state, step: live.step, progress: live.progress, at: live.at } } : {}) };
+    // A page of questions left for later says where they came from, and each one's Q-ID, so the inbox labels and groups it, and a kit finds it.
+    const later = spec.later ? { source: { id: spec.later.source.id, title: spec.later.source.title, at: spec.later.source.at }, questions: Object.values(spec.later.questions).map((q) => ({ qid: q.qid, needs: q.needs, chunk: q.chunk, text: q.text })) } : null;
+    const line = { id, title: spec.title, template: spec.template, questions: spec.questions.length, open, state, asked, sent: answers?.submitted ?? null, asker: spec.asker ?? null, ...(later ? { later } : {}), ...(origin.by ? { askedBy: origin.by } : {}), ...(work ? { origin: work } : {}), last: Math.max(Date.parse(asked), answeredAt), ...(isArchived(p.view, id, asked) ? { archived: true } : {}), ...(live ? { live: { state: live.state, step: live.step, progress: live.progress, at: live.at } } : {}) };
     pages.set(keyOf(key, id), { spec, asked, line, origin, roles: readJson(join(askDir(p.view, id), "team.json")) ?? [], version: ++version });
   }
   for (const key of readdirSync(projectsDir).filter((k) => PROJECT.test(k))) {
@@ -563,7 +565,9 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
     if (q.get("waiting") === "1" && waits.has(k)) waits.get(k).seen = Date.now();
     if (q.get("since") === String(page.version)) return c.json(res, 200, { unchanged: true, version: page.version });
     const { state, open, answers } = askState(p.view, id, page.spec);
-    return c.json(res, 200, { version: page.version, hash: page.spec.hash, state, open, answers, untold: untoldAsks(p.view, page.spec), more: moreOf(p.view, id), replies: readReplies(p.view, id) });
+    // With spec=1, a member's kit gets the page's questions too, as the page draws them for that member, so it can say an answer in words and send the page again; a client's never.
+    const withSpec = q.get("spec") === "1" && c.who && !c.who.client ? { spec: page.spec } : {};
+    return c.json(res, 200, { version: page.version, hash: page.spec.hash, state, open, answers, untold: untoldAsks(p.view, page.spec), more: moreOf(p.view, id), replies: readReplies(p.view, id), ...withSpec });
   }
 
   /** The inbox, from memory: the pages the person sees, each saying whether it waits on them. */

@@ -106,9 +106,13 @@ export async function sayOrigin(team, root, spec, known = null) {
 /**
  * The page's state there: `{ version, hash, state, open, answers, untold,
  * more, replies }`, or `{ unchanged, version }` when it is still the
- * version `since`. `waiting` renews the mark that says the agent waits.
+ * version `since`. `waiting` renews the mark that says the agent waits; `spec`
+ * asks for the page's spec as well, which the server gives a member's kit.
  */
-export const pageState = (team, id, { since = null, waiting = false } = {}) => call(team, `${page(team, id)}${since != null || waiting ? `?${new URLSearchParams({ ...(since != null ? { since: String(since) } : {}), ...(waiting ? { waiting: "1" } : {}) })}` : ""}`);
+export const pageState = (team, id, { since = null, waiting = false, spec = false } = {}) => {
+  const query = new URLSearchParams({ ...(since != null ? { since: String(since) } : {}), ...(waiting ? { waiting: "1" } : {}), ...(spec ? { spec: "1" } : {}) }).toString();
+  return call(team, `${page(team, id)}${query ? `?${query}` : ""}`);
+};
 /** Say the agent waits on the page, renewed by each call, or that it stopped. */
 export const markWaiting = (team, id, on, since) => call(team, page(team, id, "waiting"), { method: "POST", body: { on, since } });
 /** The asks the agent was told of, so they wake it once. */

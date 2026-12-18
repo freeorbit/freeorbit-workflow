@@ -651,7 +651,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `command.mjs`: `wf team`: the team server, and an admin's commands on it.
 - `origin.mjs`: Where an ask came from, as the kit knows it: the branch's pull request and its state, read from gh, for the team server's page and inbox.
 - `publish.mjs`: Publishing a page to the team server: a member's kit sends the page's spec and its pictures, and the server keeps them in the project's folder, from which it draws the page itself (server.mjs).
-- `questions.mjs`: Open questions on a team server: a question left for later, for a role, is published as a page of its own for that role, so it is answered while its asker's branch is still open, not after it merges.
+- `questions.mjs`: Open questions on a team server: the questions left for later on an ask page go there as one page for the roles they need (later.mjs), so they are answered while their asker's branch is still open, n…
 - `server.mjs`: `wf team serve`: the ask-pages server for a team and its client, reached over HTTPS from anywhere.
 - `store.mjs`: The team server's own records: who may sign in, the invite links not yet used, and a log of who did what.
 - `wait.mjs`: The kit's side of `wf ask wait` on a team server, and which pages go to one: features/ask/lib/index.mjs calls these when the project's config names a team server and the page does not stay on this ma…
