@@ -53,23 +53,13 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 
 import { loadConfig, project, projectRoot } from "../lib/config/config.mjs";
+import { strayArgs } from "../shared/process.mjs";
 
 /** What ai:sync and ai:check say of OpenCode's and Codex's files: their counts, or that the project does not use them. */
 function openCodeLine(config, counts, changed) {
   const codex = config.ai.tools.includes("codex") ? ` Codex has a stub for each of ${counts.stubs} kit skills.` : "";
   if (!config.ai.tools.includes("opencode")) return `OpenCode is not in ai.tools, so no OpenCode files are kept; the Claude Code settings are in step.${codex}`;
   return `OpenCode is in step (${counts.agents} agents, ${counts.commands} commands${changed === undefined ? "" : `, ${changed} updated`}).${codex}`;
-}
-
-/**
- * The arguments a command does not take, said with its usage, or null. A command that deletes or writes files does
- * not run on a word it does not know, such as --help or a mistyped --dry-run.
- */
-function strayArgs(args, takes, usage) {
-  const stray = args.find((arg) => !takes(arg));
-  if (stray === undefined) return null;
-  console.log(`${stray} is not something this command takes.\nUsage: ${usage}`);
-  return 2;
 }
 
 const commands = {
@@ -240,18 +230,6 @@ const commands = {
     const { runView } = await import("../lib/view/command.mjs");
     return runView(args);
   },
-  async app(args) {
-    const { runApp } = await import("../lib/app/driver.mjs");
-    const root = projectRoot();
-    return runApp(root, loadConfig(root), args);
-  },
-
-  async try(args) {
-    const { runTry } = await import("../lib/try/index.mjs");
-    const root = projectRoot();
-    return runTry(root, loadConfig(root), args);
-  },
-
   async github([sub, ...args]) {
     const { ruleset, rulesetBlocked, syncGithub } = await import("../lib/setup/github.mjs");
     const { ghIn, syncLabels } = await import("../lib/setup/github-issues.mjs");
@@ -416,17 +394,6 @@ const commands = {
     const { code, lines } = runHook(root, loadConfig(root), hook, { args });
     for (const line of lines) console.error(line);
     return code;
-  },
-
-  async disk(args) {
-    const stray = strayArgs(args, (arg) => arg === "--dry-run" || /^\d+$/.test(arg), "wf disk [--dry-run] [GB]");
-    if (stray) return stray;
-    const { diskCheck } = await import("../lib/disk.mjs");
-    const root = projectRoot();
-    const dryRun = args.includes("--dry-run");
-    const number = args.find((arg) => /^\d+$/.test(arg));
-    const config = loadConfig(root);
-    return diskCheck(root, config, { dryRun, minimum: number ? Number(number) : config.disk.minimumGb });
   },
 
   async config([key]) {

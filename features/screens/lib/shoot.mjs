@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 import { KIT_ROOT } from "../../../lib/setup/ai.mjs";
 import { allScreens, parseReach } from "../../../lib/docs/screens.mjs";
-import { exitCause, sameCause } from "../../../lib/app/cause.mjs";
+import { exitCause, sameCause } from "../../app/lib/cause.mjs";
 
 // The kit's own command line, run by its path with the kit's own Node, so no shell or npx sits between, and no node.exe in the project runs in its place on Windows.
 const WF = join(KIT_ROOT, "bin", "wf.mjs");

@@ -141,7 +141,7 @@ test("with a team server named and no token, prune keeps the pages there and say
     assert.match(out[0], /^The pages on the team server stay: WF_PRUNE_NO_TOKEN is not set/);
     assert.equal(existsSync(askDir(view, "old-answered")), true, "a page there stays here too");
     assert.equal(existsSync(answersPath(view, "gone-page")), false, "one only here still goes");
-    const { diskCheck } = await import("../lib/disk.mjs");
+    const { diskCheck } = await import("../features/app/lib/disk.mjs");
     const { loadConfig } = await import("../lib/config/config.mjs");
     const lines = [];
     diskCheck(root, loadConfig(root), { minimum: 0, log: (line) => lines.push(line), io: { free: () => 500, busy: () => false, ignored: () => true, appRunning: () => false } });

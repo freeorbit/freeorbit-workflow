@@ -103,6 +103,57 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `tools.md`: Every program the workflow and this project need outside their own lockfiles, why each is here, and what happens without it.
 - `writing-docs.md`: How to write the project's docs so later steps can rely on them.
 
+## features/app/
+
+- `commands.mjs`: The wf commands the app feature adds: `wf app`, the app driver; `wf try`, a branch's app opened to try by hand; and `wf disk`, the disk check before a build.
+- `feature.json`
+
+## features/app/lib/
+
+- `appsettings.mjs`: What `wf app` knows about the app before it starts anything: its settings from the config and the instance number, Chromium's arguments, the page among Chromium's targets, the psql and database paths…
+- `beat.mjs`: The thread that beats for a lock's holder (holder.mjs), in a file of its own so it needs neither the process's environment nor its flags.
+- `cause.mjs`: Why an app or a server stopped, in one line, from its log: the driver puts it first in a failed start's error, and wf screens reports it per screen, so a panic is named even under a long backtrace an…
+- `clickTarget.mjs`: What a click step names: `click Sage` or `click Sage in Scheme`, where the second names the group the element sits in, such as a form row's label.
+- `disk.mjs`: `wf disk [--dry-run] [minimum GB]`: check free disk space, and clean only leftovers named in `disk` in the config, cheapest first.
+- `driver.mjs`: `wf app`: drives the project's app for an agent.
+- `holder.mjs`: A holder of one of the app's locks that is still working: it beats, and a waiter tells it from one that died.
+- `input.mjs`: How `wf app` clicks and types: only what a person could.
+- `inspector.mjs`: How `wf app` reaches the app's page: WebKit's remote inspector for the tauri kind, Chromium's debugging protocol for web, both through the one DevTools client in shared/browser/cdp.mjs.
+- `keys.mjs`: `wf app press <keys>`: one key, or a combination, sent to whatever has the focus, as a person's keyboard sends it (#219):
+- `page.mjs`: The scripts a driver runs in the app's page, as strings for Runtime.evaluate, and how a run step splits into words.
+- `runner.mjs`: How `wf app` starts the project's servers and the app, and stops them.
+- `settle.mjs`: Waiting for a page that has rendered and stays, after an app starts: a debug build may rewrite generated code at launch, which makes the dev server reload the page once.
+- `start.mjs`: How `wf app` starts the app safely: the web kind's shared servers and this instance's Chromium, or the tauri kind's shared Vite and debug binary, each as a unit under the memory cap and time limit, t…
+- `steps.mjs`: `wf app run`: several steps in one call, on one connection.
+- `stitch.mjs`: `page <file>` for the tauri kind: WebKit shoots only the window, so the whole page is the window's tallest scrolling box, shot a window at a time and joined with ImageMagick, so what is below the fol…
+- `supervisor.mjs`: What starts one unit for the Windows process runner (runner.mjs), and stays while it runs.
+
+## features/app/lib/try/
+
+- `index.mjs`: `wf try`: open the project's app for a person, at a test-data scenario, in a throwaway data folder, so their real data is never touched.
+- `open.mjs`: How `wf try` opens the app for a person, by `app.kind`, in the foreground, until they close it:
+- `picker.mjs`: A live picker for `wf try`: arrow keys move, typing filters, Enter picks.
+
+## features/app/skills/app-testing/
+
+- `SKILL.md`: Runs, tests, and debugs the project's Tauri desktop app without the user, on Linux: runs the project's checks, launches the app on the user's screen under a memory cap, reads the window text and cons…
+
+## features/app/skills/disk-check/
+
+- `SKILL.md`: Cleans only this project's leftovers, each time it runs: test output, then build output untouched for a week, then, only when space is short, incremental build data.
+
+## features/app/skills/web-app-testing/
+
+- `SKILL.md`: Runs, tests, and debugs the project's web app without the user, on Linux, macOS, or Windows: runs the project's checks, starts its servers and a headless Chromium under a memory cap where the system…
+
+## features/app/test/
+
+- Tests: `app.test.mjs`, `console-browser.test.mjs`, `disk.test.mjs`, `driver.test.mjs`, `holder.test.mjs`, `keys.test.mjs`, `reachable.test.mjs`, `real-input-browser.test.mjs`, `runner.test.mjs`, `settle.test.mjs`, `stitch.test.mjs`, `try.test.mjs`
+
+## features/app/test/fixtures/
+
+- Fixtures: `web-app.mjs`
+
 ## features/board/
 
 - `commands.mjs`: The wf commands the board feature adds: `wf board <setup | plan | sync | feedback | drafts | reply>`, the client's board on monday.com.
@@ -293,7 +344,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `checkgroups.mjs`: The check's groups: the steps of `check.steps` split into parallel jobs of the check workflow, by each step's `group`.
 - `checkpass.mjs`: A step's pass, remembered: when a step with `paths` passes on this computer, wf check keeps a hash of what it read, and the next run does not run it again while that hash holds.
 - `checks.mjs`: `wf check [--all | --slow] [--fresh] [--group <name>] [--list-groups] [--stream]`: the project's checks from `check.steps`, in order, one line each.
-- `disk.mjs`: `wf disk [--dry-run] [minimum GB]`: check free disk space, and clean only leftovers named in `disk` in the config, cheapest first.
 - `extensions.mjs`: A project's own checks and facts, loaded from the modules its config lists under `extensions`, as paths from the project root.
 - `features.mjs`: The feature registry: each feature a project can switch off, what it requires, and the parts it owns: its wf commands, kit docs, track gates, skills, agents, and config keys.
 - `featurespage.mjs`: `wf features --ask`: an ask page with one choice per feature, auto, on, or off, each saying what it does now and what turning it off removes; and `wf features --from <ask id> [--write]`, which reads…
@@ -307,24 +357,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `roles.mjs`: Who decides what.
 - `switches.mjs`: Which features are on in a project: its switches in .workflow/config.json, and under "auto" whether its .claude/settings.json enables the wf plugin.
 - `tracks.mjs`: `wf ready <track> [chunk]` and `wf done <track> [chunk]`: the facts a track needs before work starts and before its pull request, each OK, FAIL, or SKIP, then the judgement items for the agent to ans…
-
-## lib/app/
-
-- `appsettings.mjs`: What `wf app` knows about the app before it starts anything: its settings from the config and the instance number, Chromium's arguments, the page among Chromium's targets, the psql and database paths…
-- `beat.mjs`: The thread that beats for a lock's holder (holder.mjs), in a file of its own so it needs neither the process's environment nor its flags.
-- `cause.mjs`: Why an app or a server stopped, in one line, from its log: the driver puts it first in a failed start's error, and wf screens reports it per screen, so a panic is named even under a long backtrace an…
-- `clickTarget.mjs`: What a click step names: `click Sage` or `click Sage in Scheme`, where the second names the group the element sits in, such as a form row's label.
-- `driver.mjs`: `wf app`: drives the project's app for an agent.
-- `holder.mjs`: A holder of one of the app's locks that is still working: it beats, and a waiter tells it from one that died.
-- `input.mjs`: How `wf app` clicks and types: only what a person could.
-- `inspector.mjs`: How `wf app` reaches the app's page: WebKit's remote inspector for the tauri kind, Chromium's debugging protocol for web, both through the one DevTools client in shared/browser/cdp.mjs.
-- `keys.mjs`: `wf app press <keys>`: one key, or a combination, sent to whatever has the focus, as a person's keyboard sends it (#219):
-- `page.mjs`: The scripts a driver runs in the app's page, as strings for Runtime.evaluate, and how a run step splits into words.
-- `runner.mjs`: How `wf app` starts the project's servers and the app, and stops them.
-- `start.mjs`: How `wf app` starts the app safely: the web kind's shared servers and this instance's Chromium, or the tauri kind's shared Vite and debug binary, each as a unit under the memory cap and time limit, t…
-- `steps.mjs`: `wf app run`: several steps in one call, on one connection.
-- `stitch.mjs`: `page <file>` for the tauri kind: WebKit shoots only the window, so the whole page is the window's tallest scrolling box, shot a window at a time and joined with ImageMagick, so what is below the fol…
-- `supervisor.mjs`: What starts one unit for the Windows process runner (runner.mjs), and stays while it runs.
 
 ## lib/ask/
 
@@ -444,12 +476,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `plugins.mjs`: The Claude Code plugins installed for a project, against the kit's pinned tag.
 - `survey.mjs`: `wf init --survey`: what an existing repository already does, read only, so the workflow-init skill recommends it rather than the kit's defaults: how its branches are named, how its commit subjects s…
 - `tools.mjs`: `wf tools`: what this computer has of the list in the project's tools.md, the kit's table and the project's own.
-
-## lib/try/
-
-- `index.mjs`: `wf try`: open the project's app for a person, at a test-data scenario, in a throwaway data folder, so their real data is never touched.
-- `open.mjs`: How `wf try` opens the app for a person, by `app.kind`, in the foreground, until they close it:
-- `picker.mjs`: A live picker for `wf try`: arrow keys move, typing filters, Enter picks.
 
 ## lib/view/
 
@@ -575,18 +601,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `SKILL.md`: Runs the read-only code review: scans, the code-reviewer agent in security, structure, and performance modes, an optional verify pass on another model, then asks the reviewer for a verdict on each fi…
 - `ledger-format.md`: The commands that change the review ledger, and the shape they keep.
 
-## plugins/stack-tauri-rust/skills/app-testing/
-
-- `SKILL.md`: Runs, tests, and debugs the project's Tauri desktop app without the user, on Linux: runs the project's checks, launches the app on the user's screen under a memory cap, reads the window text and cons…
-
-## plugins/stack-tauri-rust/skills/disk-check/
-
-- `SKILL.md`: Cleans only this project's leftovers, each time it runs: test output, then build output untouched for a week, then, only when space is short, incremental build data.
-
-## plugins/stack-web/skills/web-app-testing/
-
-- `SKILL.md`: Runs, tests, and debugs the project's web app without the user, on Linux, macOS, or Windows: runs the project's checks, starts its servers and a headless Chromium under a memory cap where the system…
-
 ## scripts/
 
 - `bump.mjs`: `npm run bump <version> [title]`: the kit's version, written into every file that holds it: package.json, package-lock.json, the marketplace, and each plugin's plugin.json, which a test holds equal.
@@ -613,11 +627,10 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `cdp.mjs`: The one DevTools protocol client wf app and wf design drive pages with.
 - `flags.mjs`: The Chromium flags every kit browser shares, each on a profile of its own, so it never meets the person's own browser.
 - `headless.mjs`: Headless Chromium over its debugging protocol, with no dependency.
-- `settle.mjs`: Waiting for a page that has rendered and stays, after an app starts: a debug build may rewrite generated code at launch, which makes the dev server reload the page once.
 
 ## shared/test/
 
-- Tests: `cdp.test.mjs`, `kinds.test.mjs`, `lock.test.mjs`, `settle.test.mjs`
+- Tests: `cdp.test.mjs`, `kinds.test.mjs`, `lock.test.mjs`, `reachable.test.mjs`
 
 ## templates/
 
@@ -628,11 +641,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `ai.test.mjs`, `app-console-browser.test.mjs`, `app-driver.test.mjs`, `app-keys.test.mjs`, `app-real-input-browser.test.mjs`, `app.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `disk.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `holder.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reachable.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stitch.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `try.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
+- Tests: `ai.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 
-- Fixtures: `kit.mjs`, `png.mjs`, `web-app.mjs`
+- Fixtures: `kit.mjs`, `png.mjs`
 
 ## test/fixtures/claude/v1/plugins/
 

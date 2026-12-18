@@ -1,0 +1,7 @@
+{
+  "id": "app",
+  "summary": "The app driver: wf app, wf try, wf disk, and the app-testing, web-app-testing, and disk-check skills.",
+  "requires": [],
+  "auto": { "plugins": ["stack-tauri-rust", "stack-web"] },
+  "parts": { "commands": ["app", "try", "disk"], "skills": ["app-testing", "web-app-testing", "disk-check"], "agents": [], "docs": [], "gates": [], "config": ["app", "disk"] }
+}

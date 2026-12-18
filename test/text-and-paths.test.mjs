@@ -146,30 +146,6 @@ test("a test notification tries each notifier in turn and says which showed it",
   assert.deepEqual(ran, [["/a", "Title", "Body"], ["/b", "Title", "Body"]], "control characters become spaces, then trimmed");
 });
 
-test("wf app stop finds a unit's pid file in the folder every instance shares, not the instance's own", async () => {
-  const { appSettings } = await import("../lib/app/appsettings.mjs");
-  const { driver } = await import("../lib/app/driver.mjs");
-  const shared = mkdtempSync(join(tmpdir(), "wf-shared-units-"));
-  const s = { ...appSettings(tmpdir(), merge(DEFAULTS, { app: { kind: "web", name: "wf-shared-test", runner: "process", web: { url: "http://127.0.0.1:9/" } } }), { WF_APP_INSTANCE: "2" }), runnerDir: shared };
-  mkdirSync(join(shared, "units"), { recursive: true });
-  writeFileSync(join(shared, "units", `${s.units.app}.pid`), "not a pid");
-  await driver(s).stop();
-  assert.equal(readdirSync(join(shared, "units")).includes(`${s.units.app}.pid`), false, "the shared folder's pid file was the one read");
-});
-
-test("wf disk skips a folder it cannot remove, and says why", async () => {
-  const { diskCheck } = await import("../lib/disk.mjs");
-  const root = mkdtempSync(join(tmpdir(), "wf-disk-held-"));
-  mkdirSync(join(root, ".cache/view"), { recursive: true });
-  const lines = [];
-  const remove = () => {
-    throw Object.assign(new Error("held"), { code: "EBUSY" });
-  };
-  const config = merge(DEFAULTS, { disk: { leftovers: [".cache/view"], stale: { files: [], units: [] } } });
-  diskCheck(root, config, { minimum: 10, log: (line) => lines.push(line), io: { free: () => 1, busy: () => false, ignored: () => true, appRunning: () => false, remove } });
-  assert.ok(lines.some((line) => /^skip \.cache\/view: /.test(line)), lines.join("\n"));
-});
-
 test("wf view setup moves an ask-pages entry through npx to node, its options kept", async () => {
   const { withViewServer } = await import("../lib/view/view.mjs");
   const old = JSON.stringify({ version: "0.0.1", configurations: [{ name: "ask-pages", runtimeExecutable: "npx", runtimeArgs: ["--no", "wf", "view", "serve", "--port", "9000"], port: 9000 }] });
@@ -188,9 +164,3 @@ test("in Orca with no orca program found, nothing is run to mark the worktree un
   assert.equal(await markUnread({ name: "orca", cli: null }, () => assert.fail("nothing runs")), false);
 });
 
-test("a project hook's sh on Linux and macOS takes the env it is given as the whole environment, as before", async () => {
-  const { projectSh } = await import("../lib/app/appsettings.mjs");
-  if (process.platform === "win32") return;
-  const ran = projectSh("sh", ["-c", 'printf "%s|%s" "$WF_X" "$HOME"'], { env: { WF_X: "given", PATH: process.env.PATH } }, "linux");
-  assert.equal(ran.out, "given|");
-});

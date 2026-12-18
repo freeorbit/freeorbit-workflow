@@ -10,9 +10,9 @@ import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 
-import { agentBase, appSettings } from "../lib/app/appsettings.mjs";
-import { processRunner, runnerKind, windowsRunner } from "../lib/app/runner.mjs";
-import { after } from "../lib/app/supervisor.mjs";
+import { agentBase, appSettings } from "../features/app/lib/appsettings.mjs";
+import { processRunner, runnerKind, windowsRunner } from "../features/app/lib/runner.mjs";
+import { after } from "../features/app/lib/supervisor.mjs";
 import { claudePaths } from "../lib/ask/claudetheme.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
