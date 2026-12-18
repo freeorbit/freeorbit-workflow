@@ -292,6 +292,29 @@ function toolsOf(root) {
 }
 
 /**
+ * Write the project's config as `want`, keeping its own layout: `edited`, the file's text with only what changed edited
+ * where it stands, when it reads back as `want`; else the whole file, laid out as JSON.stringify lays it out.
+ */
+async function writeConfig(configPath, edited, want) {
+  let same = false;
+  try {
+    same = isDeepStrictEqual(parseJson(edited), want);
+  } catch {
+    // Not JSON after the edit: written whole.
+  }
+  await writeFile(configPath, same ? edited : `${JSON.stringify(want, null, 2)}\n`);
+}
+
+/** The config's text with a features object put first in it, on a line of its own when the file has lines. */
+function withFeatures(text, features) {
+  const open = /^(\uFEFF?\s*\{)(\r?\n)?([ \t]*)/.exec(text);
+  if (!open) return text;
+  const [whole, brace, newline, indent] = open;
+  const line = newline ? `${newline}${indent}"features": ${JSON.stringify(features)},` : `"features":${JSON.stringify(features)},`;
+  return `${brace}${line}${whole.slice(brace.length)}${text.slice(whole.length)}`;
+}
+
+/**
  * A project still on the 1.x plugins, moved to the one wf plugin: each feature whose old plugin was not on, and whose
  * switch is auto, is switched off in .workflow/config.json, so it stays off; then the old enabledPlugins keys give way
  * to wf@freeorbit-workflow. Without `write`, the move is a problem to report. { changed, problem }.
@@ -317,14 +340,16 @@ async function moveToOnePlugin(root, write) {
   if (!existsSync(configPath)) return { problem: `.claude/settings.json names the 1.x kit plugins, but there is no .workflow/config.json to keep their switches in; write the config, then run npx wf ai:sync` };
   const was = old.filter((key) => enabled[key]).map((key) => key.slice(0, -`@${MARKETPLACE}`.length));
   {
-    const raw = parseJson(await readFile(configPath, "utf8"));
+    const text = await readFile(configPath, "utf8");
+    const raw = parseJson(text);
     const config = loadConfig(root);
     const features = { ...(raw.features ?? {}) };
     for (const feature of FEATURES) {
       const value = config.features?.[feature.id] ?? "auto";
       if (value === "auto" && feature.auto.plugins && !feature.auto.plugins.some((name) => was.includes(name))) features[feature.id] = "off";
     }
-    if (JSON.stringify(features) !== JSON.stringify(raw.features ?? {})) await writeFile(configPath, `${JSON.stringify({ ...raw, features }, null, 2)}\n`);
+    // A config with no features yet gets them as its first key; one with some is written whole.
+    if (JSON.stringify(features) !== JSON.stringify(raw.features ?? {})) await writeConfig(configPath, raw.features ? text : withFeatures(text, features), { ...raw, features });
   }
   const next = Object.fromEntries(Object.entries(enabled).filter(([key]) => !old.includes(key)));
   // A wf value the project set stays; else the kit is on when any old plugin was, and off when all were.
@@ -359,8 +384,7 @@ async function moveScanPaths(root, write) {
   if (!old.length) return { changed: false, problem: byHand };
   if (!write) return { problem: byHand ? [`.workflow/config.json: review.scans runs the kit's scanners from their old folder, $KIT/plugins/review/scripts/ (${old.join(", ")}); npx wf ai:sync moves them to $KIT/features/review/scripts/`, byHand] : `.workflow/config.json: review.scans runs the kit's scanners from their old folder, $KIT/plugins/review/scripts/ (${old.join(", ")}); npx wf ai:sync moves them to $KIT/features/review/scripts/` };
   const want = { ...raw, review: { ...raw.review, scans: moved } };
-  // Each command's text is changed where it stands, so the rest of the file keeps the project's own layout; a file
-  // that would not read back as the moved config, as one with a command written in another escape, is written whole.
+  // Each command's text is changed where it stands, so the rest of the file keeps the project's own layout (writeConfig).
   let edited = text;
   for (const [group, list] of Object.entries(scans)) {
     if (!Array.isArray(list)) continue;
@@ -368,13 +392,7 @@ async function moveScanPaths(root, write) {
       if (scan?.run !== moved[group][i]?.run) edited = edited.split(JSON.stringify(scan.run)).join(JSON.stringify(moved[group][i].run));
     });
   }
-  let same = false;
-  try {
-    same = isDeepStrictEqual(parseJson(edited), want);
-  } catch {
-    // Not JSON after the edit: written whole below.
-  }
-  await writeFile(configPath, same ? edited : `${JSON.stringify(want, null, 2)}\n`);
+  await writeConfig(configPath, edited, want);
   return { changed: true, problem: byHand };
 }
 

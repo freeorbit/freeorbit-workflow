@@ -6,16 +6,16 @@ To upgrade, pin the version's tag in the project, as [Install in a project](READ
 
 ## v2.2.1: ai:sync moves the scan paths and nothing else in the config
 
-`npx wf ai:sync` moves `review.scans`' commands from the kit's old scanner folder, `plugins/review/scripts/`, to `features/review/scripts/`. It wrote the whole of `.workflow/config.json` again to do it, so a short list such as `"dataEngines": ["sqlite"]` was spread over lines. Now it changes only each moved command's text, and the file keeps the project's own layout. Found by running v2.2.0's upgrade on a copy of a 1.x project.
+`npx wf ai:sync` makes two changes to a 1.x project's `.workflow/config.json`: it adds a switch for each feature its old plugins had off, and it moves `review.scans`' commands from the kit's old scanner folder, `plugins/review/scripts/`, to `features/review/scripts/`. Each wrote the whole file again, so a short list such as `"dataEngines": ["sqlite"]` was spread over lines. Now the switches go in as the file's first key, on a line of their own, and each moved command's text is changed where it stands, so the file keeps the project's own layout. Where an edit in place would change anything else, such as the same command text under another key, or the config has switches already, the file is written whole, as before. Found by running v2.2.0's upgrade on a copy of a 1.x project.
 
 ### Upgrading
 
 1. Pin `v2.2.1` in `package.json` and `.claude/settings.json`, and run the package install.
-2. A project still on 1.x upgrades as v2.2.0 says, with this release in its place: `npx wf ai:sync` then changes only the scan lines of its config.
+2. A project still on 1.x upgrades as v2.2.0 says, with this release in its place: `npx wf ai:sync` then adds its switches and moves its scan lines, and leaves the rest of its config as it is.
 
 ### Fixed
 
-- `wf ai:sync` keeps `.workflow/config.json`'s layout when it moves the scanners' folder.
+- `wf ai:sync` keeps `.workflow/config.json`'s layout when it adds the old plugins' switches and moves the scanners' folder.
 
 ## v2.2.0: the kit is laid out by feature
 
