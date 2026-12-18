@@ -15,17 +15,17 @@
 //     "kit": { "tag": "v0.21.0" },
 //     "config": { "design": { "source": "png" }, "ai": { "tools": ["claude"] } } }
 
-import { FEATURES, MARKETPLACE, OLD_PLUGINS, PLUGIN } from "../../../lib/features.mjs";
+import { FEATURES, MARKETPLACE, OLD_PLUGINS, PLUGIN } from "../../index.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { merge, parseJson, unknownKeys, valueProblems } from "../../../lib/config/config.mjs";
+import { merge, parseJson, unknownKeys, valueProblems } from "../../config/lib/config.mjs";
 import { decisionFiles, emptyFile } from "../../docs/lib/logs/decisions.mjs";
 import { emptyOpen, emptyResolved } from "../../docs/lib/logs/questions.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { withViewServer } from "../../ask/lib/view/view.mjs";
-import { roleProblems } from "../../../lib/roles.mjs";
+import { roleProblems } from "../../config/lib/roles.mjs";
 import { relativeInside } from "../../../shared/files.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
 import { remoteBase } from "./survey.mjs";

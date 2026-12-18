@@ -2,7 +2,7 @@
 // [--stream]`, the project's check steps, in groups, with each step's pass remembered. bin/wf.mjs takes it in, and it
 // loads its code only when run.
 
-import { loadConfig, projectRoot } from "../../lib/config/config.mjs";
+import { loadConfig, projectRoot } from "../config/lib/config.mjs";
 
 export const commands = {
   async check(args) {

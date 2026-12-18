@@ -233,7 +233,7 @@ The first test of the deny rule passed for the wrong reason: the skill's descrip
 | Now | Then |
 | --- | --- |
 | `bin/wf.mjs` | `cli/wf.mjs`, thin; each command's body moves to its feature's `commands.mjs` |
-| `lib/config/`, `roles.mjs` | `features/config/` |
+| `lib/config/`, `roles.mjs` | `features/config/`, with `switches.mjs` and `featurespage.mjs`; the registry, `lib/features.mjs`, went to `features/index.mjs`, and `platform.mjs` to `shared/` (restructure-plan row 13) |
 | `lib/docs/`, `lib/logs/`, `ids.mjs`, `idfind.mjs`, `idclash.mjs` | `features/docs/`, with the sync in `lib/sync/`, the logs in `lib/logs/`, and the IDs in `lib/ids/`; `lanes.mjs`, `extensions.mjs`, and doc-find went there too, and `plugins/` is gone (restructure-plan row 13) |
 | `tracks.mjs`, `logs/signoffs.mjs` | `features/tracks/`; `lanes.mjs` goes with docs instead, which the docs code imports (restructure-plan row 12) |
 | `checks.mjs`, `checkgroups.mjs`, `checkpass.mjs` | `features/checks/`; `extensions.mjs` goes with docs instead, its only user (restructure-plan row 12) |

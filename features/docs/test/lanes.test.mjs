@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { chunkRows } from "../lib/shape.mjs";
 import { CHUNK_ID as CHUNK, chunkId, expectedWaits, laneOf, laneProblems, waitsOn } from "../lib/lanes.mjs";
 

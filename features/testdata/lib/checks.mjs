@@ -2,7 +2,7 @@
 // it and the warnings it prints, as index.mjs's header lists them.
 
 import { bare } from "../../docs/lib/table.mjs";
-import { matcher } from "../../../lib/config/config.mjs";
+import { matcher } from "../../config/lib/config.mjs";
 import { readStories, riskLines } from "../../docs/lib/stories.mjs";
 import { ACCEPTANCE_IN_TEXT, CHECK_OR_RULE_IN_TEXT, LETTER, OLD, RULE_IN_TEXT, prefixesOf, qualify, splitId } from "../../docs/lib/ids/ids.mjs";
 import { CHUNK_ID } from "../../docs/lib/lanes.mjs";

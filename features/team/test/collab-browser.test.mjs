@@ -14,8 +14,8 @@ import { after, before, test } from "node:test";
 
 import { buildPage } from "../../ask/lib/page.mjs";
 import { openChromium } from "../../../shared/browser/headless.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
-import { browserFor } from "../../../lib/config/platform.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
+import { browserFor } from "../../../shared/platform.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { teamServe } from "../lib/server.mjs";
 

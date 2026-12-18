@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { testdataProblems, testdataWarnings } from "../lib/checks.mjs";
 import { budget, budgetLines, checkDelta, grown } from "../lib/budget.mjs";
 import { builtStories, pruneChecks, pruneLines } from "../lib/prune.mjs";
@@ -105,7 +105,7 @@ test("a refresh is held to what it added: an overage already there at the last c
 });
 
 test("a retired testdata setting is ignored, not refused", async () => {
-  const { unknownKeys } = await import("../../../lib/config/config.mjs");
+  const { unknownKeys } = await import("../../config/lib/config.mjs");
   assert.deepEqual(unknownKeys({ testdata: { limits: { checks: { story: 12 }, cheks: 1 } } }), ["testdata.limits.cheks"]);
 });
 

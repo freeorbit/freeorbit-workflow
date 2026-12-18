@@ -8,7 +8,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { profileFlags, REDUCED_MOTION } from "../../../shared/browser/flags.mjs";
-import { browserFor } from "../../../lib/config/platform.mjs";
+import { browserFor } from "../../../shared/platform.mjs";
 import { below, realWithin } from "../../../shared/files.mjs";
 import { sh } from "../../../shared/process.mjs";
 import { launch } from "../../../shared/shell.mjs";

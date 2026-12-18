@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { merge, valueProblems } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge, valueProblems } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { ecosystems, holders, installSteps, ruleset, rulesetBlocked, syncGithub } from "../lib/github.mjs";
 import { syncLabels } from "../lib/github-issues.mjs";
 

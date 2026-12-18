@@ -3,7 +3,7 @@
 // the one table of ID patterns (ids.mjs, beside this file), so a lookup never guesses a
 // pattern: R-GM-1 is never found inside R-GM-12.
 
-import { matcher } from "../../../../lib/config/config.mjs";
+import { matcher } from "../../../config/lib/config.mjs";
 import { readStories } from "../stories.mjs";
 import { TEXT, escapeRe as escape, idKinds, kindOf, phaseOf, prefixesOf, within } from "./ids.mjs";
 import { readPlanDocs } from "../plan.mjs";

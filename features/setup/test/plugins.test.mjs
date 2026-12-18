@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { doctorSteps } from "../lib/doctor.mjs";
 import { enabledKitPlugins, entriesOf, installedPlugins, pluginReport } from "../lib/plugins.mjs";
 

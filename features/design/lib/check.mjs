@@ -12,7 +12,7 @@
 import { pathToFileURL } from "node:url";
 
 import { openChromium } from "../../../shared/browser/headless.mjs";
-import { browserFor } from "../../../lib/config/platform.mjs";
+import { browserFor } from "../../../shared/platform.mjs";
 import { designPaths, pickFrames } from "./frames.mjs";
 
 // Runs in the page, with `design.check` as its options. Returns one string per problem.

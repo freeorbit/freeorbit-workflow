@@ -6,17 +6,17 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { ALWAYS_ON, checkFeature, FEATURE_IDS, FEATURES, featureOf, featureStates, featuresReport, names, requireProblems } from "../lib/features.mjs";
-import { merge, unknownKeys, valueProblems } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { KIT_DOCS, kitDocs, shipped as shippedDocs } from "../features/docs/lib/sync/sync.mjs";
-import { doctorSteps } from "../features/setup/lib/doctor.mjs";
-import { CHECKS } from "../features/tracks/lib/tracks.mjs";
-import { teamFor } from "../features/team/lib/client.mjs";
-import { keepsBuilt } from "../features/screens/lib/built.mjs";
-import { githubFiles } from "../features/git/lib/github.mjs";
+import { ALWAYS_ON, checkFeature, FEATURE_IDS, FEATURES, featureOf, featureStates, featuresReport, names, requireProblems } from "../../index.mjs";
+import { merge, unknownKeys, valueProblems } from "../lib/config.mjs";
+import { DEFAULTS } from "../lib/defaults.mjs";
+import { KIT_DOCS, kitDocs, shipped as shippedDocs } from "../../docs/lib/sync/sync.mjs";
+import { doctorSteps } from "../../setup/lib/doctor.mjs";
+import { CHECKS } from "../../tracks/lib/tracks.mjs";
+import { teamFor } from "../../team/lib/client.mjs";
+import { keepsBuilt } from "../../screens/lib/built.mjs";
+import { githubFiles } from "../../git/lib/github.mjs";
 
-const KIT = fileURLToPath(new URL("../", import.meta.url));
+const KIT = fileURLToPath(new URL("../../../", import.meta.url));
 const WF = join(KIT, "bin", "wf.mjs");
 const folders = (dir) => readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
 const roots = [];
@@ -34,12 +34,10 @@ function shipped() {
       return [];
     }
   });
-  const source = readFileSync(WF, "utf8");
-  const start = source.indexOf("const commands = {");
   const named = (text) => [...text.matchAll(/^ {2}(?:async )?"?([a-z:]+)"?\(/gm)].map((match) => match[1]);
-  const moved = ids.flatMap((id) => (existsSync(join(KIT, "features", id, "commands.mjs")) ? named(readFileSync(join(KIT, "features", id, "commands.mjs"), "utf8")) : []));
+  const commands = ids.flatMap((id) => (existsSync(join(KIT, "features", id, "commands.mjs")) ? named(readFileSync(join(KIT, "features", id, "commands.mjs"), "utf8")) : []));
   return {
-    commands: [...named(source.slice(start)), ...moved],
+    commands,
     skills: inFeatures("skills", (entries) => entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)),
     agents: inFeatures("agents", (entries) => entries.filter((entry) => entry.name.endsWith(".md")).map((entry) => entry.name.slice(0, -3))),
     docs: [...kitDocs(), ...["languages", "data-engines"].flatMap((folder) => shippedDocs(KIT_DOCS, folder).map((name) => `${folder}/${name}`))],
@@ -191,7 +189,7 @@ test("team or board switched off sends nothing to its host, whatever its address
 
 test("every switch check in the kit's code names a feature there is, so none can be off for good", () => {
   // A check of an id that is no feature, such as ask once it was always on, is never on, and skips its work for good.
-  const kit = fileURLToPath(new URL("..", import.meta.url));
+  const kit = fileURLToPath(new URL("../../..", import.meta.url));
   const files = execFileSync("git", ["ls-files", "bin", "lib", "features", "shared"], { cwd: kit, encoding: "utf8" }).split("\n").filter((file) => /\.m?js$/.test(file) && !file.includes("/test/"));
   const checks = [/featuresOn\([^)]*\)\.has\("([^"]+)"\)/g, /\bon\.has\("([^"]+)"\)/g, /switchedOff\([^;]*?,\s*"([^"]+)"\s*\)/g];
   const named = files.flatMap((file) => {

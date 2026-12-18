@@ -2,7 +2,7 @@
 // opened to try by hand; and `wf disk`, the disk check before a build. bin/wf.mjs takes them
 // in; each loads its code only when run.
 
-import { loadConfig, projectRoot } from "../../lib/config/config.mjs";
+import { loadConfig, projectRoot } from "../config/lib/config.mjs";
 import { strayArgs } from "../../shared/process.mjs";
 
 export const commands = {

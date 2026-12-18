@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { didNotRun, excludePatterns, hotPaths, inScope, ledger, ledgerToMove, OLD_LEDGER, performanceLine, performancePass, scan, statusPaths, touchesDeps } from "../lib/review.mjs";
 import { doctorSteps } from "../../setup/lib/doctor.mjs";
 import { python } from "../../../shared/shell.mjs";

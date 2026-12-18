@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { annotateForAsk, askPictures, boxArgs, checkSpec, magickText, fit, indexHtml, legend, viewerHtml } from "../lib/annotate.mjs";
 import { KIT_KINDS as KINDS, kindsFor } from "../../../shared/kinds.mjs";
 import { designPaths, findFrame, frameFiles, pickFrames, sectionFolder } from "../lib/frames.mjs";
@@ -186,8 +186,8 @@ test("with design.source png, frames are the exported pictures, and render and c
   const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const { merge } = await import("../../../lib/config/config.mjs");
-  const { DEFAULTS } = await import("../../../lib/config/defaults.mjs");
+  const { merge } = await import("../../config/lib/config.mjs");
+  const { DEFAULTS } = await import("../../config/lib/defaults.mjs");
   const { designPaths, frameFiles, findFrame } = await import("../lib/frames.mjs");
   const root = mkdtempSync(join(tmpdir(), "wf-png-"));
   mkdirSync(join(root, "docs/design/review/review/control-review"), { recursive: true });

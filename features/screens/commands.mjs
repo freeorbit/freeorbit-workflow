@@ -1,7 +1,7 @@
 // The wf commands the screens feature adds: `wf screens <step> ...`, the screen check
 // against the design frames. bin/wf.mjs takes them in; each loads its code only when run.
 
-import { loadConfig, projectRoot } from "../../lib/config/config.mjs";
+import { loadConfig, projectRoot } from "../config/lib/config.mjs";
 
 export const commands = {
   async screens(args) {

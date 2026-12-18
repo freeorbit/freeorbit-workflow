@@ -6,8 +6,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { runBoard } from "../lib/index.mjs";
 import { fileNames, readPicture, wantedFrames } from "../lib/frames.mjs";
 import { boardProblems } from "../lib/settings.mjs";

@@ -5,9 +5,9 @@
 // (docs/design/feature-switches.md). What is in no feature here is always on:
 // ALWAYS_ON lists it, and a kit test fails a part that is in neither, or twice.
 
-// It imports no kit code, so the config can read its IDs and switch words; a feature moved into features/<id>/
-// keeps its entry there, in feature.json, which is read from the folder. An always-on part moved into features/<id>/,
-// such as ask, has no feature.json: its parts are listed in ALWAYS_ON.
+// It imports no kit code, so the config can read its IDs and switch words. Each feature keeps its entry in
+// features/<id>/feature.json, read from the folder; an always-on part, such as ask, has none: its parts are listed in
+// ALWAYS_ON.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 
@@ -19,9 +19,8 @@ const ORDER = ["review", "testdata", "design", "screens", "app", "e2e", "release
  * on under "auto", read only while a project still names them; `auto.setting` does when that config value is set.
  * `requires` names the features it cannot work without.
  */
-function movedEntries() {
-  const top = new URL("../features/", import.meta.url);
-  if (!existsSync(top)) return [];
+function featureEntries() {
+  const top = new URL("./", import.meta.url);
   return readdirSync(top, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && existsSync(new URL(`${entry.name}/feature.json`, top)))
     .map((entry) => JSON.parse(readFileSync(new URL(`${entry.name}/feature.json`, top), "utf8")));
@@ -29,10 +28,10 @@ function movedEntries() {
 
 /** Each switchable feature, in ORDER; one in a folder but not in ORDER, or in ORDER with no folder, is an error. */
 export const FEATURES = (() => {
-  const all = movedEntries();
+  const all = featureEntries();
   const missing = ORDER.filter((id) => !all.some((feature) => feature.id === id));
   const unknown = all.filter((feature) => !ORDER.includes(feature.id)).map((feature) => feature.id);
-  if (missing.length || unknown.length) throw new Error(`lib/features.mjs: ORDER and the features disagree: missing ${missing.join(", ") || "none"}, not listed ${unknown.join(", ") || "none"}`);
+  if (missing.length || unknown.length) throw new Error(`features/index.mjs: ORDER and the features disagree: missing ${missing.join(", ") || "none"}, not listed ${unknown.join(", ") || "none"}`);
   return ORDER.map((id) => all.find((feature) => feature.id === id));
 })();
 
@@ -103,7 +102,7 @@ function autoState(feature, config, plugins) {
 
 /**
  * Each feature's state: { id, value, on, why }. `plugins` is the kit plugins .claude/settings.json enables,
- * as enabledPlugins in lib/switches.mjs reads them: null when it names none, which loads them all.
+ * as enabledPlugins in config/lib/switches.mjs reads them: null when it names none, which loads them all.
  */
 export function featureStates(config, plugins = null) {
   return FEATURES.map((feature) => {

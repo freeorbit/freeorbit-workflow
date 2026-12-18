@@ -142,7 +142,7 @@ test("with a team server named and no token, prune keeps the pages there and say
     assert.equal(existsSync(askDir(view, "old-answered")), true, "a page there stays here too");
     assert.equal(existsSync(answersPath(view, "gone-page")), false, "one only here still goes");
     const { diskCheck } = await import("../../app/lib/disk.mjs");
-    const { loadConfig } = await import("../../../lib/config/config.mjs");
+    const { loadConfig } = await import("../../config/lib/config.mjs");
     const lines = [];
     diskCheck(root, loadConfig(root), { minimum: 0, log: (line) => lines.push(line), io: { free: () => 500, busy: () => false, ignored: () => true, appRunning: () => false } });
     assert.ok(lines.some((line) => /3 ask pages on the team server: npx wf ask prune removes them there too\./.test(line)), lines.join("\n"));

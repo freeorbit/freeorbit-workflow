@@ -77,18 +77,18 @@ test("the guard imports only Node's own modules, and the feature registry nothin
   // Its policy loader is its one import; it reads features/, its own parent, for each feature's guard.json, as data.
   assert.deepEqual(importsOf("features/guard/guard.mjs").filter((spec) => !spec.startsWith("node:")), ["./policy.mjs"]);
   assert.deepEqual(importsOf("features/guard/policy.mjs").filter((spec) => !spec.startsWith("node:") && spec !== "../"), []);
-  // It reads features/ for each moved feature's feature.json, as data, and imports no kit code.
-  assert.deepEqual(importsOf("lib/features.mjs").filter((spec) => !spec.startsWith("node:") && spec !== "../features/"), []);
+  // It reads features/ for each feature's feature.json, as data, and imports no kit code.
+  assert.deepEqual(importsOf("features/index.mjs").filter((spec) => !spec.startsWith("node:") && spec !== "./"), []);
 });
 
-/** The feature a kit file belongs to: a features/<id>/ folder's id when it has a feature.json, else "always", as lib/, bin/, and an always-on part's folder are. */
+/** The feature a kit file belongs to: a features/<id>/ folder's id when it has a feature.json, else "always", as lib/, bin/, an always-on part's folder, and the registry, features/index.mjs, are. */
 const ownerOf = (file) => {
   if (file.startsWith("features/")) return existsSync(join(KIT, "features", file.split("/")[1], "feature.json")) ? file.split("/")[1] : "always";
   return file.startsWith("lib/") || file.startsWith("bin/") ? "always" : null;
 };
 
 test("features import only shared code, the always-on parts, and the features they require (a warning until step 6)", async (t) => {
-  const { FEATURES } = await import("../lib/features.mjs");
+  const { FEATURES } = await import("../features/index.mjs");
   const requires = Object.fromEntries(FEATURES.map((feature) => [feature.id, feature.requires]));
   const crossings = files
     .filter((file) => (file.startsWith("bin/") || file.startsWith("lib/") || (file.startsWith("features/") && !file.includes("/test/"))) && /\.m?js$/.test(file))
@@ -108,11 +108,13 @@ test("features import only shared code, the always-on parts, and the features th
 test("a feature's commands.mjs loads its code only when its command runs", () => {
   // bin/wf.mjs imports every feature's commands.mjs at start, the branch hooks' runs too, so a static import of a
   // feature's own code there would load it on every run.
-  const allowed = (spec) => spec.startsWith("node:") || /(^|\/)shared\//.test(spec) || spec.endsWith("/lib/config/config.mjs");
+  // The config is loaded at start anyway, by bin/wf.mjs, so a static import of it costs nothing; config's own names it as ./lib/config.mjs.
+  const config = (file, spec) => spec.endsWith("/config/lib/config.mjs") || (file === "features/config/commands.mjs" && spec === "./lib/config.mjs");
+  const allowed = (file, spec) => spec.startsWith("node:") || /(^|\/)shared\//.test(spec) || config(file, spec);
   const bad = files
     .filter((file) => /^features\/[^/]+\/commands\.mjs$/.test(file))
     .flatMap((file) => [...read(file).matchAll(/^\s*import\s+(?:[^"'()]*\sfrom\s*)?["']([^"']+)["']/gm)].map((match) => [file, match[1]]))
-    .filter(([, spec]) => !allowed(spec))
+    .filter(([file, spec]) => !allowed(file, spec))
     .map(([file, spec]) => `${file} imports ${spec} at load; import it inside the command`);
   assert.deepEqual(bad, []);
 });

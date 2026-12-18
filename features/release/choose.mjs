@@ -4,7 +4,7 @@
 
 import { git } from "../../shared/process.mjs";
 import { nextVersions, releaseTags } from "./lib/release.mjs";
-import { project } from "../../lib/config/config.mjs";
+import { project } from "../config/lib/config.mjs";
 import { plural } from "../../shared/words.mjs";
 
 

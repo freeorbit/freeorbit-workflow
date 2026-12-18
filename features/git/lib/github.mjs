@@ -13,8 +13,8 @@ import { dirname, join } from "node:path";
 
 import { boardProblems } from "../../board/lib/settings.mjs";
 import { cachesOn, groupProblems, groupsOf, prSteps, runsAll, SETS_EVERY_STEP } from "../../checks/lib/checkgroups.mjs";
-import { globRegex, parseJson, readText } from "../../../lib/config/config.mjs";
-import { switchedOff } from "../../../lib/features.mjs";
+import { globRegex, parseJson, readText } from "../../config/lib/config.mjs";
+import { switchedOff } from "../../index.mjs";
 import { bugForm, issueConfig, issueSettingsProblems, storyForm } from "./github-issues.mjs";
 import { MARK, quoted } from "./github-text.mjs";
 

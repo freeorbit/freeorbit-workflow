@@ -6,17 +6,17 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { FEATURE_IDS, FEATURES, featureStates } from "../lib/features.mjs";
+import { merge } from "../lib/config.mjs";
+import { DEFAULTS } from "../lib/defaults.mjs";
+import { FEATURE_IDS, FEATURES, featureStates } from "../../index.mjs";
 import { commandNeeds, refusal } from "../lib/switches.mjs";
-import { CHECKS, steps } from "../features/tracks/lib/tracks.mjs";
-import { problems } from "../features/docs/lib/check.mjs";
-import { project as loadProject } from "../lib/config/config.mjs";
-import { plan, reconcile } from "../features/setup/lib/ai.mjs";
-import { doctorSteps } from "../features/setup/lib/doctor.mjs";
+import { CHECKS, steps } from "../../tracks/lib/tracks.mjs";
+import { problems } from "../../docs/lib/check.mjs";
+import { project as loadProject } from "../lib/config.mjs";
+import { plan, reconcile } from "../../setup/lib/ai.mjs";
+import { doctorSteps } from "../../setup/lib/doctor.mjs";
 
-const KIT = fileURLToPath(new URL("../", import.meta.url));
+const KIT = fileURLToPath(new URL("../../../", import.meta.url));
 const WF = join(KIT, "bin", "wf.mjs");
 const roots = [];
 after(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true })));

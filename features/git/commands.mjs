@@ -2,7 +2,7 @@
 // project's GitHub files, and `wf hooks <install | pre-commit | pre-push>`, the git hooks
 // that hold branches.md. bin/wf.mjs takes them in; each loads its code only when run.
 
-import { loadConfig, projectRoot } from "../../lib/config/config.mjs";
+import { loadConfig, projectRoot } from "../config/lib/config.mjs";
 
 export const commands = {
   async github([sub, ...args]) {

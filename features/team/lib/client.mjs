@@ -8,9 +8,9 @@ import { join } from "node:path";
 
 import { askDir } from "../../ask/lib/store.mjs";
 import { tokenFrom } from "../../board/lib/envfile.mjs";
-import { loadConfig } from "../../../lib/config/config.mjs";
-import { switchedOff } from "../../../lib/features.mjs";
-import { laterRoles } from "../../../lib/roles.mjs";
+import { loadConfig } from "../../config/lib/config.mjs";
+import { switchedOff } from "../../index.mjs";
+import { laterRoles } from "../../config/lib/roles.mjs";
 import { prFor } from "./origin.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
 

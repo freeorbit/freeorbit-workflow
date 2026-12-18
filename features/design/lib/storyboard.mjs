@@ -12,7 +12,7 @@ import { join, posix } from "node:path";
 
 import { sectionFolder } from "./frames.mjs";
 import { git } from "../../../shared/process.mjs";
-import { lf, readText } from "../../../lib/config/config.mjs";
+import { lf, readText } from "../../config/lib/config.mjs";
 
 /** Each area's screen list, `<area docs>/<design.screens>` when it is tracked: `[area, path]`. */
 export function screenLists(config, tracked) {

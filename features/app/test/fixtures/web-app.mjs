@@ -13,8 +13,8 @@ import { join } from "node:path";
 
 import { agentBase, appSettings, chromiumArgs } from "../../lib/appsettings.mjs";
 import { driver } from "../../lib/driver.mjs";
-import { merge } from "../../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../../lib/config/defaults.mjs";
+import { merge } from "../../../config/lib/config.mjs";
+import { DEFAULTS } from "../../../config/lib/defaults.mjs";
 import { killTree } from "../../../../shared/windows.mjs";
 
 /** How long Chromium's first page may take to be ready: a busy CI runner has taken about 20 seconds, and 30 was too few. */

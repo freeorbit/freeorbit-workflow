@@ -5,8 +5,8 @@ import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 
 import { agentBase } from "../lib/appsettings.mjs";
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { checkAnswers } from "../../ask/lib/answers.mjs";
 import { buildPage } from "../../ask/lib/page.mjs";
 import { answersPath, askDir } from "../../ask/lib/store.mjs";

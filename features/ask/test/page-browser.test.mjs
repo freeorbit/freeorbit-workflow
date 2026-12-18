@@ -3,7 +3,7 @@
 // shared/browser, and does what a person does (keys, buttons, Send), then reads
 // what the page shows and what the server received.
 //
-// Chromium is found as the design tools find it (lib/config/platform.mjs).
+// Chromium is found as the design tools find it (shared/platform.mjs).
 // Without one the tests fail, as the kit's design checks would: a skipped
 // test proves nothing.
 
@@ -19,9 +19,9 @@ import { EXAMPLES } from "../lib/index.mjs";
 import { buildPage } from "../lib/page.mjs";
 import { placeholderPng } from "../lib/placeholder.mjs";
 import { openChromium } from "../../../shared/browser/headless.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
-import { merge } from "../../../lib/config/config.mjs";
-import { browserFor } from "../../../lib/config/platform.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { browserFor } from "../../../shared/platform.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { answersPath } from "../lib/store.mjs";
 import { serve } from "../lib/view/serve.mjs";

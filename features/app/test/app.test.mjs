@@ -11,8 +11,8 @@ import { BACK_SCRIPT, goBack, goScript } from "../lib/inspector.mjs";
 import { acquireLock, starter, startShared, withLock } from "../lib/start.mjs";
 import { clickTarget, groupName } from "../lib/clickTarget.mjs";
 import { evalSource, words } from "../lib/page.mjs";
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 
 const WINDOWS = process.platform === "win32";
 // A browser named by its path, which Windows takes as it is, as Linux and macOS take any name.
@@ -342,8 +342,8 @@ test("acquireLock: a lock dated ahead of the clock is waited for, as before", as
 
 test("wf app with no command, or one it does not know, is a usage error, as every other command's is", async () => {
   const { runApp } = await import("../lib/driver.mjs");
-  const { merge } = await import("../../../lib/config/config.mjs");
-  const { DEFAULTS } = await import("../../../lib/config/defaults.mjs");
+  const { merge } = await import("../../config/lib/config.mjs");
+  const { DEFAULTS } = await import("../../config/lib/defaults.mjs");
   const config = merge(DEFAULTS, { app: { kind: "web", name: "t", web: { url: "http://127.0.0.1:5173" } } });
   const said = console.log;
   console.log = () => {};

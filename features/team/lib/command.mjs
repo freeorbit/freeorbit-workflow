@@ -13,7 +13,7 @@
 // its data folder on a volume that outlasts a restart (/data); and PORT (8080).
 // The design is docs/design/team-server.md.
 
-import { loadConfig, projectRoot } from "../../../lib/config/config.mjs";
+import { loadConfig, projectRoot } from "../../config/lib/config.mjs";
 import { flagValue } from "../../../shared/process.mjs";
 import { call, teamFor } from "./client.mjs";
 import { teamServe } from "./server.mjs";

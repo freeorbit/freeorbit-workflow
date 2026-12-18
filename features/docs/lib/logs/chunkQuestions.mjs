@@ -20,7 +20,7 @@
 // The text goes into a pull request on GitHub, so every file is read through
 // the project's reader: a link that leads out of the project is not read.
 
-import { project } from "../../../../lib/config/config.mjs";
+import { project } from "../../../config/lib/config.mjs";
 import { git, mergeBase } from "../../../../shared/process.mjs";
 import { ID as DECISION_ID, decisionFiles, rows as decisionRows } from "./decisions.mjs";
 import { CLIENT, ID, questionRows } from "./questions.mjs";

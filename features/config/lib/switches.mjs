@@ -1,12 +1,12 @@
 // Which features are on in a project: its switches in .workflow/config.json,
-// and under "auto" whether its .claude/settings.json enables the wf plugin. The registry
-// in features.mjs imports nothing, so the reading of those files lives here.
+// and under "auto" whether its .claude/settings.json enables the wf plugin. The registry,
+// features/index.mjs, imports nothing, so the reading of those files lives here.
 
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { parseJson } from "./config/config.mjs";
-import { FEATURE_IDS, featureStates, MARKETPLACE, ownerOf } from "./features.mjs";
+import { parseJson } from "./config.mjs";
+import { FEATURE_IDS, featureStates, MARKETPLACE, ownerOf } from "../../index.mjs";
 
 /**
  * The kit plugins the project turns on in .claude/settings.json, or null when it names none, which means all. One it

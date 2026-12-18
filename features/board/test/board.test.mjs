@@ -4,8 +4,8 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { readStories } from "../../docs/lib/stories.mjs";
 import { statusOf, storiesDone, storyRows } from "../lib/status.mjs";
 import { mondayClient } from "../lib/monday.mjs";

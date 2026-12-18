@@ -6,12 +6,12 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge, project } from "../../../lib/config/config.mjs";
+import { merge, project } from "../../config/lib/config.mjs";
 import { problems } from "../lib/check.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { ALL_ON, withFeatures } from "../lib/sync/featureblocks.mjs";
 import { fromDisk, planDocs, syncDocs } from "../lib/sync/sync.mjs";
-import { FEATURE_IDS } from "../../../lib/features.mjs";
+import { FEATURE_IDS } from "../../index.mjs";
 
 const KIT = fileURLToPath(new URL("../../../", import.meta.url));
 const WF = join(KIT, "bin", "wf.mjs");

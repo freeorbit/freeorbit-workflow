@@ -15,7 +15,7 @@ import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { profileFlags } from "../../../../shared/browser/flags.mjs";
-import { browserFor } from "../../../../lib/config/platform.mjs";
+import { browserFor } from "../../../../shared/platform.mjs";
 import { askServer, sleep, waitUntilReachable } from "../../../../shared/process.mjs";
 import { launch, launchable } from "../../../../shared/shell.mjs";
 import { killTree } from "../../../../shared/windows.mjs";

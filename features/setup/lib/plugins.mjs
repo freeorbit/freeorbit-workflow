@@ -16,10 +16,10 @@ import { homedir } from "node:os";
 import path from "node:path";
 
 import { KIT_REPO } from "./init.mjs";
-import { parseJson } from "../../../lib/config/config.mjs";
+import { parseJson } from "../../config/lib/config.mjs";
 
-export { MARKETPLACE } from "../../../lib/features.mjs";
-import { MARKETPLACE } from "../../../lib/features.mjs";
+export { MARKETPLACE } from "../../index.mjs";
+import { MARKETPLACE } from "../../index.mjs";
 
 /** Claude Code's config folder. */
 export function claudeDir(env = process.env) {

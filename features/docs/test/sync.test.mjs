@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { docProblems, fill, fromDisk, kitDocs, parts, placeOf, planDocs, render, slots, syncDocs, withoutRoles } from "../lib/sync/sync.mjs";
 import { indexProblems, logRows, SUMMARIES, table, withIndex } from "../lib/sync/index.mjs";
 
@@ -317,8 +317,8 @@ test("the docs index lists each language rubric sync writes, so doc:check finds 
 
 test("a kit doc's links follow the paths the config names, from where the doc is written", async () => {
   const { fill } = await import("../lib/sync/sync.mjs");
-  const { merge } = await import("../../../lib/config/config.mjs");
-  const { DEFAULTS } = await import("../../../lib/config/defaults.mjs");
+  const { merge } = await import("../../config/lib/config.mjs");
+  const { DEFAULTS } = await import("../../config/lib/defaults.mjs");
   const text = "See [the log]({{path:logs.openQuestions}}), [the order]({{path:buildOrder.file}}#chunks), and [AGENTS.md]({{path:/AGENTS.md}}).";
   assert.equal(fill(text, merge(DEFAULTS, {}), "docs/workflow/x.md"), "See [the log](../log/open-questions.md), [the order](../log/build-order.md#chunks), and [AGENTS.md](../../AGENTS.md).");
   const moved = merge(DEFAULTS, { logs: { openQuestions: "notes/questions.md" } });
@@ -328,8 +328,8 @@ test("a kit doc's links follow the paths the config names, from where the doc is
 
 test("sync holds each synced doc, the root ones too, to the kit, and checks find the project's IDs only in its parts", async () => {
   const { ownText, syncedFiles } = await import("../lib/sync/sync.mjs");
-  const { merge } = await import("../../../lib/config/config.mjs");
-  const { DEFAULTS } = await import("../../../lib/config/defaults.mjs");
+  const { merge } = await import("../../config/lib/config.mjs");
+  const { DEFAULTS } = await import("../../config/lib/defaults.mjs");
   const synced = syncedFiles(merge(DEFAULTS, {}));
   for (const file of ["docs/workflow/ids.md", "AGENTS.md", "CLAUDE.md"]) assert.ok(synced.has(file), file);
   assert.ok(!synced.has("docs/workflow/development.md"), "a project's own doc beside the kit's is not");

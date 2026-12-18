@@ -5,7 +5,7 @@
 
 import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { readText } from "./config/config.mjs";
+import { readText } from "./config.mjs";
 
 export const BLOCK_START = "<!-- wf:roles -->";
 export const BLOCK_END = "<!-- /wf:roles -->";

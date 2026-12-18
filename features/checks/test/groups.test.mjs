@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { groupProblems, groupsOf, stepsIn } from "../lib/checkgroups.mjs";
 import { exitStatus, runChecks, withCI } from "../lib/checks.mjs";
 
@@ -123,8 +123,8 @@ test("with --stream, and in CI, each step's output shows as it runs, after its n
   const root = mkdtempSync(join(tmpdir(), "wf-stream-"));
   const steps = [{ name: "says hello", command: "echo hello; echo oops >&2; exit 3" }, { name: "fine", command: "echo fine" }];
   const script = `
-    import { merge } from ${JSON.stringify(new URL("../../../lib/config/config.mjs", import.meta.url).href)};
-    import { DEFAULTS } from ${JSON.stringify(new URL("../../../lib/config/defaults.mjs", import.meta.url).href)};
+    import { merge } from ${JSON.stringify(new URL("../../config/lib/config.mjs", import.meta.url).href)};
+    import { DEFAULTS } from ${JSON.stringify(new URL("../../config/lib/defaults.mjs", import.meta.url).href)};
     import { runChecks } from ${JSON.stringify(new URL("../lib/checks.mjs", import.meta.url).href)};
     process.exitCode = runChecks(process.argv[1], merge(DEFAULTS, { check: { steps: ${JSON.stringify(steps)} } }), process.argv.slice(2));
   `;

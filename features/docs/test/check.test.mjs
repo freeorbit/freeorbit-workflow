@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { project } from "../../../lib/config/config.mjs";
+import { project } from "../../config/lib/config.mjs";
 import { latestToday, problems } from "../lib/check.mjs";
 import { growth, status } from "../lib/facts.mjs";
 

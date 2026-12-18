@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { branchQuestions, questionTable, runQuestionTable, TABLE_HEADING } from "../lib/logs/chunkQuestions.mjs";
 import { OPEN_HEADER, RESOLVED_HEADER } from "../lib/logs/questions.mjs";
 

@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { BLOCK_LIMITS } from "../blocks.mjs";
-import { matcher, project } from "../../../../lib/config/config.mjs";
+import { matcher, project } from "../../../config/lib/config.mjs";
 import { projectPath } from "../../../../shared/files.mjs";
 import { designPaths, frameFiles } from "../../../design/lib/frames.mjs";
 import { chunkRows, readBuildOrder, storiesIn } from "../../../docs/lib/shape.mjs";

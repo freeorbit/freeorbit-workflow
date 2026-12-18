@@ -30,13 +30,13 @@
 // [["A", "B"], ["C", "D"]]. The joined sheet is for asking in the chat.
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { projectPath } from "../../../shared/files.mjs";
 import { escapeAttribute } from "../../../shared/html.mjs";
-import { browserFor, fontArgs, fontFor, magickProgram } from "../../../lib/config/platform.mjs";
+import { browserFor, fontArgs, fontFor, magickProgram } from "../../../shared/platform.mjs";
 import { designPaths, findFrame } from "./frames.mjs";
 
 // The kinds of mark live with the shared server, which checks pins against

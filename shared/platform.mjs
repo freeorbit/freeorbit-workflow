@@ -7,8 +7,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { onWindowsPath } from "../../shared/shell.mjs";
-import { driveAbsolute, newestFirst, system32, windowsFont } from "../../shared/windows.mjs";
+import { onWindowsPath } from "./shell.mjs";
+import { driveAbsolute, newestFirst, system32, windowsFont } from "./windows.mjs";
 
 const BROWSERS = {
   // On the PATH under these names, as a Linux package or a link puts them.

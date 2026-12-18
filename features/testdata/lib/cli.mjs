@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { loadConfig, project } from "../../../lib/config/config.mjs";
+import { loadConfig, project } from "../../config/lib/config.mjs";
 import { foldFile, mergeFolder, mergeLines } from "./merge.mjs";
 import { renameIds, renameLines } from "./rename.mjs";
 import { chunkLines, chunkTrace, trace, traceLines } from "./trace.mjs";

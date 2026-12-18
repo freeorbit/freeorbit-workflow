@@ -7,12 +7,12 @@ import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { DEFAULTS } from "./defaults.mjs";
-import { git, readJsonFile } from "../../shared/process.mjs";
-import { refProblems } from "../../features/git/lib/refs.mjs";
-import { OPEN_CHOICES } from "../../features/ask/lib/view/harness.mjs";
-import { FEATURE_IDS, SWITCH } from "../features.mjs";
-import { realWithinOf } from "../../shared/files.mjs";
-import { gitProgram } from "../../shared/shell.mjs";
+import { git, readJsonFile } from "../../../shared/process.mjs";
+import { refProblems } from "../../git/lib/refs.mjs";
+import { OPEN_CHOICES } from "../../ask/lib/view/harness.mjs";
+import { FEATURE_IDS, SWITCH } from "../../index.mjs";
+import { realWithinOf } from "../../../shared/files.mjs";
+import { gitProgram } from "../../../shared/shell.mjs";
 
 export const CONFIG_PATH = ".workflow/config.json";
 

@@ -17,7 +17,7 @@ import { closeSync, lstatSync, openSync, readFileSync, readlinkSync, readSync, s
 import { join } from "node:path";
 
 import { SETS_EVERY_STEP } from "./checkgroups.mjs";
-import { matcher } from "../../../lib/config/config.mjs";
+import { matcher } from "../../config/lib/config.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
 import { replaceFile } from "../../../shared/files.mjs";
 

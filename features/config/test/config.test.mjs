@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { globRegex, loadConfig, logGlobs, matcher, merge, project, unknownKeys, valueProblems } from "../lib/config/config.mjs";
-import { DEFAULTS, REASONS } from "../lib/config/defaults.mjs";
+import { globRegex, loadConfig, logGlobs, matcher, merge, project, unknownKeys, valueProblems } from "../lib/config.mjs";
+import { DEFAULTS, REASONS } from "../lib/defaults.mjs";
 
 test("a project's settings lay over the defaults, objects by key and lists whole", () => {
   const merged = merge(DEFAULTS, { docs: { loose: ["a.md"] }, areas: [{ id: "gmail", prefix: "GM" }] });
@@ -73,7 +73,7 @@ test("a config key that names an object's own machinery is refused, never merged
   assert.deepEqual(unknownKeys(JSON.parse('{"docs":{"constructor":1}}')), ["docs.constructor"]);
   const merged = merge(DEFAULTS, given);
   assert.equal(Object.getPrototypeOf(merged.github.check.groups), Object.prototype, "the prototype is left alone");
-  const { groupsOf } = await import("../features/checks/lib/checkgroups.mjs");
+  const { groupsOf } = await import("../../checks/lib/checkgroups.mjs");
   assert.deepEqual(groupsOf(merged).map((g) => g.settings), [{}], "a group named constructor has no settings it did not set");
   const root = mkdtempSync(join(tmpdir(), "wf-proto-"));
   spawnSync("git", ["init", "-q"], { cwd: root });

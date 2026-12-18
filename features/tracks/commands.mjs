@@ -2,7 +2,7 @@
 // track's start and end need, and `wf signoffs`, the questions a branch still waits on. bin/wf.mjs takes them in; each
 // loads its code only when run.
 
-import { loadConfig, projectRoot } from "../../lib/config/config.mjs";
+import { loadConfig, projectRoot } from "../config/lib/config.mjs";
 
 export const commands = {
   async ready(args) {

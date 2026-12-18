@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { buildPage } from "../../ask/lib/page.mjs";
 import { LIMITS } from "../../ask/lib/advice.mjs";
 import { readSpec } from "../../ask/lib/store.mjs";
-import { loadConfig, projectRoot, readText } from "../../../lib/config/config.mjs";
+import { loadConfig, projectRoot, readText } from "../../config/lib/config.mjs";
 import { localToday } from "../../docs/lib/check.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
 import { noteAnswer, questionRows } from "../../docs/lib/logs/questions.mjs";

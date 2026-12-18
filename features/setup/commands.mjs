@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { loadConfig, project, projectRoot } from "../../lib/config/config.mjs";
+import { loadConfig, project, projectRoot } from "../config/lib/config.mjs";
 import { KIT_ROOT } from "../../shared/kit.mjs";
 import { strayArgs } from "../../shared/process.mjs";
 
