@@ -356,7 +356,7 @@ export function serve({ resolve: find, list, check, stateOf, liveOf = () => null
       if (req.method === "HEAD") return send(res, 200, "", type, PAGE_CSP);
       // The answers' tag is swapped before the settings, so a mark inside the settings is text; the settings' tag comes
       // first in the page, so a mark inside the answers is text too.
-      body = body.toString("utf8").replaceAll(TOKEN_MARK, pageToken(key, page[1])).replace(answersTag(ANSWERS_MARK), () => answersTag(sentScript(key, page[1], c))).replace(SETTINGS_MARK, () => settingsScript(settings.read(c)));
+      body = body.toString("utf8").replaceAll(TOKEN_MARK, pageToken(key, page[1])).replace(answersTag(ANSWERS_MARK), () => answersTag(sentScript(key, page[1], c))).replace(SETTINGS_MARK, () => settingsScript(settings.read(c), { person: settings.person === true }));
       return send(res, 200, body, type, PAGE_CSP);
     }
     return send(res, 200, req.method === "HEAD" ? "" : body, type, FILE_CSP);
@@ -398,9 +398,12 @@ export function serve({ resolve: find, list, check, stateOf, liveOf = () => null
     if (!page || req.headers["x-wf-token"] !== pageToken(key, id)) return json(res, 403, { error: "the page's token is not this server's; reload the page" });
     const { settings: changed, error } = cleanSettings(body.settings);
     if (error) return json(res, 422, { error });
+    // A save is a write to disk, held to the person's limit as every other is.
+    if (!limit(c)) return json(res, 429, { error: "too many changes this minute; wait a little" });
     try {
       return json(res, 200, { ok: true, settings: settings.write(changed, c) });
     } catch (err) {
+      if (err.status === 422) return json(res, 422, { error: err.message });
       log(`settings not kept: ${err.message}`);
       return json(res, 500, { error: `the settings could not be kept: ${err.message}` });
     }
@@ -516,7 +519,7 @@ export function serve({ resolve: find, list, check, stateOf, liveOf = () => null
       json(res, 200, { ok: true });
       return setImmediate(onStop);
     }],
-    [/^\/(index\.html)?$/, (req, res, c) => send(res, 200, inboxHtml(pageToken("__hub", "inbox"), settingsScript(settings.read(c))), "text/html; charset=utf-8", PAGE_CSP)],
+    [/^\/(index\.html)?$/, (req, res, c) => send(res, 200, inboxHtml(pageToken("__hub", "inbox"), settingsScript(settings.read(c), { person: settings.person === true })), "text/html; charset=utf-8", PAGE_CSP)],
     [/^\/__ask\/([^/]+)\/version\/([^/]+)$/, (req, res, c, key, id) => {
       const found = req.method === "GET" ? pageOf(key, id, c) : null;
       return found ? json(res, 200, { hash: found.spec.hash }) : json(res, 404, { error: "no such page" });

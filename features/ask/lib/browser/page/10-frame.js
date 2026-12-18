@@ -325,7 +325,7 @@
     const M = window.wfAskShared.mine;
     const now = M.off();
     // Those that are about a team server, or a page of questions left for later, only where they are.
-    const here = (name) => (["origin", "presence", "answeredby"].includes(name) ? Boolean(together) : name === "laterchips" ? Boolean(spec.later) : true);
+    const applies = (name) => (["origin", "presence", "answeredby"].includes(name) ? Boolean(together) : name === "laterchips" ? Boolean(spec.later) : true);
     const reload = h("div", { class: "field muted small", hidden: true }, "A tool comes or goes when the page loads again. ", h("button", { class: "link", type: "button", onclick: () => location.reload() }, "Reload"));
     const box = (name, words) => {
       const locked = pageOff.has(name);
@@ -334,10 +334,11 @@
         if (e.target.checked) off.delete(name);
         else off.add(name);
         document.documentElement.dataset.off = [...off].join(" ");
-        reload.hidden = false;
+        // A label or a key goes at once; a tool is drawn when the page loads.
+        if (M.list.some(([n, g]) => n === name && g === "tools")) reload.hidden = false;
       } }));
     };
-    const of = (group) => M.list.filter(([name, g]) => g === group && here(name)).map(([name, , words]) => box(name, words));
+    const of = (group) => M.list.filter(([name, g]) => g === group && applies(name)).map(([name, , words]) => box(name, words));
     // What it tells: only on a team server, where asks wait on others, and others send and name.
     const tell = together && window.wfAskShared.notifier.on() ? [h("div", { class: "h" }, "Tell me of"), ...of("notify")] : [];
     return [h("div", { class: "h" }, "Show"), ...of("tools"), ...of("labels"), reload, ...tell];
@@ -350,7 +351,13 @@
    */
   function resetSettings() {
     const before = { look: { ...look }, inbox: local.get("wf-ask:inbox"), notify: local.get("wf-ask:notify"), own: local.get("wf-ask:own") };
-    const fresh = () => { foldMode = look.fold; setZoom(look.zoom); qs.forEach((q) => { const u = uis.get(q.id); if (u) { u.unfold = false; u.sync(); } }); toolbarRefresh(); settingsRefresh(); };
+    // What the person shows is laid on the page's own off again, so a reset label or key comes back at once.
+    const ownAgain = () => {
+      off.clear();
+      for (const name of [...pageOff, ...window.wfAskShared.mine.off()]) off.add(name);
+      document.documentElement.dataset.off = [...off].join(" ");
+    };
+    const fresh = () => { ownAgain(); foldMode = look.fold; setZoom(look.zoom); qs.forEach((q) => { const u = uis.get(q.id); if (u) { u.unfold = false; u.sync(); } }); toolbarRefresh(); settingsRefresh(); };
     L.reset();
     local.drop("wf-ask:inbox");
     local.drop("wf-ask:own");

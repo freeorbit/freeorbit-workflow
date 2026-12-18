@@ -56,14 +56,20 @@ export function readSettings(file) {
 export function writeSettings(changed, file, kept = readSettings(file)) {
   const next = { ...kept, ...changed };
   for (const [key, value] of Object.entries(next)) if (value === null) delete next[key];
+  // What is kept, all of it, stays within what is read back, so no save makes the settings vanish at the next start.
+  const text = `${JSON.stringify(next)}\n`;
+  if (text.length > SETTINGS_MAX) throw Object.assign(new Error(`settings are at most ${SETTINGS_MAX / 1024} KB in all`), { status: 422 });
   mkdirSync(join(file, ".."), { recursive: true, mode: 0o700 });
-  writeWhole(file, `${JSON.stringify(next, null, 2)}\n`);
+  writeWhole(file, text);
   return next;
 }
 
 /**
  * What a served page reads before its scripts: the keys the server keeps, so
- * the page and the server hold one list, and the settings. As JSON a
+ * the page and the server hold one list, and the settings. `person` says
+ * they are the signed-in person's alone, as a team server keeps them, so
+ * the page reads no other copy of them, such as another person's left in
+ * a shared browser. As JSON a
  * `<script type="application/json">` can hold: no `<` to end it early.
  */
-export const settingsScript = (settings) => jsonForScript({ keys: SETTINGS_KEYS, settings });
+export const settingsScript = (settings, { person = false } = {}) => jsonForScript({ keys: SETTINGS_KEYS, settings, ...(person ? { person: true } : {}) });

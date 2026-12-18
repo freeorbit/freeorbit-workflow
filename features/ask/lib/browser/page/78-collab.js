@@ -335,7 +335,7 @@
       // Whoever asked it is told when someone else sends it.
       if (data.origin?.by === me.name && d.sent.by !== me.name) {
         toast(`${d.sent.by} sent your ask to the agent.`);
-        notifier.tell(`${spec.title}: sent by ${d.sent.by}`, "Your agent has the answers.", `${here}|sent|${d.sent.at}`);
+        if (!window.wfAskShared.mine.off().has("notify-sent")) notifier.tell(`${spec.title}: sent by ${d.sent.by}`, "Your agent has the answers.", `${here}|sent|${d.sent.at}`);
         notifier.seen(`${here}|sent|${d.sent.at}`);
       }
     });

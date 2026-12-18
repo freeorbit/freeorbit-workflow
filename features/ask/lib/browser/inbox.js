@@ -99,6 +99,8 @@
     return [...group(ordered.filter((i) => !settled(i))), ...group(ordered.filter(settled))];
   }
   function draw() {
+    // What this person switched off, read once a draw.
+    const hidden = mine.off();
     const projects = [...new Map(items.map((i) => [i.key, (i.asker && i.asker.project) || i.project])).entries()];
     const sessions = [...new Map(items.filter(sessionOf).map((i) => [sessionOf(i), sessionName(i)])).entries()];
     const toggle = el("label", "switch");
@@ -177,7 +179,6 @@
       // On a team server, an ask that waits on the person signed in says so.
       if (i.forYou && i.state !== "answered") a.classList.add("for-you");
       const asked = i.askedBy ? "Asked by " + (i.mine ? "you" : i.askedBy) + " · " + ((i.asker && (i.asker.worktree || i.asker.branch)) || i.project) : sessionName(i);
-      const hidden = mine.off();
       a.append(row);
       if (!hidden.has("details")) a.append(el("div", "meta2", asked + pr + " · " + i.template + " · " + said + live + blocked + (i.forYou && i.state !== "answered" ? " · for you" : "")));
       if (i.later && !hidden.has("laterline")) a.append(el("div", "meta2 later", laterWords(i.later)));

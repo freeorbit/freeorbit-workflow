@@ -317,6 +317,28 @@ test("what a person switched off they are not told of: asks on someone else, que
   assert.deepEqual(told, ["p: mine", "p: oq-q-002"]);
 });
 
+test("settings a team server keeps for a person are read from its copy alone, never another person's left in this browser", () => {
+  const stored = new Map([["wf-ask:own", JSON.stringify({ off: ["hints"] })], ["wf-ask:inbox", JSON.stringify({ group: "asker" })]]);
+  const served = (person) => JSON.stringify({ keys: ["wf-ask:look", "wf-ask:notify", "wf-ask:inbox", "wf-ask:own"], settings: { "wf-ask:inbox": { group: "branch" } }, ...(person ? { person: true } : {}) });
+  const run = (person) => {
+    const sandbox = {
+      window: {},
+      document: { hidden: false, hasFocus: () => true, getElementById: (id) => (id === "wf-settings" ? { textContent: served(person) } : null) },
+      localStorage: { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v), removeItem: (k) => stored.delete(k) },
+      location: { assign() {} },
+      addEventListener() {},
+    };
+    runInNewContext(readFileSync(join(here, "../lib/browser/shared.js"), "utf8"), sandbox);
+    return sandbox.window.wfAskShared;
+  };
+  const team = run(true);
+  assert.deepEqual([...team.mine.off()], [], "this browser's copy is someone else's");
+  assert.equal(JSON.stringify(team.store.get("wf-ask:inbox")), JSON.stringify({ group: "branch" }));
+  stored.set("wf-ask:own", JSON.stringify({ off: ["hints"] }));
+  const hub = run(false);
+  assert.deepEqual([...hub.mine.off()], ["hints"], "on this machine's own server, this browser's copy is the person's");
+});
+
 test("where the server has desktop notifications, the page asks it to show one, with the page's token, in place of the browser's", async () => {
   const posted = [];
   const stored = new Map();

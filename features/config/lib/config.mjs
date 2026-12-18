@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 
 import { DEFAULTS } from "./defaults.mjs";
 import { git, readJsonFile } from "../../../shared/process.mjs";
@@ -206,7 +206,8 @@ export function logGlobs(config) {
 export const PERSONAL = ["ask.notify", "ask.remind", "ask.open"];
 
 /** A person's own config: $WF_USER_CONFIG, else freeorbit-workflow/config.json in $XDG_CONFIG_HOME, else in ~/.config. */
-export const userConfigPath = (env = process.env) => env.WF_USER_CONFIG || join(env.XDG_CONFIG_HOME || join(homedir(), ".config"), "freeorbit-workflow", "config.json");
+// A relative $XDG_CONFIG_HOME is ignored, as the XDG spec says, so a folder a cloned repository holds is never read as it.
+export const userConfigPath = (env = process.env) => env.WF_USER_CONFIG || join(isAbsolute(env.XDG_CONFIG_HOME ?? "") ? env.XDG_CONFIG_HOME : join(homedir(), ".config"), "freeorbit-workflow", "config.json");
 
 /** Each setting's dotted path in a config, down to its values: a list or a value is one setting. */
 const leaves = (value, at = "") =>
@@ -221,10 +222,19 @@ export function userConfig(env = process.env) {
   const path = userConfigPath(env);
   if (!existsSync(path)) return {};
   const given = readJsonFile(path, path);
-  const others = leaves(given).filter((key) => key && !PERSONAL.includes(key));
-  if (others.length) throw new Error(`${path}: ${others.join(", ")} ${others.length === 1 ? "is" : "are"} the project's to set, in ${CONFIG_PATH}; a person's own config takes only ${PERSONAL.join(", ")}`);
-  return given;
+  if (!given || typeof given !== "object" || Array.isArray(given)) throw new Error(`${path}: a person's own config is a JSON object, such as {"ask": {"open": "system"}}`);
+  // $schema, as the project's file may carry, says only how an editor checks it.
+  const { $schema: _, ...own } = given;
+  const others = [...unknownKeys(own), ...leaves(own).filter((key) => key && !PERSONAL.includes(key))];
+  if (others.length) throw new Error(`${path}: ${[...new Set(others)].join(", ")} ${others.length === 1 ? "is" : "are"} not a person's to set; it takes only ${PERSONAL.join(", ")}, and the rest is the project's, in ${CONFIG_PATH}`);
+  // Each value checked as the project's are, and said against this file.
+  const problems = valueProblems(merge(DEFAULTS, own), own);
+  if (problems.length) throw new Error(`${path}: ${problems.join("; ")}`);
+  return own;
 }
+
+/** The project's own config file as written, {} with none: what it gives, before the defaults. */
+export const projectGiven = (root) => (existsSync(join(root, CONFIG_PATH)) ? readJsonFile(join(root, CONFIG_PATH), CONFIG_PATH) : {});
 
 /**
  * The project's config over a person's own settings, over the defaults: a
@@ -243,7 +253,7 @@ export function loadConfig(root, env = process.env) {
   // merge keeps a default's own object where the project sets none, so docs is copied before it is written to.
   config.docs = { ...config.docs };
   for (const key of ["union", "history", "written"]) if (given.docs?.[key] === undefined) config.docs[key] = globs[key];
-  const problems = valueProblems(config, merge(own, given));
+  const problems = valueProblems(config, given);
   if (problems.length) throw new Error(`${CONFIG_PATH}: ${problems.join("; ")}`);
   return config;
 }

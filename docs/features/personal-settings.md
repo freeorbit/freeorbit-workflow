@@ -2,19 +2,16 @@
 
 Each person on an ask page or the team server keeps their own settings: how pages look and read, what their inbox shows, and what they are told. A person's settings change only their own view and what they are told. They never change the page, its questions, or its answers. Research, 2026-12-19; built in v2.6.0, as the Decisions below settled it.
 
-## What there is today
+## What there is
 
-- **Three kept settings**, in `features/ask/lib/view/settings.mjs`:
-  - `wf-ask:look`: theme, accent, light or dark, text size, density, separation, motion, fold, zoom, compare, and the question list;
-  - `wf-ask:inbox`: filters and grouping;
-  - `wf-ask:notify`: on or off.
+Since v2.6.0:
 
-  The ⋯ menu sets them, and "Reset settings" puts them back.
+- **Kept settings**, in `features/ask/lib/view/settings.mjs`: `wf-ask:look`, `wf-ask:notify`, `wf-ask:inbox`, and `wf-ask:own`, what the person switched off, at most 16 KB in all. The ⋯ menu sets them, and "Reset settings" puts them back.
 - **On the local hub**, they are one file for the machine's user, `ask-settings.json` in the state folder.
-- **On the team server**, they stay in each browser. The server passes no `settings` to `serve()`, so `POST /__hub/settings` is taken and thrown away (`features/team/lib/server.mjs`). `docs/features/team-server.md` lists this under "Not in this version".
-- **What only a page or the project can switch.** A page's `off` list and the project's `ask.off` turn off features such as bulk, outline, palette, motion, notify, the tab count, and the waiting pill. A person can't turn any of these off for themself.
-- **What doesn't exist.** There is nothing per person for read or unread, snooze, mute, or Done. Archive is for everyone. The page has no language setting, and its keyboard shortcuts are fixed.
-- **The kit's own settings are the project's.** `ask.notify`, `ask.remind`, and `ask.open` are in `.workflow/config.json`, though each is a matter of taste.
+- **On a team server**, one file each member, `team/settings/<name in lower case>-<digest>.json`, read once and kept in memory; a save is held to the person's write limit. A page reads them from the server's copy alone, never another person's left in a shared browser.
+- **A person's switches**, the list in the Decisions below, only ever switch off: a page's `off` and the project's `ask.off` still win, and the menu says so.
+- **The kit's per-person config**, `~/.config/freeorbit-workflow/config.json`, sets `ask.notify`, `ask.remind`, and `ask.open` where the project leaves them out; `wf config` names those that came from it.
+- **Not built**: per-person read, snooze, and Done in the inbox; a `personal` mark on `FEATURES`, as the list in `shared.js` does its work; the hub's port in the per-person config.
 
 ## How others do it
 

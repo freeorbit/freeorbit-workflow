@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -41,6 +41,9 @@ test("memberSettings keeps each person's settings in a file of their own, and no
   assert.deepEqual(mine.read("../ana"), {}, "a name that is no member's reads nothing");
   mine.write("../x", { "wf-ask:own": { off: [] } });
   assert.equal(existsSync(join(folder, "..", "x.json")), false);
+  // Two names that differ by case keep files of their own.
+  mine.write("Ana", { "wf-ask:own": { off: ["keys"] } });
+  assert.deepEqual(memberSettings(folder).read("ana"), { "wf-ask:own": { off: ["hints"] } });
 });
 
 test("a person's settings saved from one browser are in every page and inbox they open, and not in another person's", async (t) => {
@@ -78,6 +81,20 @@ test("a person's settings saved from one browser are in every page and inbox the
   assert.deepEqual(keptIn((await call(port, "/atlas/ask/pick/", { headers: headers({ Cookie: ana.cookie }) })).text).settings, own);
   assert.deepEqual(keptIn((await call(port, "/", { headers: headers({ Cookie: ana.cookie }) })).text).settings, own);
   assert.deepEqual(keptIn((await call(port, "/atlas/ask/pick/", { headers: headers({ Cookie: bo.cookie }) })).text).settings, {});
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, "team", "settings", "ana.json"), "utf8")), own);
+  const files = readdirSync(join(dir, "team", "settings"));
+  assert.equal(files.length, 1);
+  assert.match(files[0], /^ana-[0-9a-f]{8}\.json$/, "named in lower case with a digest of the exact name");
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "team", "settings", files[0]), "utf8")), own);
+  // More than the limit in all is refused, so nothing kept can vanish at the next start.
+  const big = { "wf-ask:inbox": { x: "y".repeat(15 * 1024) } };
+  assert.equal((await call(port, "/__hub/settings", { method: "POST", headers: headers({ Cookie: ana.cookie, "X-WF-Token": token }), body: { key: "atlas", id: "pick", settings: big } })).status, 200);
+  const more = { "wf-ask:look": { x: "z".repeat(8 * 1024) } };
+  const over = await call(port, "/__hub/settings", { method: "POST", headers: headers({ Cookie: ana.cookie, "X-WF-Token": token }), body: { key: "atlas", id: "pick", settings: more } });
+  assert.equal(over.status, 422);
+  assert.match(over.json().error, /at most 16 KB in all/);
+  // A save is a write, held to the person's limit.
+  let limited = 0;
+  for (let i = 0; i < 130 && !limited; i++) if ((await call(port, "/__hub/settings", { method: "POST", headers: headers({ Cookie: bo.cookie, "X-WF-Token": token }), body: { key: "atlas", id: "pick", settings: { "wf-ask:notify": i % 2 === 0 } } })).status === 429) limited = i;
+  assert.ok(limited > 0 && limited <= 121, `the limit holds (${limited})`);
   assert.ok(keptIn(page.text).keys.includes("wf-ask:own"));
 });

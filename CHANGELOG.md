@@ -22,8 +22,8 @@ To upgrade, pin the version's tag in the project, as [Install in a project](READ
   - A page or project's `off` still wins, and says so; a person can only switch off.
 - **Tell me of**, on a team server: asks that wait on someone else, questions left for later, your own ask sent by someone else, and being named, each on or off.
 - The inbox's details line and its Left for later line can be switched off.
-- On a team server, each member's settings are kept for them, one file each, so the look, what they show, their inbox's filters, and what they are told of follow them to any browser. The account page says where they are.
-- A person's own kit config, `~/.config/freeorbit-workflow/config.json` (or `$XDG_CONFIG_HOME`, or `$WF_USER_CONFIG`), sets `ask.notify`, `ask.remind`, and `ask.open` where the project leaves them out. Any other key there fails, so a project behaves the same whoever runs it. `wf config` says where they came from.
+- On a team server, each member's settings are kept for them, one file each, so the look, what they show, their inbox's filters, and what they are told of follow them to any browser. A page reads them from the server's copy alone, never another person's left in a shared browser. A save is held to the person's write limit, and to 16 KB in all. The account page says where they are.
+- A person's own kit config, `~/.config/freeorbit-workflow/config.json` (or `$XDG_CONFIG_HOME`, or `$WF_USER_CONFIG`), sets `ask.notify`, `ask.remind`, and `ask.open` where the project leaves them out. Any other key there fails, and a bad value is said against that file, so a project behaves the same whoever runs it. `wf config` names each setting that came from it.
 
 ## v2.5.0: a reworded question is sent again, each question shows where it stands, and Later asks when to ask again
 

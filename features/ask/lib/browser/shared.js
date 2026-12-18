@@ -27,6 +27,8 @@ window.wfAskShared = (() => {
   })();
   const KEPT = served?.keys ?? [];
   const kept = new Map(KEPT.filter((k) => k in served.settings).map((k) => [k, served.settings[k]]));
+  // Kept for the signed-in person alone, as a team server keeps them: this browser's own copy may be another person's.
+  const personal = served?.person === true;
   /**
    * Sends the server what changed, a moment after the last change, with the
    * page's token, which notifier.configure sets; a change before then waits for
@@ -61,6 +63,7 @@ window.wfAskShared = (() => {
   const store = {
     get(k, fallback = null) {
       if (kept.has(k)) return kept.get(k) ?? fallback;
+      if (personal && KEPT.includes(k)) return fallback;
       try { const v = localStorage.getItem(k); return v == null ? fallback : JSON.parse(v); } catch { return fallback; }
     },
     set(k, v) {
@@ -148,8 +151,9 @@ window.wfAskShared = (() => {
     configure(page) {
       this.page = page;
       keeper.page = page;
-      // Settings this browser has that the server does not yet, such as those from before it kept them, go up once.
-      for (const k of KEPT) {
+      // Settings this browser has that the server does not yet, such as those from before it kept them, go up once; not to
+      // a server that keeps them per person, where this browser's may be another person's.
+      for (const k of personal ? [] : KEPT) {
         if (kept.has(k)) continue;
         const v = store.get(k);
         if (v != null) { kept.set(k, v); keeper.changed.add(k); }
