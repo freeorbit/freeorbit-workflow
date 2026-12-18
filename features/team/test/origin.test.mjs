@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { buildPage, exportHtml } from "../../../lib/ask/page.mjs";
-import { KIT_KINDS } from "../../../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { prFor, prsByBranch } from "../lib/origin.mjs";
 import { teamServe } from "../lib/server.mjs";
 

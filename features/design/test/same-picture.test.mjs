@@ -1,26 +1,21 @@
 // Whether a picture drawn again is the one kept: letters drawn a little
 // differently on another machine are the same picture, and a real change, a recolour, a new
 // size, or a PNG the decoder does not read is not. Render keeps a frame's PNG
-// only when its HTML has not changed since; design.built keeps its copy.
+// only when its HTML has not changed since.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { merge, valueProblems } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { pictureKeeper } from "../lib/design/render.mjs";
-import { BLOCK, decodePng, keptPicture, LIMITS, samePicture } from "../lib/design/same-picture.mjs";
+import { merge, valueProblems } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { pictureKeeper } from "../lib/render.mjs";
+import { BLOCK, decodePng, keptPicture, LIMITS, samePicture } from "../lib/same-picture.mjs";
 import { deflateSync } from "node:zlib";
-import { keepBuilt } from "../lib/screens/built.mjs";
-import { canvas, chunk, encode, paint } from "./fixtures/png.mjs";
+import { canvas, chunk, encode, paint, screen, smoothed } from "../../../test/fixtures/png.mjs";
 
-/** A 1440x900 screen: white, with a band of dark "text". */
-const screen = () => paint(canvas(1440, 900), 200 * 1440, 40 * 1440, [20, 20, 20]);
-/** The screen drawn on another machine: 400 edge pixels off by 135, and 900 more off by 20. */
-const smoothed = () => paint(paint(screen(), 240 * 1440, 400, [120, 120, 120]), 241 * 1440, 900, [235, 235, 235]);
 const BASE = encode(screen());
 
 /** `count` whole blocks of a picture set to `rgb`, left to right and then down, from its top left. */
@@ -266,39 +261,4 @@ test("render draws a frame whose PNG git has no commit of, or outside git, or wi
   assert.equal(keeps(encode(smoothed())), false, "no git");
   assert.equal(keeps(Buffer.from(BASE)), true, "the same bytes need no git");
   done();
-});
-
-const SCREENS = `# app screens
-
-## Home
-
-| Frame | Stories | Reach | What it shows |
-| --- | --- | --- | --- |
-| \`home\` | APP-01 | \`fresh › go /\` | Home. |
-| \`list\` | APP-01 | \`fresh › go /list\` | The list. |
-| \`new\` | APP-01 | \`fresh › go /new\` | A screen with no built picture yet. |
-`;
-
-test("design.built keeps its picture when the run's is the same, and copies a change or a new one", () => {
-  const root = mkdtempSync(join(tmpdir(), "wf-built-same-"));
-  const latest = join(root, ".cache/screens/latest");
-  const built = join(root, "docs/design/built/app");
-  mkdirSync(latest, { recursive: true });
-  mkdirSync(built, { recursive: true });
-  mkdirSync(join(root, "docs/app/design"), { recursive: true });
-  writeFileSync(join(root, "docs/app/design/screens.md"), SCREENS);
-  writeFileSync(join(built, "home.png"), BASE);
-  writeFileSync(join(built, "list.png"), BASE);
-  writeFileSync(join(latest, "home-wide-default.png"), encode(smoothed()));
-  writeFileSync(join(latest, "list-wide-default.png"), encode(paint(screen(), 500 * 1440, 3000, [255, 0, 0])));
-  writeFileSync(join(latest, "new-wide-default.png"), BASE);
-  const config = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], board: { boardId: "42" } });
-  const shot = { "wide-default": "h" };
-  const kept = keepBuilt(root, config, { home: shot, list: shot, new: shot }, latest);
-  assert.deepEqual(kept.copied, ["docs/design/built/app/list.png", "docs/design/built/app/new.png"], "home is the same, so not copied");
-  assert.ok(readFileSync(join(built, "home.png")).equals(BASE), "home's file is as it was");
-  assert.ok(!readFileSync(join(built, "list.png")).equals(BASE));
-  const strict = merge(config, { design: { samePicture: { built: { hardMax: 0, softMax: 0 } } } });
-  assert.deepEqual(keepBuilt(root, strict, { home: shot }, latest).copied.slice(0, 1), ["docs/design/built/app/home.png"], "design.samePicture.built holds the copy to its own limits");
-  rmSync(root, { recursive: true, force: true });
 });

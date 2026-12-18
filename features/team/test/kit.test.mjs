@@ -260,7 +260,7 @@ test("an unreachable team server says what to check, and wait stops on a page pu
       await runAsk(["page", "q.json"], log);
       writeFileSync(join(root, "p.json"), JSON.stringify(page("down")));
       const { buildPage } = await import("../../../lib/ask/page.mjs");
-      const { KIT_KINDS } = await import("../../../lib/design/annotate.mjs");
+      const { KIT_KINDS } = await import("../../../shared/kinds.mjs");
       buildPage(root, join(root, ".cache/view"), page("down"), KIT_KINDS);
       const out = [];
       assert.equal(await runAsk(["wait", "down", "--timeout", "3"], (l) => out.push(l)), 1);

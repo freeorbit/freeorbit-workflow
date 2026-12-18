@@ -10,7 +10,7 @@ import { request as httpRequest } from "node:http";
 import { test } from "node:test";
 
 import { buildPage } from "../../../lib/ask/page.mjs";
-import { KIT_KINDS } from "../../../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { teamServe } from "../lib/server.mjs";
 import { maySee, openTeam, waitsOn } from "../lib/store.mjs";
 

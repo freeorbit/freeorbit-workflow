@@ -16,7 +16,7 @@ import { buildPage } from "../../../lib/ask/page.mjs";
 import { openChromium } from "../../../shared/browser/headless.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
 import { browserFor } from "../../../lib/config/platform.mjs";
-import { KIT_KINDS } from "../../../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { teamServe } from "../lib/server.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "wf-collab-browser-"));

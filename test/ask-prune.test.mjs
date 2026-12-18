@@ -13,7 +13,7 @@ import { keepRound, writeLive } from "../lib/ask/live.mjs";
 import { buildPage } from "../lib/ask/page.mjs";
 import { prunable } from "../lib/ask/prune.mjs";
 import { answersPath, archivePath, askDir, historyDir } from "../lib/ask/store.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../shared/kinds.mjs";
 import { markWaiting } from "../lib/view/waiting.mjs";
 
 process.env.WF_ASK_NO_SERVER = "1";

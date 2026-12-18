@@ -34,16 +34,14 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { KIT_ROOT } from "../setup/ai.mjs";
-import { projectPath } from "../../shared/files.mjs";
-import { escapeAttribute } from "../../shared/html.mjs";
-import { browserFor, fontArgs, fontFor, magickProgram } from "../config/platform.mjs";
+import { projectPath } from "../../../shared/files.mjs";
+import { escapeAttribute } from "../../../shared/html.mjs";
+import { browserFor, fontArgs, fontFor, magickProgram } from "../../../lib/config/platform.mjs";
 import { designPaths, findFrame } from "./frames.mjs";
 
 // The kinds of mark live with the shared server, which checks pins against
 // them; annotate draws boxes in the same kinds.
-export { KIT_KINDS, kindsFor } from "../view/kinds.mjs";
-import { KIT_KINDS, kindsFor } from "../view/kinds.mjs";
+import { KIT_KINDS, kindsFor } from "../../../shared/kinds.mjs";
 
 const STROKE = 2;
 const PAD = 4;
@@ -166,7 +164,7 @@ function findBox(selector, text, nth) {
 async function resolveBoxes(pictures, paths) {
   const framed = pictures.filter((pic) => pic.frame && pic.boxes.some((box) => box.selector));
   if (framed.length === 0) return;
-  const { openChromium } = await import("../../shared/browser/headless.mjs");
+  const { openChromium } = await import("../../../shared/browser/headless.mjs");
   const browser = await openChromium(paths.root, browserFor(paths.config));
   try {
     for (const pic of framed) {

@@ -6,11 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { annotateForAsk, askPictures, boxArgs, checkSpec, magickText, fit, indexHtml, KIT_KINDS as KINDS, kindsFor, legend, viewerHtml } from "../lib/design/annotate.mjs";
-import { designPaths, findFrame, frameFiles, pickFrames, sectionFolder } from "../lib/design/frames.mjs";
-import { changed, frames, grid, picture, screenLists, storyboard } from "../lib/design/storyboard.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { annotateForAsk, askPictures, boxArgs, checkSpec, magickText, fit, indexHtml, legend, viewerHtml } from "../lib/annotate.mjs";
+import { KIT_KINDS as KINDS, kindsFor } from "../../../shared/kinds.mjs";
+import { designPaths, findFrame, frameFiles, pickFrames, sectionFolder } from "../lib/frames.mjs";
+import { changed, frames, grid, picture, screenLists, storyboard } from "../lib/storyboard.mjs";
 
 const config = (design = {}, more = {}) => merge(DEFAULTS, { design, ...more });
 
@@ -57,31 +58,9 @@ test("the legend lists only the kinds used, in a fixed order", () => {
 });
 
 // A kind keeps its colour and word for good. A new kind adds its line here.
-const FIXED = {
-  look: ["#3b82f6", "look here"],
-  bug: ["#ef4444", "bug"],
-  drift: ["#f59e0b", "drift"],
-  ok: ["#22c55e", "fine"],
-  new: ["#a855f7", "new or changed"],
-};
 
-test("every kind keeps its colour and word, and each colour is one kind's", () => {
-  assert.deepEqual(Object.keys(KINDS), Object.keys(FIXED), "a kind was added, removed, or moved; add new kinds at the end, and to FIXED");
-  for (const [kind, [color, word]] of Object.entries(FIXED)) {
-    assert.equal(KINDS[kind].color, color, kind);
-    assert.equal(KINDS[kind].word, word, kind);
-    assert.ok(KINDS[kind].use, `${kind} says when to use it`);
-  }
-  const colors = Object.values(KINDS).map((k) => k.color.toLowerCase());
-  assert.equal(new Set(colors).size, colors.length, "two kinds share a colour");
-});
-
-test("a project adds its own kinds after the kit's, and may not change one", () => {
+test("an annotated sheet takes a project's own kind", () => {
   const extra = { pin: { color: "#14b8a6", word: "pinned", use: "A value fixed on purpose." } };
-  assert.deepEqual(Object.keys(kindsFor(config({ kinds: extra }))), [...Object.keys(KINDS), "pin"]);
-  assert.throws(() => kindsFor(config({ kinds: { bug: { color: "#000001", word: "b", use: "u" } } })), /already has a kind named bug/);
-  assert.throws(() => kindsFor(config({ kinds: { mine: { color: "#EF4444", word: "m", use: "u" } } })), /already the colour of bug/);
-  assert.throws(() => kindsFor(config({ kinds: { mine: { color: "#000001" } } })), /a color, a word, and a use/);
   assert.equal(checkSpec({ pictures: [{ image: "x.png", boxes: [{ kind: "pin", rect: [0, 0, 1, 1] }] }] }, kindsFor(config({ kinds: extra }))).pictures[0].boxes[0].kind, "pin");
 });
 
@@ -129,7 +108,7 @@ test("screen lists are each area's, under its docs folder, when tracked", () => 
 });
 
 test("a caption split with <br>• bullets reads as a lead and nested items", async () => {
-  const { captionLines } = await import("../lib/design/storyboard.mjs");
+  const { captionLines } = await import("../lib/storyboard.mjs");
   assert.deepEqual(captionLines("Dialog over the catalog.<br>• Keep my data<br>• Cancel, or Uninstall"), ["Dialog over the catalog.", "Keep my data", "Cancel, or Uninstall"]);
   const list = "## One\n\n| Frame | Stories | What it shows |\n| --- | --- | --- |\n| `d-x` | D-01 | Lead.<br>• First<br>• Second |\n";
   const text = storyboard(config(), "demo", "docs/plugins/demo/design/screens.md", list);
@@ -207,9 +186,9 @@ test("with design.source png, frames are the exported pictures, and render and c
   const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const { merge } = await import("../lib/config/config.mjs");
-  const { DEFAULTS } = await import("../lib/config/defaults.mjs");
-  const { designPaths, frameFiles, findFrame } = await import("../lib/design/frames.mjs");
+  const { merge } = await import("../../../lib/config/config.mjs");
+  const { DEFAULTS } = await import("../../../lib/config/defaults.mjs");
+  const { designPaths, frameFiles, findFrame } = await import("../lib/frames.mjs");
   const root = mkdtempSync(join(tmpdir(), "wf-png-"));
   mkdirSync(join(root, "docs/design/review/review/control-review"), { recursive: true });
   writeFileSync(join(root, "docs/design/review/review/control-review/controls.png"), "x");
@@ -239,7 +218,7 @@ test("with design.source png, render has nothing to do, and check holds each pic
   };
   mkdirSync(join(root, "docs/design/review/app/sign-in"), { recursive: true });
   writeFileSync(join(root, "docs/design/review/app/sign-in/sign-in.png"), png(1440, 960));
-  const wf = fileURLToPath(new URL("../bin/wf.mjs", import.meta.url));
+  const wf = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
   const run = (sub, ...more) => spawnSync(process.execPath, [wf, "design", sub, ...more], { cwd: root, encoding: "utf8" });
   assert.match(run("render").stdout, /nothing to render/);
   assert.match(run("check", "nope").stdout, /No frame matches nope/);
@@ -261,7 +240,7 @@ test("with design.source png, render has nothing to do, and check holds each pic
 });
 
 test("only a real PNG header gives a size", async () => {
-  const { pngSize } = await import("../lib/design/index.mjs");
+  const { pngSize } = await import("../lib/index.mjs");
   const good = Buffer.alloc(24);
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]).copy(good);
   good.write("IHDR", 12, "latin1");
@@ -275,23 +254,6 @@ test("only a real PNG header gives a size", async () => {
   const noIhdr = Buffer.from(good);
   noIhdr.write("IDAT", 12, "latin1");
   assert.equal(pngSize(noIhdr), null);
-});
-
-test("the ask-pages server is added to launch.json once, and a sheet under .cache/view gets its address", async () => {
-  const { SERVER, viewAddress, withViewServer } = await import("../lib/view/view.mjs");
-  const fresh = JSON.parse(withViewServer(null));
-  assert.deepEqual(fresh.configurations, [SERVER]);
-  const theirs = JSON.parse(withViewServer(JSON.stringify({ version: "0.0.1", configurations: [{ name: "web", port: 5173 }] })));
-  assert.deepEqual(theirs.configurations.map((c) => c.name), ["web", "ask-pages"]);
-  assert.equal(withViewServer(JSON.stringify(theirs)), `${JSON.stringify(theirs, null, 2)}\n`);
-  const { projectKey } = await import("../lib/view/view.mjs");
-  assert.match(projectKey("/p"), /^p-[0-9a-f]{6}$/);
-  assert.equal(viewAddress("/p", ".cache/view/sign in/sheet.html"), `http://127.0.0.1:8765/${projectKey("/p")}/sign%20in/sheet.html`);
-  assert.equal(viewAddress("/p", "/p/.cache/view/sheet.html"), `http://127.0.0.1:8765/${projectKey("/p")}/sheet.html`);
-  assert.notEqual(projectKey("/a/p"), projectKey("/b/p"), "two checkouts of one repository differ");
-  assert.equal(viewAddress("/p", "/tmp/sheet.html"), null);
-  assert.throws(() => withViewServer("[]"), /launch.json is not an object/);
-  assert.throws(() => withViewServer("null"), /launch.json is not an object/);
 });
 
 test("text bound for ImageMagick cannot read a file or expand an escape (SEC-083)", () => {

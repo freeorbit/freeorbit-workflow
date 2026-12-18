@@ -21,7 +21,7 @@ import { RULES } from "../lib/ask/rules.mjs";
 import { normalize } from "../lib/ask/spec.mjs";
 import { codeFile as fileOf } from "../lib/ask/sources.mjs";
 import { answersPath, askDir } from "../lib/ask/store.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../shared/kinds.mjs";
 import { serve } from "../lib/view/serve.mjs";
 
 process.env.WF_ASK_NO_SERVER = "1";

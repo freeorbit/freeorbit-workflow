@@ -1,4 +1,4 @@
-// The design plugin's own doc:check and doc:facts lines, for every project
+// The design feature's own doc:check and doc:facts lines, for every project
 // with screen lists: each frame has its row in its area's screen list and each
 // row its frame, a frame sits in its section's folder with its picture beside
 // it, and each storyboard matches its list. With design.source png the frames
@@ -8,7 +8,7 @@
 import { existsSync } from "node:fs";
 import { join, posix } from "node:path";
 
-import { parseScreens, reachCounts, reachLine } from "../screens/list.mjs";
+import { parseScreens, reachCounts, reachLine } from "../../../lib/screens/list.mjs";
 import { sectionFolder } from "./frames.mjs";
 import { frames as framesIn, screenLists, storyboard, storyboardPath } from "./storyboard.mjs";
 

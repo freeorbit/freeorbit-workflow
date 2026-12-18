@@ -20,7 +20,7 @@ import { loadConfig, projectRoot, readText } from "../../../lib/config/config.mj
 import { localToday } from "../../../lib/docs/check.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
 import { noteAnswer, questionRows } from "../../../lib/logs/questions.mjs";
-import { kindsFor } from "../../../lib/view/kinds.mjs";
+import { kindsFor } from "../../../shared/kinds.mjs";
 import { VIEW_DIR } from "../../../lib/view/view.mjs";
 import { call, pageState, publishPage, sayOrigin, teamFor } from "./client.mjs";
 import { prsByBranch } from "./origin.mjs";

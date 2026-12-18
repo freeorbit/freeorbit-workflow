@@ -8,7 +8,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { loadConfig, projectRoot } from "../config/config.mjs";
+import { loadConfig, projectRoot } from "../../../lib/config/config.mjs";
 
 /** The project's frame folders as absolute paths, from its config. */
 export function designPaths(root = projectRoot(), config = loadConfig(root)) {

@@ -10,7 +10,7 @@ import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { checkAnswers } from "../lib/ask/answers.mjs";
 import { buildPage } from "../lib/ask/page.mjs";
 import { answersPath, askDir } from "../lib/ask/store.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../shared/kinds.mjs";
 import { diskCheck, staleFiles, staleUnits, unitPatternProblem } from "../lib/disk.mjs";
 import { markWaiting } from "../lib/view/waiting.mjs";
 

@@ -94,7 +94,7 @@ const PURPOSES = {
   "docs/root/AGENTS.md": "The AGENTS.md a project gets, which wf docs sync writes into its root.",
   "docs/root/CLAUDE.md": "The CLAUDE.md a project gets, pointing Claude Code at its AGENTS.md.",
   "plugins/core/hooks/hooks.json": "The guard's PreToolUse hook, for Claude Code.",
-  "plugins/design/annotate-kinds.json": "The kinds of box an annotated picture draws, each with its colour and word.",
+  "shared/annotate-kinds.json": "The kinds of box an annotated picture draws, each with its colour and word.",
   "lib/ask/browser/themes.json": "The ask pages' colour themes.",
 };
 

@@ -10,18 +10,15 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 
-import { openChromium } from "../shared/browser/headless.mjs";
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { browserFor } from "../lib/config/platform.mjs";
-import { findProblems } from "../lib/design/check.mjs";
-import { designPaths } from "../lib/design/frames.mjs";
-import { pngSize } from "../lib/design/index.mjs";
-import { fullHeight, MAX_HEIGHT, renderFrames, shoot } from "../lib/design/render.mjs";
-import { decodePng, samePicture } from "../lib/design/same-picture.mjs";
-import { frameInWindow } from "../lib/screens/run.mjs";
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { openChromium } from "../../../shared/browser/headless.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { browserFor } from "../../../lib/config/platform.mjs";
+import { findProblems } from "../lib/check.mjs";
+import { designPaths } from "../lib/frames.mjs";
+import { pngSize } from "../lib/index.mjs";
+import { fullHeight, MAX_HEIGHT, renderFrames, shoot } from "../lib/render.mjs";
+import { decodePng, samePicture } from "../lib/same-picture.mjs";
 
 const root = mkdtempSync(join(tmpdir(), "wf-render-"));
 const config = merge(DEFAULTS, { design: { size: [1440, 900] } });
@@ -144,26 +141,4 @@ test("a browser that does not start fails the render with a line, and exported p
   assert.equal(await renderFrames(broken, ["after"], (line) => lines.push(line)), 1);
   assert.match(lines.join("\n"), /render: failed: the browser did not start/);
   assert.equal(await renderFrames(designPaths(root, merge(config, { design: { source: "png" } })), []), 0);
-});
-
-const magick = spawnSync("magick", ["-version"]).status === 0;
-test("the screen review pairs the app's window shot with the frame's top, and the same frame always hashes the same", { skip: !magick && "needs ImageMagick" }, async () => {
-  const latest = join(root, "latest");
-  mkdirSync(latest, { recursive: true });
-  const ctx = { latest, config };
-  const tall = join(latest, "tall.png");
-  writeFileSync(tall, (await shoot(browser, frame("tall-frame", '<div style="height:1720px;background:#ff0000"></div>'), [1440, 900], ".content")).png);
-  const app = join(latest, "app.png");
-  spawnSync("magick", ["-size", "1440x800", "xc:white", app]);
-  const hash = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
-  const top = frameInWindow(ctx, "tall", tall, app);
-  assert.deepEqual(pngSize(readFileSync(top)), [1440, 800], "as tall as the app's own picture");
-  const first = hash(top);
-  await new Promise((r) => setTimeout(r, 1100));
-  writeFileSync(tall, readFileSync(tall));
-  assert.equal(hash(frameInWindow(ctx, "tall", tall, app)), first, "no date in the crop, so it hashes the same");
-  assert.deepEqual(pngSize(readFileSync(frameInWindow(ctx, "tall", tall, null))), [1440, 900], "with no app picture, design.size's height");
-  const short = join(latest, "short.png");
-  spawnSync("magick", ["-size", "1440x600", "xc:white", short]);
-  assert.equal(frameInWindow(ctx, "short", short, app), short, "a frame no taller is used as it is");
 });

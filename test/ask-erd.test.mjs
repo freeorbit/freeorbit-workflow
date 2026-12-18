@@ -13,7 +13,7 @@ import { normalize } from "../lib/ask/spec.mjs";
 import { buildPage } from "../lib/ask/page.mjs";
 import { modelData, schemaDiff, schemaOf } from "../lib/ask/erd.mjs";
 import { codeFile, sqlFolder } from "../lib/ask/sources.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../shared/kinds.mjs";
 import { specProblem } from "../features/team/lib/check.mjs";
 
 const CORE = `

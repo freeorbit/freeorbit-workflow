@@ -10,7 +10,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { buildPage } from "../../../lib/ask/page.mjs";
-import { KIT_KINDS } from "../../../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { specProblem } from "../lib/check.mjs";
 
 const EXAMPLES = fileURLToPath(new URL("../../../plugins/core/skills/ask-page/examples/", import.meta.url));

@@ -53,3 +53,9 @@ export function encode({ width, height, pixels }, { channels = 4, header = {} } 
   }
   return Buffer.concat([SIGNATURE, chunk("IHDR", ihdr), chunk("IDAT", deflateSync(Buffer.concat(rows))), chunk("IEND", Buffer.alloc(0))]);
 }
+
+/** A 1440x900 screen: white, with a band of dark "text". */
+export const screen = () => paint(canvas(1440, 900), 200 * 1440, 40 * 1440, [20, 20, 20]);
+
+/** The screen drawn on another machine: 400 edge pixels off by 135, and 900 more off by 20. */
+export const smoothed = () => paint(paint(screen(), 240 * 1440, 400, [120, 120, 120]), 241 * 1440, 900, [235, 235, 235]);

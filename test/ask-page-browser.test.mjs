@@ -22,7 +22,7 @@ import { openChromium } from "../shared/browser/headless.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { browserFor } from "../lib/config/platform.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../shared/kinds.mjs";
 import { answersPath } from "../lib/ask/store.mjs";
 import { serve } from "../lib/view/serve.mjs";
 import { projectKey } from "../lib/view/view.mjs";

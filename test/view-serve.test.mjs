@@ -20,7 +20,7 @@ import { serve, servedFile } from "../lib/view/serve.mjs";
 import { clearWaiting, markWaiting } from "../lib/view/waiting.mjs";
 import { readSettings, settingsFile, writeSettings } from "../lib/view/settings.mjs";
 import { asker, ensureHub, hubBroken, hubUp, keptToken, olderVersion, projects, register, stateDir } from "../lib/view/hub.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../shared/kinds.mjs";
 import { projectKey, SERVER, withViewServer } from "../lib/view/view.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -523,4 +523,21 @@ test("doctor and view setup read the server entry the same way", async () => {
   assert.deepEqual(tidy([theirOld]), [theirOld, SERVER], "a project's own entry under the old name no longer stands in the way");
   const own = { name: SERVER.name, runtimeExecutable: "node", runtimeArgs: ["mine.js"] };
   assert.deepEqual(tidy([own, renamed]), [own, renamed], "a project's own entry of that name is still left alone");
+});
+
+test("the ask-pages server is added to launch.json once, and a sheet under .cache/view gets its address", async () => {
+  const { SERVER, viewAddress, withViewServer } = await import("../lib/view/view.mjs");
+  const fresh = JSON.parse(withViewServer(null));
+  assert.deepEqual(fresh.configurations, [SERVER]);
+  const theirs = JSON.parse(withViewServer(JSON.stringify({ version: "0.0.1", configurations: [{ name: "web", port: 5173 }] })));
+  assert.deepEqual(theirs.configurations.map((c) => c.name), ["web", "ask-pages"]);
+  assert.equal(withViewServer(JSON.stringify(theirs)), `${JSON.stringify(theirs, null, 2)}\n`);
+  const { projectKey } = await import("../lib/view/view.mjs");
+  assert.match(projectKey("/p"), /^p-[0-9a-f]{6}$/);
+  assert.equal(viewAddress("/p", ".cache/view/sign in/sheet.html"), `http://127.0.0.1:8765/${projectKey("/p")}/sign%20in/sheet.html`);
+  assert.equal(viewAddress("/p", "/p/.cache/view/sheet.html"), `http://127.0.0.1:8765/${projectKey("/p")}/sheet.html`);
+  assert.notEqual(projectKey("/a/p"), projectKey("/b/p"), "two checkouts of one repository differ");
+  assert.equal(viewAddress("/p", "/tmp/sheet.html"), null);
+  assert.throws(() => withViewServer("[]"), /launch.json is not an object/);
+  assert.throws(() => withViewServer("null"), /launch.json is not an object/);
 });

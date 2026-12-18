@@ -20,7 +20,7 @@ import { normalize } from "../lib/ask/spec.mjs";
 import { checkTemplate, TEMPLATES } from "../lib/ask/templates.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../shared/kinds.mjs";
 import { projectKey } from "../lib/view/view.mjs";
 import { emptyFile } from "../lib/logs/decisions.mjs";
 

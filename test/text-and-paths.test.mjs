@@ -13,7 +13,7 @@ import { test } from "node:test";
 
 import { lf, merge, project } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { frames } from "../lib/design/storyboard.mjs";
+import { frames } from "../features/design/lib/storyboard.mjs";
 import { problems } from "../lib/docs/check.mjs";
 import { findEntries } from "../lib/docs/shape.mjs";
 import { openNeeds } from "../lib/logs/signoffs.mjs";

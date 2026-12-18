@@ -15,7 +15,7 @@ import { EXAMPLES, runAsk } from "../lib/ask/index.mjs";
 import { addReply, changesSince, everyAsk, historyMarkdown, keepRound, LIVE_LIMITS, readLive, readReplies, rounds, updateLive } from "../lib/ask/live.mjs";
 import { buildPage } from "../lib/ask/page.mjs";
 import { normalize } from "../lib/ask/spec.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../shared/kinds.mjs";
 import { answersPath, askDir } from "../lib/ask/store.mjs";
 import { inbox, serve } from "../lib/view/serve.mjs";
 
