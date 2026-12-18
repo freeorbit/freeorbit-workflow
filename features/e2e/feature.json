@@ -1,0 +1,7 @@
+{
+  "id": "e2e",
+  "summary": "End-to-end tests: the e2e-test skill and the blind e2e-tester.",
+  "requires": ["testdata", "app", "review"],
+  "auto": { "plugins": ["e2e"] },
+  "parts": { "commands": [], "skills": ["e2e-test"], "agents": ["e2e-tester"], "docs": [], "gates": [], "config": ["e2e"] }
+}

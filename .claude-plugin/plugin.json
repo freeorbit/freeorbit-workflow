@@ -6,19 +6,19 @@
   "skills": [
     "./plugins/core/skills",
     "./plugins/design/skills",
-    "./plugins/e2e/skills",
     "./plugins/review/skills",
     "./plugins/stack-tauri-rust/skills",
     "./plugins/stack-web/skills",
     "./plugins/testdata/skills",
+    "./features/e2e/skills",
     "./features/release/skills"
   ],
   "agents": [
     "./plugins/core/agents/feedback-reader.md",
     "./plugins/design/agents/screen-reader.md",
-    "./plugins/e2e/agents/e2e-tester.md",
     "./plugins/review/agents/code-reviewer.md",
-    "./plugins/testdata/agents/test-data-designer.md"
+    "./plugins/testdata/agents/test-data-designer.md",
+    "./features/e2e/agents/e2e-tester.md"
   ],
   "hooks": "./plugins/core/hooks/hooks.json"
 }

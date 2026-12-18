@@ -131,7 +131,7 @@ One feature per pull request, leaves first, each on a quiet `main`, with no open
 | Order | Feature | Notes |
 | --- | --- | --- |
 | 1 | release | done: `feature.json`, `commands.mjs`, `choose.mjs`, `lib/`, `skills/`, `test/`; the move script is `scripts/move.mjs`, from step 4 |
-| 2 | e2e | its contract with the review ledger is noted for the contracts work |
+| 2 | e2e | done: `feature.json`, `choose.mjs`, `skills/`, `agents/`; its contract with the review ledger is noted for the contracts work |
 | 3 | team | takes the team-server Dockerfile template |
 | 4 | board | takes board-feedback and feedback-reader, and its guard policy |
 | 5 | testdata | the Python-free half of the tests |

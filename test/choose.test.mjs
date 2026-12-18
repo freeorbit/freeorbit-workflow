@@ -10,9 +10,7 @@ import { RULES as S } from "../lib/ask/rules.mjs";
 import { normalize } from "../lib/ask/spec.mjs";
 import { pictures } from "../lib/ask/advice.mjs";
 import { chunkAdvice, chunkDetails, chunkSpec, startable } from "../lib/choose/chunk.mjs";
-import { e2eSpec } from "../lib/choose/e2e.mjs";
 import { choose } from "../lib/choose/index.mjs";
-import { releaseAdvice, releaseSpec, unreleasedNotes } from "../features/release/choose.mjs";
 import { ledgerState, reviewAdvice, reviewSpec } from "../lib/choose/review.mjs";
 import { screensAdvice } from "../lib/choose/screens.mjs";
 import { merge } from "../lib/config/config.mjs";
@@ -144,14 +142,7 @@ test("chunk advice: carry on, else the first with nothing open, else the first, 
   }
 });
 
-test("a release recommends the open line's next pre-release, else a patch line, and knows when notes are written", () => {
-  assert.equal(releaseAdvice([{ kind: "pre-release", version: "0.2.0-rc.2", why: "the next of the open line, after v0.2.0-rc.1" }]).run, "pre-release-1");
-  assert.equal(releaseAdvice([{ kind: "patch" }, { kind: "minor" }]).run, "patch");
-  assert.equal(unreleasedNotes("# Changelog\n\n## Unreleased\n\n- Fixed the sign-in.\n\n## 0.1.0\n\n- First.\n"), true);
-  assert.equal(unreleasedNotes("# Changelog\n\n## Unreleased\n\n## 0.1.0\n\n- First.\n"), false);
-});
-
-test("each new choice point writes a launch spec that builds as it is, and one way is no choice", async () => {
+test("the chunk page writes a launch spec that builds as it is, and a moved feature's page with one way is no choice", async () => {
   const root = mkdtempSync(join(tmpdir(), "wf-choose-points-"));
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
   git("init", "-q");
@@ -166,9 +157,8 @@ test("each new choice point writes a launch spec that builds as it is, and one w
   git("commit", "-qm", "one");
   git("tag", "v0.1.0-rc.1");
   const config = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }] });
-  for (const spec of [chunkSpec(root, config), releaseSpec(root, config)]) assert.deepEqual(normalize(spec).problems, [], spec.id);
-  const two = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }, { id: "web", prefix: "WEB", docs: "docs/web" }] });
-  assert.deepEqual(normalize(e2eSpec(root, two)).problems, [], "e2e with two areas");
+  assert.deepEqual(normalize(chunkSpec(root, config)).problems, []);
+  // A moved feature's page, found by its id: e2e's, whose one area is no choice. Its own tests are in features/e2e/test/.
   const said = [];
   assert.equal(await choose(root, config, ["e2e"], () => {}, (line) => said.push(line)), 3, "one area is no choice");
   assert.deepEqual(said, ["Nothing to choose: app. Run npx wf testdata journeys app"]);
@@ -176,8 +166,6 @@ test("each new choice point writes a launch spec that builds as it is, and one w
   assert.equal(chunk.recommended, "c-CH-01");
   assert.ok(chunk.runs.every((run) => !/rm/.test(run.command ?? "")), "a malformed chunk id never reaches a command");
   assert.match(chunk.blocks.find((b) => b.title === "Not offered here").text, /CH-04; rm -rf x\. Bad\*\* is left out/);
-  assert.equal(releaseSpec(root, config).runs[0].command, "npx wf release check 0.1.0-rc.2");
-  assert.equal(e2eSpec(root, config).runs[0].why, "2 journeys");
 });
 
 test("a chunk's details say what it delivers, count it, show its frames and stories, and what is open on it", () => {
