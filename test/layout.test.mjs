@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { buildMap, codePurpose, docPurpose, MAP_FILE, needsHeader, trackedFiles } from "../scripts/map.mjs";
-import { kitPath, moved, moveProblems, rewrite } from "../scripts/move.mjs";
+import { isImportLine, kitPath, leftoverPatterns, moved, moveProblems, rewrite } from "../scripts/move.mjs";
 
 const KIT = fileURLToPath(new URL("../", import.meta.url));
 const read = (file) => readFileSync(join(KIT, file), "utf8");
@@ -74,20 +74,21 @@ const importsOf = (file) => [...read(file).matchAll(/(?:\bfrom\s*|\bimport\s*\(\
 test("the guard imports only Node's own modules, and the feature registry nothing at all", () => {
   // shared/ may import the guard only because it is self-contained, and the config reads the registry at load.
   assert.deepEqual(importsOf("plugins/core/hooks/guard.mjs").filter((spec) => !spec.startsWith("node:")), []);
-  assert.deepEqual(importsOf("lib/features.mjs").filter((spec) => !spec.startsWith("node:")), []);
+  // It reads features/ for each moved feature's feature.json, as data, and imports no kit code.
+  assert.deepEqual(importsOf("lib/features.mjs").filter((spec) => !spec.startsWith("node:") && spec !== "../features/"), []);
 });
 
 /** The feature a lib/ path belongs to, as step 5 will move it, or "always" for the parts no switch turns off. */
-const FEATURE_OF = { "review.mjs": "review", "languages.mjs": "review", testdata: "testdata", design: "design", screens: "screens", app: "app", try: "app", "disk.mjs": "app", "release.mjs": "release", ask: "ask", view: "ask", choose: "ask", team: "team", board: "board" };
-const ownerOf = (file) => (file.startsWith("lib/") ? FEATURE_OF[file.split("/")[1]] ?? "always" : null);
+const FEATURE_OF = { "review.mjs": "review", "languages.mjs": "review", testdata: "testdata", design: "design", screens: "screens", app: "app", try: "app", "disk.mjs": "app", ask: "ask", view: "ask", choose: "ask", team: "team", board: "board" };
+const ownerOf = (file) => (file.startsWith("features/") ? file.split("/")[1] : file.startsWith("lib/") ? FEATURE_OF[file.split("/")[1]] ?? "always" : null);
 
 test("features import only shared code, the always-on parts, and the features they require (a warning until step 6)", async (t) => {
   const { FEATURES } = await import("../lib/features.mjs");
   const requires = Object.fromEntries(FEATURES.map((feature) => [feature.id, feature.requires]));
   const crossings = files
-    .filter((file) => file.startsWith("lib/") && /\.m?js$/.test(file))
+    .filter((file) => (file.startsWith("lib/") || (file.startsWith("features/") && !file.includes("/test/"))) && /\.m?js$/.test(file))
     .flatMap((file) => importsOf(file).filter((spec) => spec.startsWith(".")).map((spec) => [file, join(KIT, file, "..", spec).slice(KIT.length).split("\\").join("/")]))
-    .filter(([, target]) => target.startsWith("lib/"))
+    .filter(([, target]) => target.startsWith("lib/") || target.startsWith("features/"))
     .filter(([file, target]) => {
       const [from, to] = [ownerOf(file), ownerOf(target)];
       return from !== to && to !== "always" && !(requires[from] ?? []).includes(to);
@@ -97,4 +98,30 @@ test("features import only shared code, the always-on parts, and the features th
   for (const line of crossings) t.diagnostic(line);
   t.diagnostic(`${crossings.length} imports cross from one feature into another it does not require`);
   assert.ok(Array.isArray(crossings));
+});
+
+test("a feature's commands.mjs loads its code only when its command runs", () => {
+  // bin/wf.mjs imports every feature's commands.mjs at start, the branch hooks' runs too, so a static import of a
+  // feature's own code there would load it on every run.
+  const allowed = (spec) => spec.startsWith("node:") || /(^|\/)shared\//.test(spec) || spec.endsWith("/lib/config/config.mjs");
+  const bad = files
+    .filter((file) => /^features\/[^/]+\/commands\.mjs$/.test(file))
+    .flatMap((file) => [...read(file).matchAll(/^\s*import\s+(?:[^"'()]*\sfrom\s*)?["']([^"']+)["']/gm)].map((match) => [file, match[1]]))
+    .filter(([, spec]) => !allowed(spec))
+    .map(([file, spec]) => `${file} imports ${spec} at load; import it inside the command`);
+  assert.deepEqual(bad, []);
+});
+
+test("a move lists each mention it cannot rewrite: the path, a file's quoted name, and a folder joined from parts", () => {
+  assert.deepEqual(leftoverPatterns("plugins/review/scripts"), ["plugins/review/scripts", '"review", "scripts"']);
+  assert.deepEqual(leftoverPatterns("lib/release.mjs"), ["lib/release.mjs", '"release.mjs"', '"lib", "release.mjs"']);
+  const rows = [
+    // [a line git grep found, whether the rewrite already handled it]
+    ['lib/a.mjs:3:import { x } from "../release.mjs";', true],
+    ['lib/a.mjs:9:  const { y } = await import("../release.mjs");', true],
+    ['lib/a.mjs:4:export { z } from "./release.mjs";', true],
+    ['lib/review.mjs:15:export const SCRIPTS = path.join(KIT_ROOT, "plugins", "review", "scripts");', false],
+    ["docs/a.md:2:Where it comes from, and what to import from it: lib/release.mjs.", false],
+  ];
+  for (const [line, handled] of rows) assert.equal(isImportLine(line), handled, line);
 });

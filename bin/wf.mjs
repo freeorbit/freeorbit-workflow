@@ -49,7 +49,7 @@
 //   wf team <serve | invite | revoke | members>   the team server, and an admin's invites on it
 //   wf screens <--light | --targeted | --deep | --sample @<file> | <screen> ... | scope | --brief | --accept | ...>   the screen check
 
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 
 import { loadConfig, project, projectRoot } from "../lib/config/config.mjs";
@@ -354,16 +354,6 @@ const commands = {
     return runSignoffs(root, loadConfig(root), args, localToday());
   },
 
-  async release([name, ...args]) {
-    const { runRelease, STEPS } = await import("../lib/release.mjs");
-    if (!name) {
-      console.log(`Usage: wf release <${Object.keys(STEPS).join("|")}> [arguments]`);
-      return 2;
-    }
-    const root = projectRoot();
-    return runRelease(root, loadConfig(root), name, args);
-  },
-
   async ready(args) {
     const { runTrack } = await import("../lib/tracks.mjs");
     const root = projectRoot();
@@ -519,6 +509,12 @@ const commands = {
     return requireProblems(states).length ? 1 : 0;
   },
 };
+
+// Each moved feature's commands, from its features/<id>/commands.mjs, beside those of the parts not moved yet above.
+for (const entry of readdirSync(new URL("../features/", import.meta.url), { withFileTypes: true })) {
+  const file = new URL(`../features/${entry.name}/commands.mjs`, import.meta.url);
+  if (entry.isDirectory() && existsSync(file)) Object.assign(commands, (await import(file)).commands);
+}
 
 const [name, ...args] = process.argv.slice(2);
 const command = commands[name];

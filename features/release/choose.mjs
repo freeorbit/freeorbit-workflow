@@ -3,9 +3,9 @@
 // release check` the release skill runs next.
 
 import { git } from "../../shared/process.mjs";
-import { nextVersions, releaseTags } from "../release.mjs";
-import { project } from "../config/config.mjs";
-import { plural } from "./words.mjs";
+import { nextVersions, releaseTags } from "./lib/release.mjs";
+import { project } from "../../lib/config/config.mjs";
+import { plural } from "../../shared/words.mjs";
 
 
 /** The changelog's Unreleased section: whether it holds notes. */
@@ -22,6 +22,9 @@ export function releaseAdvice(rows) {
 }
 
 /** The release's launch spec, from the project at `root`. */
+/** This feature's `wf choose` point, which ask's choose command finds by the feature's id. */
+export const point = { use: "A release: the version, from the tags, and how this kind goes out.", spec: (root, config) => releaseSpec(root, config) };
+
 export function releaseSpec(root, config) {
   const release = config.release;
   const tags = releaseTags(root, config);

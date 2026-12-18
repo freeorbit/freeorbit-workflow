@@ -80,8 +80,11 @@ test("the marketplace lists the one wf plugin at the package's version, and its 
   const has = (path) => existsSync(new URL(`../${path}`, import.meta.url));
   assert.deepEqual(plugins.filter((name) => has(`plugins/${name}/.claude-plugin`)), [], "no folder keeps a manifest of its own");
   // A new skill folder or agent the manifest leaves out would never load in Claude Code.
-  assert.deepEqual(own.skills, plugins.filter((name) => has(`plugins/${name}/skills`)).sort().map((name) => `./plugins/${name}/skills`));
-  const agents = plugins.sort().flatMap((name) => (has(`plugins/${name}/agents`) ? readdirSync(new URL(`../plugins/${name}/agents/`, import.meta.url)).filter((file) => file.endsWith(".md")).sort().map((file) => `./plugins/${name}/agents/${file}`) : []));
+  const features = readdirSync(new URL("../features/", import.meta.url));
+  const skillFolders = [...plugins.filter((name) => has(`plugins/${name}/skills`)).sort().map((name) => `./plugins/${name}/skills`), ...features.filter((id) => has(`features/${id}/skills`)).sort().map((id) => `./features/${id}/skills`)];
+  assert.deepEqual(own.skills, skillFolders);
+  const agentsIn = (top, names) => names.sort().flatMap((name) => (has(`${top}/${name}/agents`) ? readdirSync(new URL(`../${top}/${name}/agents/`, import.meta.url)).filter((file) => file.endsWith(".md")).sort().map((file) => `./${top}/${name}/agents/${file}`) : []));
+  const agents = [...agentsIn("plugins", plugins), ...agentsIn("features", features)];
   assert.deepEqual(own.agents, agents);
   assert.ok(has(own.hooks.slice(2)), "the guard's hooks file is where the manifest says");
   assert.match(readFileSync(new URL(`../${own.hooks.slice(2)}`, import.meta.url), "utf8"), /\$\{CLAUDE_PLUGIN_ROOT\}\/plugins\/core\/hooks\/guard\.mjs/);

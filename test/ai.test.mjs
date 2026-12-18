@@ -279,3 +279,17 @@ test("a skill that takes arguments passes them to its OpenCode command", async (
   assert.match(renderCommand("make-files", skill.description, skill.argumentHint), /The arguments \(<area> \[--all\]\): \$ARGUMENTS\n$/);
   assert.doesNotMatch(renderCommand("handoff", "Writes a handoff."), /\$ARGUMENTS/, "a skill that takes none gets the command as before");
 });
+
+test("a kit skills path an older layout named is taken out, the moved one added, and a project's own kept", async (t) => {
+  const { root, kit } = await fixture(t, {});
+  const { mkdir, writeFile } = await import("node:fs/promises");
+  await mkdir(path.join(kit, "features/release/skills/release"), { recursive: true });
+  await writeFile(path.join(kit, "features/release/skills/release/SKILL.md"), "---\nname: release\ndescription: Releases.\n---\n");
+  const lookalike = "../kit/plugins/..\\..\\..\\ours/skills";
+  await writeFile(path.join(root, "opencode.json"), JSON.stringify({ skills: ["skills/ours", "../kit/plugins/release/skills", lookalike] }));
+  await reconcile(root, { write: true, kitRoot: kit, tools: ["claude", "opencode"] });
+  const skills = JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills;
+  assert.ok(!skills.includes("../kit/plugins/release/skills"), "the gone folder's path is taken out");
+  assert.ok(skills.includes("../kit/features/release/skills"), "the moved one is listed");
+  assert.ok(skills.includes("skills/ours") && skills.includes(lookalike), "the project's own stay, a lookalike too");
+});

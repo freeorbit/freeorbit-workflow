@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -138,10 +138,11 @@ test("ai:sync leaves out an off feature's agents and Codex stubs, denies its ski
 });
 
 test("every skill of a switchable feature checks its switch first", () => {
-  const plugins = { "code-review-ledger": "review", "design-test-data": "testdata", "design-frames": "design", "screen-review": "design", "app-testing": "stack-tauri-rust", "disk-check": "stack-tauri-rust", "web-app-testing": "stack-web", "e2e-test": "e2e", release: "release", "ask-page": "core", "board-feedback": "core" };
+  // A skill is in plugins/<part>/skills/ or, once its feature has moved, features/<id>/skills/.
+  const skillFile = (skill) => ["plugins", "features"].flatMap((top) => readdirSync(join(KIT, top)).map((part) => join(KIT, top, part, "skills", skill, "SKILL.md"))).find((file) => existsSync(file));
   for (const feature of FEATURES) {
     for (const skill of feature.parts.skills) {
-      const text = readFileSync(join(KIT, "plugins", plugins[skill], "skills", skill, "SKILL.md"), "utf8");
+      const text = readFileSync(skillFile(skill), "utf8");
       // The first line of the body, after the frontmatter and the title.
       const body = text.split(/^---$/m)[2].split("\n").filter((line) => line.trim() && !line.startsWith("# "));
       assert.match(body[0], new RegExp(`^\\*\\*First, check the switch:\\*\\* run \`npx wf features check ${feature.id}\`\\. If it exits 1`), skill);

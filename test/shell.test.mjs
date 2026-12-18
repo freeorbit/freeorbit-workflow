@@ -66,7 +66,8 @@ test("no kit code runs git or gh by its bare name, which Windows would look for 
   const files = execFileSync("git", ["ls-files", ...codeFolders()], { cwd: kit, encoding: "utf8" }).split("\n");
   // Node's spawns, and a Python script's argument list; the Python tests make their own fixture repos.
   const bare = { ".mjs": /\b(?:spawn|spawnSync|execFile|execFileSync|sh)\(\s*["'`](?:git|gh)["'`]/, ".py": /\[\s*["'](?:git|gh)["']/ };
-  const runsBare = (f) => Object.entries(bare).some(([ending, pattern]) => f.endsWith(ending) && !f.endsWith("_test.py") && pattern.test(readFileSync(new URL(`../${f}`, import.meta.url), "utf8")));
+  // Tests make their own fixture repos, wherever they sit: test/, shared/test/, or features/<id>/test/.
+  const runsBare = (f) => Object.entries(bare).some(([ending, pattern]) => f.endsWith(ending) && !f.endsWith("_test.py") && !/(^|\/)test\//.test(f) && pattern.test(readFileSync(new URL(`../${f}`, import.meta.url), "utf8")));
   assert.deepEqual(files.filter(runsBare), [], "Node finds them through program, and Python git through scanlib's git, from WF_GIT");
 });
 
