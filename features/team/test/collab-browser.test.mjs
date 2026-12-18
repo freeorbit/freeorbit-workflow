@@ -200,8 +200,11 @@ test("each page and the inbox say who asked it and the work it came from, and te
   await until(anaB, `document.querySelectorAll(".item-row").length >= 3`, "the inbox");
   const heads = await js(anaB, `[...document.querySelectorAll(".sess")].map((e) => e.textContent)`);
   assert.ok(heads.includes("Asked by gimyong") && heads.includes("Asked by andox"), JSON.stringify(heads));
-  // Open asks come before answered ones, whoever asked them.
-  const order = await js(anaB, `[...document.querySelectorAll(".item-row .title")].map((e) => e.textContent).filter((t) => ["Login layout", "Login copy", "Icons"].includes(t))`);
+  // Open asks come before answered ones, whoever asked them. The send's state can reach the server a moment after the page
+  // hears of it, so the order is waited for, as the inbox's own poll brings it.
+  const titles = `[...document.querySelectorAll(".item-row .title")].map((e) => e.textContent).filter((t) => ["Login layout", "Login copy", "Icons"].includes(t))`;
+  await until(anaB, `${titles}.at(-1) === "Login layout"`, "the answered ask last", 8000);
+  const order = await js(anaB, titles);
   assert.equal(order.at(-1), "Login layout", JSON.stringify(order));
   assert.match(await js(anaB, `[...document.querySelectorAll(".item-row")].find((a) => /Login layout/.test(a.textContent)).textContent`), /Asked by gimyong · feat\/login · PR #41 merged/);
   assert.ok(await js(anaB, `[...document.querySelectorAll(".item-row")].find((a) => /Login layout/.test(a.textContent)).classList.contains("stale")`));

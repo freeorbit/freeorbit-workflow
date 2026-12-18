@@ -32,7 +32,7 @@ jobs:
       - run: |
           { python3 -I features/review/scripts/ledger_test.py && python3 -I features/review/scripts/scan_test.py && python3 -I features/review/scripts/perf_scan_test.py && node dev/smoke.mjs; } > "$RUNNER_TEMP/beside.log" 2>&1 &
           beside=$!
-          tests=0; node --test --test-concurrency=4 "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
+          tests=0; node --test --test-concurrency=4 --test-global-setup=test/temp.mjs "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
           side=0; wait $beside || side=$?
           exit $(( tests || side ))
       # What the Python suites and the smoke run said, also when the step above failed, was stopped, or timed out.
@@ -59,7 +59,7 @@ jobs:
       - run: |
           { python3 -I features/review/scripts/ledger_test.py && python3 -I features/review/scripts/scan_test.py && python3 -I features/review/scripts/perf_scan_test.py && node dev/smoke.mjs; } > "$RUNNER_TEMP/beside.log" 2>&1 &
           beside=$!
-          tests=0; node --test --test-concurrency=4 "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
+          tests=0; node --test --test-concurrency=4 --test-global-setup=test/temp.mjs "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
           side=0; wait $beside || side=$?
           exit $(( tests || side ))
       # What the Python suites and the smoke run said, also when the step above failed, was stopped, or timed out.
@@ -89,7 +89,7 @@ jobs:
       - run: |
           { py -3 -I features/review/scripts/ledger_test.py && py -3 -I features/review/scripts/scan_test.py && py -3 -I features/review/scripts/perf_scan_test.py && node dev/smoke.mjs; } > "$RUNNER_TEMP/beside.log" 2>&1 &
           beside=$!
-          tests=0; node --test --test-concurrency=4 "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
+          tests=0; node --test --test-concurrency=4 --test-global-setup=test/temp.mjs "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
           side=0; wait $beside || side=$?
           exit $(( tests || side ))
       # What the Python suites and the smoke run said, also when the step above failed, was stopped, or timed out.
