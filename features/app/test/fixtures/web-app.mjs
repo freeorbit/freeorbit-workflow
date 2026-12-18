@@ -19,6 +19,8 @@ import { killTree } from "../../../../shared/windows.mjs";
 
 /** How long Chromium's first page may take to be ready: a busy CI runner has taken about 20 seconds, and 30 was too few. */
 const READY_WAIT = 90_000;
+/** What Chromium writes when its network service dies; on ubuntu-26.04 runners (2026-12-18) the page did not load after it. */
+const NETWORK_CRASH = /Network service crashed/;
 
 const listen = (server) => new Promise((done) => server.listen(0, "127.0.0.1", () => done(server.address().port)));
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -59,6 +61,49 @@ async function stop(chromium) {
 }
 
 /**
+ * Chromium with wf app's own arguments on `url`, waited for until the page's title reads `ready`; its stop goes on
+ * `undo`. With failOnCrash, when Chromium says its network service crashed, it fails at once, marked networkCrash,
+ * rather than at the wait's end: on a busy runner the page has not loaded after one, though Chromium restarts the
+ * service.
+ */
+async function openOn(s, url, ready, undo, { failOnCrash = true } = {}) {
+  const args = chromiumArgs(s, [800, 600], true, false);
+  // Chromium's own output, kept so a start that fails says why rather than only that it timed out.
+  const chromium = spawn(args[0], args.slice(1), { stdio: ["ignore", "ignore", "pipe"] });
+  let output = "";
+  let crashed = () => {};
+  chromium.stderr.on("data", (chunk) => {
+    output = (output + chunk).slice(-2000);
+    if (failOnCrash && NETWORK_CRASH.test(output)) crashed();
+  });
+  const chromiumSaid = () => (output.trim() ? `; Chromium said:\n${output.trim()}` : "");
+  let settled = false;
+  const failed = new Promise((_, fail) => {
+    chromium.once("error", fail);
+    crashed = () => fail(Object.assign(new Error(`Chromium's network service crashed before the page's title read "${ready}"${chromiumSaid()}`), { networkCrash: true }));
+    // A Chromium that exits before the page is ready never will be: fail now, not at the wait's end.
+    chromium.once("exit", (code, signal) => fail(new Error(`Chromium exited (${signal ?? code}) before the page's title read "${ready}"${chromiumSaid()}`)));
+  });
+  failed.catch(() => {});
+  undo.push(() => stop(chromium));
+  const loaded = (async () => {
+    // A fresh profile's first page takes about 20 seconds on a CI runner busy with other test files, so the wait is
+    // generous; a page that loads returns at once.
+    for (const end = Date.now() + READY_WAIT; Date.now() < end && !settled; await pause(100)) {
+      const targets = await fetch(`http://127.0.0.1:${s.debugPort}/json/list`).then((r) => r.json()).catch(() => []);
+      if (targets.some((target) => target.type === "page" && target.url === url && target.title === ready)) return;
+    }
+    if (!settled) throw new Error(`the page's title did not read "${ready}" in ${READY_WAIT / 1000} seconds${chromiumSaid()}`);
+  })();
+  loaded.catch(() => {});
+  try {
+    await Promise.race([loaded, failed]);
+  } finally {
+    settled = true;
+  }
+}
+
+/**
  * Serve `page` and open it in Chromium, then wait for its title to read
  * `ready`, the page's own sign that it has done what it does on load. Gives
  * { s, commands, close }: close stops Chromium before its profile goes.
@@ -83,30 +128,20 @@ export async function webApp(page, ready) {
     const url = `http://127.0.0.1:${await listen(site)}/`;
     undo.push(() => site.close());
     const config = merge(DEFAULTS, { app: { kind: "web", name, web: { url, sandbox: false, debugPort: await freePort() } } });
-    const s = { ...appSettings(dir, config, {}), profile: join(dir, "profile") };
-    const args = chromiumArgs(s, [800, 600], true, false);
-    // Chromium's own output, kept so a start that fails says why rather than only that it timed out.
-    const chromium = spawn(args[0], args.slice(1), { stdio: ["ignore", "ignore", "pipe"] });
-    let output = "";
-    chromium.stderr.on("data", (chunk) => (output = (output + chunk).slice(-2000)));
-    const chromiumSaid = () => (output.trim() ? `; Chromium said:\n${output.trim()}` : "");
-    const failed = new Promise((_, fail) => {
-      chromium.once("error", fail);
-      // A Chromium that exits before the page is ready never will be: fail now, not at the wait's end.
-      chromium.once("exit", (code, signal) => fail(new Error(`Chromium exited (${signal ?? code}) before the page's title read "${ready}"${chromiumSaid()}`)));
-    });
-    failed.catch(() => {});
-    undo.push(() => stop(chromium));
-    const loaded = (async () => {
-      // A fresh profile's first page takes about 20 seconds on a CI runner busy with other test files, so the wait is
-      // generous; a page that loads returns at once.
-      for (const end = Date.now() + READY_WAIT; Date.now() < end; await pause(100)) {
-        const targets = await fetch(`http://127.0.0.1:${s.debugPort}/json/list`).then((r) => r.json()).catch(() => []);
-        if (targets.some((target) => target.type === "page" && target.url === url && target.title === ready)) return;
+    let s = { ...appSettings(dir, config, {}), profile: join(dir, "profile") };
+    for (let attempt = 1; ; attempt++) {
+      try {
+        // The second start waits as before: Chromium restarts its network service, and the page may load after all.
+        await openOn(s, url, ready, undo, { failOnCrash: attempt === 1 });
+        break;
+      } catch (err) {
+        if (attempt > 1) err.message += ` (after one start of Chromium again, its network service having crashed)`;
+        // A network service that crashed under a busy runner is Chromium's, not the page's: one fresh start, then the error.
+        if (!err.networkCrash) throw err;
+        await undo.pop()();
+        s = { ...s, profile: join(dir, `profile-${attempt + 1}`), debugPort: await freePort() };
       }
-      throw new Error(`the page's title did not read "${ready}" in ${READY_WAIT / 1000} seconds${chromiumSaid()}`);
-    })();
-    await Promise.race([loaded, failed]);
+    }
     const runner = { kind: "process", active: () => true, stop() {}, run() {}, log: () => "", memoryMb: () => 0 };
     return { s, commands: driver(s, {}, runner), close };
   } catch (err) {
