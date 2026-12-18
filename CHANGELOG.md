@@ -4,6 +4,20 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.0.4: design moves into features/design/
+
+Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its sixth move. The design frames' code, the `design-frames` skill, and their tests now sit in `features/design/`; `wf design`, the skill, and the kinds of mark an annotated picture draws are the same.
+
+### Upgrading
+
+1. Pin `v2.0.4` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf ai:sync`. OpenCode's skill paths and Codex's skill stubs name `design-frames`'s old folder under `plugins/design/`; until it runs they point at a file that is gone. `npx wf doctor` reports it.
+
+### Changed
+
+- The design frames' code moves into `features/design/`, with its registry entry in `feature.json`.
+- The kit's kinds of mark, `annotate-kinds.json`, move into `shared/` with the code that reads them, since the ask pages' pins and design's sheets both use them.
+
 ## v2.0.3: testdata moves into features/testdata/
 
 Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its fifth move. The test data's code, the `design-test-data` skill, the `test-data-designer` agent, and their tests now sit in `features/testdata/`; `wf testdata`, the skill, the agent, its docs, and the checksProven gate are the same.

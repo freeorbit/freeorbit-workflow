@@ -232,10 +232,6 @@ const commands = {
     return found.defined.length || found.cited.length ? 0 : 1;
   },
 
-  async design(args) {
-    const { design } = await import("../lib/design/index.mjs");
-    return design(args);
-  },
   async ask(args) {
     const { runAsk } = await import("../lib/ask/index.mjs");
     return runAsk(args);

@@ -242,7 +242,7 @@ The first test of the deny rule passed for the wrong reason: the skill's descrip
 | `plugins/core/hooks/` | `features/guard/` |
 | `review.mjs`, `languages.mjs`, `plugins/review/` | `features/review/` |
 | `lib/testdata/`, `plugins/testdata/` | `features/testdata/` |
-| `lib/design/`, design-frames, `annotate-kinds.json` | `features/design/` |
+| `lib/design/`, design-frames | `features/design/`; `annotate-kinds.json` went to `shared/` instead (restructure-plan row 6) |
 | `lib/screens/`, screen-review, screen-reader | `features/screens/` |
 | `lib/app/`, `lib/try/`, `disk.mjs`, both stack plugins | `features/app/` |
 | `plugins/e2e/`, `lib/choose/e2e.mjs` | `features/e2e/` |

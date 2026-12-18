@@ -12,7 +12,7 @@ import { test } from "node:test";
 
 import { answersMarkdown } from "../../../lib/ask/answers.mjs";
 import { buildPage } from "../../../lib/ask/page.mjs";
-import { KIT_KINDS } from "../../../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { COLLAB_LIMITS } from "../lib/collab.mjs";
 import { teamServe } from "../lib/server.mjs";
 

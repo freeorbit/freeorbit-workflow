@@ -1,0 +1,7 @@
+{
+  "id": "design",
+  "summary": "Design frames: wf design and the design-frames skill.",
+  "requires": [],
+  "auto": { "plugins": ["design"] },
+  "parts": { "commands": ["design"], "skills": ["design-frames"], "agents": [], "docs": [], "gates": [], "config": [] }
+}

@@ -10,7 +10,7 @@ import { runInNewContext } from "node:vm";
 
 import { checkAnswers } from "../lib/ask/answers.mjs";
 import { normalize } from "../lib/ask/spec.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../shared/kinds.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ADVICE = /a recommendation|a suggested order|in why/;

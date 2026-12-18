@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { frameProblems, screensStatus } from "../lib/design/docchecks.mjs";
-import { storyboard } from "../lib/design/storyboard.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { frameProblems, screensStatus } from "../lib/docchecks.mjs";
+import { storyboard } from "../lib/storyboard.mjs";
 
 const CONFIG = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }] });
 const PNG = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], design: { source: "png" } });

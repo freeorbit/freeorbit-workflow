@@ -3,16 +3,13 @@
 // looks the same everywhere.
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
-import { KIT_ROOT } from "../setup/ai.mjs";
 
 /**
  * The kit's kinds of mark, each with its colour and its word in the legend,
- * from plugins/design/annotate-kinds.json. A kind is never changed, so it
+ * from annotate-kinds.json beside this file. A kind is never changed, so it
  * looks the same in every run and every project.
  */
-export const KIT_KINDS = JSON.parse(readFileSync(join(KIT_ROOT, "plugins", "design", "annotate-kinds.json"), "utf8")).kinds;
+export const KIT_KINDS = JSON.parse(readFileSync(new URL("./annotate-kinds.json", import.meta.url), "utf8")).kinds;
 
 /**
  * The kit's kinds, then the project's own from design.kinds. A project kind

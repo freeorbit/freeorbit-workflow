@@ -140,6 +140,30 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Fixtures: `build-order.md`, `chunks-done.md`, `monday-keeps.mjs`, `user-stories.md`
 
+## features/design/
+
+- `commands.mjs`: The wf commands the design feature adds: `wf design <render | check | storyboard | annotate>`, design frames, their pictures, and question sheets.
+- `feature.json`
+
+## features/design/lib/
+
+- `annotate.mjs`: `wf design annotate`: label pictures for a visual question to a person, mark where to look, and join them into one sheet.
+- `check.mjs`: `wf design check`: open design frames at each window size in `design.check.sizes` and list what runs past the window or is cut off inside its box.
+- `docchecks.mjs`: The design feature's own doc:check and doc:facts lines, for every project with screen lists: each frame has its row in its area's screen list and each row its frame, a frame sits in its section's fol…
+- `frames.mjs`: Where each design frame and its picture live.
+- `index.mjs`: `wf design <render | check | annotate | storyboard>`: the design module's commands, each reading the folders and sizes in `design` in the config.
+- `render.mjs`: `wf design render`: each HTML frame to its PNG review copy, through headless Chromium's debugging protocol.
+- `same-picture.mjs`: Whether a picture drawn again is the one already kept.
+- `storyboard.mjs`: `wf design storyboard`: writes each area's storyboard, its review PNGs in the order its screen list gives them, under the screen list's headings, with the stories and the caption.
+
+## features/design/skills/design-frames/
+
+- `SKILL.md`: Draw, change, render, and read design frames.
+
+## features/design/test/
+
+- Tests: `design.test.mjs`, `docchecks.test.mjs`, `render.test.mjs`, `same-picture.test.mjs`
+
 ## features/e2e/
 
 - `choose.mjs`: The end-to-end test's choice page: which area to walk, with each area's journeys counted from its test-data spec.
@@ -355,17 +379,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `descriptions.mjs`: What each setting in .workflow/config.json does, one sentence a key.
 - `platform.mjs`: Where the kit finds programs and files that sit in different places on Linux, macOS, and Windows: the browser the design tools and the web driver run, ImageMagick, and the font an annotated sheet's l…
 
-## lib/design/
-
-- `annotate.mjs`: `wf design annotate`: label pictures for a visual question to a person, mark where to look, and join them into one sheet.
-- `check.mjs`: `wf design check`: open design frames at each window size in `design.check.sizes` and list what runs past the window or is cut off inside its box.
-- `docchecks.mjs`: The design plugin's own doc:check and doc:facts lines, for every project with screen lists: each frame has its row in its area's screen list and each row its frame, a frame sits in its section's fold…
-- `frames.mjs`: Where each design frame and its picture live.
-- `index.mjs`: `wf design <render | check | annotate | storyboard>`: the design module's commands, each reading the folders and sizes in `design` in the config.
-- `render.mjs`: `wf design render`: each HTML frame to its PNG review copy, through headless Chromium's debugging protocol.
-- `same-picture.mjs`: Whether a picture drawn again is the one already kept.
-- `storyboard.mjs`: `wf design storyboard`: writes each area's storyboard, its review PNGs in the order its screen list gives them, under the screen list's headings, with the stories and the caption.
-
 ## lib/docs/
 
 - `check.mjs`: Facts about the docs that nobody checks by hand: links that lead nowhere, a doc missing from the index, story IDs no story file defines, a chunk whose status does not match its place, an area's step…
@@ -428,7 +441,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `harness.mjs`: Which agent harness runs this command, so an ask page opens where the person looks: Claude's desktop app has its own browser pane, Orca has a browser tab per worktree, and a plain terminal has the sy…
 - `hub.mjs`: One ask-pages server for the whole machine, so several sessions, projects, and worktrees can ask at once.
 - `inbox.mjs`: The inbox at the shared server's front page: every ask from every project and session, waiting ones first, so a person answers them in one place.
-- `kinds.mjs`: The kinds of mark on a picture: what a box or a pin means, and its colour.
 - `serve.mjs`: `wf view serve`: the ask-pages server, one for the machine.
 - `settings.mjs`: The ask pages' settings, kept by the server for this user, so the look and the inbox's filters outlive a browser that forgets its storage, such as a new session's browser pane.
 - `view.mjs`: Where question sheets and ask pages are served from, so they open in a browser pane beside the question: the `ask-pages` preview server in .claude/launch.json, `wf view serve`, serving .cache/view on…
@@ -525,17 +537,9 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `SKILL.md`: Sets up a new project, or an existing repository, on the workflow kit.
 
-## plugins/design/
-
-- `annotate-kinds.json`: The kinds of box an annotated picture draws, each with its colour and word.
-
 ## plugins/design/agents/
 
 - `screen-reader.md`: Blind reader of screen pictures for the screen review.
-
-## plugins/design/skills/design-frames/
-
-- `SKILL.md`: Draw, change, render, and read design frames.
 
 ## plugins/design/skills/screen-review/
 
@@ -585,8 +589,10 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## shared/
 
+- `annotate-kinds.json`: The kinds of box an annotated picture draws, each with its colour and word.
 - `files.mjs`: Writing a file so no reader sees half of it, through a temporary file and a rename; and a project's paths as the kit shows them, with /.
 - `html.mjs`: Text made safe to put in HTML the kit writes, its entities escaped.
+- `kinds.mjs`: The kinds of mark on a picture: what a box or a pin means, and its colour.
 - `lock.mjs`: A lock that processes share, each taker with its own stale age, wait, and message.
 - `process.mjs`: Running things from the kit: the project's own commands, quoted for sh, a program's output, and waiting for a server or a page to come up.
 - `shell.mjs`: The programs the kit's core runs a project's commands and its own scripts with, the same on every machine: a POSIX shell, and Python 3.
@@ -602,7 +608,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## shared/test/
 
-- Tests: `cdp.test.mjs`, `lock.test.mjs`, `settle.test.mjs`
+- Tests: `cdp.test.mjs`, `kinds.test.mjs`, `lock.test.mjs`, `settle.test.mjs`
 
 ## templates/
 
@@ -613,7 +619,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `ai.test.mjs`, `app-console-browser.test.mjs`, `app-driver.test.mjs`, `app-keys.test.mjs`, `app-real-input-browser.test.mjs`, `app.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `design-render.test.mjs`, `design.test.mjs`, `disk.test.mjs`, `docchecks.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `holder.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reachable.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `same-picture.test.mjs`, `screens-due.test.mjs`, `screens-sample.test.mjs`, `screens-snapshot.test.mjs`, `screens.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stitch.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `try.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
+- Tests: `ai.test.mjs`, `app-console-browser.test.mjs`, `app-driver.test.mjs`, `app-keys.test.mjs`, `app-real-input-browser.test.mjs`, `app.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `disk.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `holder.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reachable.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `screens-due.test.mjs`, `screens-pictures.test.mjs`, `screens-sample.test.mjs`, `screens-snapshot.test.mjs`, `screens.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stitch.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `try.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 

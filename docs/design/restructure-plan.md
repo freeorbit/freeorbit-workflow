@@ -135,8 +135,8 @@ One feature per pull request, leaves first, each on a quiet `main`, with no open
 | 3 | team | done: `feature.json`, `commands.mjs`, `lib/`, `templates/team-server/`, `test/`; the image is built from `features/team/templates/team-server/Dockerfile` |
 | 4 | board | done: `feature.json`, `commands.mjs`, `lib/`, `skills/board-feedback/`, `agents/feedback-reader.md`, `test/` with its fixtures; feedback-reader's guard policy moves with step 11, as e2e-tester's does |
 | 5 | testdata | done: `feature.json`, `commands.mjs`, `lib/`, `skills/`, `agents/`, `test/`; its docs stay in `docs/workflow/` until step 13, and test-data-designer's guard policy moves with step 11 |
-| 6 | design | takes `annotate-kinds.json`, and `shared/browser/headless.mjs`, which only design runs |
-| 7 | screens | takes screen-review and screen-reader |
+| 6 | design | done: `feature.json`, `commands.mjs`, `lib/`, `skills/design-frames/`, `test/`. `annotate-kinds.json` and its reader went to `shared/` as `shared/kinds.mjs`, since design's sheets and the ask pages' pins both use the kinds and neither feature requires the other; `shared/browser/headless.mjs` stays shared, since ask's and team's browser tests open Chromium through it. Its screens tests went to `test/screens-pictures.test.mjs`. Its `feature.json` names no config key: `design.base` and `design.browser` serve always-on parts, so the `design` key stays with them until they move |
+| 7 | screens | takes screen-review and screen-reader, and `test/screens-pictures.test.mjs`; it ends the cycle of design's `docchecks.mjs` importing `lib/screens/list.mjs` while screens requires design |
 | 8 | app | takes both stack plugins, `try`, `disk`, and `shared/browser/settle.mjs`, which only the app driver runs |
 | 9 | review | takes the Python scanners and their tests, `languages.mjs`, and the threat-model and hot-paths templates |
 | 10 | ask | takes `view/` and the choose helpers |

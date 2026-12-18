@@ -16,7 +16,7 @@ import { modelCheck } from "../lib/ask/model-check.mjs";
 import { normalize } from "../lib/ask/spec.mjs";
 import { answersPath } from "../lib/ask/store.mjs";
 import { projectReaders } from "../lib/ask/sources.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
+import { KIT_KINDS } from "../shared/kinds.mjs";
 import { specProblem } from "../features/team/lib/check.mjs";
 
 const CORE = `
