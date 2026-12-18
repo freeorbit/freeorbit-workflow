@@ -24,21 +24,21 @@
 // stands. A sync that monday cuts short partway is finished by the next one:
 // each change is found again by its Story ID, comment marker, or picture name.
 
-import { escapeHtml } from "../../shared/html.mjs";
+import { escapeHtml } from "../../../shared/html.mjs";
 import { runGit } from "./prs.mjs";
 import { createGroup, createItem, createUpdate, editUpdate, mondayClient, readBoard, readSubitems, retryNotFound, whoAmI, uploadFile, clearFiles } from "./monday.mjs";
 import { askedQuestion, deliveredChunks, deliveredMarker, deliveredNote, isBot, isPhaseLead, isPinned, isQuiet, questionNote, quieted } from "./voice.mjs";
 import { briefSummary, checkDrafts, draftLines, feedback, feedbackBrief, feedbackLines, hasBotReply, replyBatch, replyGroups, UNTRUSTED } from "./feedback.mjs";
-import { FEEDBACK_FILE } from "../../plugins/core/hooks/guard.mjs";
+import { FEEDBACK_FILE } from "../../../plugins/core/hooks/guard.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileNames, wantedFrames, wantedScreenshots } from "./frames.mjs";
 import { replyTo } from "./monday.mjs";
-import { questionRows } from "../logs/questions.mjs";
+import { questionRows } from "../../../lib/logs/questions.mjs";
 import { boardProblems, ownerSynced, workItemsOn } from "./settings.mjs";
-import { phaseOf } from "../ids.mjs";
+import { phaseOf } from "../../../lib/ids.mjs";
 import { tokenFrom } from "./envfile.mjs";
-import { loadConfig } from "../config/config.mjs";
+import { loadConfig } from "../../../lib/config/config.mjs";
 import { PICTURE_SETS, UNSYNCED, SYNCED, WORK_COLUMNS, setupBoard, setupProblems } from "./setup.mjs";
 import { applyWork, planWork, wantedWork, workLines } from "./work.mjs";
 import { checkKept, columnText, difference, pinnedChange, postPinned, resendDropped, writeChange } from "./items.mjs";

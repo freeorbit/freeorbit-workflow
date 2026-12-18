@@ -103,6 +103,43 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `tools.md`: Every program the workflow and this project need outside their own lockfiles, why each is here, and what happens without it.
 - `writing-docs.md`: How to write the project's docs so later steps can rely on them.
 
+## features/board/
+
+- `commands.mjs`: The wf commands the board feature adds: `wf board <setup | plan | sync | feedback | drafts | reply>`, the client's board on monday.com.
+- `feature.json`
+
+## features/board/agents/
+
+- `feedback-reader.md`: Blind reader of the client's monday.com comments for board feedback.
+
+## features/board/lib/
+
+- `envfile.mjs`: A token for `wf board` or the team server: the environment first, then a .env at the repo root (docs/design/board-sync.md, "Token and where sync runs").
+- `feedback.mjs`: `wf board feedback` and `wf board reply`: the client's comments on the board, read back as open questions (docs/design/board-sync.md).
+- `frames.mjs`: The frame pictures on each story's item, while board.show.frames is on, and the built screens on a Built story's item, while board.show.screenshots is on (docs/design/board-sync.md).
+- `index.mjs`: `wf board setup | plan | sync`: the project's stories, and the work items of any listed plan doc (work.mjs), shown on a monday.com board, one way (docs/design/board-sync.md).
+- `items.mjs`: What the story sync (index.mjs) and the work sync (work.mjs) share: an item's column text, a diff line cut to fit, a pinned comment planned, written, compared with what monday kept, and checked after…
+- `monday.mjs`: A small monday.com GraphQL client for `wf board`.
+- `prs.mjs`: Each finished chunk's pull request, from git history: the squash commit that added the chunk's row to the done list ends its subject with "(#N)", as GitHub writes it, and a merge commit says "Merge p…
+- `settings.mjs`: Checks on the `board` config that the board commands, wf github, and doc:check share.
+- `setup.mjs`: `wf board setup [--create]`: the board's columns, status labels, done labels, rollups, and grouped views against the config, and with --create, what is missing made and what differs fixed.
+- `status.mjs`: A story's status for the board, from the build order (docs/design/board-sync.md#status):
+- `voice.mjs`: Everything the board's bot says, in one place.
+- `wanted.mjs`: What the board should hold, from the repo: each story's values and its acceptance comment, and the client's open questions.
+- `work.mjs`: Work items on the board: the work of an area that is not a story, from its plan doc (docs/design/board-sync.md#work-items).
+
+## features/board/skills/board-feedback/
+
+- `SKILL.md`: Turns the client's comments on the project's monday.com board into open questions, and replies to each as the board's bot, after the person's yes in chat.
+
+## features/board/test/
+
+- Tests: `board.test.mjs`, `ci.test.mjs`, `envfile.test.mjs`, `feedback.test.mjs`, `frames.test.mjs`, `multilevel.test.mjs`, `notes.test.mjs`, `pinned.test.mjs`, `retry.test.mjs`, `review.test.mjs`, `work.test.mjs`
+
+## features/board/test/fixtures/
+
+- Fixtures: `build-order.md`, `chunks-done.md`, `monday-keeps.mjs`, `user-stories.md`
+
 ## features/e2e/
 
 - `choose.mjs`: The end-to-end test's choice page: which area to walk, with each area's journeys counted from its test-data spec.
@@ -273,22 +310,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `88-collab.css`
 - `89-origin.css`
 
-## lib/board/
-
-- `envfile.mjs`: A token for `wf board` or the team server: the environment first, then a .env at the repo root (docs/design/board-sync.md, "Token and where sync runs").
-- `feedback.mjs`: `wf board feedback` and `wf board reply`: the client's comments on the board, read back as open questions (docs/design/board-sync.md).
-- `frames.mjs`: The frame pictures on each story's item, while board.show.frames is on, and the built screens on a Built story's item, while board.show.screenshots is on (docs/design/board-sync.md).
-- `index.mjs`: `wf board setup | plan | sync`: the project's stories, and the work items of any listed plan doc (work.mjs), shown on a monday.com board, one way (docs/design/board-sync.md).
-- `items.mjs`: What the story sync (index.mjs) and the work sync (work.mjs) share: an item's column text, a diff line cut to fit, a pinned comment planned, written, compared with what monday kept, and checked after…
-- `monday.mjs`: A small monday.com GraphQL client for `wf board`.
-- `prs.mjs`: Each finished chunk's pull request, from git history: the squash commit that added the chunk's row to the done list ends its subject with "(#N)", as GitHub writes it, and a merge commit says "Merge p…
-- `settings.mjs`: Checks on the `board` config that the board commands, wf github, and doc:check share.
-- `setup.mjs`: `wf board setup [--create]`: the board's columns, status labels, done labels, rollups, and grouped views against the config, and with --create, what is missing made and what differs fixed.
-- `status.mjs`: A story's status for the board, from the build order (docs/design/board-sync.md#status):
-- `voice.mjs`: Everything the board's bot says, in one place.
-- `wanted.mjs`: What the board should hold, from the repo: each story's values and its acceptance comment, and the client's open questions.
-- `work.mjs`: Work items on the board: the work of an area that is not a story, from its plan doc (docs/design/board-sync.md#work-items).
-
 ## lib/choose/
 
 - `chunk.mjs`: Chunk start's choice page: which chunk to start or carry on, or a quick fix outside any chunk, from the build order, the done list, and the open questions.
@@ -396,10 +417,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `view.mjs`: Where question sheets and ask pages are served from, so they open in a browser pane beside the question: the `ask-pages` preview server in .claude/launch.json, `wf view serve`, serving .cache/view on…
 - `waiting.mjs`: Whether an agent is waiting on an ask page right now, and telling the person so.
 
-## plugins/core/agents/
-
-- `feedback-reader.md`: Blind reader of the client's monday.com comments for board feedback.
-
 ## plugins/core/evals/doc-find-trigger/
 
 - `prompt.md`: In this project, what does the decisions log say on 2026-11-04?
@@ -461,10 +478,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `team.md`: Ask pages shared by a team working apart, and its client, for the `ask-page` skill.
 - `templates.md`: Each template's items field, and what each item becomes, for the `ask-page` skill.
 - `the-page.md`: What the person sees and uses.
-
-## plugins/core/skills/board-feedback/
-
-- `SKILL.md`: Turns the client's comments on the project's monday.com board into open questions, and replies to each as the board's bot, after the person's yes in chat.
 
 ## plugins/core/skills/commit/
 
@@ -591,15 +604,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `ai.test.mjs`, `app-console-browser.test.mjs`, `app-driver.test.mjs`, `app-keys.test.mjs`, `app-real-input-browser.test.mjs`, `app.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `board-ci.test.mjs`, `board-envfile.test.mjs`, `board-feedback.test.mjs`, `board-frames.test.mjs`, `board-multilevel.test.mjs`, `board-notes.test.mjs`, `board-pinned.test.mjs`, `board-retry.test.mjs`, `board-review.test.mjs`, `board-work.test.mjs`, `board.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `design-render.test.mjs`, `design.test.mjs`, `disk.test.mjs`, `docchecks.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `holder.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reachable.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `same-picture.test.mjs`, `screens-due.test.mjs`, `screens-sample.test.mjs`, `screens-snapshot.test.mjs`, `screens.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stitch.test.mjs`, `survey.test.mjs`, `testdata-budget.test.mjs`, `testdata-checks.test.mjs`, `testdata-drop.test.mjs`, `testdata-merge.test.mjs`, `testdata-owner.test.mjs`, `testdata-trace.test.mjs`, `testdata.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `try.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
+- Tests: `ai.test.mjs`, `app-console-browser.test.mjs`, `app-driver.test.mjs`, `app-keys.test.mjs`, `app-real-input-browser.test.mjs`, `app.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `design-render.test.mjs`, `design.test.mjs`, `disk.test.mjs`, `docchecks.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `holder.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reachable.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `same-picture.test.mjs`, `screens-due.test.mjs`, `screens-sample.test.mjs`, `screens-snapshot.test.mjs`, `screens.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stitch.test.mjs`, `survey.test.mjs`, `testdata-budget.test.mjs`, `testdata-checks.test.mjs`, `testdata-drop.test.mjs`, `testdata-merge.test.mjs`, `testdata-owner.test.mjs`, `testdata-trace.test.mjs`, `testdata.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `try.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 
 - Fixtures: `kit.mjs`, `png.mjs`, `web-app.mjs`
-
-## test/fixtures/board/
-
-- Fixtures: `build-order.md`, `chunks-done.md`, `monday-keeps.mjs`, `user-stories.md`
 
 ## test/fixtures/claude/v1/plugins/
 

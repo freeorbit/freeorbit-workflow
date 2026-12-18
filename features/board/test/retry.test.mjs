@@ -5,16 +5,16 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { installSteps } from "../lib/setup/github.mjs";
-import { plan, planLines, runBoard } from "../lib/board/index.mjs";
-import { commentHtml, wanted } from "../lib/board/wanted.mjs";
-import { mondayClient, retryNotFound, STATUS_COLORS, withLabels } from "../lib/board/monday.mjs";
-import { updatesFor } from "./fixtures/board/monday-keeps.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { installSteps } from "../../../lib/setup/github.mjs";
+import { plan, planLines, runBoard } from "../lib/index.mjs";
+import { commentHtml, wanted } from "../lib/wanted.mjs";
+import { mondayClient, retryNotFound, STATUS_COLORS, withLabels } from "../lib/monday.mjs";
+import { updatesFor } from "./fixtures/monday-keeps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const fixture = (name) => readFileSync(join(here, "fixtures/board", name), "utf8");
+const fixture = (name) => readFileSync(join(here, "fixtures", name), "utf8");
 const config = (more = {}) => merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], stories: { files: ["docs/app/user-stories.md"] }, board: { boardId: "42" }, ...more });
 const files = { "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md") };
 const context = (more) => ({ root: "/project", config: config(more), tracked: Object.keys(files), files: (path) => files[path] });

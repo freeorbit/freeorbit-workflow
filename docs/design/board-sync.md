@@ -118,7 +118,7 @@ All in the core plugin, beside `wf question` and `wf decision`.
 - **One batch, one full reply an item.** monday's reads lag its writes, so separate calls could each give an item the full first reply. A batch knows what it posted, and gives the rest on that item the short form.
 
 - **The `board-feedback` skill.** Run only as `/board-feedback`, since it posts to the client.
-  - The session that runs it holds Bash and edits, so it never reads the comments (SB-3, SEC-MODEL). The core plugin's `feedback-reader` agent does: it reads only `.cache/board/feedback.json`, the guard refuses it every other file and tool, and it returns one draft a comment as JSON.
+  - The session that runs it holds Bash and edits, so it never reads the comments (SB-3, SEC-MODEL). The board feature's `feedback-reader` agent (`features/board/agents/`) does: it reads only `.cache/board/feedback.json`, the guard refuses it every other file and tool, and it returns one draft a comment as JSON.
   - Each draft is a question to log, with its Needs role from `decisions` and chunk `none` by default, a note, or an answer to the Q-ID its comment replies to. `wf board drafts` checks each against its shape, the config's roles, and the board's story IDs before anything is logged or posted.
   - It shows the whole batch in chat, and on a yes runs `wf question add … "client (monday)" <story>`, then one `wf board reply` with every reply.
 - **Finding feedback.** A comment, or a reply under the acceptance comment, is a client's when its creator's `kind` is `guest`, as the trial showed. A member's counts on the two exceptions above, marked `from: team`, and gets the bot's team wording: "logged as", "noted", or "noted as the team's answer to".
@@ -178,7 +178,7 @@ The bot posts with the owner's token, so it signs as a helper of its own, friend
   - It is worked out from the board each run, with no state in the repo, and a second item's first word is full again.
 - **Quiet.** Its replies and delivery notes sit in a quote block, which monday shows grey and italic, like the pinned comment's line. Only a question to the client is plain, so it stands out and gets answered.
   - A delivery note posted plain, before v0.36.1, is edited into the quote in place, its words kept, found by its chunks; plan shows `note    APP-01 restyle delivered (CH-01)`.
-- **One place.** All of its words are in the kit's `lib/board/voice.mjs`, with tests.
+- **One place.** All of its words are in the kit's `features/board/lib/voice.mjs`, with tests.
 - **Found by its marker, not its words.** A bot reply is one by the token's user that starts with 🤖, and the pinned comment is the bot's comment with the heading line. So the wording can change without breaking either.
 - **Testing.** Each command takes an injected `fetch`, as `wf doctor` takes an injected `gh`, so tests run on fixture Markdown and recorded responses, never the network.
 

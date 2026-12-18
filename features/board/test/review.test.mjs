@@ -4,14 +4,14 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { runBoard } from "../lib/board/index.mjs";
-import { wanted } from "../lib/board/wanted.mjs";
-import { updatesFor } from "./fixtures/board/monday-keeps.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { runBoard } from "../lib/index.mjs";
+import { wanted } from "../lib/wanted.mjs";
+import { updatesFor } from "./fixtures/monday-keeps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const fixture = (name) => readFileSync(join(here, "fixtures/board", name), "utf8");
+const fixture = (name) => readFileSync(join(here, "fixtures", name), "utf8");
 const files = { "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md") };
 // As Atlas NX: the template's own status column is the kit's build status.
 const context = () => ({

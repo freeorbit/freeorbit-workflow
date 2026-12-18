@@ -17,9 +17,9 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { within } from "../../shared/files.mjs";
+import { within } from "../../../shared/files.mjs";
 
-import { parseScreens } from "../screens/list.mjs";
+import { parseScreens } from "../../../lib/screens/list.mjs";
 
 /** A picture's bytes, only from a real .png file inside the review folder. Throws on anything else. */
 export function readPicture(root, reviewDir, path) {

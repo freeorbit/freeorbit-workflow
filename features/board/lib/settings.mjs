@@ -1,6 +1,6 @@
 // Checks on the `board` config that the board commands, wf github, and doc:check share.
 
-import { PLAN_KEY } from "../ids.mjs";
+import { PLAN_KEY } from "../../../lib/ids.mjs";
 
 /**
  * The board config's problems: names that go into a workflow file and a shell

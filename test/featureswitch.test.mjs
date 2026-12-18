@@ -115,10 +115,10 @@ test("ai:sync leaves out an off feature's agents and Codex stubs, denies its ski
   assert.ok(planned.stubs.has("commit"), "an always-on skill keeps its stub");
   assert.ok(!planned.commands.has("board-feedback.md"), "nor the slash command of an off feature's skill");
   assert.ok(planned.commands.has("workflow-init.md"), "an always-on one keeps its slash command");
-  // The board is off too, as its boardId is empty, and its skill is in core, which is on.
+  // The board is off too, as its boardId is empty.
   // With one plugin, every off feature's skill is denied: the board, the screen check (no screens.scope), review, and
   // the web stack's, since app.kind is tauri by default.
-  assert.deepEqual(planned.skillDeny, ["Skill(wf:board-feedback)", "Skill(wf:screen-review)", "Skill(wf:code-review-ledger)", "Skill(wf:web-app-testing)"]);
+  assert.deepEqual([...planned.skillDeny].sort(), ["Skill(wf:board-feedback)", "Skill(wf:code-review-ledger)", "Skill(wf:screen-review)", "Skill(wf:web-app-testing)"]);
   await reconcile(root, { write: true, kitRoot: KIT, tools: ["claude", "opencode", "codex"] });
   const deny = () => JSON.parse(readFileSync(join(root, ".claude", "settings.json"), "utf8")).permissions.deny;
   assert.ok(deny().includes("Skill(wf:code-review-ledger)"));

@@ -157,7 +157,7 @@ test("prune leaves an empty table that is not a checks table, and the kit's own 
 });
 
 test("an acceptance line holds no date or decision ID, and the board leaves out a removed line", async () => {
-  const { commentHtml } = await import("../lib/board/wanted.mjs");
+  const { commentHtml } = await import("../features/board/lib/wanted.mjs");
   const text = story("GM-07", ["The letter is filled in.", "Kept for the next letter (added 2026-11-14, D-GM-047).", "Removed (2026-11-14).", "Offered, not filled.\n  - Changed by D-GM-051."]);
   const warned = testdataWarnings(context(config(), { [`${DOCS}/user-stories.md`]: text })).filter((w) => /a date or a decision ID/.test(w));
   assert.deepEqual(warned, [`${DOCS}/user-stories.md: 2 acceptance lines hold a date or a decision ID (GM-07.2, GM-07.4); the client reads these lines, so each note goes in the area's story-changes.md, | Line | Change | Date | Decision |`], "a removed line keeps its date; a sub-line counts");
