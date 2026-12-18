@@ -45,6 +45,17 @@ export function mergeBase(root, base) {
   return git(root, ["merge-base", "HEAD", ref], { quiet: true }).trim();
 }
 
+/**
+ * The arguments a command does not take, said with its usage, or null. A command that deletes or writes files does
+ * not run on a word it does not know, such as --help or a mistyped --dry-run.
+ */
+export function strayArgs(args, takes, usage) {
+  const stray = args.find((arg) => !takes(arg));
+  if (stray === undefined) return null;
+  console.log(`${stray} is not something this command takes.\nUsage: ${usage}`);
+  return 2;
+}
+
 /** A flag's value, or null when it is not given; a flag with no value after it is an error that says so (TB-7). */
 export function flagValue(args, name) {
   const at = args.indexOf(name);

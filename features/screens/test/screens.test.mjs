@@ -18,7 +18,7 @@ import { acceptNames, takenBy } from "../lib/accept.mjs";
 import { areasOf, inAreas, migrate, why } from "../lib/context.mjs";
 import { screens, whereRuns } from "../lib/run.mjs";
 import { displayApart, jobsFor, lookStep, sessionSteps, showFor, shotsFor, shotsProblem, splitScreens, startArgs, stepWord } from "../lib/shoot.mjs";
-import { words } from "../../../lib/app/page.mjs";
+import { words } from "../../app/lib/page.mjs";
 import { afterAccept, afterDefer, fromV1, markOf, readState, recordDir, statePath, writeState } from "../lib/state.mjs";
 import { withRecordLock } from "../lib/lock.mjs";
 import { retiredRuns } from "../../../lib/config/config.mjs";
@@ -558,7 +558,7 @@ test("a virtual display keeps apart from the person's desktop: no KWin scripts, 
 
 test("an app that failed to start says why, in the app's own words, not systemd's or a backtrace's", async () => {
   const { startProblem } = await import("../lib/shoot.mjs");
-  const { exitCause, sameCause } = await import("../../../lib/app/cause.mjs");
+  const { exitCause, sameCause } = await import("../../app/lib/cause.mjs");
   const backtrace = Array.from({ length: 30 }, (_, i) => `  ${i}: core::panicking::f${i}\n             at /rustc/abc/library/core/src/panicking.rs:${i}:5`).join("\n");
   const rows = [
     ["a Rust panic", "thread 'main' panicked at crates/core/src/db.rs:42:9:\nThe app could not update its saved data\nnote: run with RUST_BACKTRACE=1\napp-1.service: Main process exited, code=dumped\napp-1.service: Consumed 312ms CPU time.", "The app could not update its saved data at crates/core/src/db.rs:42:9"],

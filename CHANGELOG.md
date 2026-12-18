@@ -4,6 +4,19 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.0.6: app moves into features/app/
+
+Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its eighth move. The app driver's code, `wf try`, `wf disk`, both stacks' skills (`app-testing`, `disk-check`, and `web-app-testing`), and their tests now sit in `features/app/`; the commands, the skills, and which stack's skills are on are the same.
+
+### Upgrading
+
+1. Pin `v2.0.6` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf ai:sync`. OpenCode's skill paths and Codex's skill stubs name the stack skills' old folders under `plugins/stack-tauri-rust/` and `plugins/stack-web/`; until it runs they point at files that are gone. `npx wf doctor` reports it.
+
+### Changed
+
+- The app driver's code moves into `features/app/`, with its registry entry in `feature.json`.
+
 ## v2.0.5: screens moves into features/screens/
 
 Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its seventh move. The screen check's code, the `screen-review` skill, the `screen-reader` agent, its `wf choose screens` page, and their tests now sit in `features/screens/`; `wf screens`, the skill, the agent, and the screenGate gate are the same.
