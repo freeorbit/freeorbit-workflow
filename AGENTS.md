@@ -16,12 +16,12 @@ A file goes where its owner's other files are; this table says where each kind l
 | A file that is | Goes in |
 | --- | --- |
 | Code no feature owns: processes, the shell, files, locks, HTML, words, Windows, the browser's protocol | `shared/`, its tests in `shared/test/` |
-| Code of a feature that has moved | `features/<id>/`: `feature.json` (its registry entry), `commands.mjs`, `choose.mjs`, `lib/`, `skills/`, `agents/`, `test/` |
+| Code of a feature that has moved | `features/<id>/`: `feature.json` (its registry entry), `commands.mjs`, `choose.mjs`, `lib/`, `skills/`, `agents/`, `templates/`, `test/` |
 | Code of a feature not moved yet, or of the always-on parts | `lib/`, beside the part's other files |
 | A skill, an agent, or the guard not moved yet | `plugins/<part>/skills/`, `agents/`, or `hooks/`; every skills folder and agent is listed in `.claude-plugin/plugin.json` |
 | A doc a project receives | `docs/workflow/`, `docs/root/`, `docs/languages/`, or `docs/data-engines/` |
 | A doc about the kit itself, such as a design | `docs/design/` |
-| A template a command copies into a project | `templates/` |
+| A template a command copies into a project, or a project builds from | its feature's `templates/` once the feature has moved, else `templates/` |
 | A script for the kit's own development, never run in a project | `scripts/` |
 | A test | beside the code it tests: `shared/test/`, `features/<id>/test/`, or `test/` for the rest until it moves |
 

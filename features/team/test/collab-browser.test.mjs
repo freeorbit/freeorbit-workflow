@@ -12,12 +12,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 
-import { buildPage } from "../lib/ask/page.mjs";
-import { openChromium } from "../shared/browser/headless.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { browserFor } from "../lib/config/platform.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
-import { teamServe } from "../lib/team/server.mjs";
+import { buildPage } from "../../../lib/ask/page.mjs";
+import { openChromium } from "../../../shared/browser/headless.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { browserFor } from "../../../lib/config/platform.mjs";
+import { KIT_KINDS } from "../../../lib/design/annotate.mjs";
+import { teamServe } from "../lib/server.mjs";
 
 const scratch = mkdtempSync(join(tmpdir(), "wf-collab-browser-"));
 const ADMIN = "d".repeat(40);
@@ -202,4 +202,30 @@ test("each page and the inbox say who asked it and the work it came from, and te
   assert.ok(await js(anaB, `[...document.querySelectorAll(".item-row")].find((a) => /Login layout/.test(a.textContent)).classList.contains("stale")`));
   await js(anaB, `(() => { const s = document.querySelector('select[aria-label="Asked by"]'); s.value = "__me"; s.dispatchEvent(new Event("change")); return null; })()`);
   await until(anaB, `[...document.querySelectorAll(".item-row")].every((a) => /Asked by you/.test(a.textContent))`, "only andox's own asks");
+});
+
+test("an invite link sets a password, and any browser then signs in with it", async () => {
+  // A third person, so the collaboration test's own sign-ins stay as they were; Ken's browser is used once that test is done.
+  const { link } = await (await api("/__team/invite", { method: "POST", body: { name: "lee", role: "designer", projects: ["atlas"] } })).json();
+  await kenB.command("Network.clearBrowserCookies");
+  await kenB.open(link, 900, 700);
+  // Show password lets the person see what each field holds, such as a character a dead key changed.
+  assert.deepEqual(await js(kenB, `[...document.querySelectorAll("input[data-pw]")].map((i) => i.type)`), ["password", "password"]);
+  await js(kenB, `document.getElementById("show").click(), null`);
+  assert.deepEqual(await js(kenB, `[...document.querySelectorAll("input[data-pw]")].map((i) => i.type)`), ["text", "text"]);
+  await js(kenB, `document.getElementById("show").click(), null`);
+  assert.deepEqual(await js(kenB, `[...document.querySelectorAll("input[data-pw]")].map((i) => i.type)`), ["password", "password"]);
+  await js(kenB, `document.getElementById("pw").value = "correct horse battery"; document.getElementById("pw2").value = "correct horse battery"; document.querySelector("form button").click(), null`);
+  await until(kenB, `/You are in, lee/.test(document.querySelector("h1").textContent)`, "the join to go through");
+  assert.ok((await js(kenB, `document.getElementById("kit").textContent`)).length >= 40, "the kit's token, shown once");
+  // Another browser: no cookie, so the inbox asks to sign in, and the name and password open it.
+  await kenB.command("Network.clearBrowserCookies");
+  await kenB.open(`${origin}/`, 900, 700);
+  assert.equal(await js(kenB, `document.querySelector("h1").textContent`), "Sign in");
+  await js(kenB, `document.getElementById("show").click(), null`);
+  assert.equal(await js(kenB, `document.getElementById("pw").type`), "text", "the sign-in page shows its password too");
+  await js(kenB, `document.getElementById("n").value = "lee"; document.getElementById("pw").value = "correct horse battery"; document.querySelector("form button").click(), null`);
+  await until(kenB, `document.querySelector("h1")?.textContent !== "Sign in" && document.readyState === "complete"`, "the inbox after signing in", 8000);
+  assert.notEqual(await js(kenB, `document.title`), "Sign in");
+  await kenB.command("Network.clearBrowserCookies");
 });

@@ -4,6 +4,21 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.0.1: release, e2e, and team move into features/
+
+Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its first three moves. Each feature's code, skills, agents, and tests now sit in `features/<id>/`; the commands, skills, and switches are the same.
+
+### Upgrading
+
+1. Pin `v2.0.1` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf ai:sync`. OpenCode's skill paths and Codex's agent stubs name the release and e2e skills' and agents' folders, which moved; until it runs they point at folders that are gone.
+3. **A team server's image** builds from the moved Dockerfile: `docker build -f node_modules/freeorbit-workflow/features/team/templates/team-server/Dockerfile node_modules/freeorbit-workflow`, in place of `.../templates/team-server/Dockerfile`. A deploy pipeline that names the old path needs the new one; the image it builds is the same.
+
+### Changed
+
+- release's, e2e's, and team's code moves into `features/release/`, `features/e2e/`, and `features/team/`, each with its registry entry in `feature.json`.
+- A `wf` command run outside a git repository prints no error of git's beside its own output.
+
 ## v2.0.0: one plugin, wf
 
 Step 3 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md). The 8 Claude Code plugins are one, `wf`, at the repository's root. What a project uses is its feature switches, which `npx wf ai:sync` writes from the plugins it had on, so nothing it used goes away.

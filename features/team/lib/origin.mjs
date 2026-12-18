@@ -6,7 +6,7 @@
 
 import { execFile } from "node:child_process";
 
-import { program } from "../../shared/shell.mjs";
+import { program } from "../../../shared/shell.mjs";
 
 export const PR_STATES = ["open", "draft", "merged", "closed"];
 

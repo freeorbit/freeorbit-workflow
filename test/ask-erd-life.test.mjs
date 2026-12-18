@@ -17,7 +17,7 @@ import { normalize } from "../lib/ask/spec.mjs";
 import { answersPath } from "../lib/ask/store.mjs";
 import { projectReaders } from "../lib/ask/sources.mjs";
 import { KIT_KINDS } from "../lib/design/annotate.mjs";
-import { specProblem } from "../lib/team/check.mjs";
+import { specProblem } from "../features/team/lib/check.mjs";
 
 const CORE = `
 CREATE TABLE person (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT) STRICT;

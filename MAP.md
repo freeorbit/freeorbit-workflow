@@ -138,6 +138,32 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Tests: `choose.test.mjs`, `release.test.mjs`
 
+## features/team/
+
+- `commands.mjs`: The wf commands the team feature adds: `wf team <serve | invite | revoke | members>`, the team server and an admin's invites on it.
+- `feature.json`
+
+## features/team/lib/
+
+- `check.mjs`: What a team server takes from a member's kit, checked before it is kept: a published page's spec, as the kit's own check made it (lib/ask/spec.mjs), and a project's comment kinds.
+- `client.mjs`: The kit's side of a team server: what `wf ask` sends to it and reads from it when the project's config names one (`teamServer`).
+- `collab.mjs`: Working together on a team server's ask page: one shared answer per question, saved as it is made and pushed to every open page; who is on the page, where, and typing; threads under a question; who a…
+- `command.mjs`: `wf team`: the team server, and an admin's commands on it.
+- `origin.mjs`: Where an ask came from, as the kit knows it: the branch's pull request and its state, read from gh, for the team server's page and inbox.
+- `publish.mjs`: Publishing a page to the team server: a member's kit sends the page's spec and its pictures, and the server keeps them in the project's folder, from which it draws the page itself (server.mjs).
+- `questions.mjs`: Open questions on a team server: a question left for later, for a role, is published as a page of its own for that role, so it is answered while its asker's branch is still open, not after it merges.
+- `server.mjs`: `wf team serve`: the ask-pages server for a team and its client, reached over HTTPS from anywhere.
+- `store.mjs`: The team server's own records: who may sign in, the invite links not yet used, and a log of who did what.
+- `wait.mjs`: The kit's side of `wf ask wait` on a team server, and which pages go to one: lib/ask/index.mjs calls these when the project's config names a team server and the page does not stay on this machine.
+
+## features/team/templates/team-server/
+
+- `Dockerfile`
+
+## features/team/test/
+
+- Tests: `check.test.mjs`, `collab-browser.test.mjs`, `collab.test.mjs`, `kit.test.mjs`, `origin.test.mjs`, `server.test.mjs`
+
 ## lib/
 
 - `checkgroups.mjs`: The check's groups: the steps of `check.steps` split into parallel jobs of the check workflow, by each step's `group`.
@@ -337,19 +363,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `plugins.mjs`: The Claude Code plugins installed for a project, against the kit's pinned tag.
 - `survey.mjs`: `wf init --survey`: what an existing repository already does, read only, so the workflow-init skill recommends it rather than the kit's defaults: how its branches are named, how its commit subjects s…
 - `tools.mjs`: `wf tools`: what this computer has of the list in the project's tools.md, the kit's table and the project's own.
-
-## lib/team/
-
-- `check.mjs`: What a team server takes from a member's kit, checked before it is kept: a published page's spec, as the kit's own check made it (lib/ask/spec.mjs), and a project's comment kinds.
-- `client.mjs`: The kit's side of a team server: what `wf ask` sends to it and reads from it when the project's config names one (`teamServer`).
-- `collab.mjs`: Working together on a team server's ask page: one shared answer per question, saved as it is made and pushed to every open page; who is on the page, where, and typing; threads under a question; who a…
-- `command.mjs`: `wf team`: the team server, and an admin's commands on it.
-- `origin.mjs`: Where an ask came from, as the kit knows it: the branch's pull request and its state, read from gh, for the team server's page and inbox.
-- `publish.mjs`: Publishing a page to the team server: a member's kit sends the page's spec and its pictures, and the server keeps them in the project's folder, from which it draws the page itself (server.mjs).
-- `questions.mjs`: Open questions on a team server: a question left for later, for a role, is published as a page of its own for that role, so it is answered while its asker's branch is still open, not after it merges.
-- `server.mjs`: `wf team serve`: the ask-pages server for a team and its client, reached over HTTPS from anywhere.
-- `store.mjs`: The team server's own records: who may sign in, the invite links not yet used, and a log of who did what.
-- `wait.mjs`: The kit's side of `wf ask wait` on a team server, and which pages go to one: lib/ask/index.mjs calls these when the project's config names a team server and the page does not stay on this machine.
 
 ## lib/testdata/
 
@@ -576,13 +589,9 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `plan.md`: The work for this area that is not a story, in order, with where each step stands.
 - `threat-model.md`: What the product protects, who could attack it, and where.
 
-## templates/team-server/
-
-- `Dockerfile`
-
 ## test/
 
-- Tests: `ai.test.mjs`, `app-console-browser.test.mjs`, `app-driver.test.mjs`, `app-keys.test.mjs`, `app-real-input-browser.test.mjs`, `app.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `board-ci.test.mjs`, `board-envfile.test.mjs`, `board-feedback.test.mjs`, `board-frames.test.mjs`, `board-multilevel.test.mjs`, `board-notes.test.mjs`, `board-pinned.test.mjs`, `board-retry.test.mjs`, `board-review.test.mjs`, `board-work.test.mjs`, `board.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `design-render.test.mjs`, `design.test.mjs`, `disk.test.mjs`, `docchecks.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `holder.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reachable.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `same-picture.test.mjs`, `screens-due.test.mjs`, `screens-sample.test.mjs`, `screens-snapshot.test.mjs`, `screens.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stitch.test.mjs`, `survey.test.mjs`, `team-check.test.mjs`, `team-collab-browser.test.mjs`, `team-collab.test.mjs`, `team-kit.test.mjs`, `team-origin.test.mjs`, `team-server.test.mjs`, `testdata-budget.test.mjs`, `testdata-checks.test.mjs`, `testdata-drop.test.mjs`, `testdata-merge.test.mjs`, `testdata-owner.test.mjs`, `testdata-trace.test.mjs`, `testdata.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `try.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
+- Tests: `ai.test.mjs`, `app-console-browser.test.mjs`, `app-driver.test.mjs`, `app-keys.test.mjs`, `app-real-input-browser.test.mjs`, `app.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `board-ci.test.mjs`, `board-envfile.test.mjs`, `board-feedback.test.mjs`, `board-frames.test.mjs`, `board-multilevel.test.mjs`, `board-notes.test.mjs`, `board-pinned.test.mjs`, `board-retry.test.mjs`, `board-review.test.mjs`, `board-work.test.mjs`, `board.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `design-render.test.mjs`, `design.test.mjs`, `disk.test.mjs`, `docchecks.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `holder.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reachable.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `same-picture.test.mjs`, `screens-due.test.mjs`, `screens-sample.test.mjs`, `screens-snapshot.test.mjs`, `screens.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stitch.test.mjs`, `survey.test.mjs`, `testdata-budget.test.mjs`, `testdata-checks.test.mjs`, `testdata-drop.test.mjs`, `testdata-merge.test.mjs`, `testdata-owner.test.mjs`, `testdata-trace.test.mjs`, `testdata.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `try.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 

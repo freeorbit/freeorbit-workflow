@@ -11,10 +11,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { buildPage, exportHtml } from "../lib/ask/page.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
-import { prFor, prsByBranch } from "../lib/team/origin.mjs";
-import { teamServe } from "../lib/team/server.mjs";
+import { buildPage, exportHtml } from "../../../lib/ask/page.mjs";
+import { KIT_KINDS } from "../../../lib/design/annotate.mjs";
+import { prFor, prsByBranch } from "../lib/origin.mjs";
+import { teamServe } from "../lib/server.mjs";
 
 const ADMIN = "e".repeat(40);
 const PASSWORD = "correct horse battery";

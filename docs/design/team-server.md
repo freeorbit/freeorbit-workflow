@@ -99,9 +99,9 @@ Any host that runs a container with HTTPS ingress and a persistent volume, such 
 
 ## Deploying
 
-1. **The image.** Build `templates/team-server/Dockerfile` from the kit the project pins, and push it to the project's registry:
+1. **The image.** Build `features/team/templates/team-server/Dockerfile` from the kit the project pins, and push it to the project's registry:
    ```bash
-   docker build -t <registry>/wf-team:<kit version> -f node_modules/freeorbit-workflow/templates/team-server/Dockerfile node_modules/freeorbit-workflow
+   docker build -t <registry>/wf-team:<kit version> -f node_modules/freeorbit-workflow/features/team/templates/team-server/Dockerfile node_modules/freeorbit-workflow
    ```
 2. **The container**: one replica, kept warm, listening on 8080, with external HTTPS ingress, and these settings:
 

@@ -9,10 +9,10 @@ import { join } from "node:path";
 import { request as httpRequest } from "node:http";
 import { test } from "node:test";
 
-import { buildPage } from "../lib/ask/page.mjs";
-import { KIT_KINDS } from "../lib/design/annotate.mjs";
-import { teamServe } from "../lib/team/server.mjs";
-import { maySee, openTeam, waitsOn } from "../lib/team/store.mjs";
+import { buildPage } from "../../../lib/ask/page.mjs";
+import { KIT_KINDS } from "../../../lib/design/annotate.mjs";
+import { teamServe } from "../lib/server.mjs";
+import { maySee, openTeam, waitsOn } from "../lib/store.mjs";
 
 const ADMIN = "a".repeat(40);
 const opt = (id) => ({ id, label: id.toUpperCase(), why: `${id}, as it says.` });
@@ -278,7 +278,7 @@ test("the agent's wait and replies go through the kit's routes; invite codes are
 });
 
 test("what a member's kit sends is checked: a hash that names a file, a broken spec, odd kinds, and a client's archive are refused", async () => {
-  const { limiter, cookieName } = await import("../lib/team/server.mjs");
+  const { limiter, cookieName } = await import("../lib/server.mjs");
   const s = await server();
   try {
     const sam = await s.enroll({ name: "sam", role: "designer", projects: ["atlas"] });
@@ -359,7 +359,7 @@ test("a person signs in from any browser with their name and password, and out o
 });
 
 test("a sign-in in flight when a new password is set does not survive it, and the limiter keeps a key in its minute", async () => {
-  const { limiter } = await import("../lib/team/server.mjs");
+  const { limiter } = await import("../lib/server.mjs");
   const dir = mkdtempSync(join(tmpdir(), "wf-team-race-"));
   const team = openTeam(dir, { adminToken: ADMIN });
   await team.redeem(team.invite({ name: "sam", projects: ["atlas"] }, "admin"), "the old password!");

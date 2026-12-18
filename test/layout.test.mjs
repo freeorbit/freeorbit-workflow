@@ -78,15 +78,15 @@ test("the guard imports only Node's own modules, and the feature registry nothin
   assert.deepEqual(importsOf("lib/features.mjs").filter((spec) => !spec.startsWith("node:") && spec !== "../features/"), []);
 });
 
-/** The feature a lib/ path belongs to, as step 5 will move it, or "always" for the parts no switch turns off. */
-const FEATURE_OF = { "review.mjs": "review", "languages.mjs": "review", testdata: "testdata", design: "design", screens: "screens", app: "app", try: "app", "disk.mjs": "app", ask: "ask", view: "ask", choose: "ask", team: "team", board: "board" };
-const ownerOf = (file) => (file.startsWith("features/") ? file.split("/")[1] : file.startsWith("lib/") ? FEATURE_OF[file.split("/")[1]] ?? "always" : null);
+/** The feature a lib/ path belongs to, as step 5 will move it, or "always" for the parts no switch turns off, bin/ among them. */
+const FEATURE_OF = { "review.mjs": "review", "languages.mjs": "review", testdata: "testdata", design: "design", screens: "screens", app: "app", try: "app", "disk.mjs": "app", ask: "ask", view: "ask", choose: "ask", board: "board" };
+const ownerOf = (file) => (file.startsWith("features/") ? file.split("/")[1] : file.startsWith("lib/") ? FEATURE_OF[file.split("/")[1]] ?? "always" : file.startsWith("bin/") ? "always" : null);
 
 test("features import only shared code, the always-on parts, and the features they require (a warning until step 6)", async (t) => {
   const { FEATURES } = await import("../lib/features.mjs");
   const requires = Object.fromEntries(FEATURES.map((feature) => [feature.id, feature.requires]));
   const crossings = files
-    .filter((file) => (file.startsWith("lib/") || (file.startsWith("features/") && !file.includes("/test/"))) && /\.m?js$/.test(file))
+    .filter((file) => (file.startsWith("bin/") || file.startsWith("lib/") || (file.startsWith("features/") && !file.includes("/test/"))) && /\.m?js$/.test(file))
     .flatMap((file) => importsOf(file).filter((spec) => spec.startsWith(".")).map((spec) => [file, join(KIT, file, "..", spec).slice(KIT.length).split("\\").join("/")]))
     .filter(([, target]) => target.startsWith("lib/") || target.startsWith("features/"))
     .filter(([file, target]) => {
