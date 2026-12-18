@@ -9,12 +9,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { pngSize } from "../features/design/lib/index.mjs";
-import { keepBuilt } from "../lib/screens/built.mjs";
-import { frameInWindow } from "../lib/screens/run.mjs";
-import { canvas, encode, paint, screen, smoothed } from "./fixtures/png.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { pngSize } from "../../design/lib/index.mjs";
+import { keepBuilt, keepsBuilt } from "../lib/built.mjs";
+import { frameInWindow } from "../lib/run.mjs";
+import { canvas, encode, paint, screen, smoothed } from "../../../test/fixtures/png.mjs";
 
 const root = mkdtempSync(join(tmpdir(), "wf-screens-pictures-"));
 const config = merge(DEFAULTS, { design: { size: [1440, 900] } });
@@ -78,4 +78,52 @@ test("design.built keeps its picture when the run's is the same, and copies a ch
   const strict = merge(config, { design: { samePicture: { built: { hardMax: 0, softMax: 0 } } } });
   assert.deepEqual(keepBuilt(root, strict, { home: shot }, latest).copied.slice(0, 1), ["docs/design/built/app/home.png"], "design.samePicture.built holds the copy to its own limits");
   rmSync(root, { recursive: true, force: true });
+});
+
+/** A screen list of framed screens and one with no frame, and a config with a board, which design.built keeps pictures for. */
+const SIGN_IN_SCREENS = `# app screens
+
+## Sign in
+
+| Frame | Stories | Reach | What it shows |
+| --- | --- | --- | --- |
+| \`sign-in\` | APP-01 | \`fresh › go /sign-in\` | The empty form. |
+| \`sign-in-wait\` | APP-01 | \`locked › go /sign-in\` | After 5 tries. |
+| \`sign-in-gone\` | APP-01 | \`fresh › go /x\` | A frame with no picture. |
+
+## Home
+
+| Frame | Stories | Reach | What it shows |
+| --- | --- | --- | --- |
+| \`home\` | APP-01, APP-02 | \`signed-in › go /\` | Signed in. |
+
+## Screens with no frame
+
+| Screen | Stories | Reach | What it shows |
+| --- | --- | --- | --- |
+| \`deep-link\` | APP-01 | \`deep › go /r\` | No picture, by design. |
+`;
+const withBoard = (board = {}) => merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], stories: { files: ["docs/app/user-stories.md"] }, board: { boardId: "42", ...board } });
+
+test("--accept copies each screen shot this run to design.built, and removes a screen no longer listed", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-built-"));
+  const latest = join(root, ".cache/screens/latest");
+  mkdirSync(latest, { recursive: true });
+  mkdirSync(join(root, "docs/app/design"), { recursive: true });
+  mkdirSync(join(root, "docs/design/built/app"), { recursive: true });
+  writeFileSync(join(root, "docs/app/design/screens.md"), SIGN_IN_SCREENS);
+  for (const name of ["sign-in", "home", "deep-link"]) writeFileSync(join(latest, `${name}-wide-default.png`), `now-${name}`);
+  writeFileSync(join(root, "docs/design/built/app/home.png"), "old-home");
+  writeFileSync(join(root, "docs/design/built/app/gone.png"), "old-gone");
+  const cfg = withBoard();
+  assert.equal(keepsBuilt(cfg), true);
+  assert.equal(keepsBuilt(withBoard({ boardId: "" })), false, "no board, nothing kept");
+  // home was not shot this run, and deep-link only narrow, so neither is copied.
+  const kept = keepBuilt(root, cfg, { "sign-in": { "wide-default": "h1" }, "deep-link": { "narrow-stress": "h2" } }, latest);
+  assert.deepEqual(kept, { copied: ["docs/design/built/app/sign-in.png"], removed: ["docs/design/built/app/gone.png"] });
+  assert.equal(readFileSync(join(root, "docs/design/built/app/sign-in.png"), "utf8"), "now-sign-in");
+  assert.equal(readFileSync(join(root, "docs/design/built/app/home.png"), "utf8"), "old-home");
+  writeFileSync(join(root, "docs/design/built/app/deep-link.png"), "old-deep");
+  const framed = keepBuilt(root, withBoard({ screenshots: { rows: "framed" } }), {}, latest);
+  assert.deepEqual(framed.removed, ["docs/design/built/app/deep-link.png"], "framed keeps no Screen row's picture");
 });

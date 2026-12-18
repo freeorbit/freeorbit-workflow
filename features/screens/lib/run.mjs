@@ -65,26 +65,26 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 
-import { designPaths, frameFiles } from "../../features/design/lib/frames.mjs";
-import { renderFrames } from "../../features/design/lib/render.mjs";
-import { pngSize } from "../../features/design/lib/index.mjs";
-import { readBuildOrder } from "../docs/shape.mjs";
+import { designPaths, frameFiles } from "../../design/lib/frames.mjs";
+import { renderFrames } from "../../design/lib/render.mjs";
+import { pngSize } from "../../design/lib/index.mjs";
+import { chunkStories, readBuildOrder } from "../../../lib/docs/shape.mjs";
 import { accept, keepMarks } from "./accept.mjs";
 import { writeBriefs } from "./briefs.mjs";
 import { areasOf, chunkEnd, inAreas, readAccepted, REVIEW_MODES, runContext, screensHere, why } from "./context.mjs";
 import { narrows } from "./due.mjs";
-import { chunkStories, coverage, gateProblems, parseReach, reachCounts, reachLine } from "./list.mjs";
+import { coverage, gateProblems, parseReach, reachCounts, reachLine } from "../../../lib/docs/screens.mjs";
 import { app, jobsFor, kwinFound, picturePaths, runKind, shootAll, shotsFor, shotsProblem, showFor, worker } from "./shoot.mjs";
 import { checkedSample, sampleFile, sampleWords } from "./sample.mjs";
 import { currentLists, NO_TARGETED, scope } from "./scope.mjs";
 import { afterDefer, baseRef, headCommit, readState, shotCommit, SNAPSHOT_FILE_MAX, writeState } from "./state.mjs";
 import { withRecordLock } from "./lock.mjs";
 import { keepTime } from "./times.mjs";
-import { flagValue, git } from "../../shared/process.mjs";
-import { shell } from "../../shared/shell.mjs";
-import { magickProgram } from "../config/platform.mjs";
-import { matcher, retiredRuns } from "../config/config.mjs";
-import { reviewCoversHead } from "../review.mjs";
+import { flagValue, git } from "../../../shared/process.mjs";
+import { shell } from "../../../shared/shell.mjs";
+import { magickProgram } from "../../../lib/config/platform.mjs";
+import { matcher, retiredRuns } from "../../../lib/config/config.mjs";
+import { reviewCoversHead } from "../../../lib/review.mjs";
 
 const ON_A_SHEET = 6;
 

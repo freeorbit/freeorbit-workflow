@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { captionLines } from "../../features/design/lib/storyboard.mjs";
+import { captionLines } from "../../design/lib/storyboard.mjs";
 import { screensHere } from "./context.mjs";
 
 /** Pictures one screen-reader agent reads, so each agent's context stays small. */

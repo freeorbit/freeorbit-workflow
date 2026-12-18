@@ -5,73 +5,37 @@ import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { chunkStatus, chunkStories, coverage, gateProblems, parseReach, parseScreens, reachCounts, reachLine, screensFiles, unreached } from "../lib/screens/list.mjs";
-import { storiesIn } from "../lib/docs/shape.mjs";
-import { dueLists, leftByLight, LOST_WHY, NEVER_WHY, untilAccepted } from "../lib/screens/due.mjs";
-import { keepTime } from "../lib/screens/times.mjs";
-import { screensSpec } from "../lib/choose/screens.mjs";
-import { briefs } from "../lib/screens/briefs.mjs";
-import { acceptNames, takenBy } from "../lib/screens/accept.mjs";
-import { areasOf, inAreas, migrate, why } from "../lib/screens/context.mjs";
-import { screens, whereRuns } from "../lib/screens/run.mjs";
-import { displayApart, jobsFor, lookStep, sessionSteps, showFor, shotsFor, shotsProblem, splitScreens, startArgs, stepWord } from "../lib/screens/shoot.mjs";
-import { words } from "../lib/app/page.mjs";
-import { afterAccept, afterDefer, fromV1, markOf, readState, recordDir, statePath, writeState } from "../lib/screens/state.mjs";
-import { withRecordLock } from "../lib/screens/lock.mjs";
-import { retiredRuns } from "../lib/config/config.mjs";
-import { reviewCovers } from "../lib/review.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { parseScreens, screensFiles } from "../../../lib/docs/screens.mjs";
+import { dueLists, leftByLight, LOST_WHY, NEVER_WHY, untilAccepted } from "../lib/due.mjs";
+import { keepTime } from "../lib/times.mjs";
+import { screensSpec } from "../choose.mjs";
+import { briefs } from "../lib/briefs.mjs";
+import { acceptNames, takenBy } from "../lib/accept.mjs";
+import { areasOf, inAreas, migrate, why } from "../lib/context.mjs";
+import { screens, whereRuns } from "../lib/run.mjs";
+import { displayApart, jobsFor, lookStep, sessionSteps, showFor, shotsFor, shotsProblem, splitScreens, startArgs, stepWord } from "../lib/shoot.mjs";
+import { words } from "../../../lib/app/page.mjs";
+import { afterAccept, afterDefer, fromV1, markOf, readState, recordDir, statePath, writeState } from "../lib/state.mjs";
+import { withRecordLock } from "../lib/lock.mjs";
+import { retiredRuns } from "../../../lib/config/config.mjs";
+import { reviewCovers } from "../../../lib/review.mjs";
 
 const STRESS = { appearance: "light", corners: "round", density: "compact", textSize: "large" };
 
+/** The one row the briefs test reads. */
 const SCREENS = `# Screens
 
 | Frame | Stories | Reach | What it shows |
 | --- | --- | --- | --- |
 | \`dr-overview\` | DR-01 | \`downlink-wait-mixed › go #/plugins/downlink\` | The overview. |
-| \`dr-requests-wait\` | DR-09, DR-10 | \`downlink-wait-mixed › go #/plugins/downlink/requests › click "Lumen Ferry"\` | Waiting, a \\| b. |
-| \`dr-requests-reply-ai\` | DR-11 | none, 35i: needs a model | The AI reply. |
-
-| Frame | Stories | What it shows |
-| --- | --- | --- |
-| \`gm-old\` | GM-01 | An older table with no Reach. |
-
-## Screens with no frame
-
-| Screen | Reach | Why no frame |
-| --- | --- | --- |
-| \`downlink-fresh\` | \`downlink-fresh › go #/catalog\` | Where a fresh install opens. |
 `;
 
-test("a screens.md gives each screen its stories, reach, and whether it has a frame", () => {
-  const rows = parseScreens(SCREENS);
-  assert.deepEqual(
-    rows.map((row) => [row.name, row.framed]),
-    [
-      ["dr-overview", true],
-      ["dr-requests-wait", true],
-      ["dr-requests-reply-ai", true],
-      ["gm-old", true],
-      ["downlink-fresh", false],
-    ],
-  );
-  assert.deepEqual(rows[1].stories, ["DR-09", "DR-10"]);
-  assert.equal(rows[3].reach, undefined, "a table with no Reach column");
-  assert.equal(rows[0].caption, "The overview.");
-  assert.equal(rows[4].caption, "Where a fresh install opens.");
-});
-
-test("each area's screen list is found under its docs folder, in the config's order", () => {
+test("a record that is not there reads as an empty one", () => {
   const root = mkdtempSync(join(tmpdir(), "wf-screens-"));
-  for (const path of ["docs/b/design/screens.md", "docs/a/design/screens.md"]) {
-    mkdirSync(join(root, path, ".."), { recursive: true });
-    writeFileSync(join(root, path), "");
-  }
-  const config = merge(DEFAULTS, { areas: [{ id: "b", prefix: "B", docs: "docs/b" }, { id: "a", prefix: "A", docs: "docs/a" }, { id: "c", prefix: "C", docs: "docs/c" }] });
-  assert.deepEqual(screensFiles(root, config).map((path) => path.slice(root.length + 1).split(sep).join("/")), ["docs/b/design/screens.md", "docs/a/design/screens.md"]);
   assert.deepEqual(readState(join(root, "none.json")), { version: 2, marks: {}, last: null, deferred: { count: 0, at: null } });
 });
 
@@ -90,29 +54,6 @@ test("a brief lists each screen's reason, stories, caption, and pictures, 24 pic
   assert.match(out[0], /## s-1\n\n- Listed: new, no frame\n- Stories: none\n- Shows: \(no caption\)/);
   const split = briefs([{ name: "dr-overview", why: "new", framed: true, pictures: [] }], parseScreens(SCREENS.replace("The overview.", "Lead.<br>• One<br>• Two")));
   assert.match(split[0], /- Shows: Lead\.\n {2}- One\n {2}- Two\n/);
-});
-
-test("a reach is a scenario, then run steps", () => {
-  const reach = parseReach(parseScreens(SCREENS)[1].reach);
-  assert.deepEqual(reach, { scenario: "downlink-wait-mixed", steps: ["go #/plugins/downlink/requests", 'click "Lumen Ferry"'] });
-  assert.equal(parseReach("none: needs a model"), null);
-});
-
-test("coverage names a row with no Reach, a Reach with no scenario, and a scenario on no row", () => {
-  const problems = coverage(parseScreens(SCREENS), ["downlink-wait-mixed", "downlink-fresh", "gmail-fresh"]);
-  assert.deepEqual(problems, [
-    "gm-old has no Reach",
-    'scenario gmail-fresh is on no screen row; add it under "Screens with no frame"',
-  ]);
-});
-
-test("a chunk's stories come from its row's Stories column, and CH-03 is not CH-30", () => {
-  const order = "| Chunk | Title | Who | Stories | Status |\n| --- | --- | --- | --- | --- |\n| CH-30 | Wait | developer | DR-01, DR-09 | Not started |\n| CH-31 | Follow up | developer | DR-12 | Not started |";
-  assert.deepEqual(chunkStories("CH-30", ["", order]), ["DR-01", "DR-09"]);
-  assert.equal(chunkStories("CH-03", [order]), null);
-  const older = "| Chunk | Stories | Status |\n| --- | --- | --- |\n| 30. Wait | DR-01, DR-09 | Not started |";
-  assert.deepEqual(chunkStories("30", [older]), ["DR-01", "DR-09"]);
-  assert.equal(chunkStories("3", [older]), null);
 });
 
 test("a screen is read again when a picture taken now or its frame changed", () => {
@@ -232,67 +173,6 @@ test("a chunk-end run waits until the code review has run or been deferred at HE
   assert.equal(reviewCovers(ledger("f9399b9", "none."), "3a25687", () => false), false);
 });
 
-test("an unreached frame names its chunk, or says it cannot be reached", () => {
-  assert.deepEqual(unreached("none, 35i: needs a sign-in"), { kind: "waiting", chunk: "35i", reason: "needs a sign-in" });
-  assert.deepEqual(unreached("none, CH-35-fe: needs the screen"), { kind: "waiting", chunk: "CH-35-fe", reason: "needs the screen" });
-  assert.deepEqual(unreached("cannot: a hover tip"), { kind: "cannot", reason: "a hover tip" });
-  assert.deepEqual(unreached("none: old style"), { kind: "unowned" });
-  assert.equal(unreached("gmail-fresh › go #/catalog"), null);
-  assert.equal(parseReach("cannot: a hover tip"), null);
-});
-
-test("a chunk is open in the build order or done in the done list", () => {
-  const buildOrder = "| Chunk | Title | Who | Stories | Status |\n| --- | --- | --- | --- | --- |\n| CH-35 | Live sign-ins | developer | APP-13 | Not started |";
-  const done = "| Chunk | Title | Who | Stories | Status |\n| --- | --- | --- | --- | --- |\n| CH-34 | Missing | developer | APP-01 | Done |";
-  assert.equal(chunkStatus("CH-35", buildOrder, done), "open");
-  assert.equal(chunkStatus("CH-34", buildOrder, done), "done");
-  assert.equal(chunkStatus("CH-99", buildOrder, done), null);
-});
-
-test("the list fails a none with no chunk, or one waiting on a done chunk", () => {
-  const rows = [
-    { name: "a", framed: true, stories: [], reach: "none: old" },
-    { name: "b", framed: true, stories: [], reach: "none, 35g: done already" },
-    { name: "c", framed: true, stories: [], reach: "none, 35i: later" },
-  ];
-  const problems = coverage(rows, [], { buildOrder: "| Chunk | Status |\n| --- | --- |\n| 35i. x | Not started |", done: "| Chunk | Status |\n| --- | --- |\n| 35g. y | Done |" });
-  assert.equal(problems.length, 2);
-  assert.match(problems[0], /a is not reached and names no chunk/);
-  assert.match(problems[1], /b waits on chunk 35g, which is done/);
-});
-
-test("the counts and the gate see frames only, and a later chunk passes the gate", () => {
-  const rows = [
-    { name: "reached", framed: true, stories: ["GM-01"], reach: "s › go #/x" },
-    { name: "mine", framed: true, stories: ["GM-01", "GM-09"], reach: "none, 35i: later here" },
-    { name: "later", framed: true, stories: ["GM-02"], reach: "none, 35j: needs files" },
-    { name: "hover", framed: true, stories: ["GM-01"], reach: "cannot: a hover" },
-    { name: "state", framed: false, stories: [], reach: "s" },
-  ];
-  assert.equal(reachLine(reachCounts(rows)), "1 of 4 frames reached; waiting: 1 on 35i, 1 on 35j; 1 cannot be.");
-  assert.deepEqual(gateProblems(rows, "35i", ["GM-01", "GM-02"]).length, 1);
-  assert.deepEqual(gateProblems(rows, "35h", ["GM-01", "GM-02"]), []);
-});
-
-test("at chunk start a frame waiting on this chunk is the plan; a frame with no Reach, or none naming no chunk, fails at either end", () => {
-  const rows = [
-    { name: "mine", framed: true, stories: ["GM-01"], reach: "none, 35i: built here" },
-    { name: "blank", framed: true, stories: ["GM-01"], reach: "" },
-    { name: "unowned", framed: true, stories: ["GM-02"], reach: "none" },
-    { name: "later", framed: true, stories: ["GM-02"], reach: "none, 35j: needs files" },
-  ];
-  const names = (problems) => problems.map((line) => line.split(" ")[0]);
-  assert.deepEqual(names(gateProblems(rows, "35i", ["GM-01", "GM-02"], { start: true })), ["blank", "unowned"]);
-  assert.deepEqual(names(gateProblems(rows, "35i", ["GM-01", "GM-02"])), ["mine", "blank", "unowned"]);
-  assert.match(gateProblems(rows, "35i", ["GM-01"])[1], /blank shows GM-01 and has no Reach/);
-});
-
-test("a story range in a chunk row is each story in it", () => {
-  assert.deepEqual(storiesIn("GM-19 to GM-21"), ["GM-19", "GM-20", "GM-21"]);
-  assert.deepEqual(storiesIn("APP-05"), ["APP-05"]);
-  assert.deepEqual(storiesIn("DR-01–DR-03, APP-26, GM-08 to 10; C-GM-49"), ["DR-01", "DR-02", "DR-03", "APP-26", "GM-08", "GM-09", "GM-10"], "an en dash and a bare end make a range; a story inside another ID is none");
-});
-
 test("a picture path with a space or a quote stays one word of the step", () => {
   const out = '/home/a/Atlas NX/atlas-nx/.cache/screens/sign "in".png';
   const [step] = sessionSteps({ steps: [] }, [null], "shot", [out]);
@@ -331,7 +211,7 @@ test("each kind of run says where its apps show and how many at once", () => {
 });
 
 test("a setting a run cannot use stops every command, and the old keys say what to write", async () => {
-  const { valueProblems, unknownKeys } = await import("../lib/config/config.mjs");
+  const { valueProblems, unknownKeys } = await import("../../../lib/config/config.mjs");
   const check = (given) => valueProblems(merge(DEFAULTS, given), given);
   assert.deepEqual(check({}), []);
   assert.deepEqual(check({ screens: { runs: { build: { show: "screen" } } } }), [], "the default jobs is not blamed");
@@ -677,8 +557,8 @@ test("a virtual display keeps apart from the person's desktop: no KWin scripts, 
 });
 
 test("an app that failed to start says why, in the app's own words, not systemd's or a backtrace's", async () => {
-  const { startProblem } = await import("../lib/screens/shoot.mjs");
-  const { exitCause, sameCause } = await import("../lib/app/cause.mjs");
+  const { startProblem } = await import("../lib/shoot.mjs");
+  const { exitCause, sameCause } = await import("../../../lib/app/cause.mjs");
   const backtrace = Array.from({ length: 30 }, (_, i) => `  ${i}: core::panicking::f${i}\n             at /rustc/abc/library/core/src/panicking.rs:${i}:5`).join("\n");
   const rows = [
     ["a Rust panic", "thread 'main' panicked at crates/core/src/db.rs:42:9:\nThe app could not update its saved data\nnote: run with RUST_BACKTRACE=1\napp-1.service: Main process exited, code=dumped\napp-1.service: Consumed 312ms CPU time.", "The app could not update its saved data at crates/core/src/db.rs:42:9"],
@@ -694,7 +574,7 @@ test("an app that failed to start says why, in the app's own words, not systemd'
 });
 
 test("after starts on two scenarios in a row fail the same way, an app's other screens are not tried", async () => {
-  const { shootList, START_FAILS } = await import("../lib/screens/shoot.mjs");
+  const { shootList, START_FAILS } = await import("../lib/shoot.mjs");
   const screen = (name, scenario) => ({ name, reach: `\`${scenario} › go #/\`` });
   const screens = [screen("a", "s1"), screen("b", "s2"), screen("c", "s3"), screen("d", "s4")];
   const tried = [];
@@ -716,7 +596,7 @@ test("after starts on two scenarios in a row fail the same way, an app's other s
 });
 
 test("a run by name does not shoot over a light or deep run not yet accepted, unless --replace", async () => {
-  const { unacceptedReview } = await import("../lib/screens/run.mjs");
+  const { unacceptedReview } = await import("../lib/run.mjs");
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "wf-replace-")));
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
   const config = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }] });
@@ -738,7 +618,7 @@ test("a run by name does not shoot over a light or deep run not yet accepted, un
 });
 
 test("the app is built with app.build before a run, or an old binary is refused by app.sources", async () => {
-  const { appBuild } = await import("../lib/screens/run.mjs");
+  const { appBuild } = await import("../lib/run.mjs");
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "wf-appbuild-")));
   const at = (file, when) => {
     mkdirSync(join(root, file, ".."), { recursive: true });
@@ -967,15 +847,11 @@ test("a lost Narrow mark is said, and a damaged accepted record does not crash s
   await assert.rejects(say("scope"), /accepted\.json is not JSON/);
 });
 
-test("a screen name that is a path or holds a control character is refused, and a long malformed Reach is read at once", async () => {
-  for (const name of ["../../outside", "a\u001b]52;c;x\u0007", "a\u202eb", "__proto__"]) {
-    const { file, say } = markedRepo();
-    writeFileSync(file, `| Screen | Stories | Reach | Shows |\n| --- | --- | --- | --- |\n| \`${name}\` | X-1 | none | it |\n`);
-    await assert.rejects(say("scope"), /a screen's name is a file's name/, JSON.stringify(name));
-  }
-  const started = Date.now();
-  parseReach(`none, 1${"a".repeat(5000)}`);
-  assert.ok(Date.now() - started < 500, `took ${Date.now() - started} ms`);
+test("a run's scope stops on a screen name that is a path", async () => {
+  // The list's own test holds every unsafe name; here, that a run's scope stops on one.
+  const { file, say } = markedRepo();
+  writeFileSync(file, "| Screen | Stories | Reach | Shows |\n| --- | --- | --- | --- |\n| `../../outside` | X-1 | none | it |\n");
+  await assert.rejects(say("scope"), /a screen's name is a file's name/);
 });
 
 test("an accept on a branch without a pending screen leaves it pending for the branch that has it", async () => {
@@ -1011,7 +887,7 @@ test("a lock over a minute old that cannot be removed ends the wait with the mes
   mkdirSync(join(dir, "record.lock", "inside"), { recursive: true });
   const old = new Date(Date.now() - 120_000);
   utimesSync(join(dir, "record.lock"), old, old);
-  const state = new URL("../lib/screens/lock.mjs", import.meta.url).href;
+  const state = new URL("../lib/lock.mjs", import.meta.url).href;
   const res = spawnSync(process.execPath, ["--input-type=module", "-e", `import { withRecordLock } from ${JSON.stringify(state)}; withRecordLock(process.argv[1], () => {}, { wait: 300 });`, dir], { encoding: "utf8", timeout: 5000 });
   assert.match(res.stderr, /Nothing was written/);
 });
@@ -1027,7 +903,7 @@ test("a holder whose lock was taken over does not remove the new holder's", () =
 });
 
 test("waiters that find one stale lock hold it one at a time", { timeout: 60_000 }, async () => {
-  const state = new URL("../lib/screens/lock.mjs", import.meta.url).href;
+  const state = new URL("../lib/lock.mjs", import.meta.url).href;
   const code = `
     import { appendFileSync } from "node:fs";
     import { withRecordLock } from ${JSON.stringify(state)};

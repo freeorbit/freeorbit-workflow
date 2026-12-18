@@ -79,7 +79,7 @@ test("the guard imports only Node's own modules, and the feature registry nothin
 });
 
 /** The feature a lib/ path belongs to, as step 5 will move it, or "always" for the parts no switch turns off, bin/ among them. */
-const FEATURE_OF = { "review.mjs": "review", "languages.mjs": "review", screens: "screens", app: "app", try: "app", "disk.mjs": "app", ask: "ask", view: "ask", choose: "ask" };
+const FEATURE_OF = { "review.mjs": "review", "languages.mjs": "review", app: "app", try: "app", "disk.mjs": "app", ask: "ask", view: "ask", choose: "ask" };
 const ownerOf = (file) => (file.startsWith("features/") ? file.split("/")[1] : file.startsWith("lib/") ? FEATURE_OF[file.split("/")[1]] ?? "always" : file.startsWith("bin/") ? "always" : null);
 
 test("features import only shared code, the always-on parts, and the features they require (a warning until step 6)", async (t) => {

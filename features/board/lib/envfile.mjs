@@ -54,7 +54,7 @@ const fromFile = (dir, name, { git, readEnvFile, where }) => {
 };
 
 // The main checkout is the folder holding the repository's common .git, as
-// lib/screens/state.mjs finds it for the screens record; a bare repository,
+// features/screens/lib/state.mjs finds it for the screens record; a bare repository,
 // or one whose .git is kept elsewhere, has none.
 const mainCheckout = (git) => {
   const common = git(["rev-parse", "--path-format=absolute", "--git-common-dir"]).trim();

@@ -12,7 +12,6 @@ import { pictures } from "../lib/ask/advice.mjs";
 import { chunkAdvice, chunkDetails, chunkSpec, startable } from "../lib/choose/chunk.mjs";
 import { choose } from "../lib/choose/index.mjs";
 import { ledgerState, reviewAdvice, reviewSpec } from "../lib/choose/review.mjs";
-import { screensAdvice } from "../lib/choose/screens.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 
@@ -67,27 +66,12 @@ test("the answers start with the command", () => {
   assert.doesNotMatch(answersMarkdown(spec, null), /Command:/);
 });
 
-test("the ledger's state, and the run each choice point recommends", () => {
+test("the ledger's state, and the run the code review's page recommends", () => {
   const ledger = "# Review findings\n\nLast reviewed: cf7b336d on 2026-11-17, diff.\nDeep reviewed: c318b08e on 2026-11-17.\nDeferred: 2 times, last at abc1234 on 2026-11-17.\n\n## Light runs\n\n| Range | Date | Mode |\n| --- | --- | --- |\n| `a..b` | 2026-11-17 | diff |\n| `b..c` | 2026-11-17 | diff |\n\nRubric: x\n\n## Open\n\n| `x` | y |\n";
   assert.deepEqual(ledgerState(ledger), { last: "cf7b336d", deep: "c318b08e", deferred: 2, lightRuns: 2 });
   assert.deepEqual(ledgerState("Last reviewed: none.\nDeep reviewed: none.\nDeferred: none.\n"), { last: null, deep: null, deferred: 0, lightRuns: 0 });
   const review = [[{ last: null, lightRuns: 0 }, "full"], [{ last: "a", lightRuns: 2 }, "deep"], [{ last: "a", lightRuns: 1 }, "light"]];
   for (const [state, run] of review) assert.equal(reviewAdvice(state).run, run);
-  // The deep list holds every screen due; the rest of it beyond the light list is what only shared code reaches.
-  const screens = [[{ light: 0, deep: 0 }, "defer"], [{ light: 3, deep: 9 }, "deep"], [{ light: 0, deep: 9 }, "deep"], [{ light: 5, deep: 9 }, "light"], [{ light: 3, deep: 9, deepOnly: 1 }, "light"]];
-  for (const [state, run] of screens) assert.equal(screensAdvice(state).run, run);
-  const never = [
-    [{ light: 0, deep: 22, waiting: 22 }, "deep", /only a deep run takes the 22 screens never accepted/],
-    [{ light: 3, deep: 25, waiting: 22 }, "deep", /leaves 22 screens, at least as many as it takes, with 22 screens never accepted/],
-    [{ light: 9, deep: 11, waiting: 2 }, "light", /leaves 2 screens never accepted.* for a deep run/],
-  ];
-  for (const [state, run, says] of never) {
-    const advice = screensAdvice(state);
-    assert.equal(advice.run, run);
-    assert.match(advice.why, says);
-    assert.doesNotMatch(advice.why, /shared code/, "never accepted is not blamed on shared code");
-  }
-  assert.match(screensAdvice({ light: 0, deep: 344, waiting: 22 }).why, /22 screens never accepted or with a lost mark, and the 322 screens shared code reached/);
 });
 
 test("wf choose review writes a launch spec from the project that builds as it is", async () => {

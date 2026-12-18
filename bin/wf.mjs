@@ -418,12 +418,6 @@ const commands = {
     return code;
   },
 
-  async screens(args) {
-    const { screens } = await import("../lib/screens/run.mjs");
-    const root = projectRoot();
-    return screens(root, loadConfig(root), args);
-  },
-
   async disk(args) {
     const stray = strayArgs(args, (arg) => arg === "--dry-run" || /^\d+$/.test(arg), "wf disk [--dry-run] [GB]");
     if (stray) return stray;

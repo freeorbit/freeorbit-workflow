@@ -8,7 +8,7 @@
 import { existsSync } from "node:fs";
 import { join, posix } from "node:path";
 
-import { parseScreens, reachCounts, reachLine } from "../../../lib/screens/list.mjs";
+import { parseScreens, reachCounts, reachLine } from "../../../lib/docs/screens.mjs";
 import { sectionFolder } from "./frames.mjs";
 import { frames as framesIn, screenLists, storyboard, storyboardPath } from "./storyboard.mjs";
 

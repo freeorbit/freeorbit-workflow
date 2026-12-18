@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 
 import { areasOf, inAreas, readAccepted, runContext, screensHere } from "./context.mjs";
 import { dueLists, leftByLight, lostExtras, LOST_WHY, narrows, NEVER_WHY, sharedSplit, untilAccepted } from "./due.mjs";
-import { parseReach } from "./list.mjs";
+import { parseReach } from "../../../lib/docs/screens.mjs";
 import { baseRef, fromV1, readState } from "./state.mjs";
 import { minutesFor, paceOf, paceWords, readTimes } from "./times.mjs";
 

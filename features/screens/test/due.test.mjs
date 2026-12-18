@@ -9,14 +9,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { screensAdvice, screensSpec } from "../lib/choose/screens.mjs";
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { dueLists, leftByLight, NEVER_WHY, sharedSplit } from "../lib/screens/due.mjs";
-import { runContext } from "../lib/screens/context.mjs";
-import { screens, unacceptedReview } from "../lib/screens/run.mjs";
-import { recordDir, statePath, writeState } from "../lib/screens/state.mjs";
-import { keepTime, minutesFor, paceOf, paceWords, readTimes } from "../lib/screens/times.mjs";
+import { screensAdvice, screensSpec } from "../choose.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { dueLists, leftByLight, NEVER_WHY, sharedSplit } from "../lib/due.mjs";
+import { runContext } from "../lib/context.mjs";
+import { screens, unacceptedReview } from "../lib/run.mjs";
+import { recordDir, statePath, writeState } from "../lib/state.mjs";
+import { keepTime, minutesFor, paceOf, paceWords, readTimes } from "../lib/times.mjs";
 
 test("shared code is split into what every screen shows and what several places import", () => {
   const names = ["a", "b", "c", "d", "e"];
@@ -138,6 +138,24 @@ test("the targeted list is the light list and the deep screens the module says t
   assert.deepEqual([...traced.deep.keys()].sort(), ["a", "b", "c", "d", "held"], "the deep list is as it was");
   assert.deepEqual([...(await lists({ targeted: new Map() })).targeted.keys()], ["a"], "a trace that reaches nothing leaves the light list");
   assert.equal((await lists({ targeted: [["b", ["card.css"]]] })).targeted, null, "a list that is not a map is no list");
+});
+
+test("the page recommends a light, deep, or deferred run, and says why a screen never accepted needs a deep one", () => {
+  // The deep list holds every screen due; the rest of it beyond the light list is what only shared code reaches.
+  const screens = [[{ light: 0, deep: 0 }, "defer"], [{ light: 3, deep: 9 }, "deep"], [{ light: 0, deep: 9 }, "deep"], [{ light: 5, deep: 9 }, "light"], [{ light: 3, deep: 9, deepOnly: 1 }, "light"]];
+  for (const [state, run] of screens) assert.equal(screensAdvice(state).run, run);
+  const never = [
+    [{ light: 0, deep: 22, waiting: 22 }, "deep", /only a deep run takes the 22 screens never accepted/],
+    [{ light: 3, deep: 25, waiting: 22 }, "deep", /leaves 22 screens, at least as many as it takes, with 22 screens never accepted/],
+    [{ light: 9, deep: 11, waiting: 2 }, "light", /leaves 2 screens never accepted.* for a deep run/],
+  ];
+  for (const [state, run, says] of never) {
+    const advice = screensAdvice(state);
+    assert.equal(advice.run, run);
+    assert.match(advice.why, says);
+    assert.doesNotMatch(advice.why, /shared code/, "never accepted is not blamed on shared code");
+  }
+  assert.match(screensAdvice({ light: 0, deep: 344, waiting: 22 }).why, /22 screens never accepted or with a lost mark, and the 322 screens shared code reached/);
 });
 
 test("a targeted run is recommended only when it stands in for a deep run that shared code alone asks for", () => {

@@ -199,6 +199,39 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Tests: `choose.test.mjs`, `release.test.mjs`
 
+## features/screens/
+
+- `choose.mjs`: The chunk-end screen review's choice page: light, targeted, deep, or defer, from the project's screens.scope lists and the record's state, with where the apps show, the areas, and the pictures a proj…
+- `commands.mjs`: The wf commands the screens feature adds: `wf screens <step> ...`, the screen check against the design frames.
+- `feature.json`
+
+## features/screens/agents/
+
+- `screen-reader.md`: Blind reader of screen pictures for the screen review.
+
+## features/screens/lib/
+
+- `accept.mjs`: `wf screens --accept`: a run's pictures become the accepted ones, and each screen it took is marked at the commit the run was shot at.
+- `briefs.mjs`: The listed screens as briefs for the screen-reader agent, and `wf screens --brief`, which writes them.
+- `built.mjs`: The built app's Default picture of each screen, kept for the board's Built screens column (docs/design/board-sync.md).
+- `context.mjs`: What every step of `wf screens` starts from: one run's context, the project's screens, the accepted pictures, and the areas a run is narrowed to, with which runs are review runs and why a screen is r…
+- `due.mjs`: Which screens are due and why: from what changed since each picture's mark, or because no accept took the screen, whatever changed.
+- `lock.mjs`: The lock on the screen review's record, which every worktree of a repository shares: how long it is waited for and what is said.
+- `run.mjs`: `wf screens`: the one screen check.
+- `sample.mjs`: A sample: a short list of screens from the deep list, picked by the agent to look at something soon, and written to a file a person can read.
+- `scope.mjs`: Which screens are due on this checkout: the project's screens.scope module asked at each mark, the record read as marks, the lists, and `wf screens scope`, which prints them.
+- `shoot.mjs`: How `wf screens` takes its pictures: one session per size on `wf app`, and with several jobs, worker processes at once, each on its own app instance and, when the run shows on virtual displays, its o…
+- `state.mjs`: Where the screen review stands, kept on this computer in the main checkout's .cache/screens/state.json, which every worktree of it shares:
+- `times.mjs`: How long a chunk-end review run took on this computer, kept so the next estimate is measured: `.cache/screens/times.json`.
+
+## features/screens/skills/screen-review/
+
+- `SKILL.md`: The one screen check.
+
+## features/screens/test/
+
+- Tests: `due.test.mjs`, `pictures.test.mjs`, `sample.test.mjs`, `screens.test.mjs`, `snapshot.test.mjs`
+
 ## features/team/
 
 - `commands.mjs`: The wf commands the team feature adds: `wf team <serve | invite | revoke | members>`, the team server and an admin's invites on it.
@@ -369,7 +402,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `chunk.mjs`: Chunk start's choice page: which chunk to start or carry on, or a quick fix outside any chunk, from the build order, the done list, and the open questions.
 - `index.mjs`: `wf choose <point>`: a launch page's spec for one of the kit's choice points, written from the project's state, for `wf ask page -`.
 - `review.mjs`: The code review's choice page: light, deep, full, or defer, from the ledger's state and the changes since, with the performance and verify passes as options.
-- `screens.mjs`: The chunk-end screen review's choice page: light, targeted, deep, or defer, from the project's screens.scope lists and the record's state, with where the apps show, the areas, and the pictures a proj…
 
 ## lib/config/
 
@@ -387,6 +419,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `facts.mjs`: Where the work stands, and how the docs are growing, as facts for a person or a model to judge.
 - `featureblocks.mjs`: A kit doc's lines that belong to one feature, kept or dropped by the project's switches as wf docs sync writes the doc (docs/design/feature-switches.md).
 - `plan.mjs`: Reads an area's plan doc: the work before and around its stories that is not a story, in the shape writing-docs.md#plan-docs gives:
+- `screens.mjs`: The one list of screens to check, read from every screens.md.
 - `shape.mjs`: Pure readers of a Markdown doc's shape: links, headings, blocks, and the table and log forms the workflow's logs keep.
 - `stories.mjs`: Reads the stories out of a project's story files, in the shape writing-docs.md gives:
 - `table.mjs`: The two things every Markdown table the kit writes or checks needs: a value made safe for one cell, and a cell's length in words.
@@ -398,22 +431,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `questions.mjs`: The open questions log and the resolved questions beside it.
 - `signoffs.mjs`: `wf signoffs`: the questions this branch still waits on, so no merge is proposed past one (W-12).
 - `union.mjs`: The append-only logs merge by union, so rows two branches add both land (audit W-13).
-
-## lib/screens/
-
-- `accept.mjs`: `wf screens --accept`: a run's pictures become the accepted ones, and each screen it took is marked at the commit the run was shot at.
-- `briefs.mjs`: The listed screens as briefs for the screen-reader agent, and `wf screens --brief`, which writes them.
-- `built.mjs`: The built app's Default picture of each screen, kept for the board's Built screens column (docs/design/board-sync.md).
-- `context.mjs`: What every step of `wf screens` starts from: one run's context, the project's screens, the accepted pictures, and the areas a run is narrowed to, with which runs are review runs and why a screen is r…
-- `due.mjs`: Which screens are due and why: from what changed since each picture's mark, or because no accept took the screen, whatever changed.
-- `list.mjs`: The one list of screens to check, read from every screens.md.
-- `lock.mjs`: The lock on the screen review's record, which every worktree of a repository shares: how long it is waited for and what is said.
-- `run.mjs`: `wf screens`: the one screen check.
-- `sample.mjs`: A sample: a short list of screens from the deep list, picked by the agent to look at something soon, and written to a file a person can read.
-- `scope.mjs`: Which screens are due on this checkout: the project's screens.scope module asked at each mark, the record read as marks, the lists, and `wf screens scope`, which prints them.
-- `shoot.mjs`: How `wf screens` takes its pictures: one session per size on `wf app`, and with several jobs, worker processes at once, each on its own app instance and, when the run shows on virtual displays, its o…
-- `state.mjs`: Where the screen review stands, kept on this computer in the main checkout's .cache/screens/state.json, which every worktree of it shares:
-- `times.mjs`: How long a chunk-end review run took on this computer, kept so the next estimate is measured: `.cache/screens/times.json`.
 
 ## lib/setup/
 
@@ -537,14 +554,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `SKILL.md`: Sets up a new project, or an existing repository, on the workflow kit.
 
-## plugins/design/agents/
-
-- `screen-reader.md`: Blind reader of screen pictures for the screen review.
-
-## plugins/design/skills/screen-review/
-
-- `SKILL.md`: The one screen check.
-
 ## plugins/review/agents/
 
 - `code-reviewer.md`: Read-only code reviewer.
@@ -619,7 +628,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `ai.test.mjs`, `app-console-browser.test.mjs`, `app-driver.test.mjs`, `app-keys.test.mjs`, `app-real-input-browser.test.mjs`, `app.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `disk.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `holder.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reachable.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `screens-due.test.mjs`, `screens-pictures.test.mjs`, `screens-sample.test.mjs`, `screens-snapshot.test.mjs`, `screens.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stitch.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `try.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
+- Tests: `ai.test.mjs`, `app-console-browser.test.mjs`, `app-driver.test.mjs`, `app-keys.test.mjs`, `app-real-input-browser.test.mjs`, `app.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `disk.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `holder.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reachable.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stitch.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `try.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 

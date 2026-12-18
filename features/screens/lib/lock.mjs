@@ -5,7 +5,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { tryLock } from "../../shared/lock.mjs";
+import { tryLock } from "../../../shared/lock.mjs";
 
 /** How old a lock is before it counts as left by a process that died. */
 const STALE = 60_000;
