@@ -109,7 +109,8 @@ async function placesOf(team, view, rows, branch) {
     if (!rows.has(qid) || places.has(qid)) continue;
     // A page before v2.4.0 asked its one question as "answer".
     const old = !e.question || e.question === "answer";
-    places.set(qid, old ? { page: e.page, question: "answer", grouped: false, hash: e.hash ?? null } : { page: e.page, question: e.question, grouped: true, needs: e.needs ?? null, asked: "" });
+    // Found here, a page is this question's only while it is as kept: anyone may publish over a page's id.
+    places.set(qid, old ? { page: e.page, question: "answer", grouped: false, hash: e.hash ?? null } : { page: e.page, question: e.question, grouped: true, needs: e.needs ?? null, asked: "", hash: e.hash ?? null, kept: true });
   }
   return places;
 }
@@ -140,8 +141,8 @@ async function pullFrom(ctx, qid, place, states, log) {
     log(`${qid}: its page is no longer on the team server.`);
     return { state: null, brought: false };
   }
-  // A page from before v2.4.0 is this question's only while it is the one published from here.
-  if (!place.grouped && place.hash && s.hash !== place.hash) {
+  // A page found from the kept file, or from before v2.4.0, is this question's only while it is the one kept here.
+  if ((!place.grouped || place.kept) && place.hash && s.hash !== place.hash) {
     log(`${qid}: ${place.page} on the team server was published again since, from elsewhere, so it is not this question's page now; its answer is left there.`);
     return { state: s, brought: false, foreign: true };
   }

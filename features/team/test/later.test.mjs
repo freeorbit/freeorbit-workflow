@@ -264,6 +264,13 @@ test("a client's questions go on a page of their own, which shows no answer of t
   const shown = JSON.stringify(client);
   assert.doesNotMatch(shown, /Two miles\.|Open the page|Which way the walk goes|Route for the safe walk|work\/route|"route"/, "a client sees neither the team's answers, nor its page, intro, title, or branch");
   assert.notEqual(team.raw.id, client.raw.id);
+  // The server's copy of a question, which says what the team answered before it, goes to a client without its detail.
+  const copy = { ...source.questions[1], detail: "Asked after “How long is the walk?”, answered “Two miles, secret budget.”." };
+  const fromServer = laterPage({ source: null, items: [{ ...item("Q-004", "client", copy), fromServer: true }], branch: "work/route", team: null, date: "2026-12-19" });
+  assert.doesNotMatch(JSON.stringify(fromServer), /secret budget/);
+  // A page for a client named in Needs, not of the team's roles, is a client's page too.
+  const named = laterPage({ source: { spec: source, answers: both, onServer: true }, items: [item("Q-005", "glen", follow)], branch: "work/route", team: null, date: "2026-12-19", isTeam: (n) => ["owner", "designer"].includes(n) });
+  assert.doesNotMatch(JSON.stringify(named), /Two miles\.|Which way the walk goes/);
   // Built, the page passes the server's check; a later the kit did not make does not.
   const built = buildPage(root, view, team.raw, kindsFor(DEFAULTS), {}, { carried: team.carried, later: team.later }).spec;
   assert.equal(specProblem(built, built.id), "");
@@ -323,6 +330,15 @@ test("only a person's own page answers their Q-ID: another member's page naming 
   said();
   assert.equal(await runTeamQuestion(["pull"], log), 0);
   assert.match(said(), /No new answers/);
+  assert.doesNotMatch(readFileSync(openLog, "utf8"), /Ana's word/);
+  // Ana publishes over the developer's own page id: it is hers now, and the kept file no longer vouches for it.
+  const own = laterPageId("route", ["Q-001"], "work/route");
+  const over = buildPage(root, view, { ...forged.raw, id: own }, kindsFor(config), {}, { asker: { project: "p", branch: "work/route" }, later: forged.later }).spec;
+  await publishPage({ server: origin, project: "atlas", token: ana.token }, view, over, { kinds: kindsFor(config), config: null, name: "atlas" });
+  await answer(ana, own, { "q-001": { text: "Ana's word for it." } });
+  process.env[TOKEN] = dev.token;
+  assert.equal(await runTeamQuestion(["pull"], log), 0);
+  assert.match(said(), new RegExp(`Q-001: ${own} on the team server was published again since, from elsewhere`));
   assert.doesNotMatch(readFileSync(openLog, "utf8"), /Ana's word/);
 });
 
