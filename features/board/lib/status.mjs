@@ -10,7 +10,7 @@
 // Each lane is its own row, so a story in four lanes has four rows. Pure: the
 // caller passes the texts.
 
-import { areaRows, chunkRows, storyIds } from "../../../lib/docs/shape.mjs";
+import { areaRows, chunkRows, storyIds } from "../../docs/lib/shape.mjs";
 
 export const STATUSES = ["drafting", "backlog", "planned", "inProgress", "checking", "done"];
 

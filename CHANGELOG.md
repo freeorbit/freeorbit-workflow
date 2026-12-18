@@ -4,6 +4,20 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.1.7: docs moves into features/docs/, and plugins/ is gone
+
+Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), row 13's first part. The docs code, the questions and decisions logs, the IDs, and the doc-find skill now sit in `features/docs/`; `wf doc:find`, `wf doc:facts`, `wf doc:check`, `wf docs`, `wf id`, `wf decision`, `wf question`, and the skill work as before. With that, every skill and agent is in `features/`, and the kit ships no `plugins/` folder.
+
+### Upgrading
+
+1. Pin `v2.1.7` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf ai:sync`. Until it runs, OpenCode lacks `/doc-find`, since its skills list names `plugins/core/skills` and not `features/docs/skills`, and Codex's stub for it points at a file that is gone. `npx wf ai:check` and `npx wf doctor` report it.
+3. A team server's image is built as before; its Dockerfile no longer copies `plugins/`.
+
+### Changed
+
+- The docs code moves into `features/docs/`, and `plugins/` leaves the package.
+
 ## v2.1.6: setup moves into features/setup/
 
 Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), row 12's last always-on part. `wf init`, `wf doctor`, `wf tools`, `wf ai:sync`, `wf ai:check`, and the workflow-init and workflow-doctor skills now sit in `features/setup/`; each works as before.

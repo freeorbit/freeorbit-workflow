@@ -20,8 +20,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { words } from "../../../lib/docs/table.mjs";
-import { blockingRows } from "../../../lib/logs/questions.mjs";
+import { words } from "../../docs/lib/table.mjs";
+import { blockingRows } from "../../docs/lib/logs/questions.mjs";
 import { lf, readText } from "../../../lib/config/config.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 

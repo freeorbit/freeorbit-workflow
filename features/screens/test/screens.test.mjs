@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import { merge } from "../../../lib/config/config.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
-import { parseScreens, screensFiles } from "../../../lib/docs/screens.mjs";
+import { parseScreens, screensFiles } from "../../docs/lib/screens.mjs";
 import { dueLists, leftByLight, LOST_WHY, NEVER_WHY, untilAccepted } from "../lib/due.mjs";
 import { keepTime } from "../lib/times.mjs";
 import { screensSpec } from "../choose.mjs";

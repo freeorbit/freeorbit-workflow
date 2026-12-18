@@ -234,7 +234,7 @@ The first test of the deny rule passed for the wrong reason: the skill's descrip
 | --- | --- |
 | `bin/wf.mjs` | `cli/wf.mjs`, thin; each command's body moves to its feature's `commands.mjs` |
 | `lib/config/`, `roles.mjs` | `features/config/` |
-| `lib/docs/`, `lib/logs/`, `ids.mjs`, `idfind.mjs`, `idclash.mjs` | `features/docs/` |
+| `lib/docs/`, `lib/logs/`, `ids.mjs`, `idfind.mjs`, `idclash.mjs` | `features/docs/`, with the sync in `lib/sync/`, the logs in `lib/logs/`, and the IDs in `lib/ids/`; `lanes.mjs`, `extensions.mjs`, and doc-find went there too, and `plugins/` is gone (restructure-plan row 13) |
 | `tracks.mjs`, `logs/signoffs.mjs` | `features/tracks/`; `lanes.mjs` goes with docs instead, which the docs code imports (restructure-plan row 12) |
 | `checks.mjs`, `checkgroups.mjs`, `checkpass.mjs` | `features/checks/`; `extensions.mjs` goes with docs instead, its only user (restructure-plan row 12) |
 | `lib/setup/hooks.mjs`, `github*.mjs`, `refs.mjs`; commit, pull-request, handoff skills | `features/git/` |
@@ -243,7 +243,7 @@ The first test of the deny rule passed for the wrong reason: the skill's descrip
 | `review.mjs`, `languages.mjs`, `plugins/review/` | `features/review/` |
 | `lib/testdata/`, `plugins/testdata/` | `features/testdata/` |
 | `lib/design/`, design-frames | `features/design/`; `annotate-kinds.json` went to `shared/` instead (restructure-plan row 6) |
-| `lib/screens/`, screen-review, screen-reader | `features/screens/`; `lib/screens/list.mjs` went to `lib/docs/screens.mjs` instead (restructure-plan row 7) |
+| `lib/screens/`, screen-review, screen-reader | `features/screens/`; `lib/screens/list.mjs` went to the docs, now `features/docs/lib/screens.mjs`, instead (restructure-plan row 7) |
 | `lib/app/`, `lib/try/`, `disk.mjs`, both stack plugins | `features/app/` |
 | `plugins/e2e/`, `lib/choose/e2e.mjs` | `features/e2e/` |
 | `release.mjs`, `plugins/release/`, `lib/choose/release.mjs` | `features/release/` |

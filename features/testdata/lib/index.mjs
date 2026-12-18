@@ -23,7 +23,7 @@
 
 import { spawnSync } from "node:child_process";
 
-import { bare, cellsOf, isSeparator } from "../../../lib/docs/table.mjs";
+import { bare, cellsOf, isSeparator } from "../../docs/lib/table.mjs";
 import { projectCommand } from "../../../shared/process.mjs";
 import { shell } from "../../../shared/shell.mjs";
 

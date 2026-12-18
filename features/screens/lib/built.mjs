@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 import { builtPath, screenshotRows } from "../../board/lib/frames.mjs";
 import { keptPicture, LIMITS, samePicture } from "../../design/lib/same-picture.mjs";
-import { parseScreens } from "../../../lib/docs/screens.mjs";
+import { parseScreens } from "../../docs/lib/screens.mjs";
 import { switchedOff } from "../../../lib/features.mjs";
 
 /** Whether wf screens --accept keeps built pictures: the project has a board that shows them. */

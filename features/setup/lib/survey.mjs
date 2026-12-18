@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { handWritten } from "../../../lib/docs/docsync.mjs";
+import { handWritten } from "../../docs/lib/sync/sync.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
 
 const SLUG = "[a-z0-9]+(?:-[a-z0-9]+)*";

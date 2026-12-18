@@ -8,8 +8,8 @@ import { relative, resolve, sep } from "node:path";
 
 import { below, realWithin } from "../../../shared/files.mjs";
 import { isSecret } from "../../guard/guard.mjs";
-import { decisionFiles, rows as decisionRows } from "../../../lib/logs/decisions.mjs";
-import { questionRows } from "../../../lib/logs/questions.mjs";
+import { decisionFiles, rows as decisionRows } from "../../docs/lib/logs/decisions.mjs";
+import { questionRows } from "../../docs/lib/logs/questions.mjs";
 
 /**
  * A log's text, or null when it is missing or lies outside the project: a

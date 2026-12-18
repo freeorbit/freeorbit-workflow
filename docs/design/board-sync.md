@@ -96,7 +96,7 @@ A story's status comes from the build order: once any of its lanes has started, 
 
 - **Started means In progress.** A story in `CH-01-fe` (done) and `CH-01-be` (Not started) is In progress, since work on it is under way.
 - **Planned means no lane has started.** A story moves out of Planned when its first lane does.
-- **The reader.** `chunkRows()` and `areaRows()` in `lib/docs/shape.mjs` already read these tables. A new story reader adds each story's title, `##` group, text, and Removed note, which nothing reads today.
+- **The reader.** `chunkRows()` and `areaRows()` in `features/docs/lib/shape.mjs` already read these tables. A new story reader adds each story's title, `##` group, text, and Removed note, which nothing reads today.
 
 ## Commands
 

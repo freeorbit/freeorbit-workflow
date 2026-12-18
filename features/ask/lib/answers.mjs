@@ -2,8 +2,8 @@
 // Markdown for the agent and the record, and turned into rows of the
 // decisions and open-questions logs.
 
-import { addDecision } from "../../../lib/logs/decisions.mjs";
-import { addQuestion } from "../../../lib/logs/questions.mjs";
+import { addDecision } from "../../docs/lib/logs/decisions.mjs";
+import { addQuestion } from "../../docs/lib/logs/questions.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 

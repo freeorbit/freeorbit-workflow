@@ -88,8 +88,8 @@ async function fixture(t, { projectAgents = {}, kitAgents = {}, kitSkills = {}, 
     await writeFile(file, text);
   };
   for (const [name, text] of Object.entries(projectAgents)) await put(path.join(root, ".claude/agents", name), text);
-  for (const [name, text] of Object.entries(kitAgents)) await put(path.join(kit, "plugins/core/agents", name), text);
-  for (const [id, text] of Object.entries(kitSkills)) await put(path.join(kit, "plugins/core/skills", id, "SKILL.md"), text);
+  for (const [name, text] of Object.entries(kitAgents)) await put(path.join(kit, "features/core/agents", name), text);
+  for (const [id, text] of Object.entries(kitSkills)) await put(path.join(kit, "features/core/skills", id, "SKILL.md"), text);
   await put(path.join(kit, "package.json"), '{"name":"wf-kit"}');
   if (opencode) await put(path.join(root, "opencode.json"), opencode);
   await mkdir(root, { recursive: true });
@@ -117,7 +117,7 @@ test("sync writes agents from the project and the kit, commands for manual skill
   assert.deepEqual(first.problems, []);
   assert.deepEqual((await readdir(path.join(root, ".opencode/agents"))).sort(), ["kit-agent.md", "sample-agent.md"]);
   assert.match(await readFile(path.join(root, ".opencode/commands/handoff.md"), "utf8"), /Load the `handoff` skill/);
-  assert.deepEqual(JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills, ["../kit/plugins/core/skills"]);
+  assert.deepEqual(JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills, ["../kit/features/core/skills"]);
   assert.deepEqual((await reconcile(root, { kitRoot: kit })).problems, []);
 });
 
@@ -142,7 +142,7 @@ test("the skills path goes through node_modules when the project links the kit t
   await mkdir(path.join(root, "node_modules"), { recursive: true });
   await symlink(kit, path.join(root, "node_modules", "wf-kit"));
   await reconcile(root, { write: true, kitRoot: kit });
-  assert.deepEqual(JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills, ["node_modules/wf-kit/plugins/core/skills"]);
+  assert.deepEqual(JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills, ["node_modules/wf-kit/features/core/skills"]);
 });
 
 test("a Claude Code only project gets the deny rules but no OpenCode files", async (t) => {
@@ -166,18 +166,18 @@ test("Codex gets a stub per kit skill that points at the kit's file, keeps the p
   assert.equal(result.counts.stubs, 2);
   const stub = await readFile(path.join(root, ".agents/skills/commit/SKILL.md"), "utf8");
   assert.match(stub, /^---\nname: commit\ndescription: "Commits changes\. Asks first\."\n---\n/);
-  assert.match(stub, /Read `\.\.\/kit\/plugins\/core\/skills\/commit\/SKILL\.md` and follow it/);
+  assert.match(stub, /Read `\.\.\/kit\/features\/core\/skills\/commit\/SKILL\.md` and follow it/);
   assert.equal(existsSync(path.join(root, ".opencode")), false);
   assert.deepEqual((await reconcile(root, { kitRoot: kit, tools: ["claude", "codex"] })).problems, []);
   // A kit skill gone: its stub goes, and the project's own skill stays.
-  await rm(path.join(kit, "plugins/core/skills/handoff"), { recursive: true });
+  await rm(path.join(kit, "features/core/skills/handoff"), { recursive: true });
   assert.deepEqual((await reconcile(root, { kitRoot: kit, tools: ["claude", "codex"] })).problems, [".agents/skills/handoff/SKILL.md: generated, but its kit skill is gone or turned off"]);
   await reconcile(root, { write: true, kitRoot: kit, tools: ["claude", "codex"] });
   assert.equal(existsSync(path.join(root, ".agents/skills/handoff")), false);
   assert.ok(existsSync(path.join(root, ".agents/skills/pr-describe/SKILL.md")));
   // A skill only a person starts keeps Codex from starting it: its generated opt-out, and none for the others.
-  await mkdir(path.join(kit, "plugins/core/skills/handoff"), { recursive: true });
-  await writeFile(path.join(kit, "plugins/core/skills/handoff/SKILL.md"), manual);
+  await mkdir(path.join(kit, "features/core/skills/handoff"), { recursive: true });
+  await writeFile(path.join(kit, "features/core/skills/handoff/SKILL.md"), manual);
   await reconcile(root, { write: true, kitRoot: kit, tools: ["claude", "codex"] });
   assert.match(await readFile(path.join(root, ".agents/skills/handoff/agents/openai.yaml"), "utf8"), /policy:\n  allow_implicit_invocation: false\n/);
   assert.equal(existsSync(path.join(root, ".agents/skills/commit/agents/openai.yaml")), false);
@@ -204,8 +204,8 @@ test("ai:sync neither writes nor removes through a link that leads out of the pr
 test("a project on the 1.x plugins is moved to the one wf plugin, keeping off what they left off", async (t) => {
   const { root, kit } = await fixture(t, { kitSkills: { handoff: manual } });
   const { mkdir, writeFile } = await import("node:fs/promises");
-  await mkdir(path.join(kit, "plugins/web/skills/web-app-testing"), { recursive: true });
-  await writeFile(path.join(kit, "plugins/web/skills/web-app-testing/SKILL.md"), "---\nname: web-app-testing\ndescription: Drives a web app.\n---\n");
+  await mkdir(path.join(kit, "features/web/skills/web-app-testing"), { recursive: true });
+  await writeFile(path.join(kit, "features/web/skills/web-app-testing/SKILL.md"), "---\nname: web-app-testing\ndescription: Drives a web app.\n---\n");
   await mkdir(path.join(root, ".workflow"), { recursive: true });
   await writeFile(path.join(root, ".workflow/config.json"), JSON.stringify({ project: "demo", features: { release: "on" } }));
   await mkdir(path.join(root, ".claude"), { recursive: true });
@@ -219,7 +219,7 @@ test("a project on the 1.x plugins is moved to the one wf plugin, keeping off wh
   // What the old plugins left off is off by switch now; what they had on, or the project set, stays as it was.
   const features = JSON.parse(await readFile(path.join(root, ".workflow/config.json"), "utf8")).features;
   assert.deepEqual(features, { release: "on", testdata: "off", design: "off", app: "off", e2e: "off" });
-  assert.deepEqual(JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills, ["../kit/plugins/core/skills", "../kit/plugins/web/skills"]);
+  assert.deepEqual(JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills, ["../kit/features/core/skills", "../kit/features/web/skills"]);
   assert.deepEqual((await reconcile(root, { kitRoot: kit })).problems, [], "moved once, nothing left to do");
 });
 
@@ -251,18 +251,18 @@ test("the move waits for a config to keep the switches in, keeps a wf value the 
 });
 
 test("with no kit plugin named every plugin syncs, a bad settings file stops sync, and a project skill path and a disabled plugin's agent are handled", async (t) => {
-  const { root, kit } = await fixture(t, { kitSkills: { handoff: manual }, opencode: '{"skills": ["skills/ours", "../kit/plugins/core/skills"]}' });
+  const { root, kit } = await fixture(t, { kitSkills: { handoff: manual }, opencode: '{"skills": ["skills/ours", "../kit/features/core/skills"]}' });
   const { mkdir, writeFile } = await import("node:fs/promises");
   const { existsSync } = await import("node:fs");
-  await mkdir(path.join(kit, "plugins/web/agents"), { recursive: true });
-  await writeFile(path.join(kit, "plugins/web/agents/web-agent.md"), source.replace("name: sample-agent", "name: web-agent"));
-  await mkdir(path.join(kit, "plugins/web/skills/x"), { recursive: true });
-  await writeFile(path.join(kit, "plugins/web/skills/x/SKILL.md"), "---\nname: x\ndescription: X.\n---\n");
+  await mkdir(path.join(kit, "features/web/agents"), { recursive: true });
+  await writeFile(path.join(kit, "features/web/agents/web-agent.md"), source.replace("name: sample-agent", "name: web-agent"));
+  await mkdir(path.join(kit, "features/web/skills/x"), { recursive: true });
+  await writeFile(path.join(kit, "features/web/skills/x/SKILL.md"), "---\nname: x\ndescription: X.\n---\n");
   await mkdir(path.join(root, ".claude"), { recursive: true });
   await writeFile(path.join(root, ".claude/settings.json"), '{"enabledPlugins": {"other@elsewhere": true}}');
   await reconcile(root, { write: true, kitRoot: kit });
   assert.ok(existsSync(path.join(root, ".opencode/agents/web-agent.md")));
-  assert.deepEqual(JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills, ["skills/ours", "../kit/plugins/core/skills", "../kit/plugins/web/skills"]);
+  assert.deepEqual(JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills, ["skills/ours", "../kit/features/core/skills", "../kit/features/web/skills"]);
   // The one wf plugin switched off takes every kit agent and skill path with it; the project's own stay.
   await writeFile(path.join(root, ".claude/settings.json"), '{"enabledPlugins": {"wf@freeorbit-workflow": false}}');
   await reconcile(root, { write: true, kitRoot: kit });

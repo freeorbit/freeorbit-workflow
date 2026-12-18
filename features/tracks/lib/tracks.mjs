@@ -20,8 +20,8 @@ import { fileURLToPath } from "node:url";
 
 import { lf, matcher } from "../../../lib/config/config.mjs";
 import { ledgerFiles, ledgerOnlyAfter, reviewCovers } from "../../review/lib/review.mjs";
-import { chunkRows, findChunk, rowsByRef } from "../../../lib/docs/shape.mjs";
-import { CHUNK_ID, chunkId, laneOf, waitsOn } from "../../../lib/lanes.mjs";
+import { chunkRows, findChunk, rowsByRef } from "../../docs/lib/shape.mjs";
+import { CHUNK_ID, chunkId, laneOf, waitsOn } from "../../docs/lib/lanes.mjs";
 import { isRef, refOf, refPattern } from "../../git/lib/refs.mjs";
 import { nameForm } from "../../git/lib/hooks.mjs";
 import { branchChanges } from "../../git/lib/changes.mjs";

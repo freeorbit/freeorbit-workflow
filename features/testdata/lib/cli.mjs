@@ -12,7 +12,7 @@ import { foldFile, mergeFolder, mergeLines } from "./merge.mjs";
 import { renameIds, renameLines } from "./rename.mjs";
 import { chunkLines, chunkTrace, trace, traceLines } from "./trace.mjs";
 
-import { chunkStories } from "../../../lib/docs/shape.mjs";
+import { chunkStories } from "../../docs/lib/shape.mjs";
 import { areaSpec, runTestdata } from "./index.mjs";
 import { reviewSpec } from "./review.mjs";
 import { dropRows, dropsFromAnswers } from "./drop.mjs";
@@ -20,7 +20,7 @@ import { citingFiles } from "./trace.mjs";
 import { budget, budgetLines, checkDelta, grown } from "./budget.mjs";
 import { builtStories, pruneChecks, pruneLines } from "./prune.mjs";
 import { flagValue, git, readJsonFile } from "../../../shared/process.mjs";
-import { localToday } from "../../../lib/docs/check.mjs";
+import { localToday } from "../../docs/lib/check.mjs";
 
 // The ask page's cap; past it, a review goes a few stories at a time.
 const PAGE_ROWS = 300;

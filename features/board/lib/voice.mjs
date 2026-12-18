@@ -7,7 +7,7 @@
 // bot's top-level comment with a HEADING line. So this wording can change
 // without breaking either.
 
-import { CHUNK_CORE } from "../../../lib/lanes.mjs";
+import { CHUNK_CORE } from "../../docs/lib/lanes.mjs";
 
 export const MARK = "🤖";
 /** The pinned comment's bold heading; sync finds the comment by it, so it never changes. */

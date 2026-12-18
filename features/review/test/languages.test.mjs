@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import { loadConfig, merge } from "../../../lib/config/config.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
-import { KIT_DOCS, shipped } from "../../../lib/docs/docsync.mjs";
+import { KIT_DOCS, shipped } from "../../docs/lib/sync/sync.mjs";
 import { detectLanguages, languageLine, languagesIn } from "../lib/languages.mjs";
 import { scan } from "../lib/review.mjs";
 

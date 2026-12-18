@@ -16,9 +16,9 @@
 // names a story, a rule, or a flow area the owner agreed may hold more.
 
 import { matcher } from "../../../lib/config/config.mjs";
-import { storiesIn } from "../../../lib/docs/shape.mjs";
-import { readStories, riskLines } from "../../../lib/docs/stories.mjs";
-import { RULE_IN_TEXT } from "../../../lib/ids.mjs";
+import { storiesIn } from "../../docs/lib/shape.mjs";
+import { readStories, riskLines } from "../../docs/lib/stories.mjs";
+import { RULE_IN_TEXT } from "../../docs/lib/ids/ids.mjs";
 import { areaSpec, bare, flowAreas, specIds, tableRows } from "./index.mjs";
 
 const rulesIn = (cell) => [...new Set(String(cell ?? "").match(RULE_IN_TEXT) ?? [])];

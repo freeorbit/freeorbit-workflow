@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { allScreens } from "../../../lib/docs/screens.mjs";
+import { allScreens } from "../../docs/lib/screens.mjs";
 import { recordDir } from "./state.mjs";
 
 /**

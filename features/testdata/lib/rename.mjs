@@ -20,8 +20,8 @@
 // and fixtures is product data and left alone, as are the kit's own docs,
 // which `wf docs sync` writes. Without --write nothing is written.
 
-import { kitDocs, placeOf } from "../../../lib/docs/docsync.mjs";
-import { OLD, OLD_IN_TEXT as TOKEN, TEXT, decisionPattern, qualify, storyPattern } from "../../../lib/ids.mjs";
+import { kitDocs, placeOf } from "../../docs/lib/sync/sync.mjs";
+import { OLD, OLD_IN_TEXT as TOKEN, TEXT, decisionPattern, qualify, storyPattern } from "../../docs/lib/ids/ids.mjs";
 import { specIds } from "./index.mjs";
 
 const CODE = /\.(rs|ts|tsx|js|mjs|cjs|py)$/;

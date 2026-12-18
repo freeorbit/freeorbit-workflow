@@ -3,13 +3,13 @@
 // writes the difference.
 
 import { escapeHtml } from "../../../shared/html.mjs";
-import { projectStories } from "../../../lib/docs/stories.mjs";
+import { projectStories } from "../../docs/lib/stories.mjs";
 import { statusOf, storiesDone, storyRows } from "./status.mjs";
 import { chunkPrs, repoUrl, storyPr } from "./prs.mjs";
 import { HEADING, MARK, pinnedNote } from "./voice.mjs";
-import { laneOf } from "../../../lib/lanes.mjs";
-import { CLIENT, questionRows } from "../../../lib/logs/questions.mjs";
-import { storyIds } from "../../../lib/docs/shape.mjs";
+import { laneOf } from "../../docs/lib/lanes.mjs";
+import { CLIENT, questionRows } from "../../docs/lib/logs/questions.mjs";
+import { storyIds } from "../../docs/lib/shape.mjs";
 
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 /** An area's name as its groups on the board show it: App, from the area id app. */

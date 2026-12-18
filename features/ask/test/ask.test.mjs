@@ -22,7 +22,7 @@ import { merge } from "../../../lib/config/config.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { projectKey } from "../lib/view/view.mjs";
-import { emptyFile } from "../../../lib/logs/decisions.mjs";
+import { emptyFile } from "../../docs/lib/logs/decisions.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // No shared server is started, and the registry is a throwaway one.
@@ -326,8 +326,8 @@ test("record writes later answers as open questions and recorded choices as deci
   const root = mkdtempSync(join(tmpdir(), "wf-ask-record-"));
   const config = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }] });
   mkdirSync(join(root, "docs/log/decisions"), { recursive: true });
-  writeFileSync(join(root, config.logs.openQuestions), readFileSync(join(here, "../../../test/fixtures/questions/open.md"), "utf8"));
-  writeFileSync(join(root, config.logs.questionsResolved), readFileSync(join(here, "../../../test/fixtures/questions/resolved.md"), "utf8"));
+  writeFileSync(join(root, config.logs.openQuestions), readFileSync(join(here, "../../docs/test/fixtures/questions/open.md"), "utf8"));
+  writeFileSync(join(root, config.logs.questionsResolved), readFileSync(join(here, "../../docs/test/fixtures/questions/resolved.md"), "utf8"));
   writeFileSync(join(root, "docs/log/decisions/app.md"), emptyFile({ id: "app", prefix: "APP", title: "app" }));
   const { spec } = normalize(example("decision"));
   const lines = recordAnswers(root, config, spec, { answers: { layout: { choice: "tabs" }, empty: { decide: "later" } } }, "2026-11-13");
@@ -720,7 +720,7 @@ test("blocks: the named sources read the project's logs, and an absent one is an
   const source = sourcesFor(root, config);
   assert.match(source("open-questions").empty, /No docs\/log\/open-questions\.md/);
   for (const dir of ["docs/log/decisions", "docs/log/review"]) mkdirSync(join(root, dir), { recursive: true });
-  writeFileSync(join(root, config.logs.openQuestions), readFileSync(join(here, "../../../test/fixtures/questions/open.md"), "utf8"));
+  writeFileSync(join(root, config.logs.openQuestions), readFileSync(join(here, "../../docs/test/fixtures/questions/open.md"), "utf8"));
   assert.ok(source("open-questions").rows.length > 0);
   writeFileSync(join(root, config.logs.ledger), "# Findings\n\n| ID | Severity | Status | Title | Where |\n| --- | --- | --- | --- | --- |\n| [SEC-001](#sec-001) | Medium | proposed | A | `a.mjs:1` |\n| [SEC-002](#sec-002) | Low | verified | B | `b.mjs:2` |\n\n## Open\n\n| ID | x |\n| --- | --- |\n| SEC-009 | not summary |\n");
   assert.deepEqual(source("ledger").rows, [{ id: "SEC-001", severity: "Medium", status: "proposed", title: "A", where: "a.mjs:1" }]);

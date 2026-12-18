@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import { merge } from "../../../lib/config/config.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
-import { problems } from "../../../lib/docs/check.mjs";
+import { problems } from "../../docs/lib/check.mjs";
 
 const ORDER = (architecture, head = "Architecture") => `| Area | Stories | Frames | ${head} | Build |\n| --- | --- | --- | --- | --- |\n| App | Done 2026-11-01 | Done 2026-11-01 | ${architecture} | Not started |\n`;
 const TEMPLATE = readFileSync(new URL("../templates/threat-model.md", import.meta.url), "utf8");

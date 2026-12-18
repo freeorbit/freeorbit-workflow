@@ -11,11 +11,11 @@
 // disputed. `wf done chunk` waits on it. A checks table, from before
 // v0.69.0, is counted and never gated.
 
-import { chunkRows, chunkStories, storiesIn } from "../../../lib/docs/shape.mjs";
+import { chunkRows, chunkStories, storiesIn } from "../../docs/lib/shape.mjs";
 import { matcher } from "../../../lib/config/config.mjs";
-import { readStories, riskLines } from "../../../lib/docs/stories.mjs";
-import { ACCEPTANCE_IN_TEXT, CHECK_OR_RULE_IN_TEXT, prefixesOf } from "../../../lib/ids.mjs";
-import { CHUNK_ID, chunkId } from "../../../lib/lanes.mjs";
+import { readStories, riskLines } from "../../docs/lib/stories.mjs";
+import { ACCEPTANCE_IN_TEXT, CHECK_OR_RULE_IN_TEXT } from "../../docs/lib/ids/ids.mjs";
+import { CHUNK_ID, chunkId } from "../../docs/lib/lanes.mjs";
 import { forOwner, proofRows, specIds } from "./index.mjs";
 
 const CODE = /\.(rs|ts|tsx|js|mjs|cjs|py|toml|json|ya?ml)$/;

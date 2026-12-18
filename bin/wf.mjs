@@ -50,48 +50,10 @@
 //   wf screens <--light | --targeted | --deep | --sample @<file> | <screen> ... | scope | --brief | --accept | ...>   the screen check
 
 import { existsSync, readdirSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
 
-import { loadConfig, project, projectRoot } from "../lib/config/config.mjs";
-import { strayArgs } from "../shared/process.mjs";
+import { loadConfig, projectRoot } from "../lib/config/config.mjs";
 
 const commands = {
-  async "doc:find"([query, ...paths]) {
-    const { findEntries } = await import("../lib/docs/shape.mjs");
-    if (!query) {
-      console.log("Usage: wf doc:find <ID, date, or heading> [file or folder ...]   (default: docs)");
-      return 2;
-    }
-    // A path given is from the folder it was run in, as a shell's are.
-    const root = projectRoot();
-    const found = findEntries(root, query, paths.map((path) => relative(root, resolve(path)).split(sep).join("/") || "."));
-    for (const entry of found) console.log(`${entry.path}:${entry.line}\n${entry.text}\n`);
-    console.log(found.length ? `${found.length} found.` : `Nothing starts with "${query}". Try grep for a word inside an entry.`);
-    return 0;
-  },
-
-  async "doc:facts"([which]) {
-    const { growth, status } = await import("../lib/docs/facts.mjs");
-    const context = project();
-    const parts = which === "status" ? [status] : which === "growth" ? [growth] : [status, growth];
-    const lines = [];
-    for (const part of parts) lines.push(...(await part(context)));
-    console.log(lines.join("\n"));
-    return 0;
-  },
-
-  async "doc:check"() {
-    const { problems, warnings } = await import("../lib/docs/check.mjs");
-    const context = project();
-    const found = await problems(context);
-    for (const problem of found) console.log(problem);
-    const noted = warnings(context);
-    for (const warning of noted) console.log(`WARN ${warning}`);
-    const also = noted.length ? `, and ${noted.length} ${noted.length === 1 ? "warning" : "warnings"} to judge` : "";
-    console.log(found.length === 0 ? `Docs are in step${also}.` : `${found.length} to look at${also}.`);
-    return found.length === 0 ? 0 : 1;
-  },
-
   async roles([flag]) {
     const { roleProblems, rolesBlock, writeRoles } = await import("../lib/roles.mjs");
     const root = projectRoot();
@@ -104,87 +66,6 @@ const commands = {
     const lines = writeRoles(root, config);
     for (const line of lines) (line.error ? console.error : console.log)(line.text);
     return lines.some((line) => line.error) ? 1 : 0;
-  },
-
-  async docs([sub, ...rest]) {
-    const stray = strayArgs(rest, () => false, "wf docs sync | wf docs languages");
-    if (stray) return stray;
-    const { syncDocs } = await import("../lib/docs/docsync.mjs");
-    if (sub === "languages") {
-      const { detectLanguages } = await import("../features/review/lib/languages.mjs");
-      const { config, tracked, files } = project();
-      const found = detectLanguages(tracked, files);
-      console.log(`review.languages, from this project's files:\n${JSON.stringify(found, null, 2)}`);
-      console.log(Object.keys(config.review.languages).length ? `Set now: ${Object.keys(config.review.languages).join(", ")}.` : "Not set yet: narrow the globs to where each language's code is, set review.languages in .workflow/config.json, then run wf docs sync.");
-      return 0;
-    }
-    if (sub !== "sync") {
-      console.log("Usage: wf docs sync | wf docs languages");
-      return 2;
-    }
-    const root = projectRoot();
-    const notes = [];
-    const changed = syncDocs(root, loadConfig(root), undefined, { note: (line) => notes.push(line) });
-    for (const line of [...changed.map((file) => `${file}: written`), ...notes]) console.log(line);
-    if (!changed.length && !notes.length) console.log("Workflow docs already match the kit.");
-    return 0;
-  },
-
-  /** `wf id <ID> [--all]`: where an ID is defined, and every place that cites it. */
-  async id(args) {
-    if (args.includes("--clashes")) {
-      const { idClashes, clashLines } = await import("../lib/idclash.mjs");
-      const root = projectRoot();
-      const found = idClashes(root, loadConfig(root), { fetch: !args.includes("--no-fetch") });
-      for (const line of clashLines(found)) console.log(line);
-      return found.clashes.length ? 1 : 0;
-    }
-    const target = args.find((a) => !a.startsWith("--"));
-    if (!target) {
-      console.log("Usage: wf id <ID> [--all]   such as R-GM-119, C-GM-41, GM-07, D-GM-101, Q-113, or a fixture's name; the patterns are in docs/workflow/ids.md\n       wf id --clashes [--no-fetch]   the IDs this branch adds that main or an open branch adds too");
-      return 2;
-    }
-    const { findId, idLines } = await import("../lib/idfind.mjs");
-    const { config, tracked, files, links } = project();
-    const found = findId({ config, tracked: tracked.filter((path) => !links.has(path)), files }, target);
-    for (const line of idLines(found, { all: args.includes("--all") })) console.log(line);
-    return found.defined.length || found.cited.length ? 0 : 1;
-  },
-
-  async decision([sub, ...args]) {
-    const { localToday } = await import("../lib/docs/check.mjs");
-    const { addDecision, supersedeAll } = await import("../lib/logs/decisions.mjs");
-    const root = projectRoot();
-    const config = loadConfig(root);
-    if (sub === "add" && args.length === 3) {
-      console.log(addDecision(root, config, args[0], args[1], args[2], localToday()));
-      return 0;
-    }
-    if (sub === "supersede" && args.length >= 2) {
-      // Every ID before the last is superseded by the last, so none given is dropped.
-      const by = args.at(-1);
-      supersedeAll(root, config, args.slice(0, -1), by);
-      for (const id of args.slice(0, -1)) console.log(`${id} superseded by ${by}`);
-      return 0;
-    }
-    console.log('Usage: wf decision add <file> "<decision>" "<why>"   or   wf decision supersede <ID> [<ID> ...] <by ID>');
-    return 2;
-  },
-
-  async question(args) {
-    if (args[0] === "inbox" || args[0] === "pull" || args[0] === "publish") {
-      const { runTeamQuestion } = await import("../features/team/lib/questions.mjs");
-      return runTeamQuestion(args);
-    }
-    if (args[0] === "table" && args.length === 1) {
-      const { runQuestionTable } = await import("../lib/logs/chunkQuestions.mjs");
-      const root = projectRoot();
-      return runQuestionTable(root, loadConfig(root));
-    }
-    const { localToday } = await import("../lib/docs/check.mjs");
-    const { runQuestion } = await import("../lib/logs/questions.mjs");
-    const root = projectRoot();
-    return runQuestion(root, loadConfig(root), args, localToday());
   },
 
   async config([key]) {

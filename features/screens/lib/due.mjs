@@ -2,7 +2,7 @@
 // mark, or because no accept took the screen, whatever changed. The screen
 // review's run, scope, accept, and choice page all ask here.
 
-import { parseReach } from "../../../lib/docs/screens.mjs";
+import { parseReach } from "../../docs/lib/screens.mjs";
 import { markOf } from "./state.mjs";
 
 /** Why a screen left open before marks is due. */

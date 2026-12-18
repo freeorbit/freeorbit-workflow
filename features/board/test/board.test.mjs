@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { merge } from "../../../lib/config/config.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
-import { readStories } from "../../../lib/docs/stories.mjs";
+import { readStories } from "../../docs/lib/stories.mjs";
 import { statusOf, storiesDone, storyRows } from "../lib/status.mjs";
 import { mondayClient } from "../lib/monday.mjs";
 import { difference, LONG_TEXT_LIMIT, plan, runBoard } from "../lib/index.mjs";

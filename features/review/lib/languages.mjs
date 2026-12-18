@@ -7,7 +7,7 @@
 import path from "node:path";
 
 import { matcher, parseJson } from "../../../lib/config/config.mjs";
-import { languageDoc } from "../../../lib/docs/docsync.mjs";
+import { languageDoc } from "../../docs/lib/sync/sync.mjs";
 
 const LISTED = ".cache/review-scan/languages.txt";
 
