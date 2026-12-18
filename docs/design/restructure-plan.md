@@ -125,7 +125,7 @@ The `wf` plugin, still on today's folders: `plugin.json` lists each `plugins/<na
 One feature per pull request, leaves first, each on a quiet `main`, with no open branch touching that feature.
 
 - **The move script.** `node scripts/move.mjs <from> <to> ... --write` runs `git mv` and rewrites every import that names a moved path, and lists each other mention, such as a path joined from parts, for a person to fix. By hand after it: the feature's skills folder and agents in `.claude-plugin/plugin.json`, which a test holds to the folders.
-- **Each move adds** `feature.json`, its entry taken out of the registry's inline list (then `lib/features.mjs`), and its hook-point files as it needs them: `commands.mjs`, `choose.mjs`, then `gates.mjs`, `docchecks.mjs`, `guard.json`.
+- **Each move adds** `feature.json`, its entry taken out of the registry's inline list (then `lib/features.mjs`), and its hook-point files as it needs them: `commands.mjs`, `choose.mjs`, then `gates.mjs`, `docchecks.mjs`, `doctor.mjs`, `asks.mjs`, `guard.json`.
 - **Found from the folder.** `features/index.mjs` reads each `features/*/feature.json`, `bin/wf.mjs` takes in each `commands.mjs`, and `wf choose` each `choose.mjs` by the feature's id, so a move edits none of them.
 
 | Order | Feature | Notes |

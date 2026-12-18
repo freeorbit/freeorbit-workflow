@@ -84,7 +84,7 @@ import { flagValue, git } from "../../../shared/process.mjs";
 import { shell } from "../../../shared/shell.mjs";
 import { magickProgram } from "../../../shared/platform.mjs";
 import { matcher, retiredRuns } from "../../config/lib/config.mjs";
-import { reviewCoversHead } from "../../review/lib/review.mjs";
+import { reviewCoversHead } from "./reviewed.mjs";
 
 const ON_A_SHEET = 6;
 

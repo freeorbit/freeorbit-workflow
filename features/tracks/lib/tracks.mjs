@@ -19,15 +19,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { lf, matcher } from "../../config/lib/config.mjs";
-import { ledgerFiles, ledgerOnlyAfter, reviewCovers } from "../../review/lib/review.mjs";
 import { chunkRows, findChunk, rowsByRef } from "../../docs/lib/shape.mjs";
 import { CHUNK_ID, chunkId, laneOf, waitsOn } from "../../docs/lib/lanes.mjs";
 import { isRef, refOf, refPattern } from "../../git/lib/refs.mjs";
 import { nameForm } from "../../git/lib/hooks.mjs";
 import { branchChanges } from "../../git/lib/changes.mjs";
 import { gitProgram, shell, spawnProgram } from "../../../shared/shell.mjs";
-import { LOW_NOTE } from "../../testdata/lib/trace.mjs";
-import { featuresOn, gateOwner } from "../../config/lib/switches.mjs";
+import { featuresOn } from "../../config/lib/switches.mjs";
+import { fail, ok, passes, skip } from "../../../shared/checkresult.mjs";
+import { FEATURE_IDS, hooks } from "../../index.mjs";
 
 const WF = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
 
@@ -54,10 +54,6 @@ function rowOf(ctx) {
   return findChunk([ctx.read(ctx.config.buildOrder.file)], ctx.chunk);
 }
 
-const ok = (note = "") => ({ status: "OK", note });
-const fail = (note) => ({ status: "FAIL", note });
-const skip = (note) => ({ status: "SKIP", note });
-const passes = (result) => result.status === 0;
 
 /** The outside calls a check makes; a test passes stand-ins in `io`. */
 function context(root, config, track, phase, chunk, io, flags = []) {
@@ -75,7 +71,9 @@ function context(root, config, track, phase, chunk, io, flags = []) {
     branch: io.branch ?? (() => git(root, "branch", "--show-current").stdout.trim()),
     head: io.head ?? (() => git(root, "rev-parse", "--short", "HEAD").stdout.trim()),
     files: io.files ?? (() => branchChanges(root, config.design.base)),
-    ledgerOnlyAfter: io.ledgerOnlyAfter ?? ledgerOnlyAfter(root, ledgerFiles(config)),
+    root,
+    // A test's stand-ins, for a feature's gate to read, such as which commits only edit the ledger for review's.
+    io,
   };
 }
 
@@ -87,8 +85,8 @@ function command(ctx, label, cmd) {
 /** The questions of the lists that belong to one feature, by words only they hold, and the feature. */
 const QUESTION_OWNERS = [["`wf testdata", "testdata"], ["the screen review", "screens"]];
 
-/** Each scripted check, by name: its label and how it runs. */
-export const CHECKS = {
+/** The tracks' own scripted checks, by name: each one's label and how it runs. */
+const OWN = {
   onBranch: ["on a work branch, not the base", (ctx) => {
     const { base } = ctx.config.design;
     const branch = ctx.branch();
@@ -147,23 +145,6 @@ export const CHECKS = {
     if (clashes.length) return fail(`${clashes.join("; ")}; renumber them to the next ones free on every branch`);
     return fail(`\`wf id --clashes\` could not check: ${String(run.stderr || run.stdout || `exit ${run.status}`).trim().split("\n").pop()}`);
   }],
-  reviewed: ["the code review covers HEAD", (ctx) => (reviewCovers(ctx.read(ctx.config.logs.ledger), ctx.head(), ctx.ledgerOnlyAfter) ? ok() : fail("run or defer the code review at HEAD, or at a commit followed only by ledger edits"))],
-  checksProven: ["every acceptance line the chunk end holds (the high-risk ones, or all by testdata.chunkScope), and each product or safety rule, is proven, walked, left to a later chunk, or disputed", (ctx) => {
-    const mode = ctx.config.testdata?.chunkChecks ?? "fail";
-    if (mode === "off") return skip("testdata.chunkChecks is off");
-    if (!ctx.chunk) return skip("no chunk named");
-    if (!ctx.config.areas.some((area) => area.docs && ctx.read(`${area.docs}/test-data/README.md`))) return skip("no test-data spec in this project");
-    const run = ctx.wf(["testdata", "trace", "--chunk", ctx.chunk]);
-    // Low-risk lines no test cites pass, with their count carried into wf done for the sign-off page.
-    const at = String(run.stdout ?? "").indexOf(LOW_NOTE);
-    const low = at < 0 ? 0 : Number.parseInt(String(run.stdout).slice(at + LOW_NOTE.length), 10) || 0;
-    const lowNote = low ? `${low} low-risk ${low === 1 ? "line has" : "lines have"} no test, not gated` : "";
-    if (passes(run)) return ok(lowNote);
-    // 1 is the answer, lines or rules proven by nothing; anything else means the trace could not say, which never passes.
-    if (run.status !== 1) return fail(`\`wf testdata trace --chunk ${ctx.chunk}\` could not run: ${String(run.stdout || run.stderr || `exit ${run.status}`).trim().split("\n")[0]}`);
-    if (mode === "warn") return ok(`testdata.chunkChecks is warn: \`wf testdata trace --chunk ${ctx.chunk}\` lists acceptance lines or rules proven by nothing${lowNote ? `; ${lowNote}` : ""}`);
-    return fail(`\`wf testdata trace --chunk ${ctx.chunk}\` lists acceptance lines or rules proven by nothing: a test that cites each, a proof-table row with walk or a later chunk, or a dispute row`);
-  }],
   modelMatches: ["each data model the chunk approved is the one its migrations build", (ctx) => {
     if (!ctx.chunk) return skip("no chunk named");
     const run = ctx.wf(["ask", "model-check", "--chunk", ctx.chunk]);
@@ -173,13 +154,18 @@ export const CHECKS = {
     return fail(fails.length ? `${fails.slice(0, 3).join("; ")}${fails.length > 3 ? `; and ${fails.length - 3} more` : ""}; \`wf ask model-check --chunk ${ctx.chunk}\` lists them` : `\`wf ask model-check --chunk ${ctx.chunk}\` could not run: ${String(run.stderr || `exit ${run.status}`).trim().split("\n").pop()}`);
   }],
   // At chunk start a frame waiting on this chunk is the plan; at chunk end it is one not reached.
-  screenGate: ["the chunk's frames pass the screen gate for this end of the chunk", (ctx) => {
-    if (!ctx.config.screens.scope) return skip("no screen list in this project");
-    if (!ctx.chunk) return skip("no chunk named");
-    const args = ["screens", "--gate", ctx.chunk, ...(ctx.phase === "ready" ? ["--start"] : [])];
-    return passes(ctx.wf(args)) ? ok() : fail(`\`wf ${args.join(" ")}\` lists frames`);
-  }],
 };
+
+/** Each feature's gates, from its gates.mjs, by name, with the feature each is: every feature's, so one that is off is named. */
+const FEATURE_GATES = hooks("gates", new Set(FEATURE_IDS)).flatMap(({ id, gates }) => Object.entries(gates ?? {}).map(([name, gate]) => [name, gate, id]));
+const clash = FEATURE_GATES.find(([name], i) => Object.hasOwn(OWN, name) || FEATURE_GATES.findIndex(([other]) => other === name) !== i);
+if (clash) throw new Error(`the gate ${clash[0]} is named twice, by the tracks or by two features' gates.mjs`);
+
+/** Each scripted check, by name: the tracks' own, then each feature's. */
+export const CHECKS = { ...OWN, ...Object.fromEntries(FEATURE_GATES.map(([name, gate]) => [name, gate])) };
+
+/** The feature each feature gate is, by the gate's name; a gate of a feature that is off is skipped where it is asked for. */
+export const GATE_OWNERS = Object.fromEntries(FEATURE_GATES.map(([name, , id]) => [name, id]));
 
 /** Each track's lists: a check's name, or a question for the agent to answer. */
 const LISTS = {
@@ -258,7 +244,7 @@ export function steps(root, config, track, phase, chunk, io = {}, flags = []) {
     if (!CHECKS[item]) return item;
     const [label, check] = CHECKS[item];
     // A gate of a feature that is off is not asked for: the code review with review off, say.
-    const owner = gateOwner(item);
+    const owner = GATE_OWNERS[item];
     if (owner && !on.has(owner)) return [label, () => skip(`${owner} is off`)];
     return [label, () => check(ctx)];
   });

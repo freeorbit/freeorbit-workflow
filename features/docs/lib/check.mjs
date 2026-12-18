@@ -14,15 +14,13 @@ import { matcher } from "../../config/lib/config.mjs";
 import { loadExtensions } from "./extensions.mjs";
 import { decisionProblems } from "./logs/decisions.mjs";
 import { questionProblems } from "./logs/questions.mjs";
-import { boardProblems, workItemProblems } from "../../board/lib/settings.mjs";
-import { readPlanDocs } from "./plan.mjs";
+import { readPlanDocs, workItemProblems } from "./plan.mjs";
 import { docProblems, ownText, syncedFiles } from "./sync/sync.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
+import { hooks } from "../../index.mjs";
 import { roleProblems, rolesBlock, withBlock } from "../../config/lib/roles.mjs";
-import { frameProblems } from "../../design/lib/docchecks.mjs";
 import { chunkId, laneOf, laneProblems } from "./lanes.mjs";
 import { refPattern } from "../../git/lib/refs.mjs";
-import { testdataProblems, testdataWarnings } from "../../testdata/lib/checks.mjs";
 import { anchors, areaRows, chunkHeader, chunkRows, futureDates, links, longBlocks, longCells, storyIds, strayRows } from "./shape.mjs";
 
 /** The story ID prefixes, from the areas. */
@@ -174,35 +172,10 @@ function checkAreas({ config, files }, has) {
 }
 
 /** Whether an Areas row's Architecture step is done: the area is past Step 3. */
-const pastStep3 = (row, stepWords) => (row.steps.Architecture ?? "").startsWith(stepWords[0]);
+export const pastStep3 = (row, stepWords) => (row.steps.Architecture ?? "").startsWith(stepWords[0]);
 
 /** Whether a doc is still the kit's empty template of this name, its marker line not yet deleted. */
-const stillTemplate = (text, name) => String(text ?? "").includes(`<!-- wf:template ${name}`);
-
-/**
- * Once an area's Architecture is done, the review needs a threat model that is
- * no longer the kit's empty template, and a hot-paths doc the same when
- * review.hotPaths names one. A project that sets no hot-paths doc is not asked
- * for one: its performance pass walks the PERF rules alone.
- */
-function checkThreatModel({ config, files }, has) {
-  const { file, stepWords } = config.buildOrder;
-  if (!has(file)) return [];
-  const rows = areaRows(files(file));
-  if (rows.length && rows.every((row) => !("Architecture" in row.steps))) return [`${file}: its Areas table has no Architecture column, so the threat model cannot be checked`];
-  const past = rows.find((row) => pastStep3(row, stepWords));
-  if (!past) return [];
-  const why = `${past.area} is past Step 3`;
-  const drafted = (doc, setting, what, template) => {
-    if (!has(doc)) return [`${doc}: ${why}, and the ${what} ${setting} names is missing`];
-    if (stillTemplate(files(doc), template)) return [`${doc}: ${why}, and it is still the kit's empty template; draft it and have the owner review it`];
-    return [];
-  };
-  const model = config.review.threatModel;
-  const out = model ? drafted(model, "review.threatModel", "threat model", "threat-model") : [`.workflow/config.json: ${why}, and review.threatModel is not set; draft one from the kit's features/review/templates/threat-model.md`];
-  if (config.review.hotPaths) out.push(...drafted(config.review.hotPaths, "review.hotPaths", "hot-paths doc", "hot-paths"));
-  return out;
-}
+export const stillTemplate = (text, name) => String(text ?? "").includes(`<!-- wf:template ${name}`);
 
 /** The day v1.9.0 made a data model part of Step 3: an area past Step 3 since then needs one, and one past it before is warned. */
 export const DATA_MODEL_SINCE = "2026-11-21";
@@ -400,7 +373,6 @@ export async function problems(context, today = latestToday()) {
   const extensions = await loadExtensions(context);
   // A feature that is off has nothing for its checks to hold.
   const on = featuresOn(context.config, context.root);
-  const when = (id, found) => (on.has(id) ? found() : []);
   return [
     ...(() => {
       const listing = new Map();
@@ -408,31 +380,29 @@ export async function problems(context, today = latestToday()) {
     })(),
     ...checkIndex(context, docs, history),
     ...checkStories(context, docs, history),
-    ...when("design", () => frameProblems(context)),
     ...extensions.flatMap((extension) => extension.checks?.(context) ?? []),
     ...checkChunks(context, has),
     ...checkAreas(context, has),
     ...checkLanes(context, has),
-    ...when("review", () => checkThreatModel(context, has)),
     ...dataModels(context, has).problems,
     ...checkBuildStories(context, has),
     ...checkBlocks(context, history),
     ...checkDates(context, docs, today),
     ...checkRoles(context, has),
-    ...when("board", () => (context.config.board?.boardId ? boardProblems(context.config).map((problem) => `.workflow/config.json: ${problem}`) : [])),
-    // Each listed plan doc's shape, board or no board; its config's problems are boardProblems' while a board is set.
+    // Each listed plan doc's shape, board or no board; its config's problems are board's own while a board is set.
     ...(context.config.board?.boardId && on.has("board") ? [] : workItemProblems(context.config).map((problem) => `.workflow/config.json: ${problem}`)),
     ...readPlanDocs(context).problems,
     ...docProblems(context.config, (file) => (has(file) ? context.files(file) : null), undefined, on),
     ...decisionProblems(context, history),
     ...questionProblems(context),
-    ...when("testdata", () => testdataProblems(context)),
+    // Each feature that is on adds its own, through its docchecks.mjs.
+    ...hooks("docchecks", on).flatMap((feature) => feature.problems?.(context) ?? []),
   ];
 }
 
 /** What doc:check notes without failing: sizes and names to judge, such as a test-data file past one screen. */
 export function warnings(context) {
   const present = new Set(context.tracked);
-  const testdata = featuresOn(context.config, context.root).has("testdata") ? testdataWarnings(context) : [];
-  return [...testdata, ...dataModels(context, (path) => present.has(path), { shape: true }).warnings];
+  const added = hooks("docchecks", featuresOn(context.config, context.root)).flatMap((feature) => feature.warnings?.(context) ?? []);
+  return [...added, ...dataModels(context, (path) => present.has(path), { shape: true }).warnings];
 }

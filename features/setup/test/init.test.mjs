@@ -218,9 +218,12 @@ test("the parts picked at init become switches: what was not picked starts off",
   assert.equal(configFrom({ project: "demo", people: [], areas: [], plugins: ["core", "review", "testdata", "design", "stack-web", "e2e", "release"] }).features, undefined, "every part picked: no switch written");
 });
 
-test("the doctor does not want review's rubrics while review is off", () => {
+test("the doctor does not want review's rubrics, nor its ledger moved, while review is off", () => {
   const root = mkdtempSync(join(tmpdir(), "wf-doctor-"));
   const step = (features) => doctorSteps(root, { config: merge(DEFAULTS, { features }) }).find(([label]) => label === "the code review's rubrics are there")[1]();
   assert.deepEqual(step({ review: "off" }), { status: "SKIP", note: "review is off; npx wf features says why" });
   assert.equal(step({ review: "on" }).status, "FAIL", "on, a missing rubric still fails");
+  const ledger = (features) => doctorSteps(root, { config: merge(DEFAULTS, { features }) }).find(([label]) => label === "the review ledger is in its folder")[1]();
+  assert.deepEqual(ledger({ review: "off" }), { status: "SKIP", note: "review is off; npx wf features says why" });
+  assert.equal(ledger({ review: "on" }).status, "OK", "on, a ledger in place passes");
 });

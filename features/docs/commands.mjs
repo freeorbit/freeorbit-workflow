@@ -112,8 +112,11 @@ export const commands = {
 
   async question(args) {
     if (args[0] === "inbox" || args[0] === "pull" || args[0] === "publish") {
-      const { runTeamQuestion } = await import("../team/lib/questions.mjs");
-      return runTeamQuestion(args);
+      // wf refuses these while team is off; team's asks.mjs holds them.
+      const { hook } = await import("../index.mjs");
+      const { featuresOn } = await import("../config/lib/switches.mjs");
+      const root = projectRoot();
+      return hook("team", "asks", featuresOn(loadConfig(root), root)).runTeamQuestion(args);
     }
     if (args[0] === "table" && args.length === 1) {
       const { runQuestionTable } = await import("./lib/logs/chunkQuestions.mjs");

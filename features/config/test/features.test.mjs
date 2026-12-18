@@ -6,12 +6,12 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { ALWAYS_ON, checkFeature, FEATURE_IDS, FEATURES, featureOf, featureStates, featuresReport, names, requireProblems } from "../../index.mjs";
+import { ALWAYS_ON, checkFeature, FEATURE_IDS, FEATURES, featureOf, featureStates, featuresReport, hook, HOOKS, hooks, names, requireProblems } from "../../index.mjs";
 import { merge, unknownKeys, valueProblems } from "../lib/config.mjs";
 import { DEFAULTS } from "../lib/defaults.mjs";
 import { KIT_DOCS, kitDocs, shipped as shippedDocs } from "../../docs/lib/sync/sync.mjs";
 import { doctorSteps } from "../../setup/lib/doctor.mjs";
-import { CHECKS } from "../../tracks/lib/tracks.mjs";
+import { CHECKS, GATE_OWNERS } from "../../tracks/lib/tracks.mjs";
 import { teamFor } from "../../team/lib/client.mjs";
 import { keepsBuilt } from "../../screens/lib/built.mjs";
 import { githubFiles } from "../../git/lib/github.mjs";
@@ -210,3 +210,28 @@ test("the doctor's ask-pages server check runs, now ask pages are always on", ()
   assert.doesNotMatch(step.note ?? "", /ask is off/);
   rmSync(root, { recursive: true, force: true });
 });
+
+test("a feature's hook file is loaded by its name while the feature is on, exporting only the names HOOKS gives it", () => {
+  const all = new Set(FEATURE_IDS);
+  assert.equal(typeof hook("review", "gates", all).gates.reviewed[1], "function");
+  assert.equal(hook("review", "gates", new Set()), null, "a feature that is off is skipped where it is called");
+  assert.throws(() => hook("app", "doctor", all), /features\/app\/doctor\.mjs is missing, though app is on/, "a feature on without its file is the kit's error");
+  assert.throws(() => hook("../config", "commands", all), /no hook/, "only a feature the registry has");
+  assert.throws(() => hook("review", "../index", all), /no hook/, "only a hook HOOKS names");
+  assert.deepEqual(hooks("docchecks", new Set(["board", "testdata", "design", "app"])).map((feature) => feature.id), ["testdata", "design", "board"]);
+  assert.deepEqual(hooks("docchecks", new Set()), []);
+  // Each file at a feature's root is its commands, its choice point, or a hook; each hook loads, and exports only its names.
+  for (const id of FEATURE_IDS) {
+    for (const file of readdirSync(join(KIT, "features", id)).filter((name) => name.endsWith(".mjs"))) {
+      const name = file.slice(0, -4);
+      if (name === "commands" || name === "choose") continue;
+      assert.ok(Object.hasOwn(HOOKS, name), `features/${id}/${file} is a hook HOOKS does not name`);
+      const exported = Object.keys(hook(id, name, all));
+      assert.ok(exported.length, `features/${id}/${file} exports nothing`);
+      assert.deepEqual(exported.filter((each) => !HOOKS[name].includes(each)), [], `features/${id}/${file} exports what its callers never read`);
+    }
+  }
+  // Each feature's gates are its own: named in its feature.json, and owned by it in the tracks.
+  for (const [gate, owner] of Object.entries(GATE_OWNERS)) assert.ok(featureOf(owner).parts.gates.includes(gate), `${owner}'s gates.mjs has ${gate}, which its feature.json does not list`);
+});
+

@@ -8,7 +8,7 @@ import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { runBoard } from "../lib/index.mjs";
 import { feedback } from "../lib/feedback.mjs";
-import { workItemProblems } from "../lib/settings.mjs";
+import { workItemProblems } from "../../docs/lib/plan.mjs";
 import { problems as docProblems } from "../../docs/lib/check.mjs";
 import { leakOf, phaseStatus, readPlan, readPlanDocs, readStatus } from "../../docs/lib/plan.mjs";
 import { questionProblems } from "../../docs/lib/logs/questions.mjs";

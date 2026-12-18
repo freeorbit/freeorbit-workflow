@@ -311,6 +311,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## features/board/
 
 - `commands.mjs`: The wf commands the board feature adds: `wf board <setup | plan | sync | feedback | drafts | reply>`, the client's board on monday.com.
+- `docchecks.mjs`: What the board adds to doc:check: its settings, while a board is set, as the board-sync workflow and its shell step would carry them.
 - `feature.json`
 - `guard.json`
 
@@ -379,7 +380,9 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/design/
 
+- `asks.mjs`: What design adds to ask pages: each frame's picture, by the frame's name, for the chunk page's panel.
 - `commands.mjs`: The wf commands the design feature adds: `wf design <render | check | storyboard | annotate>`, design frames, their pictures, and question sheets.
+- `docchecks.mjs`: What design adds to doc:check and doc:facts: each frame and its screen-list row, and the storyboards; and the screens' status line.
 - `feature.json`
 
 ## features/design/lib/
@@ -534,7 +537,10 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `choose.mjs`: The code review's choice page: light, deep, full, or defer, from the ledger's state and the changes since, with the performance and verify passes as options.
 - `commands.mjs`: The wf commands the review feature adds: `wf scan`, the scans a code review reads, and `wf ledger`, its findings ledger.
+- `docchecks.mjs`: What review adds to doc:check: its threat model and hot-paths doc, drafted once an area is past Step 3.
+- `doctor.mjs`: What review adds to wf doctor: whether the review ledger is in its folder.
 - `feature.json`
+- `gates.mjs`: The track gates review adds, and the one question the screen review asks of it: whether the code review covers HEAD.
 - `guard.json`
 
 ## features/review/agents/
@@ -545,6 +551,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `languages.mjs`: The languages a project's code is in, each with its own rubric: rules that sharpen the generic code, performance, and data standards for that language.
 - `review.mjs`: The review module's scripts.
+- `threatmodel.mjs`: Whether a project past Step 3 has drafted its threat model and its hot-paths doc, the two docs the code review reads: doc:check's line for each still missing or still the kit's empty template.
 
 ## features/review/scripts/
 
@@ -577,6 +584,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `choose.mjs`: The chunk-end screen review's choice page: light, targeted, deep, or defer, from the project's screens.scope lists and the record's state, with where the apps show, the areas, and the pictures a proj…
 - `commands.mjs`: The wf commands the screens feature adds: `wf screens <step> ...`, the screen check against the design frames.
 - `feature.json`
+- `gates.mjs`: The track gate the screens add: the chunk's frames pass the screen gate for this end of the chunk.
 - `guard.json`
 
 ## features/screens/agents/
@@ -591,6 +599,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `context.mjs`: What every step of `wf screens` starts from: one run's context, the project's screens, the accepted pictures, and the areas a run is narrowed to, with which runs are review runs and why a screen is r…
 - `due.mjs`: Which screens are due and why: from what changed since each picture's mark, or because no accept took the screen, whatever changed.
 - `lock.mjs`: The lock on the screen review's record, which every worktree of a repository shares: how long it is waited for and what is said.
+- `reviewed.mjs`: Whether the code review covers HEAD, which a chunk-end screen review waits for: review's own answer while review is on, through its gates.mjs; with review off there is no review to wait for.
 - `run.mjs`: `wf screens`: the one screen check.
 - `sample.mjs`: A sample: a short list of screens from the deep list, picked by the agent to look at something soon, and written to a file a person can read.
 - `scope.mjs`: Which screens are due on this checkout: the project's screens.scope module asked at each mark, the record read as marks, the lists, and `wf screens scope`, which prints them.
@@ -604,7 +613,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/screens/test/
 
-- Tests: `due.test.mjs`, `pictures.test.mjs`, `sample.test.mjs`, `screens.test.mjs`, `snapshot.test.mjs`
+- Tests: `due.test.mjs`, `pictures.test.mjs`, `reviewed.test.mjs`, `sample.test.mjs`, `screens.test.mjs`, `snapshot.test.mjs`
 
 ## features/setup/
 
@@ -641,6 +650,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/team/
 
+- `asks.mjs`: What the team server adds to ask pages and the questions log: publishing a page, its replies, its live state, and a question, and waiting on the server.
 - `commands.mjs`: The wf commands the team feature adds: `wf team <serve | invite | revoke | members>`, the team server and an admin's invites on it.
 - `feature.json`
 
@@ -668,7 +678,9 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## features/testdata/
 
 - `commands.mjs`: The wf commands the testdata feature adds: `wf testdata <step> <area> ...`, the project's test-data steps.
+- `docchecks.mjs`: What test data adds to doc:check: each area's test-data folder's problems, which fail it, and its warnings, which it prints.
 - `feature.json`
+- `gates.mjs`: The track gate test data adds: every acceptance line the chunk end holds is proven.
 - `guard.json`
 
 ## features/testdata/agents/
@@ -723,6 +735,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## shared/
 
 - `annotate-kinds.json`: The kinds of box an annotated picture draws, each with its colour and word.
+- `checkresult.mjs`: A check's result as the tracks and their gates say it: OK with an optional note, FAIL with why, or SKIP with why.
 - `envfile.mjs`: A token for `wf board` or the team server: the environment first, then a .env at the repo root (docs/design/board-sync.md, "Token and where sync runs").
 - `files.mjs`: Writing a file so no reader sees half of it, through a temporary file and a rename; whether a path is inside a folder, as written or where its links lead; and a project's paths as the kit shows them,…
 - `html.mjs`: Text made safe to put in HTML the kit writes, its entities escaped.

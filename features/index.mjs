@@ -7,12 +7,62 @@
 
 // It imports no kit code, so the config can read its IDs and switch words. Each feature keeps its entry in
 // features/<id>/feature.json, read from the folder; an always-on part, such as ask, has none: its parts are listed in
-// ALWAYS_ON.
+// ALWAYS_ON. An always-on part calls a feature only through the feature's hook files, which hook() loads when called
+// and HOOKS names.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 /** The order the features are listed and switched in. */
 const ORDER = ["review", "testdata", "design", "screens", "app", "e2e", "release", "team", "board"];
+
+// A hook file is loaded with require, which loads an ES module synchronously, as its callers are: so no module a hook file
+// reaches may await at its top, nor import its caller back.
+const load = createRequire(import.meta.url);
+
+/**
+ * Each hook an always-on part calls a feature through, features/<id>/<name>.mjs, and the names it may export: doc:check
+ * and doc:facts call docchecks.mjs; the tracks gates.mjs, and the screens its coversHead; wf doctor doctor.mjs; ask pages
+ * and wf question asks.mjs. A feature's commands.mjs and choose.mjs are found by their own callers.
+ */
+export const HOOKS = {
+  docchecks: ["problems", "warnings", "status"],
+  gates: ["gates", "coversHead"],
+  doctor: ["ledgerLine"],
+  asks: ["framePictures", "pageAddress", "publishPage", "publishQuestion", "removePage", "runTeamQuestion", "sendLive", "sendMore", "sendReply", "teamFor", "teamOf", "Unreachable", "waitTeam"],
+};
+
+/** Only a feature the registry has, and a hook HOOKS names, so no path can come from anywhere but the kit. */
+function known(id, name) {
+  if (!ORDER.includes(id) || !Object.hasOwn(HOOKS, name)) throw new Error(`no hook ${name} for ${id}: the kit's hooks are named in HOOKS, for features it has`);
+}
+
+/** A feature's hook file loaded, or null when it has none. */
+function loadHook(id, name) {
+  const file = new URL(`./${id}/${name}.mjs`, import.meta.url);
+  return existsSync(file) ? load(fileURLToPath(file)) : null;
+}
+
+/**
+ * Feature `id`'s hook `name`, the way an always-on part calls a feature without importing it, while the feature is in
+ * `on`, the Set of features on: null while it is off, so a feature that is off is skipped where it is called. A feature
+ * that is on without the file is the kit's error, and throws.
+ */
+export function hook(id, name, on) {
+  known(id, name);
+  if (!on.has(id)) return null;
+  const found = loadHook(id, name);
+  if (!found) throw new Error(`features/${id}/${name}.mjs is missing, though ${id} is on`);
+  return found;
+}
+
+/** The hook `name` of each feature in `on` that has one, in the registry's order, each with its id. */
+export const hooks = (name, on) => ORDER.filter((id) => on.has(id)).flatMap((id) => {
+  known(id, name);
+  const found = loadHook(id, name);
+  return found ? [{ id, ...found }] : [];
+});
 
 /**
  * Each switchable feature's entry, from its features/<id>/feature.json. `auto.plugins` are the 1.x plugins that turned it

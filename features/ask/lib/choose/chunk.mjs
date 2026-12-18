@@ -7,8 +7,8 @@ import { join } from "node:path";
 
 import { BLOCK_LIMITS } from "../blocks.mjs";
 import { matcher, project } from "../../../config/lib/config.mjs";
-import { projectPath } from "../../../../shared/files.mjs";
-import { designPaths, frameFiles } from "../../../design/lib/frames.mjs";
+import { featuresOn } from "../../../config/lib/switches.mjs";
+import { hook } from "../../../index.mjs";
 import { chunkRows, readBuildOrder, storiesIn } from "../../../docs/lib/shape.mjs";
 import { areaOf, readStories, riskLines } from "../../../docs/lib/stories.mjs";
 import { CHUNK_ID, chunkId, waitsOn } from "../../../docs/lib/lanes.mjs";
@@ -119,7 +119,9 @@ export function chunkContext(root, config, doneIds) {
   const screens = allScreens(root, config);
   let pictures = new Map();
   try {
-    pictures = new Map(frameFiles(designPaths(root, config)).map((frame) => [frame.name, projectPath(root, frame.png)]));
+    // Design's own frames while design is on, through its asks.mjs.
+    const design = hook("design", "asks", featuresOn(config, root));
+    if (design) pictures = design.framePictures(root, config);
   } catch {
     // No design folder: the panel shows no frames.
   }
