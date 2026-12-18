@@ -60,6 +60,10 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `move.mjs`: `node dev/move.mjs <from> <to> [<from> <to> ...] [--write]`: moves kit files or folders with git mv, and rewrites every relative import, dynamic import, and `new URL("…", import.meta.url)` that point…
 - `smoke.mjs`: A new project's first hour on this computer, end to end, with the kit from this checkout: init, the docs check and the doctor, the branch hooks, the tracks, a question sheet, the web driver against a…
 
+## docs/adoption/
+
+- `existing-repos.md`: How a project that already has a repository, with its own branch names, commit subjects, hooks, and tracker, takes up the kit, and how its team works on Windows.
+
 ## docs/features/
 
 - `ask-blocks.md`: How an ask page grows from a list of questions into a page made of parts: text, numbers, tables, diffs, charts, and the questions among them.
@@ -80,7 +84,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## docs/platforms/
 
-- `existing-repos.md`: How a project that already has a repository, with its own branch names, commit subjects, hooks, and tracker, takes up the kit, and how its team works on Windows.
 - `windows.md`: How `wf app`, `wf screens`, `wf try`, and `wf design` run on Windows, natively, with no WSL, and what else in the kit reads the machine there.
 
 ## features/

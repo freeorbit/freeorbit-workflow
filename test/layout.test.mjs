@@ -90,6 +90,13 @@ test("each kit path a synced doc names, as the kit's `<path>`, is there and ship
   assert.deepEqual(missing.map(([file, path]) => `${file} names the kit's ${path}`), []);
 });
 
+test("every file has an owner: a feature, shared/, sync/, docs/, dev/, bin/, test/, or one of the root files", () => {
+  const folders = new Set([".claude", ".claude-plugin", ".github", "bin", "dev", "docs", "features", "shared", "sync", "test"]);
+  const rootFiles = new Set([".gitattributes", ".gitignore", ".gitleaks.toml", "AGENTS.md", "CHANGELOG.md", "CLAUDE.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "LICENSE", "MAP.md", "README.md", "ROADMAP.md", "SECURITY.md", "package-lock.json", "package.json"]);
+  const stray = files.filter((file) => (file.includes("/") ? !folders.has(file.split("/")[0]) : !rootFiles.has(file)));
+  assert.deepEqual(stray, [], "put it in its feature, shared/, sync/, docs/, or dev/, as AGENTS.md's Where a file goes says");
+});
+
 test("every code file the kit runs is in a folder the package ships", () => {
   // A file outside package.json's files works from this checkout but is missing from the published package.
   const shipped = JSON.parse(read("package.json")).files;

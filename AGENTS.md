@@ -1,6 +1,6 @@
 # Working on the kit
 
-How to change the freeorbit-workflow kit itself: where a file goes, what it may import, and what to run before a pull request. This is the kit's own guide; the `AGENTS.md` a project gets is `docs/root/AGENTS.md`, which `wf docs sync` writes there.
+How to change the freeorbit-workflow kit itself: where a file goes, what it may import, and what to run before a pull request. This is the kit's own guide; the `AGENTS.md` a project gets is `sync/root/AGENTS.md`, which `wf docs sync` writes there.
 
 ## Finding things
 
@@ -22,7 +22,7 @@ A file goes where its owner's other files are; this table says where each kind l
 | The guard | `features/guard/`: `guard.mjs`, the hook, `policy.mjs`, which reads the policies, and `hooks.json` |
 | A blind agent's policy, what it may read, search, run, and fetch | its feature's `guard.json`, keyed by the agent's name; the agent's name goes in `GUARDED` in `features/guard/guard.mjs` too |
 | A doc a project receives | `sync/workflow/`, `sync/root/`, `sync/languages/`, or `sync/data-engines/` |
-| A doc about the kit itself, such as a design | `docs/`, by what it is about: `layout/`, `features/`, `platforms/`, `performance/` |
+| A doc about the kit itself, such as a design | `docs/`, by what it is about: `layout/`, how the kit's files are laid out and switched; `features/`, one feature's design; `platforms/`, where the kit runs; `adoption/`, the kit in a project that already has its ways; `performance/`, hot paths and budgets. One that fits none starts its own folder |
 | A template a command copies into a project, or a project builds from | its feature's `templates/` |
 | A script for the kit's own development, never run in a project | `dev/` |
 | A test | beside the code it tests: `shared/test/`, `features/<id>/test/`, or `test/` for tests of the kit's own scripts and of more than one part; a Python test beside its script, run by `npm test` and CI's Windows job |

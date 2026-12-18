@@ -34,8 +34,7 @@ npm run map                    # MAP.md, after adding, moving, or removing a fil
 On each pull request, CI runs the tests and the smoke run on Linux, macOS, and Windows, and validates the plugin on Linux. [docs/platforms/windows.md](docs/platforms/windows.md) says what Windows needs.
 
 - **No real data.** Tests and fixtures use made-up projects, people, and tokens. Never put a real token, mailbox, or a project's private code in an issue, a test, or a screenshot.
-- **Where things go.** [AGENTS.md](AGENTS.md) says where a new file goes and what it may import, and [MAP.md](MAP.md) lists every file with what it is for; run `npm run map` after adding, moving, or removing one, or changing its first line.
-- **Where it goes.** [AGENTS.md](AGENTS.md) says where a file goes and what may import what; a test fails an import from one feature into another it does not require.
+- **Where things go.** [AGENTS.md](AGENTS.md) says where a new file goes and what it may import, and a test fails an import from one feature into another it does not require, and [MAP.md](MAP.md) lists every file with what it is for; run `npm run map` after adding, moving, or removing one, or changing its first line.
 - **Code** follows [code-standards.md](sync/workflow/code-standards.md), and docs follow [writing-docs.md](sync/workflow/writing-docs.md). In a kit doc a project receives, a line only one feature needs carries a `wf:feature` marker, as [featureblocks.mjs](features/docs/lib/sync/featureblocks.mjs) says, so sync drops it when that feature is off.
 - **To try a change in a project**, run the local kit from inside it: `node <path-to-this-clone>/bin/wf.mjs <command>`.
 

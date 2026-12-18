@@ -1,6 +1,6 @@
 ### MySQL
 
-The project's database is MySQL. These hold beside the general data rules (from the kit's docs/data-engines/mysql.md).
+The project's database is MySQL. These hold beside the general data rules (from the kit's sync/data-engines/mysql.md).
 
 - **MYSQL-CHARSET.** Text is `utf8mb4`, never `utf8` or `utf8mb3`, which cannot hold every character.
 - **MYSQL-ENGINE.** Every table is InnoDB, which has foreign keys and transactions; never MyISAM.

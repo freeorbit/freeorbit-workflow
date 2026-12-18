@@ -2,7 +2,7 @@
 // the workflow-init skill recommends it rather than the kit's defaults: how
 // its branches are named, how its commit subjects start, which tracker refs
 // they carry, whether its agent files were written by hand, and which hook
-// runner it uses (docs/platforms/existing-repos.md). It reports facts; a person
+// runner it uses (docs/adoption/existing-repos.md). It reports facts; a person
 // chooses.
 
 import { execFileSync } from "node:child_process";

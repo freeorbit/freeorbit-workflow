@@ -11,7 +11,7 @@ Step 6 of [docs/layout/restructure-plan.md](docs/layout/restructure-plan.md), wh
 ### Upgrading
 
 1. Pin `v2.2.0` in `package.json` and `.claude/settings.json`, and run the package install.
-2. Run `npx wf docs sync`. A few lines of the synced docs name the kit's files where they now are: the data-model and plan templates in `features/docs/templates/`, the kit's notes in `docs/features/` and `docs/platforms/`, and `dev/smoke.mjs`. Each synced doc's first line is unchanged.
+2. Run `npx wf docs sync`. A few lines of the synced docs name the kit's files where they now are: the data-model and plan templates in `features/docs/templates/`, the kit's notes in `docs/features/` and `docs/platforms/`, the data engines' conventions in `sync/data-engines/`, and `dev/smoke.mjs`. Each synced doc's first line is unchanged.
 3. A project that copied a template from `node_modules/freeorbit-workflow/templates/` finds it in `node_modules/freeorbit-workflow/features/docs/templates/`.
 
 ### Changed
