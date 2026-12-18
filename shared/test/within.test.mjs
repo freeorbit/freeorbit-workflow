@@ -88,6 +88,10 @@ const TEXT = [
   ["C:\\x", false],
   ["C:x", false],
   ["c:/x", false],
+  // Windows reads any one character before a colon as a drive, which can be defined, not only a letter.
+  ["1:x", false],
+  ["+:\\x", false],
+  ["ab:c", true],
   ["...", false],
   ["docs/.. /x", false],
   ["docs/../", false],

@@ -6,20 +6,21 @@ To upgrade, pin the version's tag in the project, as [Install in a project](READ
 
 ## v2.1.5: one check for a path written in the config
 
-The places that judge a path written as text, with no folder to resolve it against, now ask one function, `relativeInside` in `shared/files.mjs`, beside v2.1.4's `within` and `below`. One config serves every platform, so a path is judged alike on each: it is inside only when it is relative, starts with neither `/` nor `\` nor a drive such as `C:`, and has no `..` part, nor a part Windows may open as `..`, such as `...`, `.. `, or `..:s`. Before, each place wrote its own test, and some let a drive or a leading `\` through. Nothing refused before is let in; a name that starts with two dots, such as `..notes.md`, was and stays inside.
+The places that judge a path written as text, with no folder to resolve it against, now ask one function, `relativeInside` in `shared/files.mjs`, beside v2.1.4's `within` and `below`. One config serves every platform, so a path is judged alike on each: it is inside only when it is relative, starts with neither `/` nor `\` nor a drive, any one character and a colon such as `C:`, and has no `..` part, nor a part Windows may open as `..`, such as `...`, `.. `, or `..:s`. Before, each place wrote its own test, and some let a drive or a leading `\` through. Nothing refused before is let in; a name that starts with two dots, such as `..notes.md`, was and stays inside.
 
 ### Upgrading
 
 1. Pin `v2.1.5` in `package.json` and `.claude/settings.json`, and run the package install.
-2. If `hooks.chain` in `.workflow/config.json` is a folder written with a leading `\`, a drive such as `C:`, or a part such as `...`, write it as a folder from the project root, such as `tools/hooks`. Until then every `wf` command that reads the config stops and names it.
+2. If `hooks.chain` in `.workflow/config.json` is a folder written with a leading `\`, or with a part such as `...`, write it as a folder from the project root, such as `tools/hooks`. Until then every `wf` command that reads the config stops and names it.
+3. If a path under `board.workItems.plans` has a part such as `...` or `.. `, move the plan doc and list its plain path. Until then `doc:check`, `wf board`, and `wf github` stop and name it.
 
 ### Security
 
-- A path in the config, or one given to a command, that starts with `\` or a drive such as `C:` (on Windows, `C:x` is a path on that drive's own current folder), or has a part Windows may open as `..`, is refused by:
+- A path in the config, or one given to a command, that starts with `\` or a drive, any one character and a colon such as `C:` (on Windows, `C:x` is a path on that drive's own current folder), or has a part Windows may open as `..`, is refused by:
   - every `wf` command, for `hooks.chain`, which before refused `/` and a drive but not a leading `\`;
   - `wf init`, for an area's `docs` folder and every file it would write from the answers, which before let `C:x` through on Windows and `C:\x` on Linux and macOS;
   - `doc:check`, `wf board`, and `wf github`, for the plan docs under `board.workItems.plans`;
-  - `wf disk`, for a pattern in `disk.stale.units`, which it skips and names, and which before let `\x` and `C:x` through on Linux and macOS;
+  - `wf disk`, for a pattern in `disk.stale.units`, which it skips and names, and which before let `\x`, `C:x`, and `C:\x` through on Linux and macOS, and `C:x` on Windows;
   - `wf screens --sample @<file>`, for a sample file named with a part such as `...`.
 
 ## v2.1.4: one check for a path inside the project

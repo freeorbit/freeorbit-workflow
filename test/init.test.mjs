@@ -100,6 +100,9 @@ test("the doctor reports each check", async () => {
 test("answers and config paths outside the project are refused before anything is written", async () => {
   assert.ok(answerProblems({ ...ANSWERS, areas: [{ id: "app", prefix: "APP", docs: "docs/../../x" }] }).some((line) => line.includes("docs folder under docs/")));
   assert.ok(answerProblems({ ...ANSWERS, config: { ...ANSWERS.config, logs: { ledger: "../ledger.md" } } }).includes("answers: ../ledger.md is not a path inside the project"));
+  // A drive, which Windows reads from that drive's own current folder, is refused on every platform.
+  assert.ok(answerProblems({ ...ANSWERS, config: { ...ANSWERS.config, logs: { ledger: "C:ledger.md" } } }).includes("answers: C:ledger.md is not a path inside the project"));
+  assert.ok(answerProblems({ ...ANSWERS, areas: [{ id: "app", prefix: "APP", docs: "docs/.../app" }] }).some((line) => line.includes("docs folder under docs/")));
   assert.ok(answerProblems({ ...ANSWERS, config: { ai: { tools: ["cursor"] } } }).some((line) => line.includes("ai.tools has cursor")));
 });
 
