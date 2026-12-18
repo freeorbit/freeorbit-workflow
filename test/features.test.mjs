@@ -11,7 +11,7 @@ import { merge, unknownKeys, valueProblems } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { KIT_DOCS, kitDocs, shipped as shippedDocs } from "../lib/docs/docsync.mjs";
 import { doctorSteps } from "../lib/setup/doctor.mjs";
-import { CHECKS } from "../lib/tracks.mjs";
+import { CHECKS } from "../features/tracks/lib/tracks.mjs";
 import { teamFor } from "../features/team/lib/client.mjs";
 import { keepsBuilt } from "../features/screens/lib/built.mjs";
 import { githubFiles } from "../features/git/lib/github.mjs";

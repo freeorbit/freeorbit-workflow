@@ -8,7 +8,8 @@
 //   area   a new area: the four steps, then its chunks
 //
 // It runs the project's own commands, from `tracks` and the rest of the
-// config, and knows no feature. A project whose chunks carry a tracker's ref
+// config, and knows no project's stack; the review's and the test data's
+// gates come from their features, and skip while those are off. A project whose chunks carry a tracker's ref
 // (buildOrder.ref) names a chunk by its ref too, or by none: the ref then
 // comes from the pull request's title, then the branch.
 
@@ -17,50 +18,23 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { lf, matcher } from "./config/config.mjs";
-import { mergeBase } from "../shared/process.mjs";
-import { ledgerFiles, ledgerOnlyAfter, reviewCovers } from "../features/review/lib/review.mjs";
-import { chunkRows, findChunk, rowsByRef } from "./docs/shape.mjs";
-import { CHUNK_ID, chunkId, laneOf, waitsOn } from "./lanes.mjs";
-import { isRef, refOf, refPattern } from "../features/git/lib/refs.mjs";
-import { nameForm } from "../features/git/lib/hooks.mjs";
-import { gitProgram, shell, spawnProgram } from "../shared/shell.mjs";
-import { LOW_NOTE } from "../features/testdata/lib/trace.mjs";
-import { featuresOn, gateOwner } from "./switches.mjs";
+import { lf, matcher } from "../../../lib/config/config.mjs";
+import { ledgerFiles, ledgerOnlyAfter, reviewCovers } from "../../review/lib/review.mjs";
+import { chunkRows, findChunk, rowsByRef } from "../../../lib/docs/shape.mjs";
+import { CHUNK_ID, chunkId, laneOf, waitsOn } from "../../../lib/lanes.mjs";
+import { isRef, refOf, refPattern } from "../../git/lib/refs.mjs";
+import { nameForm } from "../../git/lib/hooks.mjs";
+import { branchChanges } from "../../git/lib/changes.mjs";
+import { gitProgram, shell, spawnProgram } from "../../../shared/shell.mjs";
+import { LOW_NOTE } from "../../testdata/lib/trace.mjs";
+import { featuresOn, gateOwner } from "../../../lib/switches.mjs";
 
-const WF = fileURLToPath(new URL("../bin/wf.mjs", import.meta.url));
+const WF = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
 
 export const TRACKS = ["quick", "chunk", "area"];
 
 const git = (root, ...args) => spawnSync(gitProgram(), args, { cwd: root, encoding: "utf8" });
 const lines = (out) => out.split("\n").filter(Boolean);
-// The changed paths as they are: unquoted, so a name with a byte past ASCII or a tab is read whole, and a move as both its paths.
-const DIFF = ["-c", "core.quotePath=false", "diff", "--name-only", "--no-renames", "-z"];
-const names = (out) => out.split("\0").filter(Boolean);
-
-/**
- * A chunk is named by its id, such as CH-01 or CH-01b, or a lane of one, such as
- * CH-01-fe, so it is safe in a command. An older id with no prefix, such as 35i, still reads.
- */
-export const CHUNK = CHUNK_ID;
-
-/**
- * Files this branch changes from its base, committed or not, or null when the
- * base cannot be found. The remote's base wins, since a local one is often behind.
- */
-export function changedFiles(root, base, env = process.env) {
-  // On a pull request in CI, HEAD is GitHub's merge commit, and its first parent is the base it merges into,
-  // as the check workflow's changes job reads it; so two commits are enough. A commit that is not a merge has none to read.
-  if (env.GITHUB_EVENT_NAME === "pull_request") {
-    if (git(root, "rev-parse", "--verify", "--quiet", "HEAD^2").status !== 0) return null;
-    return names(git(root, ...DIFF, "HEAD^1", "HEAD").stdout);
-  }
-  const at = mergeBase(root, base);
-  if (!at) return null;
-  const committed = names(git(root, ...DIFF, at).stdout);
-  const untracked = names(git(root, "ls-files", "-z", "--others", "--exclude-standard").stdout);
-  return [...new Set([...committed, ...untracked])];
-}
 
 /** Files outside the quick track's paths: a change to them is a chunk. */
 export function outsideQuick(files, config) {
@@ -100,7 +74,7 @@ function context(root, config, track, phase, chunk, io, flags = []) {
     read: io.read ?? ((path) => (existsSync(join(root, path)) ? lf(readFileSync(join(root, path), "utf8")) : "")),
     branch: io.branch ?? (() => git(root, "branch", "--show-current").stdout.trim()),
     head: io.head ?? (() => git(root, "rev-parse", "--short", "HEAD").stdout.trim()),
-    files: io.files ?? (() => changedFiles(root, config.design.base)),
+    files: io.files ?? (() => branchChanges(root, config.design.base)),
     ledgerOnlyAfter: io.ledgerOnlyAfter ?? ledgerOnlyAfter(root, ledgerFiles(config)),
   };
 }
@@ -344,7 +318,7 @@ export function runTrack(root, config, phase, [track, named, ...flags], io = {},
   const known = !lane || config.lanes.names.includes(lane.lane);
   // --agreed accepts a breaking contract change, so it belongs only to a lane's wf done.
   const flagsFit = flags.every((flag) => flag === "--agreed") && (!flags.length || (phase === "done" && track === "chunk" && lane));
-  if (!TRACKS.includes(track) || (chunk !== undefined && !CHUNK.test(chunk)) || !known || !flagsFit) {
+  if (!TRACKS.includes(track) || (chunk !== undefined && !CHUNK_ID.test(chunk)) || !known || !flagsFit) {
     const byRef = refPattern(config) ? ", or the chunk's Ref" : "";
     log(`Usage: wf ${phase} <${TRACKS.join(" | ")}> [chunk] [--agreed], a chunk such as CH-01 or a lane such as CH-01-fe (${config.lanes.names.join(", ")})${byRef}; --agreed only with wf done chunk <lane>`);
     return 2;

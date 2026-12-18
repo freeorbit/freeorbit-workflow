@@ -5,10 +5,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { ledgerOnlyAfter } from "../features/review/lib/review.mjs";
-import { changedFiles, chunkRow, outsideQuick, runTrack } from "../lib/tracks.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { ledgerOnlyAfter } from "../../review/lib/review.mjs";
+import { chunkRow, outsideQuick, runTrack, steps } from "../lib/tracks.mjs";
 
 const LEDGER = "Last reviewed: abc1234 on 2026-11-09\n";
 
@@ -134,27 +134,6 @@ test("the area track asks its questions and checks the docs when done", () => {
   assert.deepEqual(stub.ran, ["npx wf doc:check", "npx wf id --clashes"]);
 });
 
-test("changed files are the branch's commits and untracked files, and null with no base", () => {
-  const root = mkdtempSync(join(tmpdir(), "wf-tracks-"));
-  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: root, stdio: "pipe" });
-  git("init", "-q", "-b", "main");
-  writeFileSync(join(root, "a.md"), "a\n");
-  git("add", "."); git("commit", "-qm", "base");
-  git("checkout", "-qb", "core/x");
-  writeFileSync(join(root, "app.rs"), "fn main() {}\n");
-  git("add", "."); git("commit", "-qm", "change");
-  writeFileSync(join(root, "new.md"), "n\n");
-  assert.deepEqual(changedFiles(root, "main", {}).sort(), ["app.rs", "new.md"]);
-  assert.equal(changedFiles(root, "trunk", {}), null);
-  writeFileSync(join(root, "café.md"), "c\n");
-  git("mv", "a.md", "moved.md");
-  git("add", "."); git("commit", "-qm", "more");
-  assert.deepEqual(changedFiles(root, "main", {}).sort(), ["a.md", "app.rs", "café.md", "moved.md", "new.md"], "a name as it is, and a move as both its paths");
-  const out = [];
-  runTrack(root, merge(DEFAULTS, { design: { base: "trunk" } }), "done", ["quick"], { wf: () => ({ status: 0 }) }, (line) => out.push(line));
-  assert.ok(out.some((line) => line.includes("cannot find the merge base")));
-});
-
 test("the review gate passes at a commit followed only by ledger edits, on HEAD's history", () => {
   const root = mkdtempSync(join(tmpdir(), "wf-tracks-"));
   const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: root, encoding: "utf8", stdio: "pipe" }).trim();
@@ -204,15 +183,11 @@ test("a detached HEAD is not a work branch", () => {
 });
 
 test("a test-data spec or a story file is not a quick change, though it is under docs", async () => {
-  const { outsideQuick } = await import("../lib/tracks.mjs");
   const config = merge(DEFAULTS, { stories: { files: ["docs/app/user-stories.md"] } });
   assert.deepEqual(outsideQuick(["docs/workflow/x.md", "docs/plugins/downlink/test-data/prepare.md", "docs/app/user-stories.md", "README.md"], config), ["docs/plugins/downlink/test-data/prepare.md", "docs/app/user-stories.md"]);
 });
 
 test("a chunk ends only when its acceptance lines are proven, walked, left to a later chunk, or disputed; warn and off ease a project in", async () => {
-  const { steps } = await import("../lib/tracks.mjs");
-  const { merge } = await import("../lib/config/config.mjs");
-  const { DEFAULTS } = await import("../lib/config/defaults.mjs");
   const run = (mode, status) => {
     const cfg = merge(DEFAULTS, { areas: [{ id: "uplink", prefix: "GM", docs: "docs/plugins/uplink" }], testdata: { chunkChecks: mode } });
     const io = { read: (p) => (p === "docs/plugins/uplink/test-data/README.md" ? "# Spec" : ""), wf: (args) => ({ status: args.join(" ") === "testdata trace --chunk 37d" ? status : 0 }) };
@@ -227,9 +202,6 @@ test("a chunk ends only when its acceptance lines are proven, walked, left to a 
 });
 
 test("the chunk end carries the count of low-risk lines with no test into wf done", async () => {
-  const { steps } = await import("../lib/tracks.mjs");
-  const { merge } = await import("../lib/config/config.mjs");
-  const { DEFAULTS } = await import("../lib/config/defaults.mjs");
   const cfg = merge(DEFAULTS, { areas: [{ id: "uplink", prefix: "GM", docs: "docs/plugins/uplink" }] });
   const io = { read: (p) => (p.endsWith("test-data/README.md") ? "# Spec" : ""), wf: () => ({ status: 0, stdout: "  low-risk lines no test cites, not gated: 78 (--all lists them)\n" }) };
   const step = steps("/nowhere", cfg, "chunk", "done", "38j", io).find((s) => Array.isArray(s) && s[0].startsWith("every acceptance line"));
@@ -242,9 +214,6 @@ test("the chunk end carries the count of low-risk lines with no test into wf don
 });
 
 test("a chunk-end trace that could not run fails, in warn mode too, and says why", async () => {
-  const { steps } = await import("../lib/tracks.mjs");
-  const { merge } = await import("../lib/config/config.mjs");
-  const { DEFAULTS } = await import("../lib/config/defaults.mjs");
   const cfg = merge(DEFAULTS, { areas: [{ id: "uplink", prefix: "GM", docs: "docs/plugins/uplink" }], testdata: { chunkChecks: "warn" } });
   const io = { read: (p) => (p.endsWith("test-data/README.md") ? "# Spec" : ""), wf: () => ({ status: 2, stdout: "No row for 37d in the build order or the done list.\n" }) };
   const step = steps("/nowhere", cfg, "chunk", "done", "37d", io).find((s) => Array.isArray(s) && s[0].startsWith("every acceptance line"));
@@ -264,22 +233,10 @@ test("wf done checks the IDs the branch adds: a pass says its notes, a clash nam
   assert.match(gate("", 1, "Error: git grep failed: fatal: bad object\n"), /^FAIL .*: `wf id --clashes` could not check: Error: git grep failed: fatal: bad object$/);
 });
 
-test("on a pull request in CI, the changed files are those its merge commit adds to the base, with no history before them", () => {
-  const root = mkdtempSync(join(tmpdir(), "wf-tracks-pr-"));
-  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: root, stdio: "pipe" });
-  git("init", "-q", "-b", "main");
-  writeFileSync(join(root, "a.md"), "a\n");
-  git("add", "."); git("commit", "-qm", "base");
-  git("checkout", "-qb", "core/x");
-  writeFileSync(join(root, "app.rs"), "fn main() {}\n");
-  git("add", "."); git("commit", "-qm", "change");
-  git("checkout", "-q", "main");
-  writeFileSync(join(root, "b.md"), "b\n");
-  git("add", "."); git("commit", "-qm", "main moved on");
-  git("merge", "-q", "--no-ff", "-m", "merge", "core/x");
-  const pr = { GITHUB_EVENT_NAME: "pull_request" };
-  assert.deepEqual(changedFiles(root, "trunk", pr), ["app.rs"], "no base branch is needed");
-  git("checkout", "-q", "HEAD^1");
-  assert.equal(changedFiles(root, "trunk", pr), null, "a commit that is not a merge has no pull request to read");
+test("a track with no base to diff from says it cannot find the merge base", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-tracks-"));
+  execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
+  const out = [];
+  runTrack(root, merge(DEFAULTS, { design: { base: "trunk" } }), "done", ["quick"], { wf: () => ({ status: 0 }) }, (line) => out.push(line));
+  assert.ok(out.some((line) => line.includes("cannot find the merge base")));
 });
-

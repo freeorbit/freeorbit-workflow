@@ -400,6 +400,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/git/lib/
 
+- `changes.mjs`: The files a branch changes from its base: its commits and untracked files on a computer, and on a pull request in CI the merge commit's, as the check workflow's changes job reads them.
 - `github-issues.mjs`: The issue side of `wf github`: the story and bug forms and the issue chooser's config.yml, which `wf github sync` writes while github.issueTemplates is on, and the labels `wf github labels` compares…
 - `github-text.mjs`: What every file wf github sync writes shares: the mark that tells the kit's files from the project's own, and how a value goes into YAML safely.
 - `github.mjs`: `wf github sync | check | ruleset | labels`: the project's GitHub files, from the `github` key in its config (audit W-12).
@@ -425,7 +426,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/git/test/
 
-- Tests: `github.test.mjs`, `hooks.test.mjs`, `refs.test.mjs`, `workflow-changes.test.mjs`
+- Tests: `changes.test.mjs`, `github.test.mjs`, `hooks.test.mjs`, `refs.test.mjs`, `workflow-changes.test.mjs`
 
 ## features/guard/
 
@@ -588,6 +589,19 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Tests: `budget.test.mjs`, `checks.test.mjs`, `drop.test.mjs`, `ids.test.mjs`, `merge.test.mjs`, `owner.test.mjs`, `testdata.test.mjs`, `trace.test.mjs`
 
+## features/tracks/
+
+- `commands.mjs`: The wf commands of the tracks, always on: `wf ready <track> [chunk]` and `wf done <track> [chunk]`, the facts a track's start and end need, and `wf signoffs`, the questions a branch still waits on.
+
+## features/tracks/lib/
+
+- `signoffs.mjs`: `wf signoffs`: the questions this branch still waits on, so no merge is proposed past one (W-12).
+- `tracks.mjs`: `wf ready <track> [chunk]` and `wf done <track> [chunk]`: the facts a track needs before work starts and before its pull request, each OK, FAIL, or SKIP, then the judgement items for the agent to ans…
+
+## features/tracks/test/
+
+- Tests: `lanes.test.mjs`, `signoffs-cli.test.mjs`, `signoffs.test.mjs`, `tracks.test.mjs`
+
 ## lib/
 
 - `extensions.mjs`: A project's own checks and facts, loaded from the modules its config lists under `extensions`, as paths from the project root.
@@ -599,7 +613,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `lanes.mjs`: Lanes: one chunk split so a front-end and a back-end developer build at once, each in a worktree of their own.
 - `roles.mjs`: Who decides what.
 - `switches.mjs`: Which features are on in a project: its switches in .workflow/config.json, and under "auto" whether its .claude/settings.json enables the wf plugin.
-- `tracks.mjs`: `wf ready <track> [chunk]` and `wf done <track> [chunk]`: the facts a track needs before work starts and before its pull request, each OK, FAIL, or SKIP, then the judgement items for the agent to ans…
 
 ## lib/ask/browser/style/
 
@@ -631,7 +644,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `chunkQuestions.mjs`: `wf question table`: the questions this branch asked, for its pull request's body, as one table:
 - `decisions.mjs`: The decisions log: one file per area and per project-wide topic, under logs.decisions, each a short table, newest on top:
 - `questions.mjs`: The open questions log and the resolved questions beside it.
-- `signoffs.mjs`: `wf signoffs`: the questions this branch still waits on, so no merge is proposed past one (W-12).
 - `union.mjs`: The append-only logs merge by union, so rows two branches add both land (audit W-13).
 
 ## lib/setup/
@@ -703,7 +715,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `ai.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `guard-timing.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `signoffs.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `tracks.test.mjs`, `union.test.mjs`, `windows.test.mjs`
+- Tests: `ai.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `guard-timing.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `union.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 

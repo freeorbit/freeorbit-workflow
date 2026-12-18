@@ -82,10 +82,10 @@ freeorbit-workflow/
 ├── features/
 │   ├── index.mjs               the registry: reads every feature.json, resolves auto, checks requires
 │   ├── config/                 always on: the config, defaults, schema, descriptions
-│   ├── docs/                   always on: sync, check, facts, find, the index, IDs, decisions, questions
-│   ├── tracks/                 always on: ready, done, lanes, signoffs
-│   ├── checks/                 always on: wf check, its groups and remembered passes, extensions
-│   ├── git/                    always on: branch hooks, refs, .github files; commit, pull-request, handoff skills
+│   ├── docs/                   always on: sync, check, facts, find, the index, IDs, decisions, questions, lanes, extensions
+│   ├── tracks/                 always on: ready, done, their lane gates, signoffs
+│   ├── checks/                 always on: wf check, its groups and remembered passes
+│   ├── git/                    always on: branch hooks, refs, a branch's changes, .github files; commit, pull-request, handoff skills
 │   ├── setup/                  always on: init, doctor, tools, ai:sync; workflow-init, workflow-doctor skills
 │   ├── guard/                  always on: the PreToolUse hook, SECRET_GLOBS, each feature's policies gathered
 │   ├── review/                 scan, ledger, languages; code-review-ledger, code-reviewer; the Python scanners
@@ -235,7 +235,7 @@ The first test of the deny rule passed for the wrong reason: the skill's descrip
 | `bin/wf.mjs` | `cli/wf.mjs`, thin; each command's body moves to its feature's `commands.mjs` |
 | `lib/config/`, `roles.mjs` | `features/config/` |
 | `lib/docs/`, `lib/logs/`, `ids.mjs`, `idfind.mjs`, `idclash.mjs` | `features/docs/` |
-| `tracks.mjs`, `lanes.mjs`, `logs/signoffs.mjs` | `features/tracks/` |
+| `tracks.mjs`, `logs/signoffs.mjs` | `features/tracks/`; `lanes.mjs` goes with docs instead, which the docs code imports (restructure-plan row 12) |
 | `checks.mjs`, `checkgroups.mjs`, `checkpass.mjs` | `features/checks/`; `extensions.mjs` goes with docs instead, its only user (restructure-plan row 12) |
 | `lib/setup/hooks.mjs`, `github*.mjs`, `refs.mjs`; commit, pull-request, handoff skills | `features/git/` |
 | `lib/setup/` rest; workflow-init, workflow-doctor | `features/setup/` |

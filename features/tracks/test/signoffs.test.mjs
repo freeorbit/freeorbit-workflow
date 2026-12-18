@@ -4,9 +4,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { bypassLine, bypassLines, openNeeds, PR_BODY, signoffs } from "../lib/logs/signoffs.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { bypassLine, bypassLines, openNeeds, PR_BODY, signoffs } from "../lib/signoffs.mjs";
 
 const PEOPLE = [
   { name: "Ana", handle: "ana", roles: ["owner", "reviewer"] },

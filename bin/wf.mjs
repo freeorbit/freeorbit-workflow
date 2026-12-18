@@ -219,25 +219,6 @@ const commands = {
     return runQuestion(root, loadConfig(root), args, localToday());
   },
 
-  async signoffs(args) {
-    const { localToday } = await import("../lib/docs/check.mjs");
-    const { runSignoffs } = await import("../lib/logs/signoffs.mjs");
-    const root = projectRoot();
-    return runSignoffs(root, loadConfig(root), args, localToday());
-  },
-
-  async ready(args) {
-    const { runTrack } = await import("../lib/tracks.mjs");
-    const root = projectRoot();
-    return runTrack(root, loadConfig(root), "ready", args);
-  },
-
-  async done(args) {
-    const { runTrack } = await import("../lib/tracks.mjs");
-    const root = projectRoot();
-    return runTrack(root, loadConfig(root), "done", args);
-  },
-
   async init([file, ...rest]) {
     if (file === "--survey") {
       const { survey, surveyLines } = await import("../lib/setup/survey.mjs");
