@@ -4,6 +4,24 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v1.63.0: wf features --ask switches the features on a page
+
+Step 2 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md). Nothing changes until someone uses it.
+
+### Added
+
+- **`wf features --ask`** prints an ask page's spec, for `npx wf ask page -`: one grid, a row per feature saying what it covers and whether it is on now, and a column each for auto, on, and off, each set as it is now. The page stays on this machine, never on a team server, since the switches are the owner's.
+- **`wf features --from <id>`** reads the page's answers and lists what they change; `--write` writes the switches into `.workflow/config.json`, leaving out the auto ones, then runs `wf docs sync` and `wf ai:sync`. A pick that leaves a feature on without one it requires writes nothing, and names the conflict; so do answers to an older round of the page. The page asks for a pick on every row: it offers no You decide or Later.
+- **An off feature's refusal** names the page too, beside `.workflow/config.json`, and the ask-page skill and overview.md list it.
+
+### Changed
+
+- **A gated command whose project config cannot be read** stops with exit 2, as `wf features check` answers it, not 1.
+
+### Upgrading
+
+Nothing to do. To switch features on a page: `npx wf features --ask | npx wf ask page -`, then `npx wf ask wait features`, then `npx wf features --from features --write`.
+
 ## v1.62.0: a feature switched off steps aside everywhere
 
 The last step of the feature switches ([docs/design/restructure-plan.md](docs/design/restructure-plan.md), 1C). A feature off, by its switch in `features` or by its plugin left out, now steps aside in every tool. Nothing changes for a project whose `npx wf features` shows every feature on.

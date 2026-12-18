@@ -139,7 +139,7 @@ flowchart LR
 
 | Moment | Commands |
 | --- | --- |
-| Setting up | `wf init`, `wf doctor`, `wf tools`, `wf hooks install`, `wf docs sync`, `wf ai:sync`, `wf github sync` |
+| Setting up | `wf init`, `wf doctor`, `wf tools`, `wf hooks install`, `wf docs sync`, `wf ai:sync`, `wf github sync`, `wf features` |
 | Finding things | `wf doc:find`, `wf doc:facts`, `wf config`, `wf roles`, `wf choose` |
 | Starting work | `wf ready <track>`, `wf screens --gate`, `wf question add`, `wf decision add` |
 | Building | `wf app`, `wf try`, `wf testdata`, `wf design render`, `wf check` |
