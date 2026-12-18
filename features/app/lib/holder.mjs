@@ -22,7 +22,7 @@ export const BEAT_MS = 5000;
 /** How many beats a stale holder whose process is there gets to show it works. */
 const GRACE_BEATS = 3;
 /** The longest wait for the thread to run, on a busy computer. */
-const BEAT_START_MS = 10_000;
+export const BEAT_START_MS = 10_000;
 
 /**
  * Beat for the lock at `folder` held by `token` until the function returned
@@ -30,14 +30,14 @@ const BEAT_START_MS = 10_000;
  * the caller may block this one at once, and throws when it does not: a lock
  * that cannot beat would be taken over under its holder.
  */
-export function beat(folder, token, every = BEAT_MS) {
+export function beat(folder, token, every = BEAT_MS, startMs = BEAT_START_MS) {
   const ready = new SharedArrayBuffer(4);
   // Its own, empty environment and flags: a hook's NODE_OPTIONS is for its children.
   const worker = new Worker(new URL("./beat.mjs", import.meta.url), { env: {}, execArgv: [], workerData: { token, folder, every, ready } });
   // Said by the throw below; with the main thread blocked, an error event is heard too late to matter.
   worker.on("error", () => {});
   worker.unref();
-  if (Atomics.wait(new Int32Array(ready), 0, 0, BEAT_START_MS) === "timed-out") {
+  if (Atomics.wait(new Int32Array(ready), 0, 0, startMs) === "timed-out") {
     worker.terminate();
     throw new Error(`${folder} cannot be kept fresh: its thread did not start, such as in a working folder since removed. The lock was let go; run this again from a folder that is there`);
   }
