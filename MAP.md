@@ -320,7 +320,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/board/lib/
 
-- `envfile.mjs`: A token for `wf board` or the team server: the environment first, then a .env at the repo root (docs/design/board-sync.md, "Token and where sync runs").
 - `feedback.mjs`: `wf board feedback` and `wf board reply`: the client's comments on the board, read back as open questions (docs/design/board-sync.md).
 - `frames.mjs`: The frame pictures on each story's item, while board.show.frames is on, and the built screens on a Built story's item, while board.show.screenshots is on (docs/design/board-sync.md).
 - `index.mjs`: `wf board setup | plan | sync`: the project's stories, and the work items of any listed plan doc (work.mjs), shown on a monday.com board, one way (docs/design/board-sync.md).
@@ -340,7 +339,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/board/test/
 
-- Tests: `board.test.mjs`, `ci.test.mjs`, `envfile.test.mjs`, `feedback.test.mjs`, `frames.test.mjs`, `multilevel.test.mjs`, `notes.test.mjs`, `pinned.test.mjs`, `retry.test.mjs`, `review.test.mjs`, `work.test.mjs`
+- Tests: `board.test.mjs`, `ci.test.mjs`, `feedback.test.mjs`, `frames.test.mjs`, `multilevel.test.mjs`, `notes.test.mjs`, `pinned.test.mjs`, `retry.test.mjs`, `review.test.mjs`, `work.test.mjs`
 
 ## features/board/test/fixtures/
 
@@ -412,8 +411,9 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `extensions.mjs`: A project's own checks and facts, loaded from the modules its config lists under `extensions`, as paths from the project root.
 - `facts.mjs`: Where the work stands, and how the docs are growing, as facts for a person or a model to judge.
 - `lanes.mjs`: Lanes: one chunk split so a front-end and a back-end developer build at once, each in a worktree of their own.
+- `languages.mjs`: The languages a project's files show, from its manifests and file names, as globs for review.languages: what wf docs languages suggests.
 - `plan.mjs`: Reads an area's plan doc: the work before and around its stories that is not a story, in the shape writing-docs.md#plan-docs gives:
-- `screens.mjs`: The one list of screens to check, read from every screens.md.
+- `screens.mjs`: The one list of screens to check, read from every screens.md, and where a screen's built picture is kept.
 - `shape.mjs`: Pure readers of a Markdown doc's shape: links, headings, blocks, and the table and log forms the workflow's logs keep.
 - `stories.mjs`: Reads the stories out of a project's story files, in the shape writing-docs.md gives:
 - `table.mjs`: The two things every Markdown table the kit writes or checks needs: a value made safe for one cell, and a cell's length in words.
@@ -443,7 +443,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/docs/test/
 
-- Tests: `cells.test.mjs`, `check.test.mjs`, `chunk-questions.test.mjs`, `cli.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `docs-screens.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `lanes.test.mjs`, `questions.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `stories.test.mjs`, `sync.test.mjs`, `union.test.mjs`
+- Tests: `cells.test.mjs`, `check.test.mjs`, `chunk-questions.test.mjs`, `cli.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `docs-screens.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `questions.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `stories.test.mjs`, `sync.test.mjs`, `union.test.mjs`
 
 ## features/docs/test/fixtures/questions/
 
@@ -479,6 +479,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `github.mjs`: `wf github sync | check | ruleset | labels`: the project's GitHub files, from the `github` key in its config (audit W-12).
 - `hooks.mjs`: The git hooks that hold branches.md: nothing is committed or pushed to a protected branch (the base, or a release line), and a pushed branch is named <scope>/<slug>, with its scope from `scopes` or a…
 - `refs.mjs`: A project's own names: its branch pattern, and the ref an outside tracker gives each piece of work.
+- `remote.mjs`: The repository's web address, for a link to its pull requests and commits: from CI's own variables, else the origin remote, with any token in its URL left out.
 
 ## features/git/skills/commit/
 
@@ -499,7 +500,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/git/test/
 
-- Tests: `changes.test.mjs`, `cli.test.mjs`, `github.test.mjs`, `hooks.test.mjs`, `refs.test.mjs`, `workflow-changes.test.mjs`
+- Tests: `changes.test.mjs`, `cli.test.mjs`, `github.test.mjs`, `hooks.test.mjs`, `refs.test.mjs`, `remote.test.mjs`, `workflow-changes.test.mjs`
 
 ## features/guard/
 
@@ -722,6 +723,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## shared/
 
 - `annotate-kinds.json`: The kinds of box an annotated picture draws, each with its colour and word.
+- `envfile.mjs`: A token for `wf board` or the team server: the environment first, then a .env at the repo root (docs/design/board-sync.md, "Token and where sync runs").
 - `files.mjs`: Writing a file so no reader sees half of it, through a temporary file and a rename; whether a path is inside a folder, as written or where its links lead; and a project's paths as the kit shows them,…
 - `html.mjs`: Text made safe to put in HTML the kit writes, its entities escaped.
 - `kinds.mjs`: The kinds of mark on a picture: what a box or a pin means, and its colour.
@@ -741,7 +743,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## shared/test/
 
-- Tests: `cdp.test.mjs`, `kinds.test.mjs`, `lock.test.mjs`, `platform.test.mjs`, `reachable.test.mjs`, `within.test.mjs`
+- Tests: `cdp.test.mjs`, `envfile.test.mjs`, `kinds.test.mjs`, `lock.test.mjs`, `platform.test.mjs`, `reachable.test.mjs`, `within.test.mjs`
+
+## shared/test/fixtures/
+
+- Fixtures: `worktree.mjs`
 
 ## templates/
 

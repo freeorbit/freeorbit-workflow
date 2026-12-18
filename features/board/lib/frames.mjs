@@ -19,7 +19,7 @@ import { resolve } from "node:path";
 
 import { realWithin, within } from "../../../shared/files.mjs";
 
-import { parseScreens } from "../../docs/lib/screens.mjs";
+import { builtPath, parseScreens, screenshotRows } from "../../docs/lib/screens.mjs";
 
 /** A picture's bytes, only from a real .png file inside the review folder. Throws on anything else. */
 export function readPicture(root, reviewDir, path) {
@@ -100,12 +100,6 @@ export function wantedFrames(context, { readBytes } = {}) {
     readBytes,
   });
 }
-
-/** The screen-list rows whose built screen an item shows, by board.screenshots.rows. */
-export const screenshotRows = (config) => (row) => row.stories.length && (config.board.screenshots.rows === "all" || row.framed);
-
-/** Where wf screens --accept keeps a screen's built picture: <design.built>/<area>/<screen>.png. */
-export const builtPath = (config, areaId, name) => `${config.design.built.replace(/\/$/, "")}/${areaId}/${name}.png`;
 
 /**
  * The built screens each Built story's item should hold: every row naming it

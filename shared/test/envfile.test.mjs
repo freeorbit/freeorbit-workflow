@@ -6,8 +6,8 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { ignored, tokenFrom } from "../lib/envfile.mjs";
-import { teamFor } from "../../team/lib/client.mjs";
+import { ignored, tokenFrom } from "../envfile.mjs";
+import { repoWithWorktree, run } from "./fixtures/worktree.mjs";
 
 const NAME = "MONDAY_API_TOKEN";
 const gitWith = ({ tracked = "", rule = ".gitignore:3:.env\t.env" } = {}) => (args) =>
@@ -49,24 +49,6 @@ test("a .env git does not ignore is refused", () => {
 
 const yes = () => true;
 const realGit = (cwd) => (args) => spawnSync("git", args, { cwd, encoding: "utf8" }).stdout ?? "";
-const run = (cwd, ...args) => {
-  const r = spawnSync("git", args, { cwd, encoding: "utf8" });
-  assert.equal(r.status, 0, r.stderr);
-};
-const repoWithWorktree = (envText, { ignore = true, track = false } = {}) => {
-  const dir = mkdtempSync(join(tmpdir(), "wf-envfile-"));
-  const main = join(dir, "main checkout");
-  const tree = join(main, ".claude", "worktrees", "side");
-  run(dir, "init", "-q", "-b", "main", main);
-  run(main, "config", "user.email", "t@example.com");
-  run(main, "config", "user.name", "t");
-  writeFileSync(join(main, ".gitignore"), ignore ? ".env\n.claude/\n" : ".claude/\n");
-  if (envText !== null) writeFileSync(join(main, ".env"), envText);
-  run(main, "add", ".gitignore", ...(track ? ["-f", ".env"] : []));
-  run(main, "commit", "-q", "-m", "init");
-  run(main, "worktree", "add", "-q", "-b", "side", tree);
-  return { dir, main, tree };
-};
 
 test("a worktree with no .env reads the main checkout's", (t) => {
   const { dir, tree } = repoWithWorktree(`${NAME}=from-main\n`);
@@ -136,20 +118,6 @@ test("a worktree of a bare repository has no main checkout to read", (t) => {
   writeFileSync(join(dir, "bare.git", ".env"), `${NAME}=from-bare\n`);
   run(join(dir, "bare.git"), "worktree", "add", "-q", join(dir, "tree"), "main");
   assert.deepEqual(tokenFrom(join(dir, "tree"), NAME, { env: {}, git: realGit(join(dir, "tree")), mainAgrees: yes }), {});
-});
-
-test("the team server reads the main checkout's token only when its config names the same server", (t) => {
-  const { dir, main, tree } = repoWithWorktree("WF_TEAM_TOKEN=from-main\n");
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const team = (url) => ({ teamServer: { url, project: "demo" } });
-  const write = (root, config) => {
-    spawnSync("mkdir", ["-p", join(root, ".workflow")]);
-    writeFileSync(join(root, ".workflow", "config.json"), JSON.stringify(config));
-  };
-  write(main, team("https://asks.example.com"));
-  assert.equal(teamFor(team("https://asks.example.com"), {}, tree).token, "from-main");
-  assert.throws(() => teamFor(team("https://elsewhere.example"), {}, tree), /not read for WF_TEAM_TOKEN/);
-  assert.throws(() => teamFor({ teamServer: { url: "https://asks.example.com", project: "demo", tokenEnv: "OTHER" } }, {}, tree), /OTHER is not set/);
 });
 
 test("a .env rule from a file on a Windows drive is read past the drive's colon, so a ! rule still un-ignores", () => {

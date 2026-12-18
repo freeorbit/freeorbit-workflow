@@ -4,9 +4,7 @@
 // each one's rubric from the kit's docs/languages/, and a review's scan lists
 // the files in scope each one covers, so a pass reads only the rubrics it needs.
 
-import path from "node:path";
-
-import { matcher, parseJson } from "../../config/lib/config.mjs";
+import { matcher } from "../../config/lib/config.mjs";
 import { languageDoc } from "../../docs/lib/sync/sync.mjs";
 
 const LISTED = ".cache/review-scan/languages.txt";
@@ -37,37 +35,4 @@ export function languageLine(config, found) {
   if (!Object.keys(config.review.languages).length) return "Language rubrics: none; review.languages is not set.";
   if (!found.length) return "Language rubrics: none; no file in scope is in review.languages.";
   return `Language rubrics: ${found.map(({ name }) => languageDoc(config, name)).join(", ")}; the files each covers are in ${LISTED}.`;
-}
-
-// The backend settings, tests, and lock file are Terraform's too, as TF-SECRET and TF-PIN read them; no other .hcl, such as Packer's.
-const TERRAFORM = ["**/*.tf", "**/*.tf.json", "**/*.tfvars", "**/*.tfvars.json", "**/*.tfbackend", "**/*.tftest.hcl", "**/.terraform.lock.hcl", "**/terragrunt.hcl"];
-const TYPESCRIPT = ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"];
-
-/** Whether a package.json names React; one that is not JSON names nothing. */
-function usesReact(text) {
-  try {
-    const pkg = parseJson(text ?? "");
-    return ["dependencies", "devDependencies", "peerDependencies"].some((key) => pkg?.[key] && "react" in pkg[key]);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The review.languages a project's files suggest, from its manifests and file
- * names: `files` are its paths and `read` gives a file's text. Only languages
- * the kit has a rubric for.
- */
-export function detectLanguages(files, read) {
-  const named = (name) => files.filter((f) => path.basename(f) === name);
-  const out = {};
-  if (named("Cargo.toml").length) out.rust = ["**/*.rs"];
-  const packages = named("package.json");
-  if (packages.length) out.typescript = TYPESCRIPT;
-  if (packages.some((f) => usesReact(read(f)))) out.react = ["**/*.tsx", "**/*.jsx"];
-  if (files.some((f) => /\.bicep(param)?$/.test(f))) out.bicep = ["**/*.bicep", "**/*.bicepparam"];
-  // By .tf and .tfvars, or their JSON forms, only: an .hcl file alone may be Packer's or Nomad's.
-  if (files.some((f) => /\.tf(vars)?(\.json)?$/.test(f))) out.terraform = TERRAFORM;
-  if (files.some((f) => /(^|\/)(pyproject\.toml|setup\.py|requirements[^/]*\.txt)$|\.pyi?$/.test(f))) out.python = ["**/*.py", "**/*.pyi"];
-  return out;
 }
