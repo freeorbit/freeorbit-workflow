@@ -106,9 +106,13 @@ export async function sayOrigin(team, root, spec, known = null) {
 /**
  * The page's state there: `{ version, hash, state, open, answers, untold,
  * more, replies }`, or `{ unchanged, version }` when it is still the
- * version `since`. `waiting` renews the mark that says the agent waits.
+ * version `since`. `waiting` renews the mark that says the agent waits; `spec`
+ * asks for the page's spec as well, which the server gives a member's kit.
  */
-export const pageState = (team, id, { since = null, waiting = false } = {}) => call(team, `${page(team, id)}${since != null || waiting ? `?${new URLSearchParams({ ...(since != null ? { since: String(since) } : {}), ...(waiting ? { waiting: "1" } : {}) })}` : ""}`);
+export const pageState = (team, id, { since = null, waiting = false, spec = false } = {}) => {
+  const query = new URLSearchParams({ ...(since != null ? { since: String(since) } : {}), ...(waiting ? { waiting: "1" } : {}), ...(spec ? { spec: "1" } : {}) }).toString();
+  return call(team, `${page(team, id)}${query ? `?${query}` : ""}`);
+};
 /** Say the agent waits on the page, renewed by each call, or that it stopped. */
 export const markWaiting = (team, id, on, since) => call(team, page(team, id, "waiting"), { method: "POST", body: { on, since } });
 /** The asks the agent was told of, so they wake it once. */
@@ -130,6 +134,21 @@ export async function removePage(team, id, { hash, force = false }) {
     return await call(team, `${page(team, id)}?${new URLSearchParams({ hash, ...(force ? { force: "1" } : {}) })}`, { method: "DELETE" });
   } catch (err) {
     if (/the kit sends application\/json|GET a page's state, or PUT the page"?$/.test(err.message)) throw new Error("the team server is older than kit v1.52.0 and removes no page; update it, then run the command again");
+    throw err;
+  }
+}
+
+/**
+ * Archive a page there, as the inbox's Archive does: out of everyone's inbox,
+ * and kept, so its answers and threads can still be read. Only the kit of
+ * whoever asked it, or an admin's. A server older than v2.4.0 has no such
+ * route, which this says.
+ */
+export async function archivePage(team, id) {
+  try {
+    return await call(team, page(team, id, "archive"), { method: "POST", body: {} });
+  } catch (err) {
+    if (err.status === 404 && !/no page/.test(err.message)) throw new Error("the team server is older than kit v2.4.0 and archives no page from a kit; update it, then run the command again");
     throw err;
   }
 }

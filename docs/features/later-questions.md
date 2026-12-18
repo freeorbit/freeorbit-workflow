@@ -1,6 +1,6 @@
 # Questions left for later
 
-A question marked "Later" on an ask page keeps the options, reasons, and recommendation it was asked with, and the people who answer it see where it came from. Questions deferred together stay together. Research, 2026-12-19, from a report by the Rumblings project. Step 1 of the recommendation is built in v2.3.0; steps 2 and 3 are not.
+A question marked "Later" on an ask page keeps the options, reasons, and recommendation it was asked with, and the people who answer it see where it came from. Questions deferred together stay together. Research, 2026-12-19, from a report by the Rumblings project. Step 1 of the recommendation is built in v2.3.0, step 2 in v2.4.0; step 3 is not.
 
 ## What happens today
 
@@ -103,7 +103,7 @@ The questions one `record` run defers from one page become one page, `oq-<source
 - **`pull`.** Finds the pages from the server, not the clone's file: every `oq-` page whose `later.questions` names a Q-ID that is open in this branch's log. Any clone or worktree can then pull. The kept file only remembers what was pulled.
 - **Each answer.** Goes under its own row, with the choice's label, the other text, and the note, and with `by`. A "Later again, for designer" changes the row's Needs.
 - **The pulled state.** The kit tells the server which questions it pulled (`POST /__team/api/<p>/<id>/pulled`), so the page shows that state.
-- **`wf question resolve`.** Tells the server. When every question on a page is resolved, the page leaves the server.
+- **`wf question resolve`.** Tells the server. When every question on a page is resolved, the page is archived there: out of the inbox, and kept with its answers and threads. The answers brought in go with the row to the resolved log (decided 2026-12-19).
 
 ### Staying in step with the log
 
@@ -169,10 +169,14 @@ Build it in three steps, each tested before the next:
    - the notification's words, and `forYou` only;
    - `asker` and `root` on the publish;
    - sign-offs by the branch's chunk.
-2. **The question carried whole, and one page per deferral:**
+2. **The question carried whole, and one page per deferral** (built in v2.4.0):
    - `later` on the spec, the labels, and the source section;
    - `pull` finding the pages from the server;
-   - the "From the ask page" line, so `record` runs once per question.
+   - the "Asked on the ask page" line, and a mark beside the source page, so `record` leaves each question once;
+   - a page id of the source page and six hex of the branch, the source, and the Q-IDs, so two branches never share one;
+   - a client's questions on a page of their own, which shows none of the team's answers.
+
+   Left to step 3, with "Outdated": a page's questions marked pulled or resolved there, and a reworded row sent again. Step 2 keeps a resolved question on its page while another on it is open, and `publish` leaves a reworded question on the server as it was.
 3. **Staying in step and Revisit:**
    - the row hashes, "Outdated", and the `doc:check` warning;
    - "Ask again" on Later.

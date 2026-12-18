@@ -114,10 +114,14 @@ ${js}</script>
  * and spec, and advice on how it groups its questions. Answers to the same
  * page, by hash, are shown on it again.
  */
-export function buildPage(root, viewDir, raw, kinds, custom = {}, { asker = null, key = projectKey(root), ctx = {} } = {}) {
+export function buildPage(root, viewDir, raw, kinds, custom = {}, { asker = null, key = projectKey(root), ctx = {}, carried = null, later = null } = {}) {
   // A code block reads the project's files, inside it only (sources.mjs).
   const { spec, problems, advice } = normalize(raw, custom, { ...projectReaders(root), ...ctx });
   if (problems.length) throw new Error(`the spec is not right:\n- ${problems.join("\n- ")}`);
+  // Questions carried whole from a page they were checked on, such as a question left for later: each takes the place
+  // of the spec's question of its id, which holds its place on the page. A checked question is not checked again,
+  // as the check reads a spec's own words, not what it made of them.
+  if (carried) spec.questions = spec.questions.map((q) => (carried[q.id] ? { ...structuredClone(carried[q.id]), id: q.id } : q));
   const dir = askDir(viewDir, spec.id);
   // The page asked before, if any, to say what changed since.
   const before = readSpec(viewDir, spec.id);
@@ -127,16 +131,20 @@ export function buildPage(root, viewDir, raw, kinds, custom = {}, { asker = null
   const copied = new Map();
   const digests = [];
   for (const pic of pictures(spec)) {
-    if (!copied.has(pic.image)) {
-      const file = pictureFile(root, pic.image);
+    // A carried question's picture is the copy its source page made (`from`, set by the kit, never a spec), so it shows
+    // what was asked, whatever the project holds now; any other is read from the project.
+    const key = pic.from ?? pic.image;
+    if (!copied.has(key)) {
+      const file = pic.from && existsSync(pic.from) ? pic.from : pictureFile(root, pic.image);
       const name = `p/${copied.size + 1}${extname(file).toLowerCase()}`;
       const bytes = readFileSync(file);
       copyFileSync(file, join(dir, name));
       digests.push(createHash("sha256").update(bytes).digest("hex"));
-      copied.set(pic.image, { src: name, size: imageSize(bytes) });
+      copied.set(key, { src: name, size: imageSize(bytes) });
     }
-    const { src, size } = copied.get(pic.image);
+    const { src, size } = copied.get(key);
     pic.src = src;
+    delete pic.from;
     if (size) [pic.w, pic.h] = size;
   }
   // The hash covers the pictures too, so a new shot of the same screen is a new page.
@@ -144,6 +152,8 @@ export function buildPage(root, viewDir, raw, kinds, custom = {}, { asker = null
   spec.hash = pageHash(shape, digests);
   // Who asks is not part of the page, so the same page asked again keeps its answers.
   if (asker) spec.asker = asker;
+  // Where the questions left for later came from, which the kit sets and a spec cannot; not part of the page either.
+  if (later) spec.later = later;
   // Kept on this machine, though the config names a team server: not part of the page either, so the same page built either way keeps its answers.
   if (raw?.local === true) spec.local = true;
   // What changed since the page was last asked; asked again as it was, it keeps what it said before.

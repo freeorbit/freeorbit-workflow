@@ -1,39 +1,44 @@
-// Open questions on a team server: a question left for later, for a role,
-// is published as a page of its own for that role, so it is answered while
-// its asker's branch is still open, not after it merges.
+// Open questions on a team server: the questions left for later on an ask
+// page go there as one page for the roles they need (later.mjs), so they are
+// answered while their asker's branch is still open, not after it merges.
 //
-//   wf ask record <id>       (with teamServer) publishes each new open question, as page oq-<q-id>
+//   wf ask record <id>       (with teamServer) publishes the questions it left for later, as one page
 //   wf question inbox        the asks on the team server waiting on you, open questions first
-//   wf question pull         answers to this branch's published questions, noted under each in the log
-//   wf question publish <Q-ID>   send an open question to the server again, as when record could not
-//   wf question resolve <Q-ID>   (in docs) removes its page there, through closeQuestion
+//   wf question pull         answers to this branch's open questions there, noted under each in the log
+//   wf question publish <Q-ID> ...   send open questions to the server, as when record could not, or for a new role
+//   wf question resolve <Q-ID>   (in docs) archives its page there once none of its questions is open, through closeQuestion
 //
-// The pages published are kept in .cache/view/team-questions.json, so pull
-// asks only for them, and brings each answer in once.
+// A page names the Q-IDs it answers, so any clone of the branch finds it on
+// the server. .cache/view/team-questions.json keeps which page each answer
+// was brought in from, so each comes in once; a page from before v2.4.0, one
+// question each, is found through it alone, as is one the inbox no longer
+// lists. Only a page this person published is theirs to bring answers from.
 
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { buildPage } from "../../ask/lib/page.mjs";
+import { askDir, readSpec } from "../../ask/lib/store.mjs";
+import { readAnswers } from "../../ask/lib/page.mjs";
+import { answered } from "../../ask/lib/answers.mjs";
 import { asker } from "../../ask/lib/view/hub.mjs";
-import { LIMITS } from "../../ask/lib/advice.mjs";
-import { readSpec } from "../../ask/lib/store.mjs";
 import { loadConfig, projectRoot, readText } from "../../config/lib/config.mjs";
 import { localToday } from "../../docs/lib/check.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
-import { noteAnswer, questionNote, questionRows } from "../../docs/lib/logs/questions.mjs";
-import { printable } from "../../../shared/words.mjs";
+import { askedOn, noteAnswer, questionNote, questionRows, UNTIED } from "../../docs/lib/logs/questions.mjs";
 import { kindsFor } from "../../../shared/kinds.mjs";
+import { printable } from "../../../shared/words.mjs";
 import { VIEW_DIR } from "../../ask/lib/view/view.mjs";
-import { call, pageAddress, pageState, publishPage, removePage, sayOrigin, teamFor } from "./client.mjs";
-import { prFor, prsByBranch } from "./origin.mjs";
+import { archivePage, call, sayOrigin, teamFor } from "./client.mjs";
+import { laterDigest } from "./check.mjs";
+import { plainAnswer, publishLater, stateOf } from "./later.mjs";
+import { prsByBranch } from "./origin.mjs";
 
 const keptFile = (view) => join(view, "team-questions.json");
 
 /** Write what the team server holds of this clone's questions, making .cache/view on a clone that has published none. */
-const keep = (view, text) => {
+const keep = (view, kept) => {
   mkdirSync(view, { recursive: true });
-  writeWhole(keptFile(view), text);
+  writeWhole(keptFile(view), `${JSON.stringify(kept, null, 2)}\n`);
 };
 const readKept = (view) => {
   try {
@@ -46,147 +51,263 @@ const clip = (text, most) => {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
   return s.length > most ? `${s.slice(0, most - 1)}…` : s;
 };
-/** The page id of an open question: oq-q-031 for Q-031. */
-export const questionPage = (qid) => `oq-${qid.toLowerCase()}`;
-
-/** A page's state on the team server, or null when it is not there; a server that does not answer still throws. */
-const stateOf = (team, id) => pageState(team, id).catch((err) => {
-  if (err.status === 404) return null;
-  throw err;
-});
-
-/**
- * Publish an open question to the team server as a page for its role: the
- * question, with the options it was asked with and the asker's note, and a
- * box for the answer. The page says the branch it came from, and its pull
- * request. A page already there as it is now is left alone, so its answers
- * stay and no one is told of it again. `there` is the page's state when the
- * caller has just read it; `memo` keeps who asks and the pull request across
- * the questions of one run. Gives { address, unchanged }.
- */
-export async function publishQuestion({ root, view, config, kinds, team }, { qid, role, question, note, from, detail: given = null, there: known }, memo = {}) {
-  const options = (question.options ?? []).map((o) => (o.why ? `${o.label} (${o.why})` : o.label)).join("; ");
-  // The note and who asked come first, so a long list of options is what the clip cuts.
-  const detail = given ?? clip([note ? `Note: ${note}` : "", from ? `From ${from}.` : "", options ? `Asked with: ${options}.` : ""].filter(Boolean).join(" "), LIMITS.detail);
-  const raw = {
-    id: questionPage(qid),
-    title: clip(`${qid}: ${question.text}`, 100),
-    intro: `An open question left for later, for the ${role}. Answer it here; it reaches whoever asked, before their work merges.`,
-    for: [role],
-    questions: [{ id: "answer", text: clip(question.text, LIMITS.text), type: "text", role, ...(detail ? { detail } : {}) }],
-  };
-  memo.asker ??= asker(root);
-  const { spec } = buildPage(root, view, raw, kinds, {}, { asker: memo.asker, ctx: { config } });
-  // One there with this hash already holds this page: publishing it again would only tell everyone of it again.
-  const there = known !== undefined ? known : await stateOf(team, spec.id);
-  const unchanged = there?.hash === spec.hash;
-  if (!unchanged && memo.origin === undefined) memo.origin = await prFor(root, memo.asker.branch);
-  const address = unchanged ? pageAddress(team, spec.id) : await publishPage(team, view, spec, { kinds, config, name: config.project?.name || team.project, root, origin: memo.origin });
-  const kept = readKept(view);
-  const had = kept[qid];
-  // A changed page asks again, so its answer is brought in again; the same page keeps what was brought in.
-  kept[qid] = { page: spec.id, role, at: unchanged && had?.at ? had.at : new Date().toISOString(), pulled: unchanged ? (had?.pulled ?? null) : null, hash: spec.hash };
-  keep(view, `${JSON.stringify(kept, null, 2)}\n`);
-  return { address, unchanged };
+/** Whether the log already has this answer from the team server under the question, as another clone of the branch brought it in. */
+function inLog(text, qid, said) {
+  const lines = String(text).split("\n");
+  const at = lines.findIndex((l) => l.startsWith(`- **${qid}.**`));
+  if (at === -1) return false;
+  // The detail bullet itself may be the answer, as noteAnswer writes it under a row with no detail.
+  for (let i = at; i < lines.length && (i === at || /^\s+\S/.test(lines[i])); i++) if (lines[i].includes(", on the team server, ") && lines[i].endsWith(`): ${said}`)) return true;
+  return false;
 }
+const openText = (root, config) => (existsSync(join(root, config.logs.openQuestions)) ? readText(join(root, config.logs.openQuestions)) : "");
 
 /**
- * What a person said to an open question's page, in words for the log: the
- * answer, with its note, or what they left it to. Someone else wrote it, so
- * it is one printable line.
+ * What a person said to a question left for later, in words for the log:
+ * the answer, with its note, or what they left it to. Someone else wrote
+ * it, so it is one printable line.
  */
-export function answerWords(value) {
+export function answerWords(value, q = null) {
   const note = String(value?.note ?? "").trim();
+  const picked = value && (value.choice != null || value.order || value.number != null || value.rows || value.edits || value.fields);
+  const label = (list, id) => list?.find((each) => each.id === id)?.label ?? id;
+  // A grid, a sort into buckets, or a form says each part, not "below", since the log has no below.
+  const parts =
+    q && value?.fields ? Object.entries(value.fields).map(([id, v]) => `${label(q.fields, id)}: ${Array.isArray(v) ? v.join(", ") : v}`).join("; ")
+    : q && value?.rows ? Object.entries(value.rows).map(([row, opt]) => `${label(q.rows, row)}: ${label(q.options, opt)}`).join("; ")
+    : "";
   const main =
     value?.decide === "agent" ? "left it to the agent"
     : value?.decide === "later" ? `left it for later again${value.for ? `, for ${value.for}` : ""}`
-    : String(value?.text ?? value?.other ?? "").trim();
+    : parts || (q && picked ? plainAnswer(q, value) : String(value?.text ?? value?.other ?? "").trim());
   return printable(main ? (note ? `${main} (note: ${note})` : main) : note).trim();
 }
 
 /**
- * Bring one published question's answer into the log, once. Gives { state,
- * value, brought }, with state null for a page no longer on the server, whose
- * entry goes, and `foreign` for a page published there again since, from
- * elsewhere, whose answer is not this question's.
+ * Where on the team server each open question of `rows` is asked: Q-ID to
+ * { page, question, grouped, needs, asked }. Only a page this person
+ * published, as the server stamps it, is theirs to bring answers from: any
+ * member can publish a page naming any Q-ID. Of theirs, one from another
+ * branch is another question of the same ID unless its words are the
+ * row's. The newest page asking a Q-ID is its place. An archived page,
+ * which a resolve leaves, is no question's place: one reopened since is sent
+ * again. A page the inbox no longer lists, answered long ago or archived by
+ * someone while its questions are open, and one from before v2.4.0, are found
+ * from this clone's kept file.
  */
-async function pullOne(team, root, config, view, kept, qid, log) {
-  const entry = kept[qid];
-  if (!entry) return { state: undefined, brought: false };
-  const s = await stateOf(team, entry.page);
+async function placesOf(team, view, rows, branch) {
+  const places = new Map();
+  const got = await call(team, "/__hub/inbox");
+  const items = (got.items ?? []).filter((i) => i.key === team.project && i.later && i.mine);
+  for (const i of items) {
+    for (const q of i.later.questions ?? []) {
+      const row = rows.get(q.qid);
+      if (!row || (i.asker?.branch !== branch && laterDigest(row.question) !== q.digest)) continue;
+      const had = places.get(q.qid);
+      if (!had || String(had.asked) < String(i.asked)) places.set(q.qid, { page: i.id, question: q.qid.toLowerCase(), grouped: true, needs: q.needs, asked: i.asked });
+    }
+  }
+  for (const [qid, e] of Object.entries(readKept(view))) {
+    if (!rows.has(qid) || places.has(qid)) continue;
+    // A page before v2.4.0 asked its one question as "answer".
+    const old = !e.question || e.question === "answer";
+    // Found here, a page is this question's only while it is as kept: anyone may publish over a page's id.
+    places.set(qid, old ? { page: e.page, question: "answer", grouped: false, hash: e.hash ?? null } : { page: e.page, question: e.question, grouped: true, needs: e.needs ?? null, asked: "", hash: e.hash ?? null, kept: true });
+  }
+  return places;
+}
+
+/** Each page of `places` read once, all at once: its state with its spec, or null when it is gone. */
+async function readPlaces(team, places, states) {
+  const pages = [...new Set([...places.values()].map((p) => p.page))].filter((id) => !states.has(id));
+  const read = await Promise.all(pages.map((id) => stateOf(team, id, { spec: true })));
+  pages.forEach((id, i) => states.set(id, read[i]));
+}
+
+/**
+ * Bring one question's answer into the log, once a page's version. `states`
+ * keeps each page's state across the questions of one run. Gives { state,
+ * value, brought }, with state null for a page no longer there, and
+ * `foreign` for a page from before v2.4.0 published there again since.
+ */
+async function pullFrom(ctx, qid, place, states, log) {
+  const { team, root, config, view } = ctx;
+  if (!states.has(place.page)) states.set(place.page, await stateOf(team, place.page, { spec: true }));
+  const s = states.get(place.page);
+  const kept = readKept(view);
   if (!s) {
-    delete kept[qid];
-    keep(view, `${JSON.stringify(kept, null, 2)}\n`);
+    if (kept[qid]?.page === place.page) {
+      delete kept[qid];
+      keep(view, kept);
+    }
     log(`${qid}: its page is no longer on the team server.`);
     return { state: null, brought: false };
   }
-  // An entry from before v2.3.0 kept no hash, so its page is taken as this question's, as then.
-  if (entry.hash && s.hash !== entry.hash) {
-    log(`${qid}: ${entry.page} on the team server was published again since, from elsewhere, so it is not this question's page now; its answer is left there.`);
+  // A page found from the kept file, or from before v2.4.0, is this question's only while it is the one kept here.
+  if ((!place.grouped || place.kept) && place.hash && s.hash !== place.hash) {
+    log(`${qid}: ${place.page} on the team server was published again since, from elsewhere, so it is not this question's page now; its answer is left there.`);
     return { state: s, brought: false, foreign: true };
   }
-  if (entry.pulled || (s.state !== "answered" && s.state !== "partial")) return { state: s, brought: false };
-  const value = s.answers?.answers?.answer ?? {};
-  const said = answerWords(value);
+  const had = kept[qid];
+  if (had?.pulled && had.page === place.page && had.hash === s.hash) return { state: s, brought: false };
+  const value = s.answers?.answers?.[place.question];
+  const q = s.spec?.questions?.find((each) => each.id === place.question) ?? null;
+  // An answer not finished, such as a grid half placed, waits for the rest; one left to the agent or for later is said as it is.
+  if (!value || (q && !value.decide && !answered(value, q))) return { state: s, brought: false };
+  const said = answerWords(value, q);
   if (!said) return { state: s, brought: false };
-  const by = printable(s.answers?.by?.answer ?? "someone");
+  const by = printable(s.answers?.by?.[place.question] ?? "someone");
+  const pulled = { ...readKept(view), [qid]: { ...readKept(view)[qid], page: place.page, question: place.question, hash: s.hash, pulled: new Date().toISOString() } };
+  // Brought in already, by another clone of the branch, is not noted twice.
+  if (inLog(openText(root, config), qid, said)) {
+    keep(view, pulled);
+    return { state: s, brought: false };
+  }
   noteAnswer(root, config, qid, `Answer (${by}, on the team server, ${localToday()}): ${said}`);
-  entry.pulled = new Date().toISOString();
-  // Kept at once, so a later question's failure never brings this answer in twice.
-  keep(view, `${JSON.stringify(kept, null, 2)}\n`);
+  keep(view, pulled);
   const role = value.decide === "later" && value.for ? printable(value.for) : "";
-  if (value.decide === "later") log(`${qid}: ${by} left it for later again${role ? `, for ${role}` : ""}. ${role ? `Change its Needs to ${role}, then` : "Then"} npx wf question publish ${qid} sends it again.`);
+  if (value.decide === "later" && role) log(`${qid}: ${by} left it for later again, for ${role}. Change its Needs to ${role}, then npx wf question publish ${qid} sends it again.`);
+  else if (value.decide === "later") log(`${qid}: ${by} left it for later again. It stays open for ${place.needs ?? "its role"}; answer it in chat, or change its Needs and npx wf question publish ${qid} sends it to them.`);
   else log(`${qid}: ${by} answered: “${clip(said, 300)}”. Make it a decision, then npx wf question resolve ${qid} "<D-ID>".`);
   return { state: s, value, brought: true };
 }
 
+/** Keep each question of a page sent, as published from here: its page, its hash, and who it needs. */
+function keepSent(view, page) {
+  const kept = readKept(view);
+  for (const it of page.items) kept[it.qid] = { page: page.id, question: it.qid.toLowerCase(), hash: page.hash, needs: it.needs, published: true, pulled: null };
+  keep(view, kept);
+}
+
 /**
- * A resolved question's page leaves the team server, so it no longer waits
- * in anyone's inbox: only the page this clone published, by its hash, so a
- * page published there again since, such as another branch's question of
- * the same ID, stays; and only by the kit of whoever published it, or an
- * admin's. An answer there not yet brought in is said first. Nothing here
- * fails the resolve; what did not happen is said.
+ * Publish open questions of the log to the team server, those left for
+ * later on one ask page together, each as it was asked there when that
+ * page is on this machine, else as the server has it, else in the log's
+ * words. Gives the pages, each sent or with its error.
+ */
+async function sendQuestions(ctx, pending, states, log) {
+  const { root, config, view, team } = ctx;
+  const text = openText(root, config);
+  const asked = askedOn(text);
+  const sourceOf = new Map([...asked.entries()].map(([where, qid]) => [qid, where.split("#")]));
+  const bySource = new Map();
+  for (const p of pending) {
+    const [page = "", question = ""] = sourceOf.get(p.qid) ?? [];
+    if (!bySource.has(page)) bySource.set(page, []);
+    bySource.get(page).push({ ...p, sourceQuestion: question });
+  }
+  const memo = { states };
+  const sent = [];
+  for (const [page, group] of bySource) {
+    const spec = page ? readSpec(view, page) : null;
+    if (page && !spec) log(`${group.map((p) => p.qid).join(", ")}: the ask page ${page} is not on this machine, so ${group.length === 1 ? "it goes" : "they go"} as the team server has ${group.length === 1 ? "it" : "them"}, or in the log's words.`);
+    const items = group.map((p) => {
+      const mine = spec?.questions.find((q) => q.id === p.sourceQuestion) ?? null;
+      const there = mine ? null : (p.state?.spec?.questions?.find((q) => q.id === p.place?.question && q.options?.length) ?? null);
+      return { qid: p.qid, needs: p.row.needs, chunk: p.row.heading && p.row.heading !== UNTIED ? p.row.heading.split(":")[0].trim() : "none", text: p.row.question, note: questionNote(text, p.qid), question: mine ?? there, fromServer: Boolean(there) };
+    });
+    // The answers beside them only as given to the page as it is now.
+    const answers = spec ? readAnswers(view, page) : null;
+    const source = spec ? { spec, answers: answers?.hash === spec.hash ? answers : null, onServer: !spec.local, dir: askDir(view, page) } : null;
+    const delivered = new Set();
+    for (const done of await publishLater({ root, view, config, kinds: kindsFor(config), team }, { source, items, date: localToday() }, memo)) {
+      if (!done.error) {
+        keepSent(view, done);
+        for (const it of done.items) delivered.add(it.qid);
+      }
+      sent.push(done);
+    }
+    // A page from before v2.4.0 that a page sent now replaces is archived, when it is the one published from here: out of the inbox, and kept.
+    for (const p of group.filter((each) => delivered.has(each.qid) && each.place && !each.place.grouped && each.place.hash && states.get(each.place.page)?.hash === each.place.hash)) await archivePage(team, p.place.page).catch(() => {});
+  }
+  return sent;
+}
+
+/**
+ * Send the questions `record` left for later on one page: the source page
+ * and its answers are here. Gives the pages, each { id, address, unchanged,
+ * items }, or { items, error } for one that could not be sent.
+ */
+export async function publishRecorded({ root, view, config, kinds, team }, { spec, answers, later }) {
+  const text = openText(root, config);
+  const rows = new Map(questionRows(text).map((r) => [r.id, r]));
+  const items = later.map(({ qid, question, needs, note, chunk }) => ({ qid, needs, chunk, note, question, text: rows.get(qid)?.question ?? clip(question.text, 160) }));
+  const pages = await publishLater({ root, view, config, kinds, team }, { source: { spec, answers, onServer: !spec.local, dir: askDir(view, spec.id) }, items, date: localToday() });
+  for (const done of pages) if (!done.error) keepSent(view, done);
+  return pages;
+}
+
+/**
+ * A resolved question's page is archived on the team server once none of
+ * its questions is open: out of everyone's inbox, and kept, with its
+ * answers and threads. Only a page this branch published, and only by the
+ * kit of whoever first asked it, or an admin's. A question sent again on a
+ * page of its own since is that page's, not this one's. An answer there not
+ * yet brought in is said first.
+ * Nothing here fails the resolve; what did not happen is said.
  */
 export async function closeQuestion(root, config, qid, log = console.log) {
   const view = join(root, VIEW_DIR);
   const kept = readKept(view);
   const entry = kept[qid];
-  if (!entry) return;
-  const forget = () => {
-    delete kept[qid];
-    keep(view, `${JSON.stringify(kept, null, 2)}\n`);
+  const forget = (ids) => {
+    const now = readKept(view);
+    for (const id of ids) delete now[id];
+    keep(view, now);
   };
-  // A kit before v2.3.0 kept no hash, so which page it published cannot be told.
-  if (!entry.hash) {
-    log(`${qid}: its page ${entry.page} was published by an older kit, which kept no hash of it, so it stays on the team server; an admin can archive it in the team's inbox.`);
-    return;
-  }
   try {
     const team = teamFor(config, process.env, root);
     if (!team) return;
-    const s = await stateOf(team, entry.page);
+    const rows = new Map(questionRows(openText(root, config)).map((r) => [r.id, r]));
+    const branch = asker(root).branch;
+    // Its page: the one brought in from or published from here, else one this person published from this branch naming it.
+    let page = entry?.page ?? null;
+    if (!page) {
+      const got = await call(team, "/__hub/inbox");
+      const items = (got.items ?? []).filter((i) => i.key === team.project && i.later && i.mine && i.asker?.branch === branch && i.later.questions.some((q) => q.qid === qid));
+      page = items[0]?.id ?? null;
+    }
+    if (!page) return;
+    const old = entry && (!entry.question || entry.question === "answer");
+    if (old && !entry.hash) {
+      log(`${qid}: its page ${page} was published by an older kit, which kept no hash of it, so it stays on the team server; an admin can archive it in the team's inbox.`);
+      return;
+    }
+    const s = await stateOf(team, page, { spec: true });
     if (!s) {
-      forget();
+      forget([qid]);
       log(`${qid}: its page was already gone from the team server.`);
       return;
     }
-    if (s.hash !== entry.hash) {
-      forget();
-      log(`${qid}: ${entry.page} on the team server was published again since, from elsewhere, so it is not this question's page now; it stays there.`);
+    const later = s.spec?.later;
+    // A page from before v2.4.0 is this question's only while it is the one published from here; a later page, only while it is this branch's.
+    if ((!later && entry?.hash && s.hash !== entry.hash) || (later && s.spec?.asker?.branch !== branch)) {
+      forget([qid]);
+      log(`${qid}: ${page} on the team server ${later ? "is another branch's" : "was published again since, from elsewhere"}, so it is not this question's page now; it stays there.`);
       return;
     }
-    const said = entry.pulled ? "" : answerWords(s.answers?.answers?.answer);
-    if (said) log(`${qid}: its page had an answer not yet brought in, from ${printable(s.answers?.by?.answer ?? "someone")}: “${clip(said, 300)}”.`);
-    await removePage(team, entry.page, { hash: entry.hash, force: true });
-    forget();
-    log(`${qid}: its page left the team server, as the question is resolved.`);
+    const question = later ? qid.toLowerCase() : "answer";
+    const q = s.spec?.questions?.find((each) => each.id === question) ?? null;
+    const value = s.answers?.answers?.[question];
+    const said = entry?.pulled || !value ? "" : answerWords(value, q);
+    if (said) log(`${qid}: its page had an answer not yet brought in, from ${printable(s.answers?.by?.[question] ?? "someone")}: “${clip(said, 300)}”.`);
+    // Its other questions still open, apart from those sent again on a page of their own since.
+    const now = readKept(view);
+    const still = later ? Object.values(later.questions).map((each) => each.qid).filter((id) => id !== qid && rows.has(id) && (!now[id] || now[id].page === page)) : [];
+    if (still.length) {
+      forget([qid]);
+      log(`${qid}: its page stays on the team server for ${still.join(", ")}, still open.`);
+      return;
+    }
+    await archivePage(team, page);
+    forget(later ? Object.values(later.questions).map((each) => each.qid).filter((id) => !now[id] || now[id].page === page) : [qid]);
+    log(`${qid}: its page is archived on the team server, as ${later && Object.keys(later.questions).length > 1 ? "its questions are" : "the question is"} resolved; it is out of the inbox, and kept.`);
   } catch (err) {
     log(`${qid}: its page stays on the team server: ${err.message}.`);
   }
 }
 
-/** `wf question inbox | pull`, on the project's team server; resolves to the exit code. */
+/** `wf question inbox | pull | publish`, on the project's team server; resolves to the exit code. */
 export async function runTeamQuestion([sub, ...args], log = console.log) {
   const root = projectRoot();
   const config = loadConfig(root);
@@ -196,6 +317,7 @@ export async function runTeamQuestion([sub, ...args], log = console.log) {
     return 2;
   }
   const view = join(root, VIEW_DIR);
+  const ctx = { team, root, config, view };
   if (sub === "inbox") {
     const all = (await call(team, "/__hub/inbox")).items ?? [];
     // Your own asks' pull requests, as gh has them now, so the team sees which work has merged: one gh call for all of them.
@@ -206,47 +328,64 @@ export async function runTeamQuestion([sub, ...args], log = console.log) {
     }
     const items = all.filter((i) => i.forYou && i.state !== "answered" && i.state !== "status" && i.key === team.project);
     if (!items.length) log("Nothing on the team server waits on you.");
-    // Open questions first, then the other asks for you.
-    for (const i of [...items.filter((x) => x.id.startsWith("oq-")), ...items.filter((x) => !x.id.startsWith("oq-"))]) log(`${i.title}  ${team.server}${i.href}`);
+    // Open questions first, each with the Q-IDs it answers, then the other asks for you.
+    const named = (i) => (i.later ? `${i.later.questions.map((q) => q.qid).join(", ")}: ${i.title}` : i.title);
+    for (const i of [...items.filter((x) => x.id.startsWith("oq-")), ...items.filter((x) => !x.id.startsWith("oq-"))]) log(`${printable(named(i))}  ${team.server}${i.href}`);
     return 0;
   }
+  const rows = new Map(questionRows(openText(root, config)).map((r) => [r.id, r]));
   if (sub === "pull") {
-    const kept = readKept(view);
-    const open = new Set(questionRows(existsSync(join(root, config.logs.openQuestions)) ? readText(join(root, config.logs.openQuestions)) : "").map((r) => r.id));
+    const places = await placesOf(team, view, rows, asker(root).branch);
+    const states = new Map();
+    await readPlaces(team, places, states);
     let brought = 0;
-    for (const qid of Object.keys(kept)) {
-      if (!open.has(qid) || kept[qid].pulled) continue;
-      const got = await pullOne(team, root, config, view, kept, qid, log);
+    for (const [qid, place] of places) {
+      const got = await pullFrom(ctx, qid, place, states, log);
       if (got.brought) brought++;
       if (got.state === null) log(`${qid}: npx wf question publish ${qid} sends it again.`);
     }
     if (!brought) log("No new answers to this branch's open questions on the team server.");
     return 0;
   }
-  if (sub === "publish" && /^Q-\d+$/.test(String(args[0] ?? ""))) {
-    const qid = args[0];
-    const text = existsSync(join(root, config.logs.openQuestions)) ? readText(join(root, config.logs.openQuestions)) : "";
-    const row = questionRows(text).find((r) => r.id === qid);
-    if (!row) throw new Error(`${qid} is not in ${config.logs.openQuestions}`);
-    // An answer already given there comes in first: a changed page starts without it.
-    const kept = readKept(view);
-    const got = await pullOne(team, root, config, view, kept, qid, log);
-    // A page another branch's question of the same ID took is never published over.
-    if (got.foreign) {
-      log(`${qid}: not sent, so that page stays as it is.`);
-      return 1;
+  if (sub === "publish" && args.length && args.every((a) => /^Q-\d+$/.test(a))) {
+    for (const qid of args) if (!rows.has(qid)) throw new Error(`${qid} is not in ${config.logs.openQuestions}`);
+    const places = await placesOf(team, view, rows, asker(root).branch);
+    const states = new Map();
+    await readPlaces(team, new Map([...places].filter(([qid]) => args.includes(qid))), states);
+    const pending = [];
+    let code = 0;
+    for (const qid of args) {
+      const row = rows.get(qid);
+      const place = places.get(qid);
+      if (!place) {
+        pending.push({ qid, row });
+        continue;
+      }
+      // An answer already given there comes in first: a page sent again starts without it.
+      const got = await pullFrom(ctx, qid, place, states, log);
+      // A page another branch's question of the same ID took is never published over.
+      if (got.foreign) {
+        log(`${qid}: not sent, so that page stays as it is.`);
+        code = 1;
+        continue;
+      }
+      // Passed on to another role: sent once the row says so, not again to the role that passed it on.
+      if (got.brought && got.value?.decide === "later" && got.value.for && got.value.for !== row.needs) continue;
+      if (got.state && !got.state.archived && place.grouped && (place.needs ?? row.needs) === row.needs) {
+        log(`${qid}: already on the team server for ${row.needs}, at ${team.server}/${team.project}/ask/${place.page}/`);
+        continue;
+      }
+      pending.push({ qid, row, place, state: got.state });
     }
-    // Passed on to another role: sent once the row says so, not again to the role that passed it on.
-    if (got.brought && got.value?.decide === "later" && got.value.for && got.value.for !== row.needs) return 0;
-    // What the page said with the question, the options it was asked with and the note, stays; the log's words and Needs are the new ones.
-    const before = got.state === null ? null : readSpec(view, kept[qid]?.page ?? questionPage(qid));
-    const detail = before?.questions?.[0]?.detail ?? null;
-    if (!detail) log(`${qid}: no page of it was published from here, so it goes with the log's words and note.`);
-    const there = got.state !== undefined && kept[qid]?.page === questionPage(qid) ? got.state : undefined;
-    const { address, unchanged } = await publishQuestion({ root, view, config, kinds: kindsFor(config), team }, { qid, role: row.needs, question: { text: row.question, options: [] }, note: detail ? "" : questionNote(text, qid), from: row.from, detail, there });
-    log(unchanged ? `${qid}: already on the team server as it is, for ${row.needs}, at ${address}` : `${qid}: on the team server for ${row.needs}, at ${address}`);
-    return 0;
+    for (const done of await sendQuestions(ctx, pending, states, log)) {
+      const ids = done.items.map((it) => it.qid).join(", ");
+      if (done.error) {
+        code = 1;
+        log(`${ids}: not on the team server yet: ${done.error}.`);
+      } else for (const it of done.items) log(`${it.qid}: ${done.unchanged ? "already on the team server as it is" : "on the team server"} for ${it.needs}, at ${done.address}`);
+    }
+    return code;
   }
-  log("Usage: wf question inbox | pull | publish <Q-ID>   (with a team server)");
+  log("Usage: wf question inbox | pull | publish <Q-ID> ...   (with a team server)");
   return 2;
 }

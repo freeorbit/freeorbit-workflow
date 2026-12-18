@@ -3,7 +3,7 @@
 // decisions and open-questions logs.
 
 import { addDecision } from "../../docs/lib/logs/decisions.mjs";
-import { addQuestion } from "../../docs/lib/logs/questions.mjs";
+import { addQuestion, askedOn } from "../../docs/lib/logs/questions.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -291,19 +291,37 @@ export function answersMarkdown(spec, record, replies = {}, { brief = false } = 
  * answered question with `record` as a decision in that file. Resolves with
  * one line per row written or refused, so one bad row does not stop the rest.
  */
-export function recordAnswers(root, config, spec, record, date, later = []) {
+export function recordAnswers(root, config, spec, record, date, later = [], done = new Map()) {
   const lines = [];
   const answers = record?.answers ?? {};
+  // A question already left for later from this page and recorded is not recorded again: its open row says where it was
+  // asked, and `done` names those recorded from this page as it is, resolved since or not.
+  // Read once, and only when a question was left for later.
+  let recorded = null;
+  const recordedAs = (question) => {
+    if (!recorded) {
+      const openPath = join(root, config.logs.openQuestions);
+      recorded = askedOn(existsSync(openPath) ? readFileSync(openPath, "utf8") : "");
+      for (const [id, qid] of done) if (!recorded.has(`${spec.id}#${id}`)) recorded.set(`${spec.id}#${id}`, qid);
+    }
+    return recorded.get(`${spec.id}#${question}`);
+  };
   for (const q of spec.questions) {
     const value = answers[q.id];
     if (!value) continue;
     try {
       if (value.decide === "later") {
         const needs = value.for || q.role || "owner";
-        const id = addQuestion(root, config, { chunk: q.chunk || spec.chunk || "none", question: clip(q.text), needs, from: spec.from || "developer", date, revisit: q.chunk || spec.chunk ? "" : `the next ask about ${spec.id}`, note: value.note ? clip(value.note) : "" });
+        const known = recordedAs(q.id);
+        if (known) {
+          lines.push(`${q.id}: already open question ${known}, from this page`);
+          continue;
+        }
+        const chunk = q.chunk || spec.chunk || "none";
+        const id = addQuestion(root, config, { chunk, question: clip(q.text), needs, from: spec.from || "developer", date, revisit: q.chunk || spec.chunk ? "" : `the next ask about ${spec.id}`, note: value.note ? clip(value.note) : "", asked: { page: spec.id, question: q.id } });
         lines.push(`${q.id}: open question ${id}, for ${needs}`);
         // The questions left for later, for a caller that sends them on, such as to a team server.
-        later.push({ qid: id, question: q, needs, note: value.note ?? "" });
+        later.push({ qid: id, question: q, needs, note: value.note ?? "", chunk });
       } else if (q.record && S.inNote(value)) {
         lines.push(`${q.id}: answered in its note alone, so no decision was written; record it by hand if it is one`);
       } else if (q.record && value.choice != null) {

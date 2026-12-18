@@ -25,7 +25,13 @@
   const PR = { open: "open", draft: "draft", merged: "merged", closed: "closed" };
   const whoseAgent = (name) => (name ? name + "'s agent" : "agent");
   // How the list is grouped: by session alone, or on a team server by who asked, or by branch.
-  const GROUPS = { session: (i) => [sessionOf(i), sessionName(i) || "Unnamed session"], asker: (i) => [i.askedBy || "", i.askedBy ? "Asked by " + i.askedBy : "Asked by no one named"], branch: (i) => [(i.asker && i.asker.branch) || "", (i.asker && i.asker.branch) || "No branch"] };
+  const GROUPS = { session: (i) => [sessionOf(i), sessionName(i) || "Unnamed session"], asker: (i) => [i.askedBy || "", i.askedBy ? "Asked by " + i.askedBy : "Asked by no one named"], branch: (i) => [(i.asker && i.asker.branch) || "", (i.asker && i.asker.branch) || "No branch"], source: (i) => (i.later ? ["page:" + i.later.source.id, "Left for later on " + i.later.source.title] : ["branch:" + ((i.asker && i.asker.branch) || ""), "Asked on " + ((i.asker && i.asker.branch) || "no branch")]) };
+  // A page of questions left for later: where they came from, their chunks and who they need, and what they hold.
+  const laterWords = (l) => {
+    const chunks = [...new Set(l.questions.map((q) => q.chunk).filter((c) => c && c !== "none"))];
+    const needs = [...new Set(l.questions.map((q) => q.needs))];
+    return "Left for later on " + l.source.title + (l.source.at ? ", " + l.source.at : "") + " · " + l.questions.map((q) => q.qid).join(", ") + " · for " + needs.join(", ") + " · " + (chunks.length ? "blocks " + chunks.join(", ") : "blocks nothing yet");
+  };
   const grouping = () => state.group || (team() ? "asker" : "session");
   let items = [];
   let shelved = [];
@@ -53,7 +59,7 @@
   function groupSelect() {
     const s = el("select", "pick");
     s.setAttribute("aria-label", "Group by");
-    for (const [v, t] of [["asker", "Group: who asked"], ["branch", "Group: branch"], ["session", "Group: session"], ["none", "No groups"]]) s.append(new Option(t, v));
+    for (const [v, t] of [["asker", "Group: who asked"], ["branch", "Group: branch"], ["source", "Group: where it was asked"], ["session", "Group: session"], ["none", "No groups"]]) s.append(new Option(t, v));
     s.value = grouping();
     s.onchange = () => { state.group = s.value; save(); draw(); };
     return s;
@@ -157,6 +163,7 @@
       if (i.forYou && i.state !== "answered") a.classList.add("for-you");
       const asked = i.askedBy ? "Asked by " + (i.mine ? "you" : i.askedBy) + " · " + ((i.asker && (i.asker.worktree || i.asker.branch)) || i.project) : sessionName(i);
       a.append(row, el("div", "meta2", asked + pr + " · " + i.template + " · " + said + live + blocked + (i.forYou && i.state !== "answered" ? " · for you" : "")));
+      if (i.later) a.append(el("div", "meta2 later", laterWords(i.later)));
       // The archive button sits beside the link, not in it, so a click on it never opens the page.
       const wrap = el("div", "item-wrap");
       wrap.dataset.href = i.href;

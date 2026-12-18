@@ -336,13 +336,18 @@ test("record writes later answers as open questions and recorded choices as deci
   assert.match(readFileSync(join(root, "docs/log/decisions/app.md"), "utf8"), /How should the accounts list be laid out\? Tabs per provider/);
   assert.match(lines[1], /^empty: open question Q-\d{3}, for owner$/, "with no one picked, the question's own role, else the owner");
   assert.match(readFileSync(join(root, config.logs.openQuestions), "utf8"), /What does the screen say with no accounts\?/);
+  const [, first] = lines[1].match(/(Q-\d{3})/);
+  assert.match(readFileSync(join(root, config.logs.openQuestions), "utf8"), new RegExp(`- \\*\\*${first}\\.\\*\\* Asked on the ask page ${spec.id}, question empty\\.`), "the row says where it was asked");
+  // Recorded again, the same page's question is not recorded twice.
+  assert.deepEqual(recordAnswers(root, config, spec, { answers: { empty: { decide: "later" } } }, "2026-11-13"), [`empty: already open question ${first}, from this page`]);
   // Left for a person the page lists, with a note, which goes under the question.
-  const later = recordAnswers(root, config, spec, { answers: { empty: { decide: "later", for: "designer", note: "Sam has the copy" } } }, "2026-11-13");
+  const other = { ...spec, id: "other-page" };
+  const later = recordAnswers(root, config, other, { answers: { empty: { decide: "later", for: "designer", note: "Sam has the copy" } } }, "2026-11-13");
   const [, id] = later[0].match(/^empty: open question (Q-\d{3}), for designer$/);
   const open = readFileSync(join(root, config.logs.openQuestions), "utf8");
   assert.match(open, new RegExp(`\\| ${id} \\| What does the screen say with no accounts\\? \\| designer \\|`));
-  assert.match(open, new RegExp(`- \\*\\*${id}\\.\\*\\* Note: Sam has the copy`), "a chunk's question has no trigger, so the note is its detail");
-  assert.match(recordAnswers(root, config, spec, { answers: { empty: { decide: "later", for: "boss" } } }, "2026-11-13")[0], /^empty: not recorded: .*Needs "boss"/, "a role the project does not have is refused");
+  assert.match(open, new RegExp(`- \\*\\*${id}\\.\\*\\* Note: Sam has the copy\n  - Asked on the ask page other-page, question empty\\.`), "a chunk's question has no trigger, so the note is its detail");
+  assert.match(recordAnswers(root, config, { ...spec, id: "third-page" }, { answers: { empty: { decide: "later", for: "boss" } } }, "2026-11-13")[0], /^empty: not recorded: .*Needs "boss"/, "a role the project does not have is refused");
 });
 
 test("a question left for later may name who it is for, and only then", () => {

@@ -21,7 +21,7 @@
 //   GET  /__team/api/<project>/<id>[?since=<n>&waiting=1]   the page's state for the agent's wait
 //   DELETE /__team/api/<project>/<id>?hash=<hash>[&force=1]   remove a page, its answers, and its rounds: the kit of the
 //                                        person who first asked it, or an admin's; only the page the kit judged, and one still asked only with force
-//   POST /__team/api/<project>/<id>/<what>   waiting, told, more, reply, or live, from the agent
+//   POST /__team/api/<project>/<id>/<what>   waiting, told, more, reply, or live, from the agent; or archive, from the asker's kit
 //   GET  /<project>/ask/<id>/            the page, drawn for the person signed in
 //
 // The kit's routes take a bearer token; a browser's, the cookie its invite
@@ -41,12 +41,15 @@ import { BLOCK_LIMITS } from "../../ask/lib/blocks.mjs";
 import { addReply, keepRound, LIVE_LIMITS, LIVE_STATES, readLive, readReplies, rounds, writeLive } from "../../ask/lib/live.mjs";
 import { addAsk, addMore, markTold, moreOf, untoldAsks, withMore } from "../../ask/lib/more.mjs";
 import { pageHtml } from "../../ask/lib/page.mjs";
-import { answersPath, askDir, ID, isArchived, readSpec, removeAskAsync } from "../../ask/lib/store.mjs";
+import { answersPath, archivePath, askDir, ID, isArchived, readSpec, removeAskAsync } from "../../ask/lib/store.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
 import { ANSWERED_DAYS, PAGE_CSP, serve } from "../../ask/lib/view/serve.mjs";
 import { SETTINGS_MARK, settingsScript } from "../../ask/lib/view/settings.mjs";
 import { SEEN_MS } from "../../ask/lib/view/waiting.mjs";
-import { cleanKinds, drawableBlocks, specProblem } from "./check.mjs";
+import { cleanKinds, drawableBlocks, laterDigest, specProblem } from "./check.mjs";
+
+/** The most questions left for later an inbox line names: a page's worth, so one page never weighs on every poll. */
+const LATER_LINE = 60;
 import { inProject, maySee, openTeam, PROJECT, TEAM_LIMITS, waitsOn } from "./store.mjs";
 import { openCollab } from "./collab.mjs";
 import { originProblem } from "./origin.mjs";
@@ -214,7 +217,10 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
     const origin = readJson(join(askDir(p.view, id), "origin.json")) ?? {};
     // The inbox has the state alone; when it was looked at goes on the page, so a look that finds the same state draws no inbox again.
     const work = origin.pr ? { pr: origin.pr, prState: origin.prState } : null;
-    const line = { id, title: spec.title, template: spec.template, questions: spec.questions.length, open, state, asked, sent: answers?.submitted ?? null, asker: spec.asker ?? null, ...(origin.by ? { askedBy: origin.by } : {}), ...(work ? { origin: work } : {}), last: Math.max(Date.parse(asked), answeredAt), ...(isArchived(p.view, id, asked) ? { archived: true } : {}), ...(live ? { live: { state: live.state, step: live.step, progress: live.progress, at: live.at } } : {}) };
+    // A page of questions left for later says where they came from, and each one's Q-ID, so the inbox labels and groups it,
+    // and a kit finds its own: the words as a digest, and no more than a page's worth, since every poll carries the line.
+    const later = spec.later ? { source: { id: spec.later.source.id, title: spec.later.source.title, at: spec.later.source.at }, questions: Object.values(spec.later.questions).slice(0, LATER_LINE).map((q) => ({ qid: q.qid, needs: q.needs, chunk: q.chunk, digest: laterDigest(q.text) })) } : null;
+    const line = { id, title: spec.title, template: spec.template, questions: spec.questions.length, open, state, asked, sent: answers?.submitted ?? null, asker: spec.asker ?? null, ...(later ? { later } : {}), ...(origin.by ? { askedBy: origin.by } : {}), ...(work ? { origin: work } : {}), last: Math.max(Date.parse(asked), answeredAt), ...(isArchived(p.view, id, asked) ? { archived: true } : {}), ...(live ? { live: { state: live.state, step: live.step, progress: live.progress, at: live.at } } : {}) };
     pages.set(keyOf(key, id), { spec, asked, line, origin, roles: readJson(join(askDir(p.view, id), "team.json")) ?? [], version: ++version });
   }
   for (const key of readdirSync(projectsDir).filter((k) => PROJECT.test(k))) {
@@ -409,7 +415,7 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
         publishing = false;
       }
     })],
-    [/^\/__team\/api\/([^/]+)\/([^/]+)\/(waiting|told|more|reply|live|origin)$/, kit(async (req, res, c, key, id, what) => {
+    [/^\/__team\/api\/([^/]+)\/([^/]+)\/(waiting|told|more|reply|live|origin|archive)$/, kit(async (req, res, c, key, id, what) => {
       const p = projects.get(key);
       const spec = p && memberOf(c, key) ? pages.get(keyOf(key, id))?.spec : null;
       if (!spec) return c.json(res, 404, { error: `no page ${id} in ${key} of yours on this server; run npx wf ask page, which publishes it` });
@@ -426,7 +432,15 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
           if (Boolean(was) !== Boolean(body?.on)) team.log(body?.on ? "wait" : "wait end", c.who.name, { project: key, page: id });
           return c.json(res, 200, { ok: true });
         }
-        if (what === "origin") {
+        if (what === "archive") {
+          // Out of everyone's inbox and kept, as the inbox's Archive does, from the kit of whoever asked it, or an admin's:
+          // a question left for later, once resolved. Never one an agent waits on, which would hide what it waits for.
+          const asker = pages.get(keyOf(key, id))?.origin?.first ?? pages.get(keyOf(key, id))?.origin?.by;
+          if (!c.who.admin && asker !== c.who.name) return c.json(res, 403, { error: `only ${asker ?? "the person who asked it"} or an admin archives ${id} from their kit` });
+          if (waitingSince(keyOf(key, id))) return c.json(res, 409, { error: `an agent waits on ${id}; stop its wf ask wait first` });
+          const asked = new Date(statSync(join(askDir(p.view, id), "spec.json")).mtimeMs).toISOString();
+          writeWhole(archivePath(p.view, id), `${JSON.stringify({ asked, at: new Date().toISOString(), by: c.who.name })}\n`);
+        } else if (what === "origin") {
           // The pull request's state, as the kit sees it now: kept beside the page, with when.
           const problem = originProblem(body);
           if (problem) return c.json(res, 422, { error: problem });
@@ -563,7 +577,9 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
     if (q.get("waiting") === "1" && waits.has(k)) waits.get(k).seen = Date.now();
     if (q.get("since") === String(page.version)) return c.json(res, 200, { unchanged: true, version: page.version });
     const { state, open, answers } = askState(p.view, id, page.spec);
-    return c.json(res, 200, { version: page.version, hash: page.spec.hash, state, open, answers, untold: untoldAsks(p.view, page.spec), more: moreOf(p.view, id), replies: readReplies(p.view, id) });
+    // With spec=1, a member's kit gets the page's questions too, as the page draws them for that member, so it can say an answer in words and send the page again; a client's never.
+    const withSpec = q.get("spec") === "1" && c.who && !c.who.client ? { spec: page.spec } : {};
+    return c.json(res, 200, { version: page.version, hash: page.spec.hash, state, open, answers, untold: untoldAsks(p.view, page.spec), more: moreOf(p.view, id), replies: readReplies(p.view, id), ...(page.line.archived ? { archived: true } : {}), ...withSpec });
   }
 
   /** The inbox, from memory: the pages the person sees, each saying whether it waits on them. */

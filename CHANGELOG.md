@@ -4,6 +4,35 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.4.0: questions left for later go as one page, each as it was asked, with where they came from
+
+Step 2 of [docs/features/later-questions.md](docs/features/later-questions.md). The questions one `wf ask record` leaves for later on one ask page go to the team server as one page, not one bare text box each, and come back to their own rows.
+
+### Upgrading
+
+1. Pin `v2.4.0` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf docs sync`: `writing-docs.md` names the "Asked on the ask page" line.
+3. A project with a team server rebuilds its server's image from this version, so the inbox labels and groups these pages, and the kit can find them by their Q-IDs.
+4. Pages published before stay as they are and are still pulled from the clone that published them. `npx wf question publish <Q-ID>` sends one again in the new shape, and archives the old page.
+
+### Added
+
+- The page of questions left for later holds each question as it was asked: its type, options and their reasons, the recommendation and its reason, its details, pictures, and the note left with it. A follow-up says the question it followed and its answer.
+- "Where these came from" on that page: the source page's intro, the questions answered beside them, and a link to the source page, for the team. A client's questions go on a page of their own, which names neither the team's page nor its branch, and shows no answer of the team's, a follow-up's included; so does a page for a client named in Needs, or anyone not of the team's roles.
+- A question's pictures are the copies its page made when it was asked, so the page shows what was asked even after the screens are shot again.
+- The page names each question's Q-ID, who it needs, and its chunk. The inbox labels it: where it was asked, the Q-IDs, who they are for, and the chunks they block, or "blocks nothing yet". The inbox can group by where an ask was asked. `wf question inbox` names the Q-IDs, and the notification counts the questions.
+- `wf question pull` finds the pages on the server by their Q-IDs, so any clone of the branch brings their answers in, each under its own row, once: only from pages the person published, since any member can publish a page that names any Q-ID. A choice is said by its label, a grid or a form by each part, and an answer not finished waits.
+- `wf question publish` takes several Q-IDs, and sends those left for later on one page together, as they were asked there, or as the server has them.
+
+### Changed
+
+- `wf ask record` writes `Asked on the ask page <page>, question <id>.` under each row it adds, and a mark beside the source page, so a second record leaves no question for later twice.
+- A page's id is `oq-<source page>-<6 hex>`, from the branch, the source page, and its Q-IDs, so two branches that give the same Q-ID never share a page.
+- `wf question resolve` archives a page on the team server once none of its questions is open, in place of v2.3.0's removal: out of everyone's inbox, and kept with its answers and threads. Only a page of this branch's, from the kit of whoever first asked it or an admin's, through the server's new `POST /__team/api/<project>/<id>/archive`. A question sent again on a page of its own no longer holds its first page.
+- `wf question resolve` keeps the answers brought in from a team server: they move with the row to the resolved log, under it, so who said what stays in the repository. The rest of its detail still goes.
+- A questions log's table goes on past blank lines and bullets under its heading, so a row that a union merge of two branches put below the other's answer is still counted, and its ID never given twice.
+- An archived page is no question's page: a question reopened after its page was archived is sent again, and a page sent again as it was comes back to the inbox.
+
 ## v2.3.0: questions left for later keep their note and answers, and hold only their own chunk's merge
 
 Step 1 of [docs/features/later-questions.md](docs/features/later-questions.md), from a report by a project on a team server: fixes on the way a question left for later goes to the team server and back, and `wf signoffs` held to the rule its docs state. The design's next steps, a page that keeps the question whole and groups the questions deferred together, are not built yet. [docs/features/personal-settings.md](docs/features/personal-settings.md) is the research for each person's own settings on the team server.

@@ -4,6 +4,8 @@
 // attributes, so this keeps a bad page from breaking the inbox or the page
 // for others, and a hash or a picture name from naming any other file.
 
+import { createHash } from "node:crypto";
+
 import { BLOCK_KINDS, BLOCK_LIMITS } from "../../ask/lib/blocks.mjs";
 import { ERD_LIMITS as E } from "../../ask/lib/erd.mjs";
 import { HASH } from "../../ask/lib/live.mjs";
@@ -78,6 +80,27 @@ export function specProblem(spec, id) {
   if (spec.model == null && (spec.sections ?? []).some((s) => s.blocks.some((b) => b.type === "erd" && b.page === true))) return "an erd block names the page's data model, and the page has none";
   if (!list(spec.for, 20, (f) => typeof f === "string" && f.length <= 40)) return "for names roles, client, or people";
   if (spec.asker != null && askerProblem(spec.asker)) return askerProblem(spec.asker);
+  if (spec.later != null && laterProblem(spec.later, spec.questions)) return laterProblem(spec.later, spec.questions);
+  return "";
+}
+
+/** A short digest of a question's words in the log, which the inbox carries in their place, so a kit can tell its own question by them. */
+export const laterDigest = (text) => createHash("sha256").update(String(text ?? "")).digest("hex").slice(0, 12);
+
+/**
+ * Why where a page's questions left for later came from is not as the kit
+ * makes it, or "": the source page's id, title, and date, and for each of
+ * the page's questions its Q-ID, who it needs, its chunk, and its words in
+ * the log, each a few words.
+ */
+export function laterProblem(later, questions = []) {
+  const ids = new Set(questions.map((q) => q?.id));
+  const source = later?.source;
+  if (!isMap(later) || !isMap(source) || !ID.test(String(source.id)) || !text(source.title, 400) || !text(source.at, 40)) return "where the questions left for later came from is the kit's: the source page's id, title, and date";
+  if (!isMap(later.questions) || Object.keys(later.questions).length > 300) return "the questions left for later are the page's, by id";
+  for (const [id, q] of Object.entries(later.questions)) {
+    if (!ids.has(id) || !isMap(q) || !/^Q-\d{3,}$/.test(String(q.qid)) || !text(q.needs, 40) || !text(q.chunk, 64) || !text(q.text, 2000)) return `${id}: a question left for later names its Q-ID, who it needs, its chunk, and its words`;
+  }
   return "";
 }
 

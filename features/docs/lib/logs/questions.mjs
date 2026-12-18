@@ -36,6 +36,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DETAIL = /^- \*\*(Q-\d{3,})\.\*\*/;
 const TICKED = /^\s*[-*]\s+\[[xX]\]/;
 const REVISIT = /(?:^|\s)Revisit when:\s*(.+)$/;
+/** An answer brought in from a team server, as `wf question pull` notes it: `Answer (<who>, on the team server, <date>): …`. */
+const ANSWERED = /^Answer \([^)]*, on the team server, \d{4}-\d{2}-\d{2}\): /;
 
 const base = (role) => role.split(":")[0];
 const cellsOf = (line) =>
@@ -49,7 +51,10 @@ const cellsOf = (line) =>
  * The question rows in a text, each { id, question, needs, from, story, raised,
  * resolved?, decision?, heading, line, width }: rows of a table whose first
  * header cell is ID and whose first cell is not a separator. `width` is the
- * number of cells, so a row that lost one is caught.
+ * number of cells, so a row that lost one is caught. A table goes on past
+ * blank lines and bullets under its heading: a log merged by union, from two
+ * branches that each added a row and a detail bullet, can put a row below
+ * the other's bullet, and that row is still the table's.
  */
 export function questionRows(text) {
   const rows = [];
@@ -60,7 +65,7 @@ export function questionRows(text) {
     .forEach((line, index) => {
       heading = line.match(/^## (.+)$/)?.[1] ?? heading;
       if (!line.startsWith("|")) {
-        inTable = false;
+        if (line.trim() !== "" && !/^\s*[-*] /.test(line)) inTable = false;
         return;
       }
       const cells = cellsOf(line);
@@ -293,7 +298,7 @@ const read = (path) => (existsSync(path) ? readText(path) : "");
  * `note`, such as an ask page's note on a question left for later, goes under
  * that bullet, or is the detail bullet itself when there is no trigger.
  */
-export function addQuestion(root, config, { chunk, question, needs, from, story = "none", date, title = "", revisit = "", note = "" }) {
+export function addQuestion(root, config, { chunk, question, needs, from, story = "none", date, title = "", revisit = "", note = "", asked = null }) {
   // A chunk's question comes back at that chunk; only an untied one needs a trigger.
   if (revisit && chunk !== "none") throw new Error(`a revisit trigger is for an untied question; one under ${chunk} comes back at that chunk`);
   const prefixes = config.areas.map((area) => area.prefix).filter(Boolean);
@@ -309,9 +314,9 @@ export function addQuestion(root, config, { chunk, question, needs, from, story 
   let out = insertRow(openText, heading, title, `| ${row.id} | ${row.question} | ${row.needs} | ${row.from} | ${row.story} | ${row.raised} |`);
   const trigger = String(revisit).replace(/\s+/g, " ").trim();
   const said = String(note).replace(/\s+/g, " ").trim();
-  // A note sits under the trigger, since the trigger runs to the end of its line.
-  if (trigger) out = insertDetail(out, heading, `- **${id}.** Revisit when: ${trigger}${said ? `\n  - Note: ${said}` : ""}`);
-  else if (said) out = insertDetail(out, heading, `- **${id}.** Note: ${said}`);
+  // The first on the detail bullet, the rest under it: the trigger runs to the end of its line.
+  const parts = [trigger && `Revisit when: ${trigger}`, said && `Note: ${said}`, asked && askedLine(asked.page, asked.question)].filter(Boolean);
+  if (parts.length) out = insertDetail(out, heading, [`- **${id}.** ${parts[0]}`, ...parts.slice(1).map((part) => `  - ${part}`)].join("\n"));
   writeFileSync(openPath, out);
   return id;
 }
@@ -342,6 +347,24 @@ export function noteAnswer(root, config, id, line) {
   writeFileSync(openPath, insertDetail(text, lines[at].slice(3), `- **${id}.** ${said}`));
 }
 
+/** The detail line that ties an open question to the ask page and question it was left for later on. */
+export const askedLine = (page, question) => `Asked on the ask page ${page}, question ${question}.`;
+const ASKED = /(?:^- \*\*(Q-\d{3,})\.\*\* |^\s+- )Asked on the ask page ([a-z0-9-]+), question ([A-Za-z0-9_.-]+)\.\s*$/;
+
+/** The open questions left for later on an ask page, by `<page>#<question>`, each its Q-ID, from their detail lines. */
+export function askedOn(text) {
+  const found = new Map();
+  let id = null;
+  for (const line of String(text ?? "").split("\n")) {
+    const head = line.match(DETAIL)?.[1];
+    if (head) id = head;
+    else if (!/^\s+\S/.test(line)) id = null;
+    const m = line.match(ASKED);
+    if (m && (m[1] ?? id)) found.set(`${m[2]}#${m[3]}`, m[1] ?? id);
+  }
+  return found;
+}
+
 /** The note left with an open question, from its detail bullet or a sub-bullet under it, or "". */
 export function questionNote(text, id) {
   const lines = String(text ?? "").split("\n");
@@ -356,7 +379,12 @@ export function questionNote(text, id) {
   return "";
 }
 
-/** Move an answered question to the resolved log, with the date and the decision cell; drops its detail bullets. */
+/**
+ * Move an answered question to the resolved log, with the date and the
+ * decision cell. Its detail bullets go, apart from the answers brought in
+ * from a team server, which go with it, under its row there, so who said
+ * what stays in the repository.
+ */
 export function resolveQuestion(root, config, id, decision, date) {
   if (!/^(D-[A-Z]+-\d{3,}(, D-[A-Z]+-\d{3,})*|none: .+)$/.test(decision ?? "")) throw new Error('the decision is decision IDs, such as D-APP-012, or "none: <why>"');
   const openPath = join(root, config.logs.openQuestions);
@@ -366,11 +394,16 @@ export function resolveQuestion(root, config, id, decision, date) {
   if (!row) throw new Error(`${id} is not in ${config.logs.openQuestions}`);
   const lines = text.split("\n");
   lines.splice(row.line - 1, 1);
-  // Its detail bullet, and the sub-bullets under it, go with it.
+  // Its detail bullet, and the sub-bullets under it, go with it; the answers among them are kept for the resolved log.
   const detail = lines.findIndex((line) => line.startsWith(`- **${id}.**`));
+  const answers = [];
   if (detail !== -1) {
     let end = detail + 1;
     while (end < lines.length && /^\s+\S/.test(lines[end])) end += 1;
+    for (const line of lines.slice(detail, end)) {
+      const said = line.replace(/^- \*\*Q-\d{3,}\.\*\* /, "").replace(/^\s+- /, "");
+      if (ANSWERED.test(said)) answers.push(said);
+    }
     lines.splice(detail, end - detail);
   }
   // A table left with only its header becomes "None." again.
@@ -384,6 +417,11 @@ export function resolveQuestion(root, config, id, decision, date) {
   let last = out.indexOf(RESOLVED_HEADER[1]);
   while (out[last + 1]?.startsWith("|")) last += 1;
   out.splice(last + 1, 0, `| ${row.id} | ${row.question} | ${row.needs} | ${row.from} | ${row.story} | ${row.raised} | ${date} | ${cell(decision)} |`);
+  // The answers it was brought, below the table: the first on its detail bullet, the rest under it.
+  if (answers.length) {
+    if (out.at(-1)?.startsWith("|")) out.push("");
+    out.push(`- **${row.id}.** ${answers[0]}`, ...answers.slice(1).map((said) => `  - ${said}`));
+  }
   writeFileSync(resolvedPath, `${out.join("\n")}\n`);
   writeFileSync(openPath, lines.join("\n"));
   return row;

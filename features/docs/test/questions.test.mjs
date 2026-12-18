@@ -157,6 +157,36 @@ test("add assigns the next ID and refuses a bad cell; resolve moves the row, its
   assert.deepEqual(check({ [OPEN]: open, [RESOLVED]: readFileSync(join(root, RESOLVED), "utf8") }), []);
 });
 
+test("resolve keeps the answers brought in from a team server, under the row in the resolved log, and drops the rest of its detail", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-questions-answers-"));
+  mkdirSync(join(root, "docs/log"), { recursive: true });
+  writeFileSync(join(root, OPEN), fixture("open.md"));
+  writeFileSync(join(root, RESOLVED), fixture("resolved.md"));
+  const id = addQuestion(root, config(), { chunk: "none", question: "Which path?", needs: "owner", from: "developer", date: "2026-11-15", revisit: "the next ask about route", note: "Ask Ana", asked: { page: "route", question: "path" } });
+  noteAnswer(root, config(), id, "Answer (ana, on the team server, 2026-11-16): street STREET (note: the park is dark)");
+  noteAnswer(root, config(), id, "Answer (bo, on the team server, 2026-11-17): park PARK");
+  resolveQuestion(root, config(), id, "none: decided in chat", "2026-11-18");
+  const resolved = readFileSync(join(root, RESOLVED), "utf8");
+  assert.match(resolved, new RegExp(`- \\*\\*${id}\\.\\*\\* Answer \\(ana, on the team server, 2026-11-16\\): street STREET \\(note: the park is dark\\)\n  - Answer \\(bo, on the team server, 2026-11-17\\): park PARK\n$`));
+  assert.doesNotMatch(resolved, /Ask Ana|Revisit when|Asked on the ask page/, "the rest of its detail goes");
+  // A row resolved after it lands in the table, above the answers.
+  resolveQuestion(root, config(), "Q-012", "D-REV-001", "2026-11-18");
+  const after = readFileSync(join(root, RESOLVED), "utf8");
+  assert.deepEqual(questionRows(after).map((row) => row.id).slice(-2), [id, "Q-012"]);
+  assert.deepEqual(check({ [OPEN]: readFileSync(join(root, OPEN), "utf8"), [RESOLVED]: after }), []);
+});
+
+test("a row a union merge put below another branch's answer bullet is still the resolved table's", () => {
+  const head = "| ID | Question | Needs | From | Story | Raised | Resolved | Decision |\n| --- | --- | --- | --- | --- | --- | --- | --- |";
+  // Branch A added Q-002 and its answer; main added Q-003; git's union merge keeps both, A's first.
+  const merged = `# Resolved questions\n\n${head}\n| Q-001 | One? | owner | developer | none | 2026-11-01 | 2026-11-02 | none: done |\n| Q-002 | Two? | owner | developer | none | 2026-11-01 | 2026-11-03 | none: done |\n\n- **Q-002.** Answer (ana, on the team server, 2026-11-03): yes\n| Q-003 | Three? | owner | developer | none | 2026-11-01 | 2026-11-03 | none: done |\n`;
+  assert.deepEqual(questionRows(merged).map((row) => row.id), ["Q-001", "Q-002", "Q-003"]);
+  assert.equal(nextId([merged]), "Q-004", "no ID is given twice");
+  assert.deepEqual(check({ [RESOLVED]: merged }), []);
+  // A paragraph still ends a table, as a heading does.
+  assert.deepEqual(questionRows(`${head}\n| Q-001 | One? | owner | developer | none | 2026-11-01 | 2026-11-02 | none: done |\n\nA note.\n| Q-009 | Stray? |`).map((row) => row.id), ["Q-001"]);
+});
+
 const UNTIED_LOG = [
   "# Open questions",
   "",

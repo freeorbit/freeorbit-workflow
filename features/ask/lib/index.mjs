@@ -485,7 +485,16 @@ async function record(c, [id], log) {
     return 1;
   }
   const later = [];
-  const lines = recordAnswers(c.root, c.config, spec, answers, localToday(), later);
+  // The questions this page, as it is, has left for later already, so a second record leaves none twice, resolved since or not.
+  const marks = join(askDir(c.view, id), "recorded.json");
+  let kept = {};
+  try {
+    kept = existsSync(marks) ? JSON.parse(readFileSync(marks, "utf8")) : {};
+  } catch {
+    kept = {};
+  }
+  const lines = recordAnswers(c.root, c.config, spec, answers, localToday(), later, new Map(Object.entries(kept[spec.hash] ?? {})));
+  if (later.length) writeWhole(marks, `${JSON.stringify({ ...kept, [spec.hash]: { ...kept[spec.hash], ...Object.fromEntries(later.map((it) => [it.question.id, it.qid])) } })}\n`);
   for (const line of lines) log(line);
   // With a team server, each question left for later goes there too, for its role to answer before this branch merges.
   // One that does not get there is said, and npx wf question publish sends it later; the row stays in the log either way,
@@ -501,16 +510,19 @@ async function record(c, [id], log) {
   // A page kept here sends nothing, its open questions too; they are the project's, so each says how to send it.
   if (!team && !unsent && spec.local && c.config.teamServer?.url) for (const { qid, needs } of later) log(`${qid}: kept on this machine with its page; send it to the team server for ${needs} with npx wf question publish ${qid}.`);
   if (team) {
-    // Who asks and the branch's pull request are the same for every question of the run, so each is read once.
-    const memo = {};
-    for (const { qid, question, needs, note } of later) {
-      try {
-        const { address } = await teamClient(c).publishQuestion({ root: c.root, view: c.view, config: c.config, kinds: c.kinds, team }, { qid, role: needs, question, note, from: spec.title }, memo);
-        log(`${qid}: on the team server for ${needs}, at ${address}`);
-      } catch (err) {
-        unsent++;
-        log(`${qid}: not on the team server yet: ${err.message}. Send it with npx wf question publish ${qid}.`);
-      }
+    // The questions left for later on this page go together, the team's on one page and a client's on another.
+    let pages;
+    try {
+      pages = await teamClient(c).publishRecorded({ root: c.root, view: c.view, config: c.config, kinds: c.kinds, team }, { spec, answers, later });
+    } catch (err) {
+      pages = [{ items: later, error: err.message }];
+    }
+    for (const page of pages) {
+      const ids = page.items.map((it) => it.qid);
+      if (page.error) {
+        unsent += ids.length;
+        log(`${ids.join(", ")}: not on the team server yet: ${page.error}. Send ${ids.length === 1 ? "it" : "them"} with npx wf question publish ${ids.join(" ")}.`);
+      } else log(`${ids.join(", ")}: on the team server for ${[...new Set(page.items.map((it) => it.needs))].join(", ")}, at ${page.address}`);
     }
   }
   if (!lines.length) log("Nothing to record: no question was left for later, and none names a decisions file in record.");

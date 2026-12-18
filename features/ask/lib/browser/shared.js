@@ -160,7 +160,7 @@ window.wfAskShared = (() => {
       for (const i of sent) seen.add(`${i.href}|sent|${i.sentAt}`);
       store.set("wf-ask:notified", [...seen].slice(-300));
       if (!known) return;
-      for (const i of fresh) if (i.href !== here) this.show(`${i.asker?.project || i.project}: ${i.title}`, later(i) ? "A question left for later waits on you." : "An agent is waiting on this ask.", `${i.href}|${i.asked}`, i.href);
+      for (const i of fresh) if (i.href !== here) this.show(`${i.asker?.project || i.project}: ${i.title}`, later(i) ? (i.later && i.later.questions.length > 1 ? i.later.questions.length + " questions left for later wait on you." : "A question left for later waits on you.") : "An agent is waiting on this ask.", `${i.href}|${i.asked}`, i.href);
       for (const i of sent) if (i.href !== here) this.show(`${i.asker?.project || i.project}: ${i.title}`, `${i.sentBy} sent your ask; your agent has the answers.`, `${i.href}|sent|${i.sentAt}`, i.href);
     },
   };
