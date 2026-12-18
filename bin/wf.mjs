@@ -138,12 +138,6 @@ const commands = {
     return 0;
   },
 
-  async choose(args) {
-    const { choose } = await import("../lib/choose/index.mjs");
-    const root = projectRoot();
-    return choose(root, loadConfig(root), args);
-  },
-
   async docs([sub, ...rest]) {
     const stray = strayArgs(rest, () => false, "wf docs sync | wf docs languages");
     if (stray) return stray;
@@ -189,14 +183,6 @@ const commands = {
     return found.defined.length || found.cited.length ? 0 : 1;
   },
 
-  async ask(args) {
-    const { runAsk } = await import("../lib/ask/index.mjs");
-    return runAsk(args);
-  },
-  async view(args) {
-    const { runView } = await import("../lib/view/command.mjs");
-    return runView(args);
-  },
   async github([sub, ...args]) {
     const { ruleset, rulesetBlocked, syncGithub } = await import("../lib/setup/github.mjs");
     const { ghIn, syncLabels } = await import("../lib/setup/github-issues.mjs");
@@ -412,7 +398,7 @@ const commands = {
   },
 };
 
-// Each moved feature's commands, from its features/<id>/commands.mjs, beside those of the parts not moved yet above.
+// Each moved feature's or always-on part's commands, from its features/<id>/commands.mjs, beside those of the parts not moved yet above.
 for (const entry of readdirSync(new URL("../features/", import.meta.url), { withFileTypes: true })) {
   const file = new URL(`../features/${entry.name}/commands.mjs`, import.meta.url);
   if (entry.isDirectory() && existsSync(file)) Object.assign(commands, (await import(file)).commands);

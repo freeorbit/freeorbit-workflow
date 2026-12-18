@@ -28,21 +28,21 @@ test("a feature's lines are kept while it is on and dropped while off, and every
     "Always.",
     "<!-- wf:feature review -->",
     "Review block.",
-    "<!-- wf:feature ask -->",
-    "Review and ask.",
-    "<!-- /wf:feature ask -->",
+    "<!-- wf:feature team -->",
+    "Review and team.",
+    "<!-- /wf:feature team -->",
     "<!-- /wf:feature review -->",
-    "<!-- wf:feature !ask -->",
-    "Only without ask.",
-    "<!-- /wf:feature !ask -->",
+    "<!-- wf:feature !team -->",
+    "Only without team.",
+    "<!-- /wf:feature !team -->",
     "| row | board cell <!-- wf:feature board --> |",
-    "Two at once. <!-- wf:feature review --> <!-- wf:feature ask -->",
+    "Two at once. <!-- wf:feature review --> <!-- wf:feature team -->",
   ].join("\n");
   const rows = [
     // [what it shows, features on, the text written]
-    ["all on gives the text without its markers", ALL_ON, "Always.\nReview block.\nReview and ask.\n| row | board cell |\nTwo at once."],
-    ["all off keeps only what no feature owns, and the off-only block", new Set(), "Always.\nOnly without ask."],
-    ["a nested block needs both", new Set(["review", "board"]), "Always.\nReview block.\nOnly without ask.\n| row | board cell |"],
+    ["all on gives the text without its markers", ALL_ON, "Always.\nReview block.\nReview and team.\n| row | board cell |\nTwo at once."],
+    ["all off keeps only what no feature owns, and the off-only block", new Set(), "Always.\nOnly without team."],
+    ["a nested block needs both", new Set(["review", "board"]), "Always.\nReview block.\nOnly without team.\n| row | board cell |"],
   ];
   for (const [what, on, want] of rows) assert.equal(withFeatures(text, on), want, what);
 });
@@ -52,7 +52,7 @@ test("a marker out of place stops the doc, naming what is wrong", () => {
     ["<!-- wf:feature nope -->\nx\n<!-- /wf:feature nope -->", /names nope, which is no feature/],
     ["x <!-- wf:feature nope -->", /names nope, which is no feature/],
     ["<!-- wf:feature review -->\nx", /wf:feature review --> is never closed/],
-    ["<!-- wf:feature review -->\nx\n<!-- /wf:feature ask -->", /closes no open block/],
+    ["<!-- wf:feature review -->\nx\n<!-- /wf:feature team -->", /closes no open block/],
     ["<!-- /wf:feature review -->", /closes no open block/],
     ["<!-- wf:feature review -->\n<!-- wf:local mine -->\n<!-- /wf:feature review -->", /wf:local slot sits inside the wf:feature review block/],
   ];
@@ -211,7 +211,7 @@ test("sync removes only a kit doc the project takes that is exactly the kit's, n
 });
 
 test("a line either of two features needs stays while any of them is on", () => {
-  const text = "| `chromium` | frames and the web driver <!-- wf:feature design|app --> |\n- Ask in the chat. <!-- wf:feature !ask|board -->";
+  const text = "| `chromium` | frames and the web driver <!-- wf:feature design|app --> |\n- Ask in the chat. <!-- wf:feature !team|board -->";
   assert.equal(withFeatures(text, new Set(["app"])), "| `chromium` | frames and the web driver |\n- Ask in the chat.");
   assert.equal(withFeatures(text, new Set(["board"])), "");
   assert.throws(() => withFeatures("x <!-- wf:feature design|nope -->", ALL_ON), /names nope/);

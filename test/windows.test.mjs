@@ -13,12 +13,12 @@ import { test } from "node:test";
 import { agentBase, appSettings } from "../features/app/lib/appsettings.mjs";
 import { processRunner, runnerKind, windowsRunner } from "../features/app/lib/runner.mjs";
 import { after } from "../features/app/lib/supervisor.mjs";
-import { claudePaths } from "../lib/ask/claudetheme.mjs";
+import { claudePaths } from "../features/ask/lib/claudetheme.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { browserFor, fontFor, magickProgram, registryDefault } from "../lib/config/platform.mjs";
 import { launch, launchable } from "../shared/shell.mjs";
-import { openWay } from "../lib/view/harness.mjs";
+import { openWay } from "../features/ask/lib/view/harness.mjs";
 import { csvFields, imageOf, imageRunning, killTree, powershellText, runs, system32, treeMb } from "../shared/windows.mjs";
 
 const WINDOWS = process.platform === "win32";

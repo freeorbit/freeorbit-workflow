@@ -1,10 +1,10 @@
 // `wf team serve`: the ask-pages server for a team and its client, reached
-// over HTTPS from anywhere. It is the local hub (lib/view/serve.mjs) behind a
+// over HTTPS from anywhere. It is the local hub (features/ask/lib/view/serve.mjs) behind a
 // sign-in, serving one folder per project laid out as .cache/view is, with
 // the routes the kit uses to publish pages and wait on them. The design is
 // docs/design/team-server.md; what it promises is in SECURITY.md.
 //
-//   GET  /__team/health                  up, for the host's probes: open to all, at any Host (lib/view/serve.mjs)
+//   GET  /__team/health                  up, for the host's probes: open to all, at any Host (features/ask/lib/view/serve.mjs)
 //   GET  /__team/join                    the invite link's page: Join posts the link's code
 //   POST /__team/join                    use a code with a chosen password: signs this browser in, and gives the kit's token once
 //   GET  /__team/login                   the sign-in page, also shown in place of a page asked for while signed out
@@ -36,16 +36,16 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { answersMarkdown, askState, checkAnswers } from "../../../lib/ask/answers.mjs";
-import { BLOCK_LIMITS } from "../../../lib/ask/blocks.mjs";
-import { addReply, keepRound, LIVE_LIMITS, LIVE_STATES, readLive, readReplies, rounds, writeLive } from "../../../lib/ask/live.mjs";
-import { addAsk, addMore, markTold, moreOf, untoldAsks, withMore } from "../../../lib/ask/more.mjs";
-import { pageHtml } from "../../../lib/ask/page.mjs";
-import { answersPath, askDir, ID, isArchived, readSpec, removeAskAsync } from "../../../lib/ask/store.mjs";
+import { answersMarkdown, askState, checkAnswers } from "../../ask/lib/answers.mjs";
+import { BLOCK_LIMITS } from "../../ask/lib/blocks.mjs";
+import { addReply, keepRound, LIVE_LIMITS, LIVE_STATES, readLive, readReplies, rounds, writeLive } from "../../ask/lib/live.mjs";
+import { addAsk, addMore, markTold, moreOf, untoldAsks, withMore } from "../../ask/lib/more.mjs";
+import { pageHtml } from "../../ask/lib/page.mjs";
+import { answersPath, askDir, ID, isArchived, readSpec, removeAskAsync } from "../../ask/lib/store.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
-import { ANSWERED_DAYS, PAGE_CSP, serve } from "../../../lib/view/serve.mjs";
-import { SETTINGS_MARK, settingsScript } from "../../../lib/view/settings.mjs";
-import { SEEN_MS } from "../../../lib/view/waiting.mjs";
+import { ANSWERED_DAYS, PAGE_CSP, serve } from "../../ask/lib/view/serve.mjs";
+import { SETTINGS_MARK, settingsScript } from "../../ask/lib/view/settings.mjs";
+import { SEEN_MS } from "../../ask/lib/view/waiting.mjs";
 import { cleanKinds, drawableBlocks, specProblem } from "./check.mjs";
 import { inProject, maySee, openTeam, PROJECT, TEAM_LIMITS, waitsOn } from "./store.mjs";
 import { openCollab } from "./collab.mjs";

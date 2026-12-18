@@ -17,7 +17,7 @@ description: >-
 
 # Screen review
 
-**First, check the switch:** run `npx wf features check screens`. If it exits 1, this project has screens off: stop, and give the person the line it printed. If it exits 2, show that line and stop, since the config cannot be read. Its ask pages need ask pages on too: when `npx wf features check ask` exits 1, ask each of those questions in the chat instead, and skip piping into `wf ask page`.
+**First, check the switch:** run `npx wf features check screens`. If it exits 1, this project has screens off: stop, and give the person the line it printed. If it exits 2, show that line and stop, since the config cannot be read.
 
 This looks at screens against their frames. It does not test flows; for that, use the project's app-testing skill, `app-testing` or `web-app-testing`. It drives the app through `wf app`, and its settings are `screens` in `.workflow/config.json` (`npx wf config` prints them).
 

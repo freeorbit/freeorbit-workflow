@@ -10,8 +10,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { answersMarkdown } from "../../../lib/ask/answers.mjs";
-import { buildPage } from "../../../lib/ask/page.mjs";
+import { answersMarkdown } from "../../ask/lib/answers.mjs";
+import { buildPage } from "../../ask/lib/page.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { COLLAB_LIMITS } from "../lib/collab.mjs";
 import { teamServe } from "../lib/server.mjs";

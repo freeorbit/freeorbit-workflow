@@ -1,14 +1,14 @@
 // What a team server takes from a member's kit, checked before it is kept:
-// a published page's spec, as the kit's own check made it (lib/ask/spec.mjs),
+// a published page's spec, as the kit's own check made it (features/ask/lib/spec.mjs),
 // and a project's comment kinds. The page draws only text and fixed
 // attributes, so this keeps a bad page from breaking the inbox or the page
 // for others, and a hash or a picture name from naming any other file.
 
-import { BLOCK_KINDS, BLOCK_LIMITS } from "../../../lib/ask/blocks.mjs";
-import { ERD_LIMITS as E } from "../../../lib/ask/erd.mjs";
-import { HASH } from "../../../lib/ask/live.mjs";
-import { ID } from "../../../lib/ask/store.mjs";
-import { TYPES } from "../../../lib/ask/questions.mjs";
+import { BLOCK_KINDS, BLOCK_LIMITS } from "../../ask/lib/blocks.mjs";
+import { ERD_LIMITS as E } from "../../ask/lib/erd.mjs";
+import { HASH } from "../../ask/lib/live.mjs";
+import { ID } from "../../ask/lib/store.mjs";
+import { TYPES } from "../../ask/lib/questions.mjs";
 
 const QID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const PICTURE_SRC = /^p\/\d{1,3}\.(png|jpe?g|gif|webp|svg)$/;
@@ -41,7 +41,7 @@ const name64 = (v) => typeof v === "string" && v.length >= 1 && v.length <= E.na
 const column = (c) => isMap(c) && name64(c.name) && text(c.type, E.type) && text(c.default, E.default) && text(c.note, E.note) && text(c.was, E.was) && CHANGE.includes(c.change ?? "") && (c.fk == null || (isMap(c.fk) && name64(c.fk.table) && text(c.fk.column, E.name) && text(c.fk.onDelete, 20)));
 const table = (t) => isMap(t) && name64(t.name) && text(t.note, E.note) && CHANGE.includes(t.change ?? "") && list(t.columns, E.columns, column) && list(t.indexes, E.indexes, (ix) => isMap(ix) && text(ix.name, E.indexName) && list(ix.columns, E.columns, (c) => typeof c === "string")) && list(t.rows, E.rows, (r) => isMap(r) && Object.values(r).every((v) => text(v, E.cell)));
 const end = (e) => isMap(e) && name64(e.table) && text(e.column, E.name);
-/** A data model as the kit makes one (lib/ask/erd.mjs): tables, links, and checks, each within its limits. */
+/** A data model as the kit makes one (features/ask/lib/erd.mjs): tables, links, and checks, each within its limits. */
 export function erdModel(m) {
   return isMap(m) && Array.isArray(m.tables) && list(m.tables, E.tables, table) && Array.isArray(m.links) && list(m.links, E.links, (l) => isMap(l) && text(l.id, E.name * 2 + 1) && end(l.from) && end(l.to) && ["many-one", "one-one"].includes(l.kind) && text(l.onDelete, 20) && CHANGE.includes(l.change ?? "")) && Array.isArray(m.checks) && list(m.checks, E.checks, (c) => isMap(c) && ["warn", "info"].includes(c.level) && text(c.at, E.name * 2 + 1) && text(c.text, E.check)) && text(m.focus, E.name)
     && (m.queries == null || list(m.queries, E.queries, (q) => isMap(q) && name64(q.id) && text(q.story, E.story) && text(q.text, E.said) && text(q.sql, E.query) && (q.plan == null || list(q.plan, E.plan, (l) => text(l, E.planLine))) && list(q.scans, E.tables, name64) && list(q.tables, E.tables, name64)))

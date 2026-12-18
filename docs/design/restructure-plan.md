@@ -11,7 +11,7 @@ What the proposal left open, as decided on 2026-12-17.
 | Switch approach | The feature registry, option B of feature-switches.md |
 | One plugin or several | One plugin, `wf`: skills are `/wf:<skill>`, the key `wf@freeorbit-workflow` |
 | Layout | A: by feature, with the repository root as the plugin |
-| Feature IDs | The folder names: `review`, `testdata`, `design`, `screens`, `app`, `e2e`, `release`, `ask`, `team`, `board` |
+| Feature IDs | The folder names: `review`, `testdata`, `design`, `screens`, `app`, `e2e`, `release`, `team`, `board`; `ask` was one until step 5 made it always on (row 10) |
 | Where to start | The registry, on today's layout |
 | Ideas to build | The version bump script, the `wf features` page, and contracts as files, after research |
 | The two app skills | Kept apart: see [The app skills stay two](#the-app-skills-stay-two) |
@@ -139,7 +139,7 @@ One feature per pull request, leaves first, each on a quiet `main`, with no open
 | 7 | screens | done: `feature.json`, `commands.mjs`, `choose.mjs`, `lib/`, `skills/screen-review/`, `agents/screen-reader.md`, `test/`. The screen list's parser, `lib/screens/list.mjs`, went to the always-on `lib/docs/screens.mjs`, since design, board, ask's chunk page, and screens all read `screens.md`; that ends design's import of screens. screen-reader's guard policy moves with step 11 |
 | 8 | app | done: `feature.json`, `commands.mjs`, `lib/` with `try/`, `disk.mjs`, and `settle.mjs` from `shared/browser/`, `skills/` with both stacks' skills, `test/` with its web-app fixture; `plugins/stack-*` are gone, and `strayArgs` went to `shared/process.mjs` for `wf disk`. Left for later: `wf disk` keeps and prunes ask pages through ask's store and prune, a crossing step 10 settles, by an always-on list of what ask keeps or by app requiring ask; and `lib/` groups its 17 files into `page/` and `units/` beside `try/`, as a change of its own |
 | 9 | review | done: `feature.json`, `commands.mjs` with `scan` and `ledger`, `choose.mjs`, `lib/` with `review.mjs` and `languages.mjs`, `scripts/` with the Python scanners and their tests, `skills/`, `agents/`, `templates/` with the threat-model and hot-paths templates, `test/`. A project's scans name the scanners by path, so `wf scan` reads `$KIT/plugins/review/scripts/` as `$KIT/features/review/scripts/` and `wf ai:sync` rewrites it in the config, until 3.0; `wf docs languages` needs review on. code-reviewer's guard policy moves with step 11 |
-| 10 | ask | takes `view/` and the choose helpers |
+| 10 | ask | done, as an always-on part: `commands.mjs` with `ask`, `view`, and `choose`, `lib/` with `browser/`, `view/`, and `choose/`, `skills/ask-page/`, `test/`, and no `feature.json`. Every choice page, the features page, the doctor, init, design's sheets, and `wf disk` use ask pages, so ask is no longer a switch: its parts are in `ALWAYS_ON`, `features.ask` is a retired key, and `wf features check ask` says it is always on. That settles the crossings into ask, `wf disk`'s among them |
 | 11 | guard | the hook reads each feature's `guard.json` |
 | 12 | git, checks, tracks, setup | the always-on parts |
 | 13 | docs, config | last, since every other part imports them |

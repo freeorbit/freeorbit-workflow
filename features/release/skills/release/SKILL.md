@@ -15,7 +15,7 @@ disable-model-invocation: true
 
 # Release
 
-**First, check the switch:** run `npx wf features check release`. If it exits 1, this project has release off: stop, and give the person the line it printed. If it exits 2, show that line and stop, since the config cannot be read. Its ask pages need ask pages on too: when `npx wf features check ask` exits 1, ask each of those questions in the chat instead, and skip piping into `wf ask page`.
+**First, check the switch:** run `npx wf features check release`. If it exits 1, this project has release off: stop, and give the person the line it printed. If it exits 2, show that line and stop, since the config cannot be read.
 
 The project's runbook is `release.doc` in `.workflow/config.json` (`npx wf config` prints it). Read it whole before the first step: it names the open questions a release waits on, the keys, the build, what runs where, and what comes after the tag, such as a deploy. The steps' commands are `release.commands`, run as `npx wf release <step>`, and the workflows are `release.workflows`.
 

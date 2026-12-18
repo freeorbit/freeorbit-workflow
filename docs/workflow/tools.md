@@ -27,7 +27,7 @@ What the workflow kit's own commands call. A feature the project has off needs n
 | `sqlite3` | `wf app db` on a SQLite database in the throwaway data. | optional | all | Read the database with another tool. <!-- wf:feature app --> |
 | `psql` | `wf app db` on a PostgreSQL database `app.databases` names. | optional | all | Query it with another client. <!-- wf:feature app --> |
 | `journalctl` | `wf app logs`, from the app's systemd unit. | optional | linux | `wf app logs` shows nothing; the app still runs. <!-- wf:feature app --> |
-| `notify-send` | The ask pages' desktop notices on Linux, and `wf view notify`. macOS uses `terminal-notifier` or `osascript`, and Windows PowerShell. | optional | linux | The page falls back to the browser's notices. <!-- wf:feature ask --> |
+| `notify-send` | The ask pages' desktop notices on Linux, and `wf view notify`. macOS uses `terminal-notifier` or `osascript`, and Windows PowerShell. | optional | linux | The page falls back to the browser's notices. |
 | `opencode` | The second agent tool, in [ai-tools.md](ai-tools.md). | optional | all | Use Claude Code. |
 
 ### This project's

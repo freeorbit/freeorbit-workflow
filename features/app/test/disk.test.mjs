@@ -7,12 +7,12 @@ import { test } from "node:test";
 import { agentBase } from "../lib/appsettings.mjs";
 import { merge } from "../../../lib/config/config.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
-import { checkAnswers } from "../../../lib/ask/answers.mjs";
-import { buildPage } from "../../../lib/ask/page.mjs";
-import { answersPath, askDir } from "../../../lib/ask/store.mjs";
+import { checkAnswers } from "../../ask/lib/answers.mjs";
+import { buildPage } from "../../ask/lib/page.mjs";
+import { answersPath, askDir } from "../../ask/lib/store.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { diskCheck, staleFiles, staleUnits, unitPatternProblem } from "../lib/disk.mjs";
-import { markWaiting } from "../../../lib/view/waiting.mjs";
+import { markWaiting } from "../../ask/lib/view/waiting.mjs";
 
 /** A path from the root with /, as the config writes it. */
 const fromRoot = (root, path) => relative(root, path).split(sep).join("/");

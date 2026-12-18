@@ -1,16 +1,16 @@
 // The kit's side of `wf ask wait` on a team server, and which pages go to
-// one: lib/ask/index.mjs calls these when the project's config names a team
+// one: features/ask/lib/index.mjs calls these when the project's config names a team
 // server and the page does not stay on this machine. The design is
 // docs/design/team-server.md.
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { answersMarkdown } from "../../../lib/ask/answers.mjs";
-import { keepRound, writeReplies } from "../../../lib/ask/live.mjs";
-import { withMore, withOptions } from "../../../lib/ask/more.mjs";
-import { readAnswers } from "../../../lib/ask/page.mjs";
-import { answersPath, askDir, otherSession, readSpec } from "../../../lib/ask/store.mjs";
+import { answersMarkdown } from "../../ask/lib/answers.mjs";
+import { keepRound, writeReplies } from "../../ask/lib/live.mjs";
+import { withMore, withOptions } from "../../ask/lib/more.mjs";
+import { readAnswers } from "../../ask/lib/page.mjs";
+import { answersPath, askDir, otherSession, readSpec } from "../../ask/lib/store.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
 import { sleep } from "../../../shared/process.mjs";
 import { markWaiting as markTeamWaiting, pageState, sayOrigin, teamFor, tellTold, Unreachable } from "./client.mjs";

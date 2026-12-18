@@ -128,33 +128,8 @@ test("a file replaced on Windows while another program holds it is tried again, 
   assert.throws(() => replaceFile(join(dir, "b.part"), join(dir, "b"), "linux", busyTwice.bind(null, (tries = 0))), /busy/);
 });
 
-
-test("a test notification tries each notifier in turn and says which showed it", async () => {
-  const { notifyNow } = await import("../lib/view/desktop.mjs");
-  const fallback = { file: "/b", name: "b", args: (t, b) => [t, b] };
-  const first = { file: "/a", name: "a", args: (t, b) => [t, b], fallback };
-  const ran = [];
-  const result = notifyNow(first, "Title\n", "Body", (file, args) => (ran.push([file, ...args]), { status: file === "/b" ? 0 : 3, stderr: "not allowed" }));
-  assert.equal(result.sent, true);
-  assert.equal(result.last.name, "b");
-  assert.deepEqual(ran, [["/a", "Title", "Body"], ["/b", "Title", "Body"]], "control characters become spaces, then trimmed");
-});
-
-test("wf view setup moves an ask-pages entry through npx to node, its options kept", async () => {
-  const { withViewServer } = await import("../lib/view/view.mjs");
-  const old = JSON.stringify({ version: "0.0.1", configurations: [{ name: "ask-pages", runtimeExecutable: "npx", runtimeArgs: ["--no", "wf", "view", "serve", "--port", "9000"], port: 9000 }] });
-  const entry = JSON.parse(withViewServer(old)).configurations[0];
-  assert.deepEqual([entry.runtimeExecutable, ...entry.runtimeArgs], ["node", "node_modules/freeorbit-workflow/bin/wf.mjs", "view", "serve", "--port", "9000"]);
-  assert.equal(withViewServer(withViewServer(old)), withViewServer(old));
-});
-
 test("a diff's +++ path with a space, which git ends with a tab, is the file's path", async () => {
   const { addedLines } = await import("../lib/idclash.mjs");
   assert.deepEqual(addedLines("+++ b/docs/my notes.md\t\n+## D-X-001\n"), [{ path: "docs/my notes.md", line: "## D-X-001" }]);
-});
-
-test("in Orca with no orca program found, nothing is run to mark the worktree unread", async () => {
-  const { markUnread } = await import("../lib/view/harness.mjs");
-  assert.equal(await markUnread({ name: "orca", cli: null }, () => assert.fail("nothing runs")), false);
 });
 

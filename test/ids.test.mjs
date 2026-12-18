@@ -127,9 +127,9 @@ test("the board and the questions log take a question past Q-999 and a story pas
   const { askedQuestion } = await import("../features/board/lib/voice.mjs");
   assert.equal(askedQuestion("Logged as an open question (Q-1000)."), "Q-1000", "so a sync knows Q-1000 was posted");
   const { readFileSync } = await import("node:fs");
-  // No pattern of a story, question, or decision ID is left at a fixed width anywhere in the kit's code.
+  // No pattern of a story, question, or decision ID is left at a fixed width anywhere in the kit's code; a test may hold one, as data.
   const { execFileSync } = await import("node:child_process");
-  const files = execFileSync("git", ["ls-files", ...codeFolders()], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" }).split("\n").filter((f) => f.endsWith(".mjs"));
+  const files = execFileSync("git", ["ls-files", ...codeFolders()], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" }).split("\n").filter((f) => f.endsWith(".mjs") && !f.includes("/test/"));
   const fixed = /Q-\\d\{3\}(?!,)|D-\[A-Z\]\+-\\d\{3\}(?!,)|\)-\\\\d\{2\}(?![,0-9])/;
   const left = files.filter((f) => fixed.test(readFileSync(new URL(`../${f}`, import.meta.url), "utf8")));
   assert.deepEqual(left, [], "each counts on past its digits");

@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { flagValue, git, ownFolder, readJsonFile } from "../shared/process.mjs";
-import { desktopCommand } from "../lib/view/desktop.mjs";
 
 test("a run folder in a shared place is made this user's alone, and a link is refused (SA-2)", { skip: process.platform === "win32" && "Windows has no POSIX modes, and its temporary folder is the user's own" }, () => {
   const base = mkdtempSync(join(tmpdir(), "wf-own-"));
@@ -16,13 +15,6 @@ test("a run folder in a shared place is made this user's alone, and a link is re
   assert.equal(statSync(ownFolder(join(base, "open"))).mode & 0o777, 0o700, "one of ours left open is closed");
   symlinkSync(fresh, join(base, "link"));
   assert.throws(() => ownFolder(join(base, "link")), /is a link or a file/);
-});
-
-test("notify-send gets a body whose markup is plain text (SA-6)", () => {
-  const bin = mkdtempSync(join(tmpdir(), "wf-bin-"));
-  writeFileSync(join(bin, "notify-send"), "");
-  const command = desktopCommand({ platform: "linux", env: { PATH: bin } });
-  assert.deepEqual(command.args("t", "<b>a</b> & b").slice(-2), ["t", "&lt;b&gt;a&lt;/b&gt; &amp; b"]);
 });
 
 test("a flag's value is given, null when the flag is not, and an error that names it when its value is missing (TB-7)", () => {

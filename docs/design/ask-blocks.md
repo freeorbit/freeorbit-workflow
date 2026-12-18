@@ -40,8 +40,8 @@ Phase 1 built the first four, phase 2 the richer answers below, and phase 3 the 
 
 | Block | Holds | Export | Phase |
 | --- | --- | --- | --- |
-| `text` | Markdown, kept as written and parsed by the page as it draws (`lib/ask/browser/markdown.js`, which the kit also loads to check it): headings, lists, quotes, rules, tables, emphasis, code, and web and mail links; never HTML; parsed by the page since v1.19.0 | Markdown | 1 |
-| `code` | Lines of a project file, read at build (`codeFile` in `lib/ask/sources.mjs`), or code inline; numbered, with lines marked | Markdown, the file | 5 |
+| `text` | Markdown, kept as written and parsed by the page as it draws (`features/ask/lib/browser/markdown.js`, which the kit also loads to check it): headings, lists, quotes, rules, tables, emphasis, code, and web and mail links; never HTML; parsed by the page since v1.19.0 | Markdown | 1 |
+| `code` | Lines of a project file, read at build (`codeFile` in `features/ask/lib/sources.mjs`), or code inline; numbered, with lines marked | Markdown, the file | 5 |
 | `stats` | Tiles: a label, a value, a tone (ok, warn, bad, info), and a note | Markdown, CSV | 1 |
 | `table` | Columns and rows, sortable and filterable | CSV, Markdown | 1 |
 | `diff` | Before and after text, by line or word, side by side or inline | Markdown, a unified diff | 1 |
@@ -119,7 +119,7 @@ An `erd` block, and the `datamodel` template built on it, show a data model befo
 
 ## Live pages
 
-Phase 4 lets a page say more between builds. Each is a file the CLI writes and the page reads through the server (`lib/ask/live.mjs`), and each turns off. Phase 5 adds asking for more (`lib/ask/more.mjs`), whose asks the server writes.
+Phase 4 lets a page say more between builds. Each is a file the CLI writes and the page reads through the server (`features/ask/lib/live.mjs`), and each turns off. Phase 5 adds asking for more (`features/ask/lib/more.mjs`), whose asks the server writes.
 
 | What | Written by | Kept in | Off |
 | --- | --- | --- | --- |
@@ -137,7 +137,7 @@ Phase 4 lets a page say more between builds. Each is a file the CLI writes and t
 
 - **Asking again.** A reply, or more from the agent, asks again, as building does: answers count only when sent after the latest of the build, the last reply, and the last more. A changed page drops the asks and the more, which were about the page before, and keeps the agent's replies under the questions it still asks, with the person's reply to them, when it is for the same people (the same `for`) and replies are on.
 - **Asking for more.** `wf ask wait` wakes the agent once for each ask, and marks it told. A reply answers the asks told; one that came after waits for its own. An option the agent adds keeps the page's hash, so the answers to it stay; the server checks an answer against the spec with them (`withMore`).
-- **A note alone** answers a question (`inNote` in `lib/ask/browser/state.js`), unless a grid, a sort, edits, or a form has something placed.
+- **A note alone** answers a question (`inNote` in `features/ask/lib/browser/state.js`), unless a grid, a sort, edits, or a form has something placed.
 - **The status template.** A page with no questions is a status page: nothing to answer, no footer, and Status in the inbox.
 - **Polling.** A live page reads its status every 2.5 s, any other page its replies and more every 6 s, and the inbox every 5 s, as it did. While an ask waits, an agent waits on the page, and the page is in view, it reads every 1.5 s.
 - **Notifications.** The person turns them on. An ask that starts waiting is told once across every tab, and the asks already waiting when they turn it on are not news. A page tells its own replies, and a live page finishing, only while the person is not looking at it.
@@ -147,8 +147,8 @@ Phase 4 lets a page say more between builds. Each is a file the CLI writes and t
 
 A template, a question type, or a block lives in several places. `test/ask-parts.test.mjs` fails and names the place a new one was left out of.
 
-- **A block.** Its check in `lib/ask/blocks.mjs`, its drawing in the page's `BLOCKS` record, its styles, its line in `lib/ask/fields.mjs`, its row in the skill's `reference/blocks.md`, and an example that uses it.
-- **A question type.** Its check in `lib/ask/questions.mjs`, its drawing and answer rule in the page, its line in `fields.mjs`, its row in `reference/answer-types.md`, and an example that asks it.
+- **A block.** Its check in `features/ask/lib/blocks.mjs`, its drawing in the page's `BLOCKS` record, its styles, its line in `features/ask/lib/fields.mjs`, its row in the skill's `reference/blocks.md`, and an example that uses it.
+- **A question type.** Its check in `features/ask/lib/questions.mjs`, its drawing and answer rule in the page, its line in `fields.mjs`, its row in `reference/answer-types.md`, and an example that asks it.
 - **A template.** Its entry in `TEMPLATES` with its items' fields, its example, its row in `reference/templates.md`, and its place in the skill's table.
 
 ## Not chosen, for later

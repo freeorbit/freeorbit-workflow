@@ -19,7 +19,7 @@ Ask pages, shared by a team working apart and by its client: one server everyone
                     state on a mounted volume
 ```
 
-- **One server, the kit's own.** `wf team serve` is the hub that runs today (`lib/view/serve.mjs`) behind a sign-in layer, serving one folder per project laid out as `.cache/view` is. The page, the answers rules, asks for more, live pages, and history are the same code.
+- **One server, the kit's own.** `wf team serve` is the hub that runs today (`features/ask/lib/view/serve.mjs`) behind a sign-in layer, serving one folder per project laid out as `.cache/view` is. The page, the answers rules, asks for more, live pages, and history are the same code.
 - **Turned on per project.** `.workflow/config.json` takes `teamServer: { "url": "https://…", "project": "acme", "tokenEnv": "WF_TEAM_TOKEN" }`. With no `url`, nothing changes. With it, the kit sends what it writes to the server as well:
 
   | Command | Today, alone | With `teamServer` |
@@ -60,7 +60,7 @@ Several people answer one page at once (decided 2026-11-25): one shared answer p
 A teammate opening a page sees whose work raised it, and what work (decided 2026-11-25).
 
 - **Asked by** is the member whose kit published the page, which the server stamps from their token into `ask/<id>/origin.json`; a spec cannot name it. Published again by another member, it is theirs, with no pull request until their kit says one; so is the same person's page from another branch. The page's header and each inbox line say it, and the inbox filters by it, Me among them.
-- **The work**, from the asker's kit (`asker()` in `lib/view/hub.mjs`): the repository's web address from its origin remote, without credentials, the branch, and the commit the page was built at. The header links each. The server takes a repository only as an https address of plain parts, and a commit only as hex.
+- **The work**, from the asker's kit (`asker()` in `features/ask/lib/view/hub.mjs`): the repository's web address from its origin remote, without credentials, the branch, and the commit the page was built at. The header links each. The server takes a repository only as an https address of plain parts, and a commit only as hex.
 - **The pull request** for the branch, read with `gh pr view` by the kit, never the server, which loads nothing from the web: sent at the publish, again when `wf ask wait` starts, and for each of the person's own open asks when they run `wf question inbox` (`POST /__team/api/<p>/<id>/origin`, `{ pr, prState }`). Only the kit of whoever asked it may say it. Its state is kept with when the kit looked. Merged or closed, the page says the work is merged or closed, as their kit last saw it, and the inbox line is struck through. A fork's pull request of the same branch name is not counted.
 - **A client** sees who asked a page, not the team's repository, branch, commit, pull request, or whose agent waits; nor does a page sent with `wf ask export`. A page on this machine alone keeps its "Asked from" line.
 - **Whose agent waits**: the waiting pill and the inbox say "gimyong's agent waiting · 25 min", and on the team server the agents that have waited longest come first.

@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { runAsk } from "../../../lib/ask/index.mjs";
+import { runAsk } from "../../ask/lib/index.mjs";
 import { teamFor } from "../lib/client.mjs";
 import { teamServe } from "../lib/server.mjs";
 import { codeFolders } from "../../../test/fixtures/kit.mjs";
@@ -259,7 +259,7 @@ test("an unreachable team server says what to check, and wait stops on a page pu
       writeFileSync(join(root, "q.json"), JSON.stringify(page("down", { title: "Another" })));
       await runAsk(["page", "q.json"], log);
       writeFileSync(join(root, "p.json"), JSON.stringify(page("down")));
-      const { buildPage } = await import("../../../lib/ask/page.mjs");
+      const { buildPage } = await import("../../ask/lib/page.mjs");
       const { KIT_KINDS } = await import("../../../shared/kinds.mjs");
       buildPage(root, join(root, ".cache/view"), page("down"), KIT_KINDS);
       const out = [];

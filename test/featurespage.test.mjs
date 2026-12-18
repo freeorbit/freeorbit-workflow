@@ -10,8 +10,8 @@ import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { FEATURE_IDS, featureStates } from "../lib/features.mjs";
 import { chosenSwitches, featuresSpec, planSwitches, withSwitches } from "../lib/featurespage.mjs";
-import { normalize } from "../lib/ask/spec.mjs";
-import { adviceProblems, groupingAdvice, lengthProblems } from "../lib/ask/advice.mjs";
+import { normalize } from "../features/ask/lib/spec.mjs";
+import { adviceProblems, groupingAdvice, lengthProblems } from "../features/ask/lib/advice.mjs";
 
 const WF = fileURLToPath(new URL("../bin/wf.mjs", import.meta.url));
 const roots = [];
@@ -122,9 +122,7 @@ test("what --ask and --from cannot do says so with exit 2, never 1, which means 
   // A config that cannot be read.
   config('{ "project": "demo", "features": { "review": "maybe" } }');
   assert.equal(wf("features", "--ask").status, 2);
-  // With ask pages off, the page is refused where it is made.
+  // Ask pages are always on: a project's old features.ask is ignored, and the page is made.
   config(JSON.stringify({ project: "demo", features: { ask: "off" } }));
-  const off = wf("features", "--ask");
-  assert.equal(off.status, 1);
-  assert.match(off.stdout, /^wf features: ask is off/);
+  assert.equal(wf("features", "--ask").status, 0);
 });

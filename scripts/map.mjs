@@ -95,7 +95,7 @@ const PURPOSES = {
   "docs/root/CLAUDE.md": "The CLAUDE.md a project gets, pointing Claude Code at its AGENTS.md.",
   "plugins/core/hooks/hooks.json": "The guard's PreToolUse hook, for Claude Code.",
   "shared/annotate-kinds.json": "The kinds of box an annotated picture draws, each with its colour and word.",
-  "lib/ask/browser/themes.json": "The ask pages' colour themes.",
+  "features/ask/lib/browser/themes.json": "The ask pages' colour themes.",
 };
 
 /** A folder's heading: the root first, by name, and each folder's own files before its subfolders'. */

@@ -54,14 +54,14 @@ One Claude Code plugin, `wf`, holds every skill, blind agent, and the guard; eac
 
 | Feature | What it adds | Detail |
 | --- | --- | --- |
-| Always on | The guard, and the commit, pull-request, doc-find, handoff, handoff-resume, workflow-init, and workflow-doctor skills | [ai-tools.md](ai-tools.md), [branches.md](branches.md) |
+| Always on | The guard, ask pages, and the commit, pull-request, doc-find, handoff, handoff-resume, workflow-init, workflow-doctor, and ask-page skills | [ai-tools.md](ai-tools.md), [branches.md](branches.md) |
 | review | The `code-review-ledger` skill and the read-only `code-reviewer` agent, with the findings ledger | [code-standards.md](code-standards.md), [performance-standards.md](performance-standards.md), [data-standards.md](data-standards.md) <!-- wf:feature review --> |
 | design, screens | Frames as HTML or exported PNG, their review pictures, and the screen review with the `screen-reader` agent | [four-steps.md](four-steps.md#step-2-design-frames) <!-- wf:feature design --> |
 | testdata | The `test-data-designer` agent and a seeded generator, so development never uses real personal data | [test-data-process.md](test-data-process.md) <!-- wf:feature testdata --> |
 | e2e | The `e2e-tester` agent, which follows the stories through the running app | [test-data-process.md](test-data-process.md) <!-- wf:feature e2e --> <!-- wf:feature testdata --> |
 | app | How `wf app` drives a web app, with the `web-app-testing` skill, or a Tauri and Rust app, with `app-testing` and `disk-check` for Rust build leftovers | [tools.md](tools.md) <!-- wf:feature app --> |
 | release | The release skill and the project's release commands | [releasing.md](releasing.md) <!-- wf:feature release --> |
-| ask, team, board | Ask pages and the `ask-page` skill, the team server, and the client's board with the `board-feedback` skill and `feedback-reader` agent | [asking.md](asking.md) |
+| team, board | The team server, and the client's board with the `board-feedback` skill and `feedback-reader` agent | [asking.md](asking.md) |
 
 ## An area's four steps
 

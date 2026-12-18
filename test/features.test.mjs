@@ -113,6 +113,8 @@ test("checking one feature says on, off with what to do, or no such feature, by 
   assert.equal(off.code, 1);
   assert.match(off.line, /^release is off: features\.release is off\. Skip this step/);
   assert.equal(checkFeature(states, "nope").code, 2);
+  // A skill from before ask pages were always on still checks ask, and goes on.
+  assert.deepEqual(checkFeature(states, "ask"), { code: 0, line: "ask is always on: it is no longer a feature to switch" });
 });
 
 test("a switch is auto, on, or off, and a feature the kit does not know is an unknown key", () => {
@@ -184,4 +186,28 @@ test("team or board switched off sends nothing to its host, whatever its address
   const refused = spawnSync(process.execPath, [WF, "board", "sync"], { cwd: root, encoding: "utf8" });
   assert.equal(refused.status, 1);
   assert.match(refused.stdout, /^wf board: board is off \(features\.board is off\), so it does nothing\./);
+});
+
+test("every switch check in the kit's code names a feature there is, so none can be off for good", () => {
+  // A check of an id that is no feature, such as ask once it was always on, is never on, and skips its work for good.
+  const kit = fileURLToPath(new URL("..", import.meta.url));
+  const files = execFileSync("git", ["ls-files", "bin", "lib", "features", "shared"], { cwd: kit, encoding: "utf8" }).split("\n").filter((file) => /\.m?js$/.test(file) && !file.includes("/test/"));
+  const checks = [/featuresOn\([^)]*\)\.has\("([^"]+)"\)/g, /\bon\.has\("([^"]+)"\)/g, /switchedOff\([^;]*?,\s*"([^"]+)"\s*\)/g];
+  const named = files.flatMap((file) => {
+    const text = readFileSync(join(kit, file), "utf8");
+    return checks.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => [file, match[1]]));
+  });
+  assert.ok(named.length > 5, "the patterns still find the kit's checks");
+  assert.deepEqual(named.filter(([, id]) => !FEATURE_IDS.includes(id)), []);
+});
+
+test("the doctor's ask-pages server check runs, now ask pages are always on", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-doctor-view-"));
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  const config = merge(DEFAULTS, { ai: { tools: ["claude"] } });
+  const [, run] = doctorSteps(root, { config }).find(([label]) => label === "the ask-pages server takes ask pages' answers");
+  const step = run();
+  assert.notEqual(step.status, "SKIP", step.note);
+  assert.doesNotMatch(step.note ?? "", /ask is off/);
+  rmSync(root, { recursive: true, force: true });
 });
