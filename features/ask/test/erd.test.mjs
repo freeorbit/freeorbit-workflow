@@ -1,7 +1,7 @@
 // The data model on an ask page: an erd block drawn from tables the spec
 // lists, or from the project's SQLite migrations, read in memory, with what
 // a proposed migration changes and the kit's own checks; and the datamodel
-// template, which asks about it (docs/design/ask-blocks.md, "Data models").
+// template, which asks about it (docs/features/ask-blocks.md, "Data models").
 
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";

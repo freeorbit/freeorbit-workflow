@@ -1,6 +1,6 @@
 // The sample run: a short list from the deep list that the agent picked,
 // read from a file, checked, offered on the choice page, and marked as a
-// look and not the chunk-end review (docs/design/screen-runs.md).
+// look and not the chunk-end review (docs/features/screen-runs.md).
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

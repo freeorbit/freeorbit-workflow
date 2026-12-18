@@ -83,11 +83,18 @@ test("the guard imports only Node's own modules, and the feature registry nothin
 
 test("each kit path a synced doc names, as the kit's `<path>`, is there and ships, so a project finds it in its installed kit", () => {
   const shipped = JSON.parse(read("package.json")).files;
-  const synced = files.filter((file) => /^docs\/(workflow|root|languages|data-engines)\/.+\.md$/.test(file));
+  const synced = files.filter((file) => /^sync\/.+\.md$/.test(file));
   const named = synced.flatMap((file) => [...read(file).matchAll(/the kit's `([a-z][^`]*\/[^`]*)`/g)].map((match) => [file, match[1].replace(/\/$/, "")]));
   assert.ok(named.length > 5, "the synced docs name the kit's own files");
   const missing = named.filter(([, path]) => !existsSync(join(KIT, path)) || !shipped.some((entry) => path === entry || path.startsWith(`${entry}/`)));
   assert.deepEqual(missing.map(([file, path]) => `${file} names the kit's ${path}`), []);
+});
+
+test("every file has an owner: a feature, shared/, sync/, docs/, dev/, bin/, test/, or one of the root files", () => {
+  const folders = new Set([".claude", ".claude-plugin", ".github", "bin", "dev", "docs", "features", "shared", "sync", "test"]);
+  const rootFiles = new Set([".gitattributes", ".gitignore", ".gitleaks.toml", "AGENTS.md", "CHANGELOG.md", "CLAUDE.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "LICENSE", "MAP.md", "README.md", "ROADMAP.md", "SECURITY.md", "package-lock.json", "package.json"]);
+  const stray = files.filter((file) => (file.includes("/") ? !folders.has(file.split("/")[0]) : !rootFiles.has(file)));
+  assert.deepEqual(stray, [], "put it in its feature, shared/, sync/, docs/, or dev/, as AGENTS.md's Where a file goes says");
 });
 
 test("every code file the kit runs is in a folder the package ships", () => {

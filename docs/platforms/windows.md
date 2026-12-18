@@ -1,6 +1,6 @@
 # The whole kit on Windows
 
-How `wf app`, `wf screens`, `wf try`, and `wf design` run on Windows, natively, with no WSL, and what else in the kit reads the machine there. Written on 2026-12-10 from a survey of the kit's code. Phase 2 of [existing-repos.md](existing-repos.md) brought the core in v1.45.0; this is phase 3, built in v1.48.0.
+How `wf app`, `wf screens`, `wf try`, and `wf design` run on Windows, natively, with no WSL, and what else in the kit reads the machine there. Written on 2026-12-10 from a survey of the kit's code. Phase 2 of [existing-repos.md](../adoption/existing-repos.md) brought the core in v1.45.0; this is phase 3, built in v1.48.0.
 
 ## Why
 

@@ -30,7 +30,7 @@ test("each kind's example is that kind; old IDs and names are told apart from fi
 });
 
 test("ids.md describes every kind in the table", () => {
-  const doc = readFileSync(new URL("../../../docs/workflow/ids.md", import.meta.url), "utf8");
+  const doc = readFileSync(new URL("../../../sync/workflow/ids.md", import.meta.url), "utf8");
   for (const each of idKinds(config)) assert.ok(doc.includes(`| ${each.kind} |`) && doc.includes(`\`${each.example}\``), each.kind);
 });
 

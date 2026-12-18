@@ -38,7 +38,7 @@ export function appSettings(root, config, env = process.env, platform = process.
   const raw = env[app.instanceEnv] ?? "0";
   const instance = Number(raw);
   if (!Number.isInteger(instance) || instance < 0 || instance > 32) throw new Error(`${app.instanceEnv} is a number from 0 to 32`);
-  // A tauri app on Windows draws with WebView2, which the driver does not read yet (docs/design/windows.md, Later).
+  // A tauri app on Windows draws with WebView2, which the driver does not read yet (docs/platforms/windows.md, Later).
   if (!web && platform === "win32") throw new Error("a tauri app is not run on Windows yet; there wf app, wf screens, and wf try run a web app (app.kind web)");
   const base = agentBase(app.name, platform);
   const state = instance ? `${base}-${instance}` : base;

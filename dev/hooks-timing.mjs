@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Times the git hooks' path on this computer, as git runs it: a new Node process for `wf hooks pre-commit` on every
-// commit and `wf hooks pre-push` on every push, each against Node's own start. docs/design/hot-paths.md holds the budget
+// commit and `wf hooks pre-push` on every push, each against Node's own start. docs/performance/hot-paths.md holds the budget
 // these numbers are judged against.
 //
 //   node dev/hooks-timing.mjs              40 runs of each, interleaved, as a markdown table

@@ -101,8 +101,8 @@ freeorbit-workflow/
 ├── shared/                     knows no feature: process, shell, files, lock, html, windows, browser (CDP), its tests
 ├── sync/                       what wf docs sync writes, laid out as it lands in a project
 │   ├── AGENTS.md, CLAUDE.md
-│   └── docs/workflow/          the workflow docs, languages/, data-engines/
-├── docs/                       the kit's own docs only: design/ notes such as this one
+│   └── docs/workflow/          the workflow docs, languages/, data-engines/ (built: sync/workflow/, root/, languages/, data-engines/)
+├── docs/                       the kit's own docs only: layout/ (such as this one), features/, platforms/, adoption/, performance/
 ├── dev/                        kit development only, never run in a project: smoke.mjs, issues.mjs
 └── .github/
 ```
@@ -147,7 +147,7 @@ features/review/
 
 ### The rules a test holds
 
-- **Every file has an owner.** A file is in `shared/`, a feature, `sync/`, `docs/`, `dev/`, or a short list of root files. A test fails any other.
+- **Every file has an owner.** A file is in `shared/`, a feature, `sync/`, `docs/`, `dev/`, `bin/`, `test/`, or a short list of root files. A test fails any other (`test/layout.test.mjs`).
 - **Imports go one way.** `shared/` imports no feature. A feature imports `shared/`, the always-on features, and those in its `requires`. A test reads the imports.
 - **Every synced doc and block has one feature.** The registry test from feature-switches.md, now reading `feature.json`.
 - **Every file says what it does.** Its first comment line, which `MAP.md` collects; a test fails a missing line or a stale map.
@@ -159,7 +159,7 @@ A synced doc links its neighbours by relative path, as it will sit in the projec
 
 ### What a project sees after the move
 
-A project with every feature on gets the same files, in the same places, with the same text as before the move. Where a doc lands comes from the project's config, such as `docs.workflow`, never from where the kit keeps it. Two rules for `wf docs sync` hold the text the same:
+A project with every feature on gets the same files, in the same places, with the same text as before the move, but for each line that names a kit file the move put elsewhere, which its release's changelog lists. Where a doc lands comes from the project's config, such as `docs.workflow`, never from where the kit keeps it. Two rules for `wf docs sync` hold the text the same:
 
 - **The header keeps its path.** Each synced doc's first line names its kit file, as `<!-- From the freeorbit-workflow kit's docs/workflow/tools.md. … -->`. It keeps that text after the doc moves to `sync/`, so the first sync after the move changes no line.
   - The path is a label nobody follows. Changing it later is its own release, with a changelog line saying every synced doc's first line changes.
@@ -254,7 +254,7 @@ The first test of the deny rule passed for the wrong reason: the skill's descrip
 | `lib/board/`, board-feedback, feedback-reader | `features/board/`; the `.env` token reader went to `shared/envfile.mjs`, `repoUrl` to `features/git/lib/remote.mjs`, and the built pictures' paths to `features/docs/lib/screens.mjs` (restructure-plan step 6) |
 | `process`, `shell`, `files`, `lock`, `html`, `windows`, `lib/browser/` | `shared/` |
 | `docs/workflow/`, `languages/`, `data-engines/`, `docs/root/` | `sync/` |
-| `docs/design/` | stays: `docs/` becomes the kit's own docs |
+| `docs/design/` | `docs/`, the kit's own docs, sorted into `layout/`, `features/`, `platforms/`, `adoption/`, and `performance/` (restructure-plan step 6) |
 | `templates/*.md` | the owning feature's `templates/` |
 | `test/<prefix>-*.test.mjs` | the owning feature's `test/` |
 | `scripts/` | `dev/` |

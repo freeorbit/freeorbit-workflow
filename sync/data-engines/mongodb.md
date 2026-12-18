@@ -1,6 +1,6 @@
 ### MongoDB
 
-The project's database is MongoDB, a document store. These hold beside the general data rules, apart from these (from the kit's docs/data-engines/mongodb.md):
+The project's database is MongoDB, a document store. These hold beside the general data rules, apart from these (from the kit's sync/data-engines/mongodb.md):
 
 - **Not for documents.** DATA-FK and DATA-CONSTRAINT have no foreign keys or named constraints to hold; MONGO-VALIDATE holds the shape. DATA-KEY-TYPE gives way to the ObjectId `_id`.
 - **Changed for documents.** DATA-NORM and DATA-JSON's array rule give way to MONGO-EMBED: a bounded list of embedded values, or of ids by the reference pattern, is a document's own.

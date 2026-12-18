@@ -2,7 +2,7 @@
 // requires, and the parts it owns: its wf commands, kit docs, track gates,
 // skills, agents, and config keys. `features` in .workflow/config.json switches
 // each, "auto" by default, so an upgrade changes nothing until a switch is set
-// (docs/design/feature-switches.md). What is in no feature here is always on:
+// (docs/layout/feature-switches.md). What is in no feature here is always on:
 // ALWAYS_ON lists it, and a kit test fails a part that is in neither, or twice.
 
 // It imports no kit code, so the config can read its IDs and switch words. Each feature keeps its entry in

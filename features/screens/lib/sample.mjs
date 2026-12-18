@@ -1,7 +1,7 @@
 // A sample: a short list of screens from the deep list, picked by the agent
 // to look at something soon, and written to a file a person can read. The
 // kit checks the file and shoots it; it picks nothing itself, and calls no
-// model. The design is docs/design/screen-runs.md.
+// model. The design is docs/features/screen-runs.md.
 //
 //   # The list and detail pages, which use the changed ListDetail styles
 //   uplink-move

@@ -1,6 +1,6 @@
 ### SQLite
 
-The project's database is SQLite. These hold beside the general data rules (from the kit's docs/data-engines/sqlite.md).
+The project's database is SQLite. These hold beside the general data rules (from the kit's sync/data-engines/sqlite.md).
 
 - **SQLITE-FK.** Every connection runs `PRAGMA foreign_keys = ON` before its first query, since SQLite leaves foreign keys off by default on each connection.
 - **SQLITE-STRICT.** A guideline, not a hard rule. A new table is `STRICT`, so a column holds only its type.

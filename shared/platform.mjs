@@ -1,7 +1,7 @@
 // Where the kit finds programs and files that sit in different places on
 // Linux, macOS, and Windows: the browser the design tools and the web driver
 // run, ImageMagick, and the font an annotated sheet's labels use. A path in
-// the config wins; else the first that exists here (docs/design/windows.md).
+// the config wins; else the first that exists here (docs/platforms/windows.md).
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";

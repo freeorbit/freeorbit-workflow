@@ -146,7 +146,7 @@ One feature per pull request, leaves first, each on a quiet `main`, with no open
 
 ## 6. Close
 
-In progress. Done: no import crosses from one feature into another it does not require, and `test/layout.test.mjs` fails one that does: the `.env` token reader went to `shared/`, `repoUrl` to git, the built pictures' paths to docs' screen list, and language detection to docs; every other call goes through a feature's hook file (`docchecks.mjs`, `gates.mjs`, `doctor.mjs`, `asks.mjs`), which the registry's `hook()` gives only while the feature is on. `scripts/` is `dev/`, and the two top-level templates are docs' own. Left: the synced docs to `sync/`, the docs, and the release.
+Done in v2.2.0: no import crosses from one feature into another it does not require, and `test/layout.test.mjs` fails one that does: the `.env` token reader went to `shared/`, `repoUrl` to git, the built pictures' paths to docs' screen list, and language detection to docs; every other call goes through a feature's hook file (`docchecks.mjs`, `gates.mjs`, `doctor.mjs`, `asks.mjs`), which the registry's `hook()` gives only while the feature is on. `scripts/` is `dev/`, the two top-level templates are docs' own, the synced docs are in `sync/` (their first line still names `docs/<group>/`, so a project's docs do not change with the folder), and the kit's notes in `docs/` are sorted by what they are about. README, CONTRIBUTING, and AGENTS.md name the layout, and the roadmap entry is closed.
 
 - **Rules fail.** The import rule and the owner rule turn from warnings into failures.
 - **Last moves.** Synced docs to `sync/`, `scripts/` to `dev/`; `templates/` goes, as `lib/` and `plugins/` did in step 5.
@@ -159,7 +159,7 @@ Where one feature reads another's output, the format becomes a written contract.
 
 ### C1. Research
 
-A design note, `docs/design/contracts.md`, before any code.
+A design note, `docs/features/contracts.md`, before any code.
 
 - **Inventory.** Every place one feature reads another's output: e2e drafts into the review ledger, the screen check reading review coverage, the board reading screen lists and built pictures, test-data journeys read by e2e, ask pages published to the team server, and choose specs read by ask.
 - **What to learn.** How others keep such formats open: JSON Schema with open content, the tolerant reader, versioned envelopes, extension fields, and consumer-driven contract tests.

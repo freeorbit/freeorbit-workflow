@@ -15,7 +15,7 @@ import { minutesFor, paceOf, paceWords, readTimes } from "./times.mjs";
 /** Screens scope names for each reason they wait; the rest are a count. */
 const NAMES_SHOWN = 30;
 /** Said when a targeted list is asked of a project whose module gives none. */
-export const NO_TARGETED = "the project's screens.scope module gives no targeted list, so there is no targeted run: run --deep, or have lists() give `targeted` and `untraced` (docs/design/screen-runs.md in the kit)";
+export const NO_TARGETED = "the project's screens.scope module gives no targeted list, so there is no targeted run: run --deep, or have lists() give `targeted` and `untraced` (docs/features/screen-runs.md in the kit)";
 
 /**
  * The project's screens.scope module. Its lists({ root, config, state, screens })
@@ -28,7 +28,7 @@ export const NO_TARGETED = "the project's screens.scope module gives no targeted
  * It may also give `targeted`, a map like `deep` of the screens on its deep
  * list that the changed part of a shared file reaches, and `untraced`, the
  * changed files it could not narrow (dueLists in due.mjs). A module that
- * gives neither has no targeted run. The design is docs/design/screen-runs.md.
+ * gives neither has no targeted run. The design is docs/features/screen-runs.md.
  *
  * `trace` tells it whether the kit will read those two: true for a targeted
  * run, a sample run, `scope`, and the choice page, false for a light or deep run and an

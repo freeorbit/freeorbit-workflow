@@ -75,7 +75,7 @@ A check that grows splits into groups, which run as parallel jobs:
 - **A database for a step.** A step can start PostgreSQL with `docker compose` on GitHub's runners. Inside a job `container:`, its paths and network differ from the runner's, so the kit runs no job in a container.
 - **A stuck test.** Give each test runner its own limit, so one stuck test fails by name inside its step: `node --test --test-timeout=<ms>`, Vitest's or Jest's `testTimeout`, pytest-timeout's `--timeout`, nextest's `slow-timeout` with `terminate-after`, and Playwright's `timeout`. `cargo test` has none.
 
-`npx wf doctor` warns when a project wrote its own `check.yml` while `github.checkWorkflow` is off, and fails when the kit's has drifted from the config. Why it works this way, and what was weighed, is in the kit's `docs/design/check-groups.md`.
+`npx wf doctor` warns when a project wrote its own `check.yml` while `github.checkWorkflow` is off, and fails when the kit's has drifted from the config. Why it works this way, and what was weighed, is in the kit's `docs/features/check-groups.md`.
 
 The append-only logs carry `merge=union` in `.gitattributes`, from `docs.union`, so rows added on two branches both land. GitHub's own merge ignores it, so a pull request behind `main` shows a conflict there; the `pull-request` skill rebases it locally, which resolves the rows, before it merges.
 

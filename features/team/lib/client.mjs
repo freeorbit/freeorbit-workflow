@@ -1,6 +1,6 @@
 // The kit's side of a team server: what `wf ask` sends to it and reads from
 // it when the project's config names one (`teamServer`). The server is
-// features/team/lib/server.mjs; the design is docs/design/team-server.md.
+// features/team/lib/server.mjs; the design is docs/features/team-server.md.
 
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";

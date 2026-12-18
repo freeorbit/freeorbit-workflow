@@ -4,7 +4,7 @@
 // in an in-memory database (node:sqlite) and read back, before and after the
 // proposed ones, so the page draws the schema as it is, marks what the
 // proposal changes, and says what the kit's checks find. Nothing is written
-// to any database. The design is docs/design/ask-blocks.md, "Data models".
+// to any database. The design is docs/features/ask-blocks.md, "Data models".
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";

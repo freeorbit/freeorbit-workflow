@@ -2,7 +2,7 @@
 // over HTTPS from anywhere. It is the local hub (features/ask/lib/view/serve.mjs) behind a
 // sign-in, serving one folder per project laid out as .cache/view is, with
 // the routes the kit uses to publish pages and wait on them. The design is
-// docs/design/team-server.md; what it promises is in SECURITY.md.
+// docs/features/team-server.md; what it promises is in SECURITY.md.
 //
 //   GET  /__team/health                  up, for the host's probes: open to all, at any Host (features/ask/lib/view/serve.mjs)
 //   GET  /__team/join                    the invite link's page: Join posts the link's code

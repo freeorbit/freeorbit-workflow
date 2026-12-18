@@ -2,7 +2,7 @@
 
 What a page can show around its questions, for the `ask-page` skill.
 
-A page can show more than questions: give `sections`, each a `title` and its `blocks`, or plain `blocks`. The design is in the kit's `docs/design/ask-blocks.md`. The examples are `status.json`, `charts.json`, and `steps.json` in the skill's `blocks/` folder.
+A page can show more than questions: give `sections`, each a `title` and its `blocks`, or plain `blocks`. The design is in the kit's `docs/features/ask-blocks.md`. The examples are `status.json`, `charts.json`, and `steps.json` in the skill's `blocks/` folder.
 
 | Block | Fields | Export |
 | --- | --- | --- |

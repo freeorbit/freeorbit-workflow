@@ -63,7 +63,7 @@ The kit's commands below work with more on Linux, and what they do elsewhere. CI
 
 - **Agent app testing.** `npx wf app` uses `systemd-run` for its memory cap where it can. On macOS, or without a user systemd, it runs each server and the browser as a process group, and on Windows as a process tree, with the time limit and no memory cap. <!-- wf:feature app -->
 - **The screen review.** `npx wf screens` drives the app through `wf app`, so it needs the same, plus `magick` and Chromium to render frames. Virtual displays, for an app with a window, are KWin's, on Linux. <!-- wf:feature screens -->
-- **A tauri app** runs on Linux and macOS. On Windows `wf app`, `screens`, and `try` run a web app, as `docs/design/windows.md` in the kit says. <!-- wf:feature app -->
+- **A tauri app** runs on Linux and macOS. On Windows `wf app`, `screens`, and `try` run a web app, as `docs/platforms/windows.md` in the kit says. <!-- wf:feature app -->
 - **The disk check.** `npx wf disk` uses `pgrep` and `systemctl` to see a running build and test app, and on Windows `tasklist`. <!-- wf:feature app -->
 
 <!-- wf:local linux -->

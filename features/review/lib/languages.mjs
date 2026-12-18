@@ -1,7 +1,7 @@
 // The languages a project's code is in, each with its own rubric: rules that
 // sharpen the generic code, performance, and data standards for that language.
 // `review.languages` maps each to the globs of its files; `wf docs sync` writes
-// each one's rubric from the kit's docs/languages/, and a review's scan lists
+// each one's rubric from the kit's sync/languages/, and a review's scan lists
 // the files in scope each one covers, so a pass reads only the rubrics it needs.
 
 import { matcher } from "../../config/lib/config.mjs";

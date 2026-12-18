@@ -13,7 +13,7 @@ disable-model-invocation: true
 
 The client comments on the board; the repo keeps the questions. A blind reader agent drafts what to do with each new comment, this session checks the drafts, and only after a yes logs the questions and posts the bot's replies. Replies reach the client, so nothing is posted without that yes.
 
-The board's design, and the bot's name and words, are in the kit's `docs/design/board-sync.md`. The bot's wording lives in the kit; never write a reply by hand or type a 🤖 line on the board.
+The board's design, and the bot's name and words, are in the kit's `docs/features/board-sync.md`. The bot's wording lives in the kit; never write a reply by hand or type a 🤖 line on the board.
 
 ## 1. Read, blind
 

@@ -6,7 +6,7 @@
 //            state folder, stopped by a watchdog after the time limit; there
 //            is no memory cap (macOS, or Linux without a user systemd). On
 //            Windows each one is a process tree, started and held by the
-//            kit's supervisor, and stopped with taskkill (docs/design/windows.md)
+//            kit's supervisor, and stopped with taskkill (docs/platforms/windows.md)
 //
 // `app.runner` picks one; "auto" uses systemd where `systemd-run --user` works.
 

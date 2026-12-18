@@ -1,5 +1,5 @@
 // `wf board setup | plan | sync`: the project's stories, and the work items of
-// any listed plan doc (work.mjs), shown on a monday.com board, one way (docs/design/board-sync.md). The repo is the source of truth:
+// any listed plan doc (work.mjs), shown on a monday.com board, one way (docs/features/board-sync.md). The repo is the source of truth:
 //
 //   setup [--create]  the board's columns, status labels, and grouped table views against the config
 //   plan              each item sync would create, change, comment on, or retire
@@ -340,7 +340,7 @@ export async function runBoard(context, [sub, ...args], { env = process.env, fet
     return 2;
   }
   if (!config.board.boardId) {
-    log("wf board: board.boardId is not set in .workflow/config.json; see docs/design/board-sync.md in the kit");
+    log("wf board: board.boardId is not set in .workflow/config.json; see docs/features/board-sync.md in the kit");
     return 1;
   }
   const wrong = boardProblems(config);

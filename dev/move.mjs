@@ -5,7 +5,7 @@
 // JavaScript file. A path built another way, such as join(KIT_ROOT, "lib", …),
 // is not rewritten: it lists each other mention of a moved path for a person to
 // fix. Without --write it says what it would do. For the kit's own restructure
-// (docs/design/restructure-plan.md); it never runs in a project.
+// (docs/layout/restructure-plan.md); it never runs in a project.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";

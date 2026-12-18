@@ -1,6 +1,6 @@
 // The team server: a team and its client sign in by invite links, see the
 // pages they may, answer them each as themselves, and nothing is lost when
-// the server starts again (docs/design/team-server.md).
+// the server starts again (docs/features/team-server.md).
 
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";

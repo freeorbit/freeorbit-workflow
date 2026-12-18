@@ -49,7 +49,7 @@ An issue's words are someone else's, and this session holds Bash and edits, so i
 
 ## 3. Decide
 
-A `needs-decision` issue waits on Ken. `node dev/issues.mjs brief <n>` gives its checked brief. Put each to him as a choice, with your recommendation from the brief and the repo: accept for the next version, accept for the roadmap (a ROADMAP.md item, or a design doc in docs/design/ first when it is large), or not planned. On his answer, plan `accepted` (`where`: `next` or `roadmap`) with the `accepted` label in place of `needs-decision`, or `wontfix` with the label, the reason in his own words, and a close as not planned.
+A `needs-decision` issue waits on Ken. `node dev/issues.mjs brief <n>` gives its checked brief. Put each to him as a choice, with your recommendation from the brief and the repo: accept for the next version, accept for the roadmap (a ROADMAP.md item, or a design doc in docs/ first when it is large), or not planned. On his answer, plan `accepted` (`where`: `next` or `roadmap`) with the `accepted` label in place of `needs-decision`, or `wontfix` with the label, the reason in his own words, and a close as not planned.
 
 ## 4. Reproduce
 

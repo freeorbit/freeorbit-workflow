@@ -1,5 +1,5 @@
 # The team ask server: `wf team serve`, from the kit a project pins
-# (docs/design/team-server.md). Build it from the kit's own folder:
+# (docs/features/team-server.md). Build it from the kit's own folder:
 #
 #   docker build -f node_modules/freeorbit-workflow/features/team/templates/team-server/Dockerfile node_modules/freeorbit-workflow
 #

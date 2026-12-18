@@ -1,4 +1,4 @@
-// The kit on Windows (docs/design/windows.md): the lookups and the runner's
+// The kit on Windows (docs/platforms/windows.md): the lookups and the runner's
 // bookkeeping run everywhere with stand-ins for Windows' own programs; the
 // real process trees, taskkill, and ImageMagick's install folder run on the
 // CI's windows job only.
