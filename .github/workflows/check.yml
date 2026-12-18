@@ -13,23 +13,11 @@ concurrency:
   group: check-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
-# Every Node test file, which each test job splits by --test-shard, so its part runs beside the others: the globs
-# package.json's test script names, which test/scripts.test.mjs holds equal.
-env:
-  TEST_FILES: test/*.test.mjs shared/test/*.test.mjs features/*/test/*.test.mjs
-
 jobs:
-  # Linux: the tests in three parts, and the Python suites, the smoke run, and the plugin's validation beside them.
-  linux-tests:
-    name: linux tests (${{ matrix.shard }}/3)
+  check:
     runs-on: ubuntu-latest
     # A step that hangs fails here, not at GitHub's six hours.
     timeout-minutes: 20
-    strategy:
-      # A part that fails leaves the others running, so one flaky part is rerun alone.
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,37 +25,22 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      - run: node --test --test-shard=${{ matrix.shard }}/3 $TEST_FILES
-
-  linux-rest:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-      - run: python3 -I features/review/scripts/ledger_test.py
-      - run: python3 -I features/review/scripts/scan_test.py
-      - run: python3 -I features/review/scripts/perf_scan_test.py
-      # The Actions runner has no user systemd, so this is the process runner, as on macOS.
-      - run: node scripts/smoke.mjs
+      # The Actions runner has no user systemd, so the smoke run is the process runner's, as on macOS.
+      # The smoke run starts beside the tests, so its time hides under theirs; its output follows theirs.
+      - run: |
+          { node scripts/smoke.mjs; } > "$RUNNER_TEMP/beside.log" 2>&1 &
+          beside=$!
+          tests=0; npm test || tests=$?
+          side=0; wait $beside || side=$?
+          cat "$RUNNER_TEMP/beside.log"
+          exit $(( tests || side ))
       - run: npm install --global @anthropic-ai/claude-code@2.1.316
       - run: claude plugin validate .
 
-  # A team member on a Mac: the tests in two parts, since macOS runners are the scarce ones, with Chrome from
-  # /Applications; the second part also runs the Python suites and the smoke run.
-  macos-tests:
-    name: macos tests (${{ matrix.shard }}/2)
+  # A team member on a Mac: the tests and the smoke run, with Chrome from /Applications.
+  macos:
     runs-on: macos-latest
     timeout-minutes: 20
-    strategy:
-      # A part that fails leaves the others running, so one flaky part is rerun alone.
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,95 +48,38 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-      # Homebrew's own update and its cleanup after are most of an install's time, and neither is needed here.
       - run: brew install imagemagick
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: "1"
-      - run: node --test --test-shard=${{ matrix.shard }}/2 $TEST_FILES
-      - if: matrix.shard == 2
-        run: python3 -I features/review/scripts/ledger_test.py
-      - if: matrix.shard == 2
-        run: python3 -I features/review/scripts/scan_test.py
-      - if: matrix.shard == 2
-        run: python3 -I features/review/scripts/perf_scan_test.py
-      - if: matrix.shard == 2
-        run: node scripts/smoke.mjs
+      # The smoke run starts beside the tests, so its time hides under theirs; its output follows theirs.
+      - run: |
+          { node scripts/smoke.mjs; } > "$RUNNER_TEMP/beside.log" 2>&1 &
+          beside=$!
+          tests=0; npm test || tests=$?
+          side=0; wait $beside || side=$?
+          cat "$RUNNER_TEMP/beside.log"
+          exit $(( tests || side ))
 
   # A team member on Windows: the whole kit (docs/design/windows.md), with Git for Windows' sh, the py launcher,
-  # the runner's own Chrome and Edge, and ImageMagick from Chocolatey: every test file in three parts, and the
-  # Python suites and the smoke run beside them.
-  windows-tests:
-    name: windows tests (${{ matrix.shard }}/3)
-    runs-on: windows-latest
-    timeout-minutes: 30
-    strategy:
-      # A part that fails leaves the others running, so one flaky part is rerun alone.
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-      - run: choco install imagemagick --no-progress --yes
-      # Chocolatey adds ImageMagick to the machine's PATH, which this job's later steps do not read, so its folder is added here.
-      - run: cygpath -w "$(ls -d "/c/Program Files/ImageMagick-"* | head -1)" >> "$GITHUB_PATH"
-      - run: node --test --test-shard=${{ matrix.shard }}/3 $TEST_FILES
-
-  windows-rest:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-      # The smoke run's question sheet needs ImageMagick, and skips without it.
-      - run: choco install imagemagick --no-progress --yes
-      - run: cygpath -w "$(ls -d "/c/Program Files/ImageMagick-"* | head -1)" >> "$GITHUB_PATH"
-      - run: py -3 -I features/review/scripts/ledger_test.py
-      - run: py -3 -I features/review/scripts/scan_test.py
-      - run: py -3 -I features/review/scripts/perf_scan_test.py
-      - run: node scripts/smoke.mjs
-
-  # The checks a pull request must pass, by the names the branch's rules require: each passes only when every job
-  # of its system did. They run on Linux whatever the system, so none waits for a second macOS or Windows runner.
-  check:
-    if: always()
-    needs: [linux-tests, linux-rest]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
-        run: exit 1
-
-  macos:
-    if: always()
-    needs: [macos-tests]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
-        run: exit 1
-
+  # the runner's own Chrome, Edge, and ImageMagick: every test file, the Python suites, and the smoke run.
   windows:
-    if: always()
-    needs: [windows-tests, windows-rest]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
-        run: exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # The runner's image has ImageMagick on the machine's PATH, which this job's steps do not read, so its folder is added here.
+      - run: cygpath -w "$(ls -d "/c/Program Files/ImageMagick-"* | head -1)" >> "$GITHUB_PATH"
+      # The Python suites and the smoke run start beside the tests, so their time hides under the tests'; their output follows.
+      - run: |
+          { py -3 -I features/review/scripts/ledger_test.py && py -3 -I features/review/scripts/scan_test.py && py -3 -I features/review/scripts/perf_scan_test.py && node scripts/smoke.mjs; } > "$RUNNER_TEMP/beside.log" 2>&1 &
+          beside=$!
+          tests=0; npm run test:windows || tests=$?
+          side=0; wait $beside || side=$?
+          cat "$RUNNER_TEMP/beside.log"
+          exit $(( tests || side ))

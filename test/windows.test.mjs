@@ -1,7 +1,7 @@
 // The kit on Windows (docs/design/windows.md): the lookups and the runner's
 // bookkeeping run everywhere with stand-ins for Windows' own programs; the
-// real process trees, taskkill, and ImageMagick's install folder run in
-// CI's Windows tests only.
+// real process trees, taskkill, and ImageMagick's install folder run on the
+// CI's windows job only.
 
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -326,12 +326,12 @@ test("on Windows a unit's arguments reach it as written, through the kit's sh", 
   }
 });
 
-test("on Windows ImageMagick is found by its install folder when it is not on the PATH", { skip: !(WINDOWS && process.env.CI) && "CI's Windows tests, which install ImageMagick" }, () => {
+test("on Windows ImageMagick is found by its install folder when it is not on the PATH", { skip: !(WINDOWS && process.env.CI) && "the CI's Windows job, which installs ImageMagick" }, () => {
   const found = magickProgram({ env: { ...process.env, PATH: "C:\\Windows\\System32" } });
   assert.match(found, /ImageMagick-[^\\]+\\magick\.exe$/i);
 });
 
-test("on Windows the browser is found where its installer put it", { skip: !(WINDOWS && process.env.CI) && "CI's Windows tests, which have Chrome and Edge" }, () => {
+test("on Windows the browser is found where its installer put it", { skip: !(WINDOWS && process.env.CI) && "the CI's Windows job, which has Chrome and Edge" }, () => {
   assert.match(browserFor(config(), { env: { ...process.env, PATH: "C:\\Windows\\System32" } }), /\\(chrome|msedge)\.exe$/i);
 });
 

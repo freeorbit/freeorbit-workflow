@@ -352,7 +352,7 @@ test("on macOS, terminal-notifier is used when it is there, else osascript, and 
   assert.deepEqual(ran, [tn.file, "/x/osascript", "/x/osascript"]);
 });
 
-test("on a Mac, osascript, the notifier every Mac has, runs and exits cleanly", { skip: process.platform !== "darwin" && "macOS only; CI's macOS tests run it" }, async () => {
+test("on a Mac, osascript, the notifier every Mac has, runs and exits cleanly", { skip: process.platform !== "darwin" && "macOS only; CI's macos job runs it" }, async () => {
   const { desktopCommand, osascriptCommand } = await import("../lib/view/desktop.mjs");
   const command = osascriptCommand();
   assert.ok(command, "osascript is always there on macOS");
