@@ -4,6 +4,19 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.1.8: lib/ is gone
+
+After step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), the kit's last file in `lib/`, a placeholder for ask pages, is gone, and the package no longer ships `lib/`. With config's move into `features/config/`, every part of the kit's code is in `features/`, `shared/`, or `bin/`.
+
+### Upgrading
+
+1. Pin `v2.1.8` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Upgrade every project on one computer to v2.1.0 or later together. A project on a kit before v2.1.0, 2.0.x included, judges the shared ask-pages server of a v2.1.8 kit broken, and the two restart it in turns each time either shows an ask page, which drops the pages open in a browser.
+
+### Changed
+
+- `lib/ask/browser/style/README.md` goes: the placeholder v2.1.0 kept so a kit before it took a v2.1.0 server's kit as whole. No project ran a 2.x kit yet, so it goes before 3.0.
+
 ## v2.1.7: docs moves into features/docs/, and plugins/ is gone
 
 Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), row 13's first part. The docs code, the questions and decisions logs, the IDs, and the doc-find skill now sit in `features/docs/`; `wf doc:find`, `wf doc:facts`, `wf doc:check`, `wf docs`, `wf id`, `wf decision`, `wf question`, and the skill work as before. With that, every skill and agent is in `features/`, and the kit ships no `plugins/` folder.

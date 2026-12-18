@@ -81,19 +81,27 @@ test("the guard imports only Node's own modules, and the feature registry nothin
   assert.deepEqual(importsOf("features/index.mjs").filter((spec) => !spec.startsWith("node:") && spec !== "./"), []);
 });
 
-/** The feature a kit file belongs to: a features/<id>/ folder's id when it has a feature.json, else "always", as lib/, bin/, an always-on part's folder, and the registry, features/index.mjs, are. */
+test("every code file the kit runs is in a folder the package ships", () => {
+  // A file outside package.json's files works from this checkout but is missing from the published package.
+  const shipped = JSON.parse(read("package.json")).files;
+  const devOnly = /^(test|scripts|\.github|\.claude)\/|\/test\//;
+  const left = files.filter((file) => /\.m?js$/.test(file) && !devOnly.test(file) && !shipped.some((entry) => file.startsWith(`${entry}/`)));
+  assert.deepEqual(left, []);
+});
+
+/** The feature a kit file belongs to: a features/<id>/ folder's id when it has a feature.json, else "always", as bin/, an always-on part's folder, and the registry, features/index.mjs, are. */
 const ownerOf = (file) => {
   if (file.startsWith("features/")) return existsSync(join(KIT, "features", file.split("/")[1], "feature.json")) ? file.split("/")[1] : "always";
-  return file.startsWith("lib/") || file.startsWith("bin/") ? "always" : null;
+  return file.startsWith("bin/") ? "always" : null;
 };
 
 test("features import only shared code, the always-on parts, and the features they require (a warning until step 6)", async (t) => {
   const { FEATURES } = await import("../features/index.mjs");
   const requires = Object.fromEntries(FEATURES.map((feature) => [feature.id, feature.requires]));
   const crossings = files
-    .filter((file) => (file.startsWith("bin/") || file.startsWith("lib/") || (file.startsWith("features/") && !file.includes("/test/"))) && /\.m?js$/.test(file))
+    .filter((file) => (file.startsWith("bin/") || (file.startsWith("features/") && !file.includes("/test/"))) && /\.m?js$/.test(file))
     .flatMap((file) => importsOf(file).filter((spec) => spec.startsWith(".")).map((spec) => [file, join(KIT, file, "..", spec).slice(KIT.length).split("\\").join("/")]))
-    .filter(([, target]) => target.startsWith("lib/") || target.startsWith("features/"))
+    .filter(([, target]) => target.startsWith("features/"))
     .filter(([file, target]) => {
       const [from, to] = [ownerOf(file), ownerOf(target)];
       return from !== to && to !== "always" && !(requires[from] ?? []).includes(to);

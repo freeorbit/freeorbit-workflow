@@ -190,7 +190,7 @@ test("team or board switched off sends nothing to its host, whatever its address
 test("every switch check in the kit's code names a feature there is, so none can be off for good", () => {
   // A check of an id that is no feature, such as ask once it was always on, is never on, and skips its work for good.
   const kit = fileURLToPath(new URL("../../..", import.meta.url));
-  const files = execFileSync("git", ["ls-files", "bin", "lib", "features", "shared"], { cwd: kit, encoding: "utf8" }).split("\n").filter((file) => /\.m?js$/.test(file) && !file.includes("/test/"));
+  const files = execFileSync("git", ["ls-files", "bin", "features", "shared"], { cwd: kit, encoding: "utf8" }).split("\n").filter((file) => /\.m?js$/.test(file) && !file.includes("/test/"));
   const checks = [/featuresOn\([^)]*\)\.has\("([^"]+)"\)/g, /\bon\.has\("([^"]+)"\)/g, /switchedOff\([^;]*?,\s*"([^"]+)"\s*\)/g];
   const named = files.flatMap((file) => {
     const text = readFileSync(join(kit, file), "utf8");
