@@ -29,3 +29,16 @@ test("bin/wf.mjs holds no command, and statically imports only the config (P-7, 
   assert.deepEqual(statics, ["../features/config/lib/config.mjs"]);
   assert.match(source, /^const commands = \{\};$/m, "every command is in a features/<id>/commands.mjs");
 });
+
+test("CI runs every test file and Python suite npm test runs, on each system", () => {
+  // A --test-shard flag after the globs is not read, so CI names the globs itself; a glob that matches nothing passes.
+  const script = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts.test;
+  const workflow = readFileSync(new URL("../.github/workflows/check.yml", import.meta.url), "utf8");
+  const globs = [...script.matchAll(/"([^"]+\.test\.mjs)"/g)].map((m) => m[1]);
+  assert.equal(globs.length, 3, "npm test names its globs");
+  assert.deepEqual(workflow.match(/^ {2}TEST_FILES: (.+)$/m)?.[1].split(" "), globs);
+  const suites = [...script.matchAll(/python3 -I (\S+_test\.py)/g)].map((m) => m[1]);
+  assert.ok(suites.length >= 3, "npm test runs the Python suites");
+  for (const run of ["python3 -I", "py -3 -I"]) for (const suite of suites) assert.ok(workflow.includes(`run: ${run} ${suite}`), `CI runs ${run} ${suite}`);
+  assert.equal(workflow.split("run: python3 -I features/review/scripts/ledger_test.py").length - 1, 2, "on Linux and on macOS");
+});
