@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { agentBase, appPage, appSettings, chromiumArgs, databasePath, headlessFor, reducedFor, psqlCall, shotPath, viewport } from "../lib/app/appsettings.mjs";
-import { REDUCED_MOTION } from "../lib/browser/flags.mjs";
+import { REDUCED_MOTION } from "../shared/browser/flags.mjs";
 import { BACK_SCRIPT, goBack, goScript } from "../lib/app/inspector.mjs";
 import { acquireLock, starter, startShared, withLock } from "../lib/app/start.mjs";
 import { clickTarget, groupName } from "../lib/app/clickTarget.mjs";

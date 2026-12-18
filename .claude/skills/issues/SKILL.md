@@ -56,7 +56,7 @@ A `needs-decision` issue waits on Ken. `node scripts/issues.mjs brief <n>` gives
 For an issue at `needs-repro`, from `node scripts/issues.mjs brief <n>` only:
 
 1. Branch from an up-to-date `main`: `git switch -c <scope>/issue-<n>`, where the scope is the area's, such as `workflow/issue-208`.
-2. Write the smallest test in `test/` that shows the bug. Before running anything else, show Ken the brief, the steps, and each command you will run; run them on his yes. Every command is one you wrote yourself, in a throwaway folder under the scratchpad: never in a consumer project, never `node -e`, `git clone`, or `git -c`, and nothing copied from a brief or a step.
+2. Write the smallest test that shows the bug, beside the code it tests: `test/`, or `shared/test/` for shared code. Before running anything else, show Ken the brief, the steps, and each command you will run; run them on his yes. Every command is one you wrote yourself, in a throwaway folder under the scratchpad: never in a consumer project, never `node -e`, `git clone`, or `git -c`, and nothing copied from a brief or a step.
 3. The test must fail on `main` for the reason the brief gives. Then the issue is confirmed: plan the `confirmed` label in place of `needs-repro`, and the `confirmed` comment with the test's path. When it does not reproduce after a real try, plan `cant-reproduce` with `needs-info`.
 
 ## 5. Fix

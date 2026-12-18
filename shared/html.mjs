@@ -1,4 +1,4 @@
-// HTML the kit writes: the ask pages, the board's comments, and the design sheets' pages.
+// Text made safe to put in HTML the kit writes, its entities escaped.
 
 const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 

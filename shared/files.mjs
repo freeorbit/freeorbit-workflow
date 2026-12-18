@@ -1,6 +1,5 @@
-// Writing a file so no reader sees half of it: the ask pages' answers and
-// records, the ask-pages server's registry, and the screen review's record
-// share this. And a project's paths as the kit shows them, with /.
+// Writing a file so no reader sees half of it, through a temporary file and a
+// rename; and a project's paths as the kit shows them, with /.
 
 import { renameSync, rmSync, writeFileSync } from "node:fs";
 import { rename, rm, writeFile } from "node:fs/promises";

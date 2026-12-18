@@ -8,9 +8,9 @@ import { test } from "node:test";
 
 import { START_WAIT_MS, starter } from "../lib/app/start.mjs";
 import { STALE_MS } from "../lib/app/holder.mjs";
-import { ANSWER_MS, reachable, SILENT_MS, waitUntilReachable } from "../lib/process.mjs";
+import { ANSWER_MS, reachable, SILENT_MS, waitUntilReachable } from "../shared/process.mjs";
 import { openApp } from "../lib/try/open.mjs";
-import { REDUCED_MOTION } from "../lib/browser/flags.mjs";
+import { REDUCED_MOTION } from "../shared/browser/flags.mjs";
 
 /** A server that accepts and, with no `answerAfter`, never answers; `busyMs` is a first compile it answers after. */
 async function server(t, answerAfter = null, busyMs = 0) {

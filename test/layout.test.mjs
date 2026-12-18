@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { buildMap, codePurpose, docPurpose, MAP_FILE, needsHeader, trackedFiles } from "../scripts/map.mjs";
+import { kitPath, moved, moveProblems, rewrite } from "../scripts/move.mjs";
+
+const KIT = fileURLToPath(new URL("../", import.meta.url));
+const read = (file) => readFileSync(join(KIT, file), "utf8");
+const files = trackedFiles();
+
+test("every code file of the kit, tests aside, says at its top what it is for", () => {
+  const missing = files.filter(needsHeader).filter((file) => !codePurpose(read(file)));
+  assert.deepEqual(missing, [], "start each with a comment whose first sentence says what the file does");
+});
+
+test("MAP.md lists the kit's files as they are, so npm run map has run since the last change", () => {
+  assert.equal(read(MAP_FILE), buildMap(files, read), "run npm run map");
+});
+
+test("shared/ imports only Node's own modules, other shared files, and the self-contained guard", () => {
+  const allowed = (from, spec) => {
+    if (spec.startsWith("node:")) return true;
+    if (!spec.startsWith(".")) return false;
+    const target = join(from, "..", spec).slice(KIT.length).split("\\").join("/");
+    return target.startsWith("shared/") || target === "plugins/core/hooks/guard.mjs";
+  };
+  const bad = files
+    .filter((file) => file.startsWith("shared/") && /\.m?js$/.test(file))
+    // Named, bare, and dynamic imports, and a path built from the file's own place.
+    .flatMap((file) => [...read(file).matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+|new URL\(\s*)["']([^"']+)["']/gm)].map((match) => [file, match[1]]))
+    .filter(([file, spec]) => !allowed(join(KIT, file), spec))
+    .map(([file, spec]) => `${file} imports ${spec}`);
+  assert.deepEqual(bad, []);
+});
+
+test("a move rewrites each import that points at a moved file or folder, from where both end up", () => {
+  const toShared = [["lib/process.mjs", "shared/process.mjs"], ["lib/browser", "shared/browser"], ["test/lock.test.mjs", "shared/test/lock.test.mjs"]];
+  const deeper = [["lib/review.mjs", "features/review/lib/review.mjs"], ["lib/design", "features/design/lib"], ["test/ids.test.mjs", "features/docs/test/ids.test.mjs"]];
+  const rows = [
+    // [what it shows, the moves, the file, its text, the text after]
+    ["a file that stays, importing one that moves", toShared, "lib/app/start.mjs", 'import { sleep } from "../process.mjs";', 'import { sleep } from "../../shared/process.mjs";'],
+    ["a file inside a moved folder, importing a moved file", toShared, "lib/browser/settle.mjs", 'import { sleep } from "../process.mjs";', 'import { sleep } from "../process.mjs";'],
+    ["a moved test, importing a file that stays", toShared, "test/lock.test.mjs", 'import { tryLock } from "../lib/lock.mjs";', 'import { tryLock } from "../../lib/lock.mjs";'],
+    ["a dynamic import, a bare import, and a URL", toShared, "bin/wf.mjs", 'await import("../lib/browser/cdp.mjs");\nimport "../lib/process.mjs";\nnew URL("../lib/process.mjs", import.meta.url)', 'await import("../shared/browser/cdp.mjs");\nimport "../shared/process.mjs";\nnew URL("../shared/process.mjs", import.meta.url)'],
+    ["a package import is left alone", toShared, "lib/app/start.mjs", 'import x from "node:fs"; import y from "pkg";', 'import x from "node:fs"; import y from "pkg";'],
+    ["a file moved deeper, importing one that stays", deeper, "lib/review.mjs", 'import { x } from "./setup/ai.mjs";', 'import { x } from "../../../lib/setup/ai.mjs";'],
+    ["files inside a folder moved deeper, importing each other", deeper, "lib/design/render.mjs", 'import { y } from "./check.mjs";', 'import { y } from "./check.mjs";'],
+    ['the kit\'s root as "..", from a test moved deeper', deeper, "test/ids.test.mjs", 'new URL("..", import.meta.url)', 'new URL("../../..", import.meta.url)'],
+  ];
+  for (const [what, moves, file, text, after] of rows) assert.equal(rewrite(text, file, moves), after, what);
+  assert.equal(moved("lib/browser/cdp.mjs", toShared), "shared/browser/cdp.mjs");
+  assert.equal(moved("lib/browserish.mjs", toShared), "lib/browserish.mjs", "a folder move takes only what is inside it");
+  assert.equal(kitPath("./lib\\x.mjs/"), "lib/x.mjs", "an argument is read as git names the path");
+  assert.deepEqual(moveProblems([["lib/nope.mjs", "x.mjs"], ["lib/tracks.mjs", "lib/checks.mjs"]], files), ["lib/nope.mjs is not a file or folder git tracks", "lib/checks.mjs is there already; git mv would put lib/tracks.mjs inside it"]);
+});
+
+test("a file's purpose is its leading comment's first sentence, a doc's lead, or a skill's description", () => {
+  assert.equal(codePurpose("#!/usr/bin/env node\n// The command line. Run it anywhere:\n// more\n\nconst x = 1;\n"), "The command line.");
+  assert.equal(codePurpose('#!/usr/bin/env python3\n"""Read the ledger. Then more."""\n'), "Read the ledger.");
+  assert.equal(codePurpose("/** The page's state,\n * kept here. */\nexport const s = 1;\n"), "The page's state, kept here.");
+  assert.equal(codePurpose("const x = 1;\n"), "");
+  assert.equal(docPurpose("# Title\n\nWhat it is for. And more.\n\n## Part\n"), "What it is for.");
+  assert.equal(docPurpose("---\nname: x\ndescription: >-\n  Does a thing well. Use it then.\n---\n\n# X\n"), "Does a thing well.");
+  // A description that runs over several lines is read whole, never cut at the first line's end.
+  assert.equal(docPurpose("---\nname: x\ndescription: Triages issues (type, area,\n  status, a comment), then more. Use it.\nmodel: inherit\n---\n"), "Triages issues (type, area, status, a comment), then more.");
+});
+
+/** Every relative or package specifier a file imports, by any form. */
+const importsOf = (file) => [...read(file).matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+|new URL\(\s*)["']([^"']+)["']/gm)].map((match) => match[1]);
+
+test("the guard imports only Node's own modules, and the feature registry nothing at all", () => {
+  // shared/ may import the guard only because it is self-contained, and the config reads the registry at load.
+  assert.deepEqual(importsOf("plugins/core/hooks/guard.mjs").filter((spec) => !spec.startsWith("node:")), []);
+  assert.deepEqual(importsOf("lib/features.mjs").filter((spec) => !spec.startsWith("node:")), []);
+});
+
+/** The feature a lib/ path belongs to, as step 5 will move it, or "always" for the parts no switch turns off. */
+const FEATURE_OF = { "review.mjs": "review", "languages.mjs": "review", testdata: "testdata", design: "design", screens: "screens", app: "app", try: "app", "disk.mjs": "app", "release.mjs": "release", ask: "ask", view: "ask", choose: "ask", team: "team", board: "board" };
+const ownerOf = (file) => (file.startsWith("lib/") ? FEATURE_OF[file.split("/")[1]] ?? "always" : null);
+
+test("features import only shared code, the always-on parts, and the features they require (a warning until step 6)", async (t) => {
+  const { FEATURES } = await import("../lib/features.mjs");
+  const requires = Object.fromEntries(FEATURES.map((feature) => [feature.id, feature.requires]));
+  const crossings = files
+    .filter((file) => file.startsWith("lib/") && /\.m?js$/.test(file))
+    .flatMap((file) => importsOf(file).filter((spec) => spec.startsWith(".")).map((spec) => [file, join(KIT, file, "..", spec).slice(KIT.length).split("\\").join("/")]))
+    .filter(([, target]) => target.startsWith("lib/"))
+    .filter(([file, target]) => {
+      const [from, to] = [ownerOf(file), ownerOf(target)];
+      return from !== to && to !== "always" && !(requires[from] ?? []).includes(to);
+    })
+    .map(([file, target]) => `${file} (${ownerOf(file)}) imports ${target} (${ownerOf(target)})`);
+  // Each line is a crossing step 5 carries along, and step 6 turns this into a failure.
+  for (const line of crossings) t.diagnostic(line);
+  t.diagnostic(`${crossings.length} imports cross from one feature into another it does not require`);
+  assert.ok(Array.isArray(crossings));
+});

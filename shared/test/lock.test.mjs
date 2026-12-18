@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
 
-import { tryLock } from "../lib/lock.mjs";
+import { tryLock } from "../lock.mjs";
 
 const old = new Date(Date.now() - 300_000);
 const stale = (age) => age > 60_000;
@@ -37,7 +37,7 @@ function patched(name, replace, body) {
 }
 
 test("waiters in other processes that find one stale lock hold it one at a time", { timeout: 60_000 }, async () => {
-  const lib = new URL("../lib/lock.mjs", import.meta.url).href;
+  const lib = new URL("../lock.mjs", import.meta.url).href;
   const code = `
     import { appendFileSync } from "node:fs";
     import { tryLock } from ${JSON.stringify(lib)};

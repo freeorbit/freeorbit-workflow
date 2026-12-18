@@ -11,6 +11,7 @@ FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea
 WORKDIR /kit
 COPY bin ./bin
 COPY lib ./lib
+COPY shared ./shared
 COPY plugins ./plugins
 COPY package.json ./
 ENV NODE_ENV=production WF_TEAM_DATA=/data PORT=8080

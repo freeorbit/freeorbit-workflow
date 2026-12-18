@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { waitForStablePage } from "../lib/browser/settle.mjs";
+import { waitForStablePage } from "../browser/settle.mjs";
 
 /** A read that gives each page in turn, and throws for an Error in the list. */
 const reads = (pages) => {

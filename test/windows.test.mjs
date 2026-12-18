@@ -17,9 +17,9 @@ import { claudePaths } from "../lib/ask/claudetheme.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { browserFor, fontFor, magickProgram, registryDefault } from "../lib/config/platform.mjs";
-import { launch, launchable } from "../lib/shell.mjs";
+import { launch, launchable } from "../shared/shell.mjs";
 import { openWay } from "../lib/view/harness.mjs";
-import { csvFields, imageOf, imageRunning, killTree, powershellText, runs, system32, treeMb } from "../lib/windows.mjs";
+import { csvFields, imageOf, imageRunning, killTree, powershellText, runs, system32, treeMb } from "../shared/windows.mjs";
 
 const WINDOWS = process.platform === "win32";
 const config = (extra = {}) => merge(DEFAULTS, extra);

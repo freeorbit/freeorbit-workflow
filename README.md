@@ -106,10 +106,7 @@ Each kit version, what it changed, and what a project does to upgrade to it are 
 
 How to report a bug, propose a change, and sign your commits is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-```sh
-npm test                                   # unit tests
-claude plugin validate .                   # the marketplace and the wf plugin
-```
+The checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md#build-and-test).
 
 Skill evals in `plugins/*/evals/` are off for now: no step or CI runs them. They run only by hand, `claude plugin eval . --eval-dir plugins/core/evals --runs 1`, at a few cents a case.
 

@@ -15,7 +15,10 @@ import { agentBase, appSettings, chromiumArgs } from "../../lib/app/appsettings.
 import { driver } from "../../lib/app/driver.mjs";
 import { merge } from "../../lib/config/config.mjs";
 import { DEFAULTS } from "../../lib/config/defaults.mjs";
-import { killTree } from "../../lib/windows.mjs";
+import { killTree } from "../../shared/windows.mjs";
+
+/** How long Chromium's first page may take to be ready: a busy CI runner has taken about 20 seconds, and 30 was too few. */
+const READY_WAIT = 90_000;
 
 const listen = (server) => new Promise((done) => server.listen(0, "127.0.0.1", () => done(server.address().port)));
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -82,15 +85,26 @@ export async function webApp(page, ready) {
     const config = merge(DEFAULTS, { app: { kind: "web", name, web: { url, sandbox: false, debugPort: await freePort() } } });
     const s = { ...appSettings(dir, config, {}), profile: join(dir, "profile") };
     const args = chromiumArgs(s, [800, 600], true, false);
-    const chromium = spawn(args[0], args.slice(1), { stdio: "ignore" });
-    const failed = new Promise((_, fail) => chromium.once("error", fail));
+    // Chromium's own output, kept so a start that fails says why rather than only that it timed out.
+    const chromium = spawn(args[0], args.slice(1), { stdio: ["ignore", "ignore", "pipe"] });
+    let output = "";
+    chromium.stderr.on("data", (chunk) => (output = (output + chunk).slice(-2000)));
+    const chromiumSaid = () => (output.trim() ? `; Chromium said:\n${output.trim()}` : "");
+    const failed = new Promise((_, fail) => {
+      chromium.once("error", fail);
+      // A Chromium that exits before the page is ready never will be: fail now, not at the wait's end.
+      chromium.once("exit", (code, signal) => fail(new Error(`Chromium exited (${signal ?? code}) before the page's title read "${ready}"${chromiumSaid()}`)));
+    });
+    failed.catch(() => {});
     undo.push(() => stop(chromium));
     const loaded = (async () => {
-      for (const end = Date.now() + 30_000; Date.now() < end; await pause(100)) {
+      // A fresh profile's first page takes about 20 seconds on a CI runner busy with other test files, so the wait is
+      // generous; a page that loads returns at once.
+      for (const end = Date.now() + READY_WAIT; Date.now() < end; await pause(100)) {
         const targets = await fetch(`http://127.0.0.1:${s.debugPort}/json/list`).then((r) => r.json()).catch(() => []);
         if (targets.some((target) => target.type === "page" && target.url === url && target.title === ready)) return;
       }
-      throw new Error(`the page's title did not read "${ready}" in 30 seconds`);
+      throw new Error(`the page's title did not read "${ready}" in ${READY_WAIT / 1000} seconds${chromiumSaid()}`);
     })();
     await Promise.race([loaded, failed]);
     const runner = { kind: "process", active: () => true, stop() {}, run() {}, log: () => "", memoryMb: () => 0 };

@@ -1,0 +1,43 @@
+# Working on the kit
+
+How to change the freeorbit-workflow kit itself: where a file goes, what it may import, and what to run before a pull request. This is the kit's own guide; the `AGENTS.md` a project gets is `docs/root/AGENTS.md`, which `wf docs sync` writes there.
+
+## Finding things
+
+[MAP.md](MAP.md) lists every file by folder with what it is for. Search it for a folder's `## <folder>/` heading, or for a word, before searching the code; it is long, so never read it whole. Run `npm run map` after adding, moving, or removing a file, or changing its first line.
+
+- **The plan.** [restructure-plan.md](docs/design/restructure-plan.md) says where the layout is going, and which step it is at.
+- **The features.** `lib/features.mjs` is the registry: each feature's commands, skills, agents, docs, gates, and config keys. A new part belongs to one feature, or to `ALWAYS_ON`, or a kit test fails.
+
+## Where a file goes
+
+A file goes where its owner's other files are; this table says where each kind lives now.
+
+| A file that is | Goes in |
+| --- | --- |
+| Code no feature owns: processes, the shell, files, locks, HTML, Windows, the browser's protocol | `shared/`, its tests in `shared/test/` |
+| Code of a feature, or of the always-on parts | `lib/`, beside the part's other files, for now; `features/<id>/` once step 5 moves it |
+| A skill, an agent, or the guard | `plugins/<part>/skills/`, `agents/`, or `hooks/`, listed in `.claude-plugin/plugin.json` |
+| A doc a project receives | `docs/workflow/`, `docs/root/`, `docs/languages/`, or `docs/data-engines/` |
+| A doc about the kit itself, such as a design | `docs/design/` |
+| A template a command copies into a project | `templates/` |
+| A script for the kit's own development, never run in a project | `scripts/` |
+| A test | beside the code it tests: `shared/test/` for shared code; `test/` for the rest until it moves |
+
+- **One line on what it is for.** Every code file that ships starts with a comment whose first sentence says what the file does; `MAP.md` shows it, and a kit test fails a file without one. Tests are named for what they test instead.
+- **A move** uses `node scripts/move.mjs <from> <to> ... --write`, which runs `git mv` and rewrites every import that points at the moved path.
+
+## What may import what
+
+Imports go one way, from a feature to the shared code it builds on, so a feature can move or switch off alone.
+
+- **`shared/`** imports only Node's own modules, other `shared/` files, and the guard (`plugins/core/hooks/guard.mjs`), which is self-contained. A kit test fails any other import.
+- **The guard** imports only Node's own modules, so it runs from Claude Code's plugin copy whatever else breaks.
+- **`lib/features.mjs`** imports nothing, so the config can read its IDs and switch words. A test holds this, and the guard's imports.
+- **A feature** imports `shared/`, the always-on parts, and the features it requires. `test/layout.test.mjs` lists each import that crosses into another feature, as a warning until step 6.
+
+## Before a pull request
+
+The checks to run are in [CONTRIBUTING.md](CONTRIBUTING.md#build-and-test), with the branch names, the commit format, and sign-off.
+
+- **A change a project sees** is a release: `npm run bump <version> "<title>"`, then the entry under that heading in [CHANGELOG.md](CHANGELOG.md).

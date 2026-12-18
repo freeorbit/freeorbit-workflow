@@ -15,7 +15,7 @@ Thank you for helping. The kit is the agent workflow behind Freeorbit: one Claud
 A new issue gets `needs-triage`, and a first reply within a week.
 
 - **Triage.** It gets an area label, such as `area: core` or `area: stack`, for the part it concerns, and a status. An issue that holds a bug and a feature is split into sub-issues, so each moves on its own.
-- **A bug** gets `needs-repro`, then `confirmed` once a test in `test/` fails on `main` because of it. When it does not reproduce, or a fix needs more, it gets `needs-info` and a comment saying what is missing. One with no reply for 30 days is closed; reply there with the answer and it is reopened.
+- **A bug** gets `needs-repro`, then `confirmed` once a test fails on `main` because of it, beside the code it tests: `test/`, or `shared/test/` for shared code. When it does not reproduce, or a fix needs more, it gets `needs-info` and a comment saying what is missing. One with no reply for 30 days is closed; reply there with the answer and it is reopened.
 - **A feature** gets `needs-decision`, then `accepted` when it will be built, in a coming version or on the [roadmap](ROADMAP.md), or `wontfix` with the reason. A large one may get a design doc first.
 - **The fix** lands in a pull request that says `Fixes #<n>`, so the merge closes the issue. Once the version that holds it is tagged, the issue gets a comment naming that version, which is the one to pin.
 - **A duplicate** gets `duplicate` and a link to the issue it repeats; **a question** gets `question` and a pointer to Discussions.
@@ -26,13 +26,15 @@ The kit needs Node 24 or later and Python 3, and has no packages to install. The
 
 ```sh
 npm test                       # the Node and Python tests
-node scripts/smoke.mjs         # the CLI and hooks end to end
+node scripts/smoke.mjs         # a new project's first hour, end to end: the CLI and the hooks
 claude plugin validate .       # the marketplace and the wf plugin
+npm run map                    # MAP.md, after adding, moving, or removing a file, or changing its first line
 ```
 
 On each pull request, CI runs the tests and the smoke run on Linux, macOS, and Windows, and validates the plugin on Linux. [docs/design/windows.md](docs/design/windows.md) says what Windows needs.
 
 - **No real data.** Tests and fixtures use made-up projects, people, and tokens. Never put a real token, mailbox, or a project's private code in an issue, a test, or a screenshot.
+- **Where things go.** [AGENTS.md](AGENTS.md) says where a new file goes and what it may import, and [MAP.md](MAP.md) lists every file with what it is for; run `npm run map` after adding, moving, or removing one, or changing its first line.
 - **Code** follows [code-standards.md](docs/workflow/code-standards.md), and docs follow [writing-docs.md](docs/workflow/writing-docs.md). In a kit doc a project receives, a line only one feature needs carries a `wf:feature` marker, as [featureblocks.mjs](lib/docs/featureblocks.mjs) says, so sync drops it when that feature is off.
 - **To try a change in a project**, run the local kit from inside it: `node <path-to-this-clone>/bin/wf.mjs <command>`.
 

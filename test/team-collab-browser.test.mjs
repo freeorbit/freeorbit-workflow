@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 
 import { buildPage } from "../lib/ask/page.mjs";
-import { openChromium } from "../lib/browser/headless.mjs";
+import { openChromium } from "../shared/browser/headless.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { browserFor } from "../lib/config/platform.mjs";
 import { KIT_KINDS } from "../lib/design/annotate.mjs";
@@ -77,8 +77,9 @@ test("two people on one page see each other's answers, places, threads, and send
   // Ana's pick shows on Ken's page, with who gave it.
   await click(anaB, "#q-q1 .opt", "B");
   await until(kenB, `document.querySelector('#q-q1 [aria-checked="true"]')?.dataset.id === "b"`, "ana's pick on ken's page");
-  assert.match(await js(kenB, `document.querySelector("#q-q1 .who-chip").textContent`), /^ana/);
-  assert.match(await js(anaB, `document.querySelector("#q-q1 .who-chip").textContent`), /^You/);
+  // Each chip fills in once the server has the answer, which on a slow runner comes after the pick shows: waited for, not read at once.
+  await until(kenB, `document.querySelector("#q-q1 .who-chip")?.textContent.startsWith("ana")`, "ana named on ken's page");
+  await until(anaB, `document.querySelector("#q-q1 .who-chip")?.textContent.startsWith("You")`, "You on ana's own page");
   // The answers are the same after a reload: they are the server's, not the browser's.
   await kenB.open(url, 1280, 900);
   await until(kenB, `document.querySelector('#q-q1 [aria-checked="true"]')`, "the shared answer after a reload");
@@ -165,7 +166,7 @@ test("each page and the inbox say who asked it and the work it came from, and te
   await until(anaB, `document.querySelector(".who .asker-btn")?.textContent === "gimyong"`, "who asked it");
   const links = await js(anaB, `[...document.querySelectorAll(".who a")].map((a) => [a.textContent, a.getAttribute("href")])`);
   assert.deepEqual(links.slice(0, 3), [["feat/login", "https://github.com/acme/atlas-nx/tree/feat/login"], ["PR #41 open", "https://github.com/acme/atlas-nx/pull/41"], ["1a2b3c4", "https://github.com/acme/atlas-nx/commit/1a2b3c4"]]);
-  assert.equal(await js(kenB, `document.querySelector(".who .asker-btn").textContent`), "you");
+  await until(kenB, `document.querySelector(".who .asker-btn")?.textContent === "you"`, "you, on the asker's own page");
   assert.match(await js(anaB, `document.querySelector(".who").textContent`), /^Asked by gimyong · atlas-nx · feat\/login · PR #41 open · 1a2b3c4 · All asks$/);
   // Whose agent waits, and the other open ask from the same branch.
   await until(anaB, `/gimyong's agent waiting · 25 min/.test(document.querySelector(".waitpill")?.textContent ?? "")`, "whose agent waits");

@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { BESIDE, LEAVE, SCROLLER, STILL } from "../lib/app/page.mjs";
 import { runSteps } from "../lib/app/steps.mjs";
 import { stitchPage } from "../lib/app/stitch.mjs";
-import { sh } from "../lib/process.mjs";
+import { sh } from "../shared/process.mjs";
 
 const magick = sh("magick", ["-version"]).ok;
 

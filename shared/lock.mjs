@@ -1,5 +1,5 @@
-// A lock that processes share: the screen review's record and the app starts
-// take theirs here, each with its own stale age, wait, and message.
+// A lock that processes share, each taker with its own stale age, wait, and
+// message.
 //
 // It is a folder holding one token, a file with a name of its own for each
 // holder, holding that holder's pid. A taker claims the name by making the
