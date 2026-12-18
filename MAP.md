@@ -338,6 +338,20 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Fixtures: `build-order.md`, `chunks-done.md`, `monday-keeps.mjs`, `user-stories.md`
 
+## features/checks/
+
+- `commands.mjs`: The wf command of the checks, always on: `wf check [--all | --slow] [--fresh] [--group <name>] [--list-groups] [--stream]`, the project's check steps, in groups, with each step's pass remembered.
+
+## features/checks/lib/
+
+- `checkgroups.mjs`: The check's groups: the steps of `check.steps` split into parallel jobs of the check workflow, by each step's `group`.
+- `checkpass.mjs`: A step's pass, remembered: when a step with `paths` passes on this computer, wf check keeps a hash of what it read, and the next run does not run it again while that hash holds.
+- `checks.mjs`: `wf check [--all | --slow] [--fresh] [--group <name>] [--list-groups] [--stream]`: the project's checks from `check.steps`, in order, one line each.
+
+## features/checks/test/
+
+- Tests: `checks.test.mjs`, `groups.test.mjs`, `pass.test.mjs`
+
 ## features/design/
 
 - `commands.mjs`: The wf commands the design feature adds: `wf design <render | check | storyboard | annotate>`, design frames, their pictures, and question sheets.
@@ -411,7 +425,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/git/test/
 
-- Tests: `github.test.mjs`, `hooks.test.mjs`, `refs.test.mjs`
+- Tests: `github.test.mjs`, `hooks.test.mjs`, `refs.test.mjs`, `workflow-changes.test.mjs`
 
 ## features/guard/
 
@@ -576,9 +590,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## lib/
 
-- `checkgroups.mjs`: The check's groups: the steps of `check.steps` split into parallel jobs of the check workflow, by each step's `group`.
-- `checkpass.mjs`: A step's pass, remembered: when a step with `paths` passes on this computer, wf check keeps a hash of what it read, and the next run does not run it again while that hash holds.
-- `checks.mjs`: `wf check [--all | --slow] [--fresh] [--group <name>] [--list-groups] [--stream]`: the project's checks from `check.steps`, in order, one line each.
 - `extensions.mjs`: A project's own checks and facts, loaded from the modules its config lists under `extensions`, as paths from the project root.
 - `features.mjs`: The feature registry: each feature a project can switch off, what it requires, and the parts it owns: its wf commands, kit docs, track gates, skills, agents, and config keys.
 - `featurespage.mjs`: `wf features --ask`: an ask page with one choice per feature, auto, on, or off, each saying what it does now and what turning it off removes; and `wf features --from <ask id> [--write]`, which reads…
@@ -692,7 +703,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `ai.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `guard-timing.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `signoffs.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `tracks.test.mjs`, `union.test.mjs`, `windows.test.mjs`
+- Tests: `ai.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `guard-timing.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `signoffs.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `tracks.test.mjs`, `union.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 

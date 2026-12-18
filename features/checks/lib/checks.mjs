@@ -21,9 +21,9 @@ import { join, relative, resolve } from "node:path";
 
 import { cachesOn, chosen, groupsOf, setsEveryStep, stepsIn } from "./checkgroups.mjs";
 import { inputsHash, keepPass, projectFiles, readPasses, salt } from "./checkpass.mjs";
-import { matcher } from "./config/config.mjs";
-import { shell } from "../shared/shell.mjs";
-import { changedFiles } from "./tracks.mjs";
+import { matcher } from "../../../lib/config/config.mjs";
+import { shell } from "../../../shared/shell.mjs";
+import { changedFiles } from "../../../lib/tracks.mjs";
 
 export const USAGE = `Usage: wf check [--all | --slow] [--fresh] [--group <name>] [--list-groups] [--stream]
   --all          run the slow steps too, and the steps with paths whatever changed

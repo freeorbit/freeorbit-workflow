@@ -12,8 +12,8 @@ import { test } from "node:test";
 import { groupProblems, prSteps, runsAll, runsSlow } from "../lib/checkgroups.mjs";
 import { fileHash, inputsHash, keepPass, PASSES_FILE, projectFiles, readPasses, salt } from "../lib/checkpass.mjs";
 import { inCI, parseArgs, runChecks, withCI } from "../lib/checks.mjs";
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
 
 // No CI and no event, as on a laptop, whatever the CI that runs these tests sets.
 const LAPTOP = {};

@@ -54,7 +54,7 @@ test("a move rewrites each import that points at a moved file or folder, from wh
   assert.equal(moved("lib/browser/cdp.mjs", toShared), "shared/browser/cdp.mjs");
   assert.equal(moved("lib/browserish.mjs", toShared), "lib/browserish.mjs", "a folder move takes only what is inside it");
   assert.equal(kitPath("./lib\\x.mjs/"), "lib/x.mjs", "an argument is read as git names the path");
-  assert.deepEqual(moveProblems([["lib/nope.mjs", "x.mjs"], ["lib/tracks.mjs", "lib/checks.mjs"]], files), ["lib/nope.mjs is not a file or folder git tracks", "lib/checks.mjs is there already; git mv would put lib/tracks.mjs inside it"]);
+  assert.deepEqual(moveProblems([["lib/nope.mjs", "x.mjs"], ["README.md", "AGENTS.md"]], files), ["lib/nope.mjs is not a file or folder git tracks", "AGENTS.md is there already; git mv would put README.md inside it"]);
 });
 
 test("a file's purpose is its leading comment's first sentence, a doc's lead, or a skill's description", () => {
