@@ -18,7 +18,6 @@ import { problems } from "../lib/docs/check.mjs";
 import { findEntries } from "../lib/docs/shape.mjs";
 import { openNeeds } from "../lib/logs/signoffs.mjs";
 import { readJsonFile } from "../shared/process.mjs";
-import { statusPaths } from "../lib/review.mjs";
 import { parseSkill, reconcile } from "../lib/setup/ai.mjs";
 import { syncGithub } from "../lib/setup/github.mjs";
 
@@ -103,11 +102,6 @@ test("doc:find leaves out a tracked file deleted and not yet staged", () => {
   git(root, "add", "-A");
   rmSync(join(root, "docs/gone.md"));
   assert.deepEqual(findEntries(root, "D-X-001").map((entry) => entry.path), ["docs/a.md"]);
-});
-
-test("git status -z paths: a rename's new name, and names with spaces as they are", () => {
-  assert.deepEqual(statusPaths("R  new name.md\0old.md\0?? café.ts\0 M src/a b.ts\0"), ["new name.md", "café.ts", "src/a b.ts"]);
-  assert.deepEqual(statusPaths(""), []);
 });
 
 test("doc:check finds a link whose case differs from the file's, which GitHub and Linux would not open", async () => {

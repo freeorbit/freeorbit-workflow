@@ -7,15 +7,15 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { KIT_ROOT } from "./setup/ai.mjs";
-import { globRegex, matcher } from "./config/config.mjs";
+import { KIT_ROOT, movedScan } from "../../../lib/setup/ai.mjs";
+import { globRegex, matcher } from "../../../lib/config/config.mjs";
 import { languagesIn, languagesText } from "./languages.mjs";
 
 export const SCAN_DIR = ".cache/review-scan";
-export const SCRIPTS = path.join(KIT_ROOT, "plugins", "review", "scripts");
+export const SCRIPTS = path.join(KIT_ROOT, "features", "review", "scripts");
 
-import { git } from "../shared/process.mjs";
-import { gitProgram, python as pythonCommand, shell } from "../shared/shell.mjs";
+import { git } from "../../../shared/process.mjs";
+import { gitProgram, python as pythonCommand, shell } from "../../../shared/shell.mjs";
 
 /** review.diffExclude as the scans read it, in WF_EXCLUDE: a JSON list of the globs' regular expressions, so a Python scan leaves out what inScope does. */
 export const excludePatterns = (globs) => JSON.stringify(globs.map((glob) => globRegex(glob).source));
@@ -169,14 +169,16 @@ export async function scan(root, config, { mode, since, light = false, performan
   // FILES with /, as SCAN is, so a scan that names or compares it reads it the same on every platform.
   // WF_EXCLUDE: what the review leaves out, so a scan of every file, such as the structure scan, leaves it out too.
   const env = { SCAN: SCAN_DIR, FILES: mode === "diff" ? `${SCAN_DIR}/scope.txt` : "", KIT: KIT_ROOT, PYTHON: scanPython(), WF_GIT: gitProgram(), WF_EXCLUDE: excludePatterns(review.diffExclude) };
-  const groups = [...review.scans.every, ...(deps ? review.scans.deps : []), ...(mode === "full" ? review.scans.full : [])];
+  // A scan that still names the scanners' old folder runs from the new one; ai:sync rewrites it in the config.
+  const moved = (list) => list.map((each) => ({ ...each, run: movedScan(each.run) }));
+  const groups = moved([...review.scans.every, ...(deps ? review.scans.deps : []), ...(mode === "full" ? review.scans.full : [])]);
   const ran = await runAll(root, groups, env);
-  ran.push(...(await runAll(root, review.scans.structure, env)));
+  ran.push(...(await runAll(root, moved(review.scans.structure), env)));
   const doc = review.hotPaths && existsSync(path.join(root, review.hotPaths)) ? readFileSync(path.join(root, review.hotPaths), "utf8") : "";
   const performance = performancePass(review.performance, { mode, light, scope, paths: hotPaths(doc) });
   if (performance.runs) {
     writeFileSync(path.join(dir, "hot-paths.txt"), performance.touched.length ? `${performance.touched.join("\n")}\n` : "");
-    ran.push(...(await runAll(root, review.scans.perf, env)));
+    ran.push(...(await runAll(root, moved(review.scans.perf), env)));
   }
   if (mode === "diff" && light) writeDiff(root, since, scope, review);
   return { scope, ran, deps, performance, languages };

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for perf-scan.py, perf-clippy.py, and bundle-size.py, on small fixture trees.
 
-    python3 -I plugins/review/scripts/perf_scan_test.py
+    python3 -I features/review/scripts/perf_scan_test.py
 """
 
 import json

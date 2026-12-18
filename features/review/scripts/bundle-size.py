@@ -8,7 +8,7 @@ the largest files, and, when a last measure is there, what grew, what is new,
 and what went. Then it writes this measure over the last one, by default
 .cache/perf/bundle-last.json, which outlives the review's emptied folder. Run
 it after the project's build, such as `pnpm build > /dev/null && python3 -I
-"$KIT/plugins/review/scripts/bundle-size.py" $SCAN dist`. Sizes are measured
+"$KIT/features/review/scripts/bundle-size.py" $SCAN dist`. Sizes are measured
 facts, not findings: the reviewer judges them against the hot-paths doc's
 budgets and PERF-DEP.
 

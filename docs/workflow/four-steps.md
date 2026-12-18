@@ -38,14 +38,14 @@ Each area also designs its data in Step 3, before any chunk builds it, in its ow
 - **Reviewed with the architecture.** The agent drafts it from the stories, the architecture, the threat model, and the hot-paths doc, and the owner reviews it with the rest of the step. A choice of store, or of what is kept and for how long, is asked with the rest of the step's questions.
 - `npx wf doc:check` fails while an area is past Step 3 and its `data-model.md` is missing or still the template. An area whose Architecture step is dated before 2026-11-21, when the kit added this, or not dated, is warned instead.
 
-The first area to finish Step 3 also drafts the threat model, from the kit's `templates/threat-model.md`, into the file `review.threatModel` names.
+The first area to finish Step 3 also drafts the threat model, from the kit's `features/review/templates/threat-model.md`, into the file `review.threatModel` names.
 
 - It says what is protected, who could attack it, and each boundary where trust changes.
 - The agent drafts it from the architecture and the stories, and the owner reviews it with the rest of the step.
 - A later area adds its own assets and boundaries.
 - `npx wf doc:check` fails while an area is past Step 3 and the threat model is missing or still the template.
 
-It drafts the hot-paths doc beside it, from the kit's `templates/hot-paths.md`, into the file `review.hotPaths` names.
+It drafts the hot-paths doc beside it, from the kit's `features/review/templates/hot-paths.md`, into the file `review.hotPaths` names.
 
 - It says what the person waits for and each budget, how large the data gets, and each hot path with its files.
 - The agent drafts it from the architecture and the stories, and the owner reviews it with the threat model.

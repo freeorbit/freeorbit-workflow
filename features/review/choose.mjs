@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { git } from "../../shared/process.mjs";
-import { changedFiles, hotPaths, inScope, performancePass } from "../review.mjs";
+import { changedFiles, hotPaths, inScope, performancePass } from "./lib/review.mjs";
 import { plural } from "../../shared/words.mjs";
 
 const gitText = (root, args) => git(root, args, { quiet: true }).trim();
@@ -32,6 +32,9 @@ export function reviewAdvice({ last, lightRuns }) {
   return { run: "light", why: "A light run reads the diff since the last review, which is enough for one chunk's changes." };
 }
 
+
+/** This feature's `wf choose` point, which ask's choose command finds by the feature's id. */
+export const point = { use: "The code review: light, deep, full, or defer, with the performance and verify passes.", spec: (root, config) => reviewSpec(root, config) };
 
 /** The review's launch spec, from the project at `root`. */
 export function reviewSpec(root, config) {

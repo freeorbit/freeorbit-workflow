@@ -250,6 +250,47 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Tests: `choose.test.mjs`, `release.test.mjs`
 
+## features/review/
+
+- `choose.mjs`: The code review's choice page: light, deep, full, or defer, from the ledger's state and the changes since, with the performance and verify passes as options.
+- `commands.mjs`: The wf commands the review feature adds: `wf scan`, the scans a code review reads, and `wf ledger`, its findings ledger.
+- `feature.json`
+
+## features/review/agents/
+
+- `code-reviewer.md`: Read-only code reviewer.
+
+## features/review/lib/
+
+- `languages.mjs`: The languages a project's code is in, each with its own rubric: rules that sharpen the generic code, performance, and data standards for that language.
+- `review.mjs`: The review module's scripts.
+
+## features/review/scripts/
+
+- `bundle-size.py`: Measure what a web build ships, and what changed since the last measure.
+- `direct-outdated.py`: List direct deps of workspace crates that are behind the newest crates.io version.
+- `ledger.py`: Edit the review ledger, so a finding's rows stay in step and in the right group.
+- `ledger_migrate.py`: Move a project's review ledger into the review folder, once.
+- `perf-clippy.py`: Run Clippy's performance lints and list what they found, for the performance pass.
+- `perf-scan.py`: List the places a performance review should look first.
+- `scanlib.py`: What the review's scans share: git, the tracked files, the paths the review leaves out, what a test file is, and a Rust file's lines above its tests.
+- `structure-scan.py`: Measure what a structure review should not spend a model on.
+- Tests: `ledger_test.py`, `perf_scan_test.py`, `scan_test.py`
+
+## features/review/skills/code-review-ledger/
+
+- `SKILL.md`: Runs the read-only code review: scans, the code-reviewer agent in security, structure, and performance modes, an optional verify pass on another model, then asks the reviewer for a verdict on each fi…
+- `ledger-format.md`: The commands that change the review ledger, and the shape they keep.
+
+## features/review/templates/
+
+- `hot-paths.md`: Where the product spends its time, how large its data gets, and what each path may cost.
+- `threat-model.md`: What the product protects, who could attack it, and where.
+
+## features/review/test/
+
+- Tests: `choose.test.mjs`, `languages.test.mjs`, `review.test.mjs`, `threat-model.test.mjs`
+
 ## features/screens/
 
 - `choose.mjs`: The chunk-end screen review's choice page: light, targeted, deep, or defer, from the project's screens.scope lists and the record's state, with where the apps show, the areas, and the pictures a proj…
@@ -351,9 +392,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `idfind.mjs`: `wf id <ID> [--all]`: where an ID is defined, and every place that cites it, across the docs, the logs, the spec, and the code.
 - `ids.mjs`: Every ID the workflow makes, in one place: its kind, its pattern, an example, what it names, and where it is defined, and the patterns that find one inside text.
 - `lanes.mjs`: Lanes: one chunk split so a front-end and a back-end developer build at once, each in a worktree of their own.
-- `languages.mjs`: The languages a project's code is in, each with its own rubric: rules that sharpen the generic code, performance, and data standards for that language.
 - `refs.mjs`: A project's own names: its branch pattern, and the ref an outside tracker gives each piece of work.
-- `review.mjs`: The review module's scripts.
 - `roles.mjs`: Who decides what.
 - `switches.mjs`: Which features are on in a project: its switches in .workflow/config.json, and under "auto" whether its .claude/settings.json enables the wf plugin.
 - `tracks.mjs`: `wf ready <track> [chunk]` and `wf done <track> [chunk]`: the facts a track needs before work starts and before its pull request, each OK, FAIL, or SKIP, then the judgement items for the agent to ans…
@@ -433,7 +472,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `chunk.mjs`: Chunk start's choice page: which chunk to start or carry on, or a quick fix outside any chunk, from the build order, the done list, and the open questions.
 - `index.mjs`: `wf choose <point>`: a launch page's spec for one of the kit's choice points, written from the project's state, for `wf ask page -`.
-- `review.mjs`: The code review's choice page: light, deep, full, or defer, from the ledger's state and the changes since, with the performance and verify passes as options.
 
 ## lib/config/
 
@@ -580,27 +618,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `SKILL.md`: Sets up a new project, or an existing repository, on the workflow kit.
 
-## plugins/review/agents/
-
-- `code-reviewer.md`: Read-only code reviewer.
-
-## plugins/review/scripts/
-
-- `bundle-size.py`: Measure what a web build ships, and what changed since the last measure.
-- `direct-outdated.py`: List direct deps of workspace crates that are behind the newest crates.io version.
-- `ledger.py`: Edit the review ledger, so a finding's rows stay in step and in the right group.
-- `ledger_migrate.py`: Move a project's review ledger into the review folder, once.
-- `perf-clippy.py`: Run Clippy's performance lints and list what they found, for the performance pass.
-- `perf-scan.py`: List the places a performance review should look first.
-- `scanlib.py`: What the review's scans share: git, the tracked files, the paths the review leaves out, what a test file is, and a Rust file's lines above its tests.
-- `structure-scan.py`: Measure what a structure review should not spend a model on.
-- Tests: `ledger_test.py`, `perf_scan_test.py`, `scan_test.py`
-
-## plugins/review/skills/code-review-ledger/
-
-- `SKILL.md`: Runs the read-only code review: scans, the code-reviewer agent in security, structure, and performance modes, an optional verify pass on another model, then asks the reviewer for a verdict on each fi…
-- `ledger-format.md`: The commands that change the review ledger, and the shape they keep.
-
 ## scripts/
 
 - `bump.mjs`: `npm run bump <version> [title]`: the kit's version, written into every file that holds it: package.json, package-lock.json, the marketplace, and each plugin's plugin.json, which a test holds equal.
@@ -635,13 +652,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## templates/
 
 - `data-model.md`: What this area keeps, how it is shaped, and what removes it.
-- `hot-paths.md`: Where the product spends its time, how large its data gets, and what each path may cost.
 - `plan.md`: The work for this area that is not a story, in order, with where each step stands.
-- `threat-model.md`: What the product protects, who could attack it, and where.
 
 ## test/
 
-- Tests: `ai.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
+- Tests: `ai.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `tracks.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 

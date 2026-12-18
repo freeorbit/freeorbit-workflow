@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { loadConfig, merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { KIT_DOCS, shipped } from "../lib/docs/docsync.mjs";
+import { loadConfig, merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { KIT_DOCS, shipped } from "../../../lib/docs/docsync.mjs";
 import { detectLanguages, languageLine, languagesIn } from "../lib/languages.mjs";
 import { scan } from "../lib/review.mjs";
 
@@ -109,7 +109,7 @@ test("review.languages takes a list of globs for each language, and review.dataE
 
 // Each rule a language rubric adds sharpens a rule of the generic ones, which it names; it never stands alone.
 test("each language rubric has its three passes' sections, a project part, and rules that each name the generic rule they sharpen", () => {
-  const kit = new URL("../docs/", import.meta.url);
+  const kit = new URL("../../../docs/", import.meta.url);
   const generic = ["code-standards", "performance-standards", "data-standards"].map((name) => readFileSync(new URL(`workflow/${name}.md`, kit), "utf8")).join("\n");
   const known = new Set([...generic.matchAll(/\*\*([A-Z]+-[A-Z]+)\.\*\*/g)].map((match) => match[1]));
   const names = shipped(KIT_DOCS, "languages");
