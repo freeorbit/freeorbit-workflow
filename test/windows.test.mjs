@@ -1,6 +1,6 @@
 // The kit on Windows (docs/design/windows.md): the lookups and the runner's
 // bookkeeping run everywhere with stand-ins for Windows' own programs; the
-// real process trees, taskkill, and ImageMagick's install folder run on the
+// real process trees, taskkill, and ImageMagick's install folder run in
 // CI's Windows tests only.
 
 import assert from "node:assert/strict";
