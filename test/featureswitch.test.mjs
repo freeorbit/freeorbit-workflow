@@ -113,11 +113,18 @@ test("ai:sync leaves out an off feature's agents and Codex stubs, denies its ski
   assert.ok(!planned.commands.has("board-feedback.md"), "nor the slash command of an off feature's skill");
   assert.ok(planned.commands.has("workflow-init.md"), "an always-on one keeps its slash command");
   // The board is off too, as its boardId is empty, and its skill is in core, which is on.
-  // With one plugin, every off feature's skill is denied: the board, the screen check (no screens.scope), and review.
-  assert.deepEqual(planned.skillDeny, ["Skill(wf:board-feedback)", "Skill(wf:screen-review)", "Skill(wf:code-review-ledger)"]);
+  // With one plugin, every off feature's skill is denied: the board, the screen check (no screens.scope), review, and
+  // the web stack's, since app.kind is tauri by default.
+  assert.deepEqual(planned.skillDeny, ["Skill(wf:board-feedback)", "Skill(wf:screen-review)", "Skill(wf:code-review-ledger)", "Skill(wf:web-app-testing)"]);
   await reconcile(root, { write: true, kitRoot: KIT, tools: ["claude", "opencode", "codex"] });
   const deny = () => JSON.parse(readFileSync(join(root, ".claude", "settings.json"), "utf8")).permissions.deny;
   assert.ok(deny().includes("Skill(wf:code-review-ledger)"));
+  // OpenCode reads a skills folder whole, so the same skills are denied there by id, which hides them from the model.
+  const ocDenied = () => (JSON.parse(readFileSync(join(root, "opencode.json"), "utf8")).permissions ?? []).filter((rule) => rule.action === "skill" && rule.effect === "deny").map((rule) => rule.resource);
+  assert.deepEqual(ocDenied().sort(), ["board-feedback", "code-review-ledger", "screen-review", "web-app-testing"]);
+  // A rule of the project's own in OpenCode.
+  const oc = JSON.parse(readFileSync(join(root, "opencode.json"), "utf8"));
+  writeFileSync(join(root, "opencode.json"), JSON.stringify({ ...oc, permissions: [...oc.permissions, { action: "skill", resource: "commit", effect: "deny" }] }));
   // A deny rule of the project's own, which ai:sync never takes out.
   writeFileSync(join(root, ".claude", "settings.json"), JSON.stringify({ ...settings, permissions: { deny: [...deny(), "Skill(mine)"] } }));
   writeFileSync(join(root, ".workflow", "config.json"), JSON.stringify({ project: "demo", ai: { tools: ["claude", "opencode", "codex"] } }));
@@ -125,6 +132,8 @@ test("ai:sync leaves out an off feature's agents and Codex stubs, denies its ski
   assert.ok(!deny().includes("Skill(wf:code-review-ledger)"), "on again, the denial is lifted");
   assert.ok(deny().includes("Skill(wf:board-feedback)"), "while the board stays off");
   assert.ok(deny().includes("Skill(mine)"), "the project's own rule stays");
+  assert.ok(!ocDenied().includes("code-review-ledger"), "lifted in OpenCode too");
+  assert.ok(ocDenied().includes("commit"), "and the project's own OpenCode rule stays");
   assert.deepEqual((await reconcile(root, { kitRoot: KIT, tools: ["claude", "opencode", "codex"] })).problems, []);
 });
 
@@ -196,5 +205,31 @@ test("doc:check holds an off feature's settings to nothing", async () => {
     const root = project({ features, board: { boardId: "42", tokenEnv: "not a name" } });
     const found = (await problems(loadProject(root))).filter((line) => line.includes("board.tokenEnv"));
     assert.equal(found.length > 0, flagged, what);
+  }
+});
+
+test("auto follows the one wf plugin, and wf turned off says so rather than naming a 1.x plugin", () => {
+  const review = (plugins) => featureStates(merge(DEFAULTS, {}), plugins).find((state) => state.id === "review");
+  assert.deepEqual([review(["wf"]).on, review(["wf"]).why], [true, "the wf plugin is enabled"]);
+  assert.deepEqual([review([]).on, review([]).why], [false, "the wf plugin is off in .claude/settings.json"]);
+  assert.deepEqual([review(["core"]).on, review(["core"]).why], [false, "no review plugin is enabled"], "a project not yet moved keeps its 1.x reading");
+});
+
+test("the doctor wants the wf plugin on, and names 1.x keys in either settings file", () => {
+  const step = (settings, local) => {
+    const root = project({}, settings);
+    if (local) writeFileSync(join(root, ".claude", "settings.local.json"), JSON.stringify(local));
+    return doctorSteps(root, { config: merge(DEFAULTS, {}) }).find(([label]) => label === "Claude Code loads the kit's plugin at the same tag")[1]();
+  };
+  const rows = [
+    // [what it shows, settings, local settings, failing with]
+    ["the 1.x keys in the project's settings", { enabledPlugins: { "core@freeorbit-workflow": true } }, null, /names the 1\.x kit plugins; install wf@freeorbit-workflow, then npx wf ai:sync/],
+    ["a 1.x key left in local settings", { enabledPlugins: { "wf@freeorbit-workflow": true } }, { enabledPlugins: { "e2e@freeorbit-workflow": true } }, /settings\.local\.json names the 1\.x kit plugins/],
+    ["wf not on", { enabledPlugins: { "wf@freeorbit-workflow": false } }, null, /does not turn on wf@freeorbit-workflow/],
+  ];
+  for (const [what, settings, local, failing] of rows) {
+    const result = step(settings, local);
+    assert.equal(result.status, "FAIL", what);
+    assert.match(result.note, failing, what);
   }
 });

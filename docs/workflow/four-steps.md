@@ -23,6 +23,7 @@ Screens and interaction for the stories from Step 1, drawn as frames that the de
 
 Where code lives, how the parts talk, and the tech stack. Open questions from Step 1 get answered here, or get an explicit "still open" with a reason.
 
+- When Step 3 picks the stack, set `app.kind` to `tauri` or `web`, and `features.app` to on if it is off, as `npx wf features` shows, so the app driver and its skills come on.
 - Step 3 ends by adding the area's chunks to [build-order.md]({{path:buildOrder.file}}), following [Making or updating an area's order](build-order.md#making-or-updating-an-areas-order).
 - It lists each outside thing the stories need, such as a server, a model, a sign-in, a file picker, or another computer, and the chunk whose stand-in lets a scenario reach those screens.
 

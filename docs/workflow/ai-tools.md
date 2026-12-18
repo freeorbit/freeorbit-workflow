@@ -7,7 +7,7 @@ Claude Code and OpenCode use the same project instructions, skills, and agent pr
 | What | Canonical source | Compatibility layer |
 | --- | --- | --- |
 | Project instructions | `AGENTS.md` | `CLAUDE.md` imports it with `@AGENTS.md`. OpenCode discovers it directly. |
-| Skills and supporting scripts | The kit's `wf` plugin, and `.claude/skills/` for the project's own | Claude Code loads the kit as plugins and `.claude/skills/` directly. OpenCode reads both through the `skills` paths in `opencode.json`. Do not copy skills to `.opencode/skills/`. |
+| Skills and supporting scripts | The kit's `wf` plugin, and `.claude/skills/` for the project's own | Claude Code loads the kit as one plugin, `wf`, and `.claude/skills/` directly. OpenCode reads both through the `skills` paths in `opencode.json`. Do not copy skills to `.opencode/skills/`. |
 | Subagents | The kit's `wf` plugin, and `.claude/agents/` for the project's own | `npx wf ai:sync` generates native OpenCode agents in `.opencode/agents/` from both. |
 | Slash commands | A skill with `disable-model-invocation: true` | `npx wf ai:sync` generates a wrapper in `.opencode/commands/` that loads it. |
 | Codex skills | The kit's `wf` plugin | With `codex` in `ai.tools`, `npx wf ai:sync` writes a stub per kit skill in `.agents/skills/`, naming the kit's own file. The project's own skills there stay. |

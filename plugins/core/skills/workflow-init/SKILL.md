@@ -22,7 +22,10 @@ The kit is not installed yet, so there is no ask page: ask with the question too
 
 - **The team.** Each person's name, GitHub handle, email, and roles: `owner`, `designer`, `developer` (or `developer:frontend`, `developer:backend`), `reviewer`. Solo is one person holding every role. A person who never touches the repo, such as a designer in a design tool, has no handle.
 - **The areas.** Each part of the product that goes through the four steps alone: an id, a story prefix of two to five capitals, and a docs folder under `docs/`.
-- **The parts.** One plugin, `wf`, holds them all; the answer's `plugins` names the parts to keep on, by their 1.x names, and init switches the rest off in `features`. `core` always. `review` for the code review. `testdata` for synthetic test data. `design` for frames and the screen review, with `design.source` `html` or `png` (pictures exported from a design tool). `e2e` for the blind end-to-end tester. `release` for versions and tags. A stack adapter (`stack-tauri-rust`, `stack-web`) only once Step 3 has chosen the stack.
+- **The parts.** One plugin, `wf`, holds them all; the answer's `plugins` names the parts to keep on, and init switches the rest off in `features`.
+  - `core` always. `review` for the code review. `testdata` for synthetic test data. `e2e` for the blind end-to-end tester. `release` for versions and tags.
+  - `design` for frames and the screen review, with `design.source` `html` or `png` (pictures exported from a design tool).
+  - A stack (`stack-tauri-rust`, `stack-web`) only once Step 3 has chosen it; then set `app.kind` and turn `app` on in `features`.
 - **The agent tools.** `claude`, `opencode`, `codex`, or several, for `ai.tools`.
 - **For a repository with a history**, with the survey's answer recommended:
   - **Branch names.** The kit's `<scope>/<slug>`, or the form the survey found, as `branches.pattern`.

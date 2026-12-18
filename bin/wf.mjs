@@ -411,7 +411,7 @@ const commands = {
     const github = syncGithub(root, config, { write: true });
     for (const problem of github.problems) console.error(problem);
     if (github.changed) console.log(`.github: ${github.changed} written`);
-    console.log("Next: install the packages, then add the kit's marketplace and plugins in Claude Code, restart it, and run npx wf doctor.");
+    console.log("Next: install the packages, then add the kit's marketplace and its wf plugin in Claude Code, restart it, and run npx wf doctor.");
     return problems.length || github.problems.length ? 1 : 0;
   },
 

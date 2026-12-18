@@ -13,14 +13,16 @@ Step 3 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md). Th
 - **Every skill is `/wf:<skill>`**, such as `/wf:commit` for `/core:commit` and `/wf:release` for `/release:release`. A doc, a habit, or a project skill that names the old prefix needs the new one.
 - **`enabledPlugins` names `wf@freeorbit-workflow`**, in place of `core@`, `review@`, `testdata@`, `design@`, `stack-tauri-rust@`, `stack-web@`, `e2e@`, and `release@freeorbit-workflow`. A feature's switch, not its plugin, now says what is on: `auto` is on, but for the board, the team server, and the screen check, which follow their setting.
 - **The skill deny rules** that `wf ai:sync` writes for an off feature are `Skill(wf:<skill>)`; it takes out its own `Skill(<plugin>:<skill>)` rules from v1.62.0.
+- **Every kit skill is listed in every Claude Code session**, about 2,500 tokens, since Claude Code loads the one plugin whole and a deny rule stops a skill without unlisting it. A project that had only `core` paid about 730. OpenCode is spared: `wf ai:sync` denies an off feature's skills in `opencode.json`'s `permissions` by id, which hides them from the model there.
+- **The other stack's skills are off.** With `app.kind` `tauri`, `web-app-testing` is denied; with `web`, `app-testing` and `disk-check`, as each stack plugin was installed alone before.
 - **`wf init`'s `plugins` answer** names the parts to keep on, as before, but installs the one plugin and writes a switch, off, for each part not picked.
 
 ### Upgrading
 
 1. Pin `v2.0.0` in `package.json` and `.claude/settings.json`, and run the package install.
-2. Run `npx wf ai:sync`. It turns off, in `features`, each feature whose old plugin the project did not have on, then replaces the old `enabledPlugins` keys with `wf@freeorbit-workflow`, and writes the deny rules. `npx wf features` shows the result.
-3. In Claude Code: `claude plugin marketplace add "freeorbit/freeorbit-workflow#v2.0.0" --scope project`, then `claude plugin install wf@freeorbit-workflow --scope project`, and restart. The old plugins can be uninstalled.
-4. Run `npx wf docs sync` and `npx wf doctor`, and commit `.workflow/config.json`, `.claude/settings.json`, `.workflow/denied-skills.json`, and the synced docs.
+2. In Claude Code, first, so the new guard loads before the old one goes: `claude plugin marketplace add "freeorbit/freeorbit-workflow#v2.0.0" --scope project`, then `claude plugin install wf@freeorbit-workflow --scope project`.
+3. Run `npx wf ai:sync`. It turns off, in `features`, each feature whose old plugin the project did not have on, then replaces the old `enabledPlugins` keys with `wf@freeorbit-workflow`, and writes the deny rules. `npx wf features` shows the result. It waits for a `.workflow/config.json` to keep the switches in, and keeps a `wf@freeorbit-workflow` value the project set. A 1.x key in `.claude/settings.local.json` is named for the person to take out, since a 1.x agent plugin left on there would load without the old guard. Then restart Claude Code, and uninstall the old plugins.
+4. Run `npx wf docs sync` and `npx wf doctor`, and commit `.workflow/config.json`, `.claude/settings.json`, `opencode.json`, `.workflow/denied-skills.json`, and the synced docs.
 
 ### Changed
 

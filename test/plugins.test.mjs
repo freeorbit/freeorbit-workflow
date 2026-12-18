@@ -85,3 +85,12 @@ test("the marketplace lists the one wf plugin at the package's version, and its 
   assert.ok(has(own.hooks.slice(2)), "the guard's hooks file is where the manifest says");
   assert.match(readFileSync(new URL(`../${own.hooks.slice(2)}`, import.meta.url), "utf8"), /\$\{CLAUDE_PLUGIN_ROOT\}\/plugins\/core\/hooks\/guard\.mjs/);
 });
+
+test("what the root plugin puts on every machine stays small: bin/ holds only wf.mjs, and the package nothing to install or run", () => {
+  // Claude Code copies the whole repository as the plugin, puts bin/ first on its Bash PATH, and installs a package's
+  // dependencies into the copy, so a second file in bin/ or a dependency would reach every project unseen.
+  assert.deepEqual(readdirSync(new URL("../bin/", import.meta.url)), ["wf.mjs"]);
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  for (const key of ["dependencies", "optionalDependencies", "peerDependencies", "bundleDependencies"]) assert.equal(pkg[key], undefined, key);
+  for (const script of ["preinstall", "install", "postinstall", "prepare", "prepack", "postpack"]) assert.equal(pkg.scripts?.[script], undefined, script);
+});
