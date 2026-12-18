@@ -1,5 +1,6 @@
 // Checks on the `board` config that the board commands, wf github, and doc:check share.
 
+import { relativeInside } from "../../../shared/files.mjs";
 import { PLAN_KEY } from "../../../lib/ids.mjs";
 
 /**
@@ -25,7 +26,7 @@ export const workItemsOn = (config) => Object.keys(config.board?.workItems?.plan
 export const ownerSynced = (config) => workItemsOn(config) && Object.keys(config.board?.workItems?.people ?? {}).length > 0;
 
 /** A plan doc's path as the config may give it: a .md path inside the repo. */
-const planPath = (path) => typeof path === "string" && /^[A-Za-z0-9_][A-Za-z0-9_./ -]*\.md$/.test(path) && !path.split("/").includes("..");
+const planPath = (path) => typeof path === "string" && /^[A-Za-z0-9_][A-Za-z0-9_./ -]*\.md$/.test(path) && relativeInside(path);
 
 /**
  * The work items config's problems: each plan is a listed area's, with a

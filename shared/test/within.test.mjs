@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path, { join } from "node:path";
 import { test } from "node:test";
 
-import { below, realWithin, realWithinOf, within } from "../files.mjs";
+import { below, realWithin, realWithinOf, relativeInside, within } from "../files.mjs";
 
 // [folder, path, within, below]: one row for each edge the kit's checks once disagreed on.
 const POSIX = [
@@ -65,6 +65,45 @@ test("within and below judge a path by its path alone, on Windows: another drive
     assert.equal(within(dir, file, path.win32), inside, `within(${dir}, ${file})`);
     assert.equal(below(dir, file, path.win32), under, `below(${dir}, ${file})`);
   }
+});
+
+// [text, inside]: a path written in a config, judged alike on every platform.
+const TEXT = [
+  ["docs/app", true],
+  ["docs/app/", true],
+  ["a.md", true],
+  ["./a.md", true],
+  ["..x.mjs", true],
+  ["docs/..x/plan.md", true],
+  ["docs\\app", true],
+  ["a..", true],
+  ["..", false],
+  ["../x", false],
+  ["docs/../../x", false],
+  ["docs/../app", false],
+  ["docs\\..\\x", false],
+  ["/etc/x", false],
+  ["\\etc\\x", false],
+  ["\\\\host\\share\\x", false],
+  ["C:\\x", false],
+  ["C:x", false],
+  ["c:/x", false],
+  // Windows reads any one character before a colon as a drive, which can be defined, not only a letter.
+  ["1:x", false],
+  ["+:\\x", false],
+  ["ab:c", true],
+  ["...", false],
+  ["docs/.. /x", false],
+  ["docs/../", false],
+  ["..:s", false],
+  ["docs/..:$DATA", false],
+  ["", false],
+  [null, false],
+  [3, false],
+];
+
+test("relativeInside takes a config's path text as inside only when it is relative and never climbs, on every platform", () => {
+  for (const [text, inside] of TEXT) assert.equal(relativeInside(text), inside, JSON.stringify(text));
 });
 
 const links = { skip: process.platform === "win32" && "Windows makes no symbolic link without the right to" };

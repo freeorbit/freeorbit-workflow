@@ -26,7 +26,7 @@ test("a sample file is one screen a line under lines that say why, in a plain pa
   writeFileSync(join(root, ".cache/sample.txt"), `first\n# The list pages, which use the changed styles\n  uplink-move  \ndownlink-requests\n\n## Settings\nsettings-general\nuplink-move\n# A group with nothing under it\n# ${"w".repeat(250)}\nlong-reason\n`);
   assert.equal(sampleFile(["--deep"]), null, "no sample asked for");
   assert.equal(sampleFile(["--sample", "@.cache/sample.txt", "--show", "virtual"]), ".cache/sample.txt");
-  for (const bad of [[], ["sample.txt"], ["@"], ["@/etc/passwd"], ["@../outside.txt"], ["@a/../../b"], ["@a b.txt"], ["@a;rm.txt"], ["@$(x)"], ["@-rf"], [`@${"a".repeat(201)}`]]) {
+  for (const bad of [[], ["sample.txt"], ["@"], ["@/etc/passwd"], ["@../outside.txt"], ["@a/../../b"], ["@.../x.txt"], ["@a b.txt"], ["@a;rm.txt"], ["@$(x)"], ["@-rf"], [`@${"a".repeat(201)}`]]) {
     assert.throws(() => sampleFile(["--sample", ...bad]), /usage: --sample @<file>/, JSON.stringify(bad));
   }
   assert.deepEqual(readSample(root, ".cache/sample.txt"), {

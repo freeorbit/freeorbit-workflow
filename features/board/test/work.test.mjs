@@ -633,6 +633,7 @@ test("the plans by key config: each key a short word, each path inside the repo,
   assert.match(found({ AWS: RULES_PATH }), /key "AWS" is 1 to 12 lowercase letters and digits/);
   assert.match(found({ p2: RULES_PATH }), /key "p2" .* not p and a number/);
   assert.match(found({ rules: "../x.md" }), /plans\.app\.rules "\.\.\/x\.md" is a \.md path inside the repo/);
+  assert.match(found({ rules: "docs/.../x.md" }), /plans\.app\.rules "docs\/\.\.\.\/x\.md" is a \.md path inside the repo/);
   assert.match(found({ rules: RULES_PATH, again: RULES_PATH }), /plans\.app\.again "docs\/app\/plans\/rules\.md" is also board\.workItems\.plans\.app\.rules; list a plan once/);
   assert.match(found({}), /plans\.app is the area's plan doc's path, or its plans by key/);
 });

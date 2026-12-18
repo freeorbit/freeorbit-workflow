@@ -16,7 +16,7 @@
 import { closeSync, existsSync, constants as fsConstants, fstatSync, openSync, readSync } from "node:fs";
 import { join } from "node:path";
 
-import { realWithin } from "../../../shared/files.mjs";
+import { realWithin, relativeInside } from "../../../shared/files.mjs";
 
 /** A sample file's path: inside the project, of plain characters, so it can sit in a command as it is. */
 const FILE = /^[A-Za-z0-9_.][A-Za-z0-9_./-]{0,199}$/;
@@ -32,7 +32,7 @@ export function sampleFile(args) {
   if (at < 0) return null;
   const given = args[at + 1] ?? "";
   const file = given.startsWith("@") ? given.slice(1) : "";
-  if (!FILE.test(file) || file.split("/").includes("..")) throw new Error(USAGE);
+  if (!FILE.test(file) || !relativeInside(file)) throw new Error(USAGE);
   return file;
 }
 

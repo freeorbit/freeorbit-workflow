@@ -2,6 +2,8 @@
 // gives each piece of work. Both are optional, and empty keeps the kit's
 // <scope>/<slug> branches and chunks with no ref (docs/design/existing-repos.md).
 
+import { relativeInside } from "../../../shared/files.mjs";
+
 /** The named groups a branch pattern may use. */
 export const BRANCH_GROUPS = ["scope", "user", "ref", "slug"];
 
@@ -110,7 +112,7 @@ export function refProblems(config) {
   }
   const chain = config.hooks?.chain;
   if (text("hooks.chain", chain) && chain && !["pre-commit", "lefthook"].includes(chain)) {
-    if (chain.startsWith("/") || /^[A-Za-z]:/.test(chain) || chain.split(/[\\/]/).includes("..")) problems.push(`hooks.chain is "pre-commit", "lefthook", or a folder inside the project, not ${JSON.stringify(chain)}`);
+    if (!relativeInside(chain)) problems.push(`hooks.chain is "pre-commit", "lefthook", or a folder inside the project, not ${JSON.stringify(chain)}`);
   }
   return problems;
 }

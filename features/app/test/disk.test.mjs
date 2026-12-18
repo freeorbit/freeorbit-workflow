@@ -156,7 +156,7 @@ test("a unit still read by builds stays, though it was written long ago: cargo r
 });
 
 test("a unit pattern outside the project, with . or .., or with no fixed folder first, is refused and touches nothing", () => {
-  for (const bad of ["/home/x/*/????", "target/*/../..", "target/*/../../src", "./target/*", "*/build/*/??", "target//build/*"]) {
+  for (const bad of ["/home/x/*/????", "target/*/../..", "target/*/../../src", "./target/*", "*/build/*/??", "target//build/*", "C:target/*", "\\target/*", "target/.../*"]) {
     assert.ok(unitPatternProblem(bad), bad);
   }
   assert.equal(unitPatternProblem("target/debug/build/*/????????????????"), "");

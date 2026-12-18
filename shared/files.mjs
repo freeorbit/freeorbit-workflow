@@ -36,8 +36,11 @@ export function replaceFile(part, file, platform = process.platform, rename = re
  */
 function leadsOut(rel, p) {
   if (rel === ".." || rel.startsWith(`..${p.sep}`) || p.isAbsolute(rel)) return true;
-  return p.sep === "\\" && /^\.\.[. ]*(?::|\\|$)/.test(rel);
+  return p.sep === "\\" && climbsPart(rel.split("\\")[0]);
 }
+
+/** Whether one part of a path is .., or one Windows may open as ..: two dots, then only dots or spaces, up to a stream. */
+const climbsPart = (part) => /^\.\.[. ]*(?::.*)?$/s.test(part);
 
 /**
  * Whether a path is inside a folder, or is it, by its path alone: links are not followed, and on Windows the case of
@@ -51,6 +54,17 @@ export function within(dir, path, p = nodePath) {
 export function below(dir, path, p = nodePath) {
   const rel = p.relative(dir, path);
   return rel !== "" && !leadsOut(rel, p);
+}
+
+/**
+ * Whether a path written as text, such as a config value, is relative and stays inside the folder it is read from.
+ * One config serves every platform, so it is judged alike on each: nothing that starts with / or \ or a drive, any
+ * one character and a colon such as C:, and no .. part, nor a part Windows may open as .. (two dots and then only dots,
+ * spaces, or a stream). Stricter than below on purpose: a value that climbs and comes back, such as a/../b, is not plain.
+ */
+export function relativeInside(text) {
+  if (typeof text !== "string" || !text || /^[\\/]/.test(text) || /^[^\\/]:/.test(text)) return false;
+  return !text.split(/[\\/]/).some(climbsPart);
 }
 
 /** A path as the system names it, links followed, and on Windows each part's long name and case; null when it cannot be followed. */
