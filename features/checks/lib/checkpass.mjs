@@ -17,9 +17,9 @@ import { closeSync, lstatSync, openSync, readFileSync, readlinkSync, readSync, s
 import { join } from "node:path";
 
 import { SETS_EVERY_STEP } from "./checkgroups.mjs";
-import { matcher } from "./config/config.mjs";
-import { gitProgram } from "../shared/shell.mjs";
-import { replaceFile } from "../shared/files.mjs";
+import { matcher } from "../../../lib/config/config.mjs";
+import { gitProgram } from "../../../shared/shell.mjs";
+import { replaceFile } from "../../../shared/files.mjs";
 
 /** The file in check.logs that holds each remembered pass, by step name. */
 export const PASSES_FILE = "passed.json";
@@ -35,7 +35,7 @@ export function projectFiles(root) {
 export function salt() {
   let version = "unknown";
   try {
-    version = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+    version = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")).version;
   } catch {
     // An unreadable version still salts the hash the same way each run.
   }

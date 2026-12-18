@@ -288,18 +288,6 @@ const commands = {
     return runTools(root, loadConfig(root));
   },
 
-  async check(args) {
-    const { runChecks, usageFor, withCI } = await import("../lib/checks.mjs");
-    // Usage needs no project, so --help, or a flag wf check does not take, is answered anywhere.
-    const usage = usageFor(args);
-    if (usage) {
-      console.log(usage.text);
-      return usage.code;
-    }
-    const root = projectRoot();
-    return runChecks(root, loadConfig(root), withCI(args));
-  },
-
   async config([key]) {
     const config = loadConfig(projectRoot());
     // One setting by its dotted path, such as commits.subject, prints just its value, for a skill to read.
