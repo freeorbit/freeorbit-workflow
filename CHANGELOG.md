@@ -6,7 +6,7 @@ To upgrade, pin the version's tag in the project, as [Install in a project](READ
 
 ## v2.1.4: one check for a path inside the project
 
-Every place the kit decides whether a path is inside the project, or inside one of its folders, now asks the same functions in `shared/files.mjs`: `within` and `below` judge the path as written, and `realWithin` where its links lead. They disagreed on a few edges before; nothing refused before is let out now, but for one: a name that only starts with two dots, such as `..notes.md`, is inside its folder, as it always was on disk. Before, most of the checks took it for one climbing out with `..`.
+Every place the kit resolves a path and decides whether it is inside the project, or inside one of its folders, now asks the same functions in `shared/files.mjs`: `within` and `below` judge the path as written, and `realWithin` where its links lead. They disagreed on a few edges before. Nothing that leads out of the project is let out now, but two kinds of path inside it that some checks refused are let in: a name that only starts with two dots, such as `..notes.md`, and, on Windows, a link inside the project that names a folder in it by another case of its letters, an 8.3 short name, or a subst drive. One check refuses more: `wf app` no longer writes a shot through a `.cache` that is itself a link out of the project.
 
 ### Upgrading
 
@@ -22,9 +22,13 @@ Every place the kit decides whether a path is inside the project, or inside one 
   - `wf app`, for a shot saved under its state folder, `.cache/e2e/`, or `.cache/screens/`, and on Windows for a `TEMP` folder inside the user's profile;
   - `wf disk`, for the asks it keeps inside a leftover it cleans;
   - `wf check`, for `check.logs`.
-- `wf docs sync`, the project reader most `wf` commands read files through, `wf ai:sync`, `wf screens`' sample files, and the ask pages' server already took such a name as inside. They now follow links as the rest do, to the name the system gives each path, and on Windows compare without the letters' case, so a short 8.3 name, another spelling of the case, or a subst drive names the same folder.
+- `wf docs sync`, the project reader most `wf` commands read files through, `wf ai:sync`, `wf screens`' sample files, and the ask pages' server already took such a name as inside. They now follow the project's root, as well as each path, to the name the system gives it, so on Windows a root or a link inside the project that names a folder in it by another case of its letters, a short 8.3 name, or a subst drive is let in, where before it was refused. The two real paths are then compared exactly, as before.
 - On Windows, a first part of two dots followed only by dots or spaces, such as `...` or `.. `, or by a stream, such as `..:s`, is still taken for one climbing out, as Windows may open it as `..`.
 - The guard keeps its own copy of the check, since it imports nothing but Node's own modules; it still refuses a name that starts with two dots, which only ever refuses more.
+
+### Security
+
+- `wf app` refuses a shot, page, or screenshot whose path passes through a link out of the project at any part, `.cache` itself included, or through a link that leads nowhere. Before, only a link below `.cache/e2e/` or `.cache/screens/` was refused.
 
 ## v2.1.3: a project's extensions are held inside it
 

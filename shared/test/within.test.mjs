@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path, { join } from "node:path";
 import { test } from "node:test";
 
-import { below, realWithin, within } from "../files.mjs";
+import { below, realWithin, realWithinOf, within } from "../files.mjs";
 
 // [folder, path, within, below]: one row for each edge the kit's checks once disagreed on.
 const POSIX = [
@@ -92,6 +92,21 @@ test("realWithin gives the real path of a file inside the folder, a ..x name inc
   assert.equal(realWithin(root, root), root);
   assert.equal(realWithin(root, root, { below: true }), null);
   assert.equal(realWithin(root, join(root, "docs"), { below: true }), join(root, "docs"));
+  // The folder followed once, for many paths, judges each as realWithin does.
+  const inRoot = realWithinOf(root);
+  assert.deepEqual([inRoot(join(root, "docs", "a.md")), inRoot(join(away, "secret.md")), inRoot(root, { below: true })], [join(root, "docs", "a.md"), null, null]);
+});
+
+test("realWithin follows the folder as given to the system's own names: a short 8.3 name on Windows, /var on macOS", () => {
+  // The temporary folder as the system hands it out, not followed: on a Windows runner it holds RUNNER~1.
+  const raw = mkdtempSync(join(tmpdir(), "wf-within-raw-"));
+  mkdirSync(join(raw, "p", "docs"), { recursive: true });
+  writeFileSync(join(raw, "p", "docs", "a.md"), "a");
+  const real = realpathSync.native(raw);
+  assert.equal(realWithin(join(raw, "p"), join(raw, "p", "docs", "a.md")), join(real, "p", "docs", "a.md"));
+  assert.equal(realWithin(join(raw, "p"), join(real, "p", "docs", "a.md")), join(real, "p", "docs", "a.md"));
+  assert.equal(realWithin(join(real, "p"), join(raw, "p", "docs", "new.md"), { missing: true }), join(real, "p", "docs", "new.md"));
+  assert.equal(realWithin(join(raw, "p"), join(raw, "p-other", "a.md"), { missing: true }), null);
 });
 
 test("realWithin refuses a path that is not there, unless missing, when the deepest part there is judged", () => {
@@ -116,6 +131,8 @@ test("realWithin follows links: one that stays inside is the file it leads to, o
   assert.equal(realWithin(root, join(root, "outdir", "new.md"), { missing: true }), null);
   assert.equal(realWithin(root, join(root, "dangling.md")), null);
   assert.equal(realWithin(root, join(root, "dangling.md"), { missing: true }), null);
+  symlinkSync(join(root, "gone"), join(root, "dangling-dir"));
+  assert.equal(realWithin(root, join(root, "dangling-dir", "new.md"), { missing: true }), null);
   assert.equal(realWithin(root, join(root, "self"), { below: true }), null);
   // The folder is followed too, so a link to the project is the project.
   symlinkSync(root, join(away, "link-to-p"));

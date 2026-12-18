@@ -3,13 +3,13 @@
 // among Chromium's targets, the psql and database paths, and where a picture
 // may be saved. Pure, apart from the checks shotPath makes on the disk.
 
-import { existsSync, lstatSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 import { profileFlags, REDUCED_MOTION } from "../../../shared/browser/flags.mjs";
 import { browserFor } from "../../../lib/config/platform.mjs";
-import { below, within } from "../../../shared/files.mjs";
+import { below, realWithin } from "../../../shared/files.mjs";
 import { sh } from "../../../shared/process.mjs";
 import { launch } from "../../../shared/shell.mjs";
 
@@ -173,12 +173,10 @@ export function shotPath(s, out) {
     link = lstatSync(file).isSymbolicLink();
   } catch {}
   if (link) throw new Error(`${out} is a link; a shot never writes through one`);
-  let head = dirname(file);
-  while (!existsSync(head) && head !== dir) head = dirname(head);
-  if (existsSync(head)) {
-    const real = realpathSync(head);
-    const realDir = existsSync(dir) ? realpathSync(dir) : dir;
-    if (!within(realDir, real)) throw new Error(`${out} leads through a link out of ${dir}; a shot never writes through one`);
+  // Followed through its links, the path stays in its folder, and a .cache folder's in the project, so a link at any
+  // part of it, .cache itself included, or one that leads nowhere, never takes the write elsewhere.
+  for (const folder of dir === s.state ? [dir] : [s.root, dir]) {
+    if (existsSync(folder) && !realWithin(folder, file, { missing: true })) throw new Error(`${out} leads through a link out of ${folder === s.root ? "the project" : dir}; a shot never writes through one`);
   }
   return file;
 }

@@ -36,7 +36,7 @@ import { extname, join, relative, resolve, sep } from "node:path";
 import { inboxHtml } from "./inbox.mjs";
 import { pageToken as signPage, waitingSince } from "./waiting.mjs";
 import { answersPath, archivedAsked, archivePath, askDir, ID, isArchived, readSpec } from "../store.mjs";
-import { realWithin, within, writeWholeAsync } from "../../../../shared/files.mjs";
+import { realWithinOf, within, writeWholeAsync } from "../../../../shared/files.mjs";
 import { jsonForScript } from "../../../../shared/html.mjs";
 import { cleanSettings, SETTINGS_MARK, SETTINGS_MAX, settingsScript } from "./settings.mjs";
 
@@ -88,9 +88,10 @@ export function servedFile(dir, urlPath) {
   const root = realpathSync.native(dir);
   const file = resolve(root, `.${path}`);
   if (!within(root, file)) return null;
-  const real = realWithin(root, file);
+  const inRoot = realWithinOf(root);
+  const real = inRoot(file);
   if (!real) return null;
-  if (statSync(real).isDirectory()) return realWithin(root, join(real, "index.html"), { below: true });
+  if (statSync(real).isDirectory()) return inRoot(join(real, "index.html"), { below: true });
   return real;
 }
 

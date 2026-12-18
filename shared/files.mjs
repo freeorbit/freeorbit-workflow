@@ -79,9 +79,23 @@ function there(path) {
  * of it that is there is followed, and the rest kept as written after it, as for a file about to be written. Throws when
  * the folder is not there.
  */
-export function realWithin(dir, path, { below: strict = false, missing = false } = {}) {
+export function realWithin(dir, path, options) {
+  return realWithinOf(dir)(path, options);
+}
+
+/** realWithin for many paths in one folder: the folder is followed once, when this is called, and each path after. */
+export function realWithinOf(dir) {
   const top = realpathSync.native(dir);
-  const inside = (real) => ((strict ? below : within)(top, real) ? real : null);
+  return (path, options) => realIn(top, path, options);
+}
+
+/**
+ * realWithin's work, in a folder already followed to its real path. Both paths are the system's own names, so they are
+ * compared exactly: on Windows, ignoring case would only add a folder whose name differs in case on a disk that tells them apart.
+ */
+function realIn(top, path, { below: onlyBelow = false, missing = false } = {}) {
+  const head = top.endsWith(nodePath.sep) ? top : top + nodePath.sep;
+  const inside = (real) => ((real === top ? !onlyBelow : real.startsWith(head)) ? real : null);
   const full = nodePath.resolve(path);
   const real = realOrNull(full);
   if (real !== null) return inside(real);

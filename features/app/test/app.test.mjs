@@ -289,6 +289,21 @@ test("a shot, a page, or a screenshot is a .png in the run's state folder or a .
   }
 });
 
+test("a shot is never written through a .cache that is itself a link out of the project, or a link that leads nowhere", { skip: process.platform === "win32" && "Windows makes no symbolic link without the right to" }, () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "wf-shot-")));
+  const root = join(base, "p");
+  const away = join(base, "away");
+  mkdirSync(join(away, "e2e"), { recursive: true });
+  mkdirSync(root);
+  symlinkSync(away, join(root, ".cache"));
+  const s = { root, state: join(root, "state") };
+  for (const out of [".cache/e2e/a.png", ".cache/screens/latest/a.png"]) assert.throws(() => shotPath(s, out), /leads through a link out of the project/, out);
+  const other = join(base, "q");
+  mkdirSync(join(other, ".cache"), { recursive: true });
+  symlinkSync(join(other, "gone"), join(other, ".cache", "e2e"));
+  assert.throws(() => shotPath({ root: other, state: join(other, "state") }, ".cache/e2e/a.png"), /leads through a link out/);
+});
+
 test("acquireLock: a holder taken over does not release the next one's lock", async () => {
   const lock = join(mkdtempSync(join(tmpdir(), "wf-lock-")), "data.lock");
   const first = await acquireLock(lock);
