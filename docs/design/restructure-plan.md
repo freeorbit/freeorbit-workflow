@@ -23,7 +23,7 @@ What the proposal left open, as decided on 2026-12-17.
 Each is settled in the step named, before its pull request opens.
 
 1. **Tests' place.** Settled on 2026-12-18: beside the code they test, `shared/test/` and then `features/<id>/test/`; test files are listed in MAP.md by name, with no purpose line of their own.
-2. **Choose pages.** In each feature's `choose.mjs`, or together in `ask`. Settled in step 5.
+2. **Choose pages.** Settled on 2026-12-18: in each feature's `choose.mjs`, which moves with it; `plural`, the one helper they shared, is in `shared/words.mjs`.
 3. **Release kinds.** Settled on 2026-12-18: the one-plugin release is v2.0.0.
 
 ## The order
@@ -124,13 +124,13 @@ The `wf` plugin, still on today's folders: `plugin.json` lists each `plugins/<na
 
 One feature per pull request, leaves first, each on a quiet `main`, with no open branch touching that feature.
 
-- **The move script.** `scripts/move-feature.mjs <id>` runs `git mv` into `features/<id>/`, rewrites imports and the paths in docs, skills, and tests, and updates `plugin.json`. Written in the first move and used for the rest.
-- **Each move adds** `feature.json`, and its hook-point files as it needs them: `commands.mjs`, `gates.mjs`, `docchecks.mjs`, `choose.mjs`, `guard.json`.
-- **Registry.** `lib/features.mjs` reads each moved feature's `feature.json` and keeps its own list for the rest, so it works halfway.
+- **The move script.** `node scripts/move.mjs <from> <to> ... --write` runs `git mv` and rewrites every import that names a moved path, and lists each other mention, such as a path joined from parts, for a person to fix. By hand after it: the feature's skills folder and agents in `.claude-plugin/plugin.json`, which a test holds to the folders.
+- **Each move adds** `feature.json`, its entry taken out of `lib/features.mjs`'s inline list, and its hook-point files as it needs them: `commands.mjs`, `choose.mjs`, then `gates.mjs`, `docchecks.mjs`, `guard.json`.
+- **Found from the folder.** `lib/features.mjs` reads each `features/*/feature.json`, `bin/wf.mjs` takes in each `commands.mjs`, and `wf choose` each `choose.mjs` by the feature's id, so a move edits none of them.
 
 | Order | Feature | Notes |
 | --- | --- | --- |
-| 1 | release | the smallest; the move script is written here |
+| 1 | release | done: `feature.json`, `commands.mjs`, `choose.mjs`, `lib/`, `skills/`, `test/`; the move script is `scripts/move.mjs`, from step 4 |
 | 2 | e2e | its contract with the review ledger is noted for the contracts work |
 | 3 | team | takes the team-server Dockerfile template |
 | 4 | board | takes board-feedback and feedback-reader, and its guard policy |

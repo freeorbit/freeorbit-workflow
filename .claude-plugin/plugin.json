@@ -7,11 +7,11 @@
     "./plugins/core/skills",
     "./plugins/design/skills",
     "./plugins/e2e/skills",
-    "./plugins/release/skills",
     "./plugins/review/skills",
     "./plugins/stack-tauri-rust/skills",
     "./plugins/stack-web/skills",
-    "./plugins/testdata/skills"
+    "./plugins/testdata/skills",
+    "./features/release/skills"
   ],
   "agents": [
     "./plugins/core/agents/feedback-reader.md",

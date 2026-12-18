@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -24,18 +24,21 @@ after(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true 
 
 /** What the kit ships, by kind of part, read from where each lives. */
 function shipped() {
-  const plugins = folders(join(KIT, "plugins"));
-  const inPlugins = (kind, pick) => plugins.flatMap((plugin) => {
+  // Skills and agents in plugins/<part>/, and in each feature moved to features/<id>/.
+  const parts = ["plugins", "features"].flatMap((top) => folders(join(KIT, top)).map((part) => join(KIT, top, part)));
+  const inPlugins = (kind, pick) => parts.flatMap((dir) => {
     try {
-      return pick(readdirSync(join(KIT, "plugins", plugin, kind), { withFileTypes: true }));
+      return pick(readdirSync(join(dir, kind), { withFileTypes: true }));
     } catch {
       return [];
     }
   });
   const source = readFileSync(WF, "utf8");
   const start = source.indexOf("const commands = {");
+  const named = (text) => [...text.matchAll(/^ {2}(?:async )?"?([a-z:]+)"?\(/gm)].map((match) => match[1]);
+  const moved = folders(join(KIT, "features")).flatMap((id) => (existsSync(join(KIT, "features", id, "commands.mjs")) ? named(readFileSync(join(KIT, "features", id, "commands.mjs"), "utf8")) : []));
   return {
-    commands: [...source.slice(start).matchAll(/^ {2}(?:async )?"?([a-z:]+)"?\(/gm)].map((match) => match[1]),
+    commands: [...named(source.slice(start)), ...moved],
     skills: inPlugins("skills", (entries) => entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)),
     agents: inPlugins("agents", (entries) => entries.filter((entry) => entry.name.endsWith(".md")).map((entry) => entry.name.slice(0, -3))),
     docs: [...kitDocs(), ...["languages", "data-engines"].flatMap((folder) => shippedDocs(KIT_DOCS, folder).map((name) => `${folder}/${name}`))],

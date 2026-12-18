@@ -131,17 +131,15 @@ features/review/
 
 ```json
 {
-  "id": "review",
-  "summary": "Read-only code review: scans, the blind code-reviewer, and a findings ledger.",
-  "switch": true,
+  "id": "release",
+  "summary": "Releases: wf release, the release skill, and releasing.md.",
   "requires": [],
-  "docs": ["code-standards", "performance-standards", "data-standards", "languages/*", "data-engines/*"],
-  "blocks": ["AGENTS#chunk-end", "four-steps#review"],
-  "config": ["review"]
+  "auto": { "plugins": ["release"] },
+  "parts": { "commands": ["release"], "skills": ["release"], "agents": [], "docs": ["releasing"], "gates": [], "config": ["release"] }
 }
 ```
 
-Commands, skills, agents, gates, and checks are found from the folder, not listed, so the entry cannot drift from the files. Docs and blocks are listed, because `sync/` keeps them in one tree.
+`parts` lists what the switch turns off; a kit test holds every command, skill, agent, doc, gate, and config key to exactly one feature, so a list cannot drift from the files. The registry, the CLI, and `wf choose` find a feature's `feature.json`, `commands.mjs`, and `choose.mjs` from its folder. `auto.plugins` names the 1.x plugins that turned it on, for a project not yet moved to the one plugin.
 
 `plugin.json` must name each agent file, since Claude Code takes no folder there. A test holds its `skills` and `agents` lists to the feature folders, so a new skill or agent cannot be left out.
 

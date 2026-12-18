@@ -46,6 +46,19 @@ export function rewrite(text, file, moves) {
 /** A kit path as git names it: forward slashes, no ./ in front, no / at the end. */
 export const kitPath = (arg) => path.posix.normalize(arg.split("\\").join("/")).replace(/^\.\//, "").replace(/\/$/, "");
 
+/**
+ * What a mention of a moved path may look like, for git grep -F: the path itself, a file's quoted name, and the
+ * path's last two parts as a join writes them, such as `"plugins", "review"` for join(KIT_ROOT, "plugins", "review").
+ */
+export function leftoverPatterns(from) {
+  const parts = from.split("/");
+  const joined = parts.length > 1 ? [parts.slice(-2).map((part) => `"${part}"`).join(", ")] : [];
+  return [from, ...(path.posix.extname(from) ? [`"${path.posix.basename(from)}"`] : []), ...joined];
+}
+
+/** Whether a line a search found is an import the rewrite already handled, so it needs no person. */
+export const isImportLine = (line) => /(^|:\s*)\s*(import\b|export\b.*\bfrom\b)|\bimport\s*\(|new URL\(/.test(line.replace(/^[^:]+:\d+:/, ""));
+
 /** Why the moves cannot be made, as lines: a source git does not track, a target already there, or one named twice. */
 export function moveProblems(moves, tracked) {
   const problems = [];
@@ -90,11 +103,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   for (const [from] of moves) {
     let found = [];
     try {
-      found = execFileSync("git", ["grep", "-n", "-F", path.posix.basename(from), "--", ".", ":!CHANGELOG.md", ":!MAP.md"], { cwd: KIT, encoding: "utf8" }).split("\n").filter(Boolean);
+      const patterns = leftoverPatterns(from).flatMap((each) => ["-e", each]);
+      found = execFileSync("git", ["grep", "-n", "-F", ...patterns, "--", ".", ":!CHANGELOG.md", ":!MAP.md"], { cwd: KIT, encoding: "utf8" }).split("\n").filter(Boolean);
     } catch {
       // git grep exits 1 when nothing mentions it.
     }
-    for (const line of found.filter((each) => !/\b(from|import)\b|new URL\(/.test(each))) console.log(`check: ${line.slice(0, 200)}`);
+    for (const line of found.filter((each) => !isImportLine(each))) console.log(`check: ${line.slice(0, 200)}`);
   }
   if (!write) process.exit(0);
   for (const [file, text] of edits) writeFileSync(path.join(KIT, file), text);

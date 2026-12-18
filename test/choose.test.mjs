@@ -12,7 +12,7 @@ import { pictures } from "../lib/ask/advice.mjs";
 import { chunkAdvice, chunkDetails, chunkSpec, startable } from "../lib/choose/chunk.mjs";
 import { e2eSpec } from "../lib/choose/e2e.mjs";
 import { choose } from "../lib/choose/index.mjs";
-import { releaseAdvice, releaseSpec, unreleasedNotes } from "../lib/choose/release.mjs";
+import { releaseAdvice, releaseSpec, unreleasedNotes } from "../features/release/choose.mjs";
 import { ledgerState, reviewAdvice, reviewSpec } from "../lib/choose/review.mjs";
 import { screensAdvice } from "../lib/choose/screens.mjs";
 import { merge } from "../lib/config/config.mjs";

@@ -103,6 +103,24 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `tools.md`: Every program the workflow and this project need outside their own lockfiles, why each is here, and what happens without it.
 - `writing-docs.md`: How to write the project's docs so later steps can rely on them.
 
+## features/release/
+
+- `choose.mjs`: The release's choice page: which version, from the tags, as `wf release next` lists them, with how this kind goes out.
+- `commands.mjs`: The wf commands the release feature adds: `wf release <step> ...`, the project's release commands.
+- `feature.json`
+
+## features/release/lib/
+
+- `release.mjs`: `wf release <step> ...`: the project's release commands, named in `release.commands` in its config, run with the rest of the arguments after them.
+
+## features/release/skills/release/
+
+- `SKILL.md`: Makes a pre-release or stable release, only when the person who holds the project's release role (decisions.release in .workflow/config.json, the owner unless the project names another) runs it.
+
+## features/release/test/
+
+- Tests: `release.test.mjs`
+
 ## lib/
 
 - `checkgroups.mjs`: The check's groups: the steps of `check.steps` split into parallel jobs of the check workflow, by each step's `group`.
@@ -118,7 +136,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `lanes.mjs`: Lanes: one chunk split so a front-end and a back-end developer build at once, each in a worktree of their own.
 - `languages.mjs`: The languages a project's code is in, each with its own rubric: rules that sharpen the generic code, performance, and data standards for that language.
 - `refs.mjs`: A project's own names: its branch pattern, and the ref an outside tracker gives each piece of work.
-- `release.mjs`: `wf release <step> ...`: the project's release commands, named in `release.commands` in its config, run with the rest of the arguments after them.
 - `review.mjs`: The review module's scripts.
 - `roles.mjs`: Who decides what.
 - `switches.mjs`: Which features are on in a project: its switches in .workflow/config.json, and under "auto" whether its .claude/settings.json enables the wf plugin.
@@ -234,10 +251,8 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `chunk.mjs`: Chunk start's choice page: which chunk to start or carry on, or a quick fix outside any chunk, from the build order, the done list, and the open questions.
 - `e2e.mjs`: The end-to-end test's choice page: which area to walk, with each area's journeys counted from its test-data spec.
 - `index.mjs`: `wf choose <point>`: a launch page's spec for one of the kit's choice points, written from the project's state, for `wf ask page -`.
-- `release.mjs`: The release's choice page: which version, from the tags, as `wf release next` lists them, with how this kind goes out.
 - `review.mjs`: The code review's choice page: light, deep, full, or defer, from the ledger's state and the changes since, with the performance and verify passes as options.
 - `screens.mjs`: The chunk-end screen review's choice page: light, targeted, deep, or defer, from the project's screens.scope lists and the record's state, with where the apps show, the areas, and the pictures a proj…
-- `words.mjs`: Words the choice pages share.
 
 ## lib/config/
 
@@ -475,10 +490,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `SKILL.md`: Tests the app or one area end to end, as a person would: a blind tester agent walks each test-data journey through the running app on its synthetic scenario, checks every story's acceptance lines on…
 
-## plugins/release/skills/release/
-
-- `SKILL.md`: Makes a pre-release or stable release, only when the person who holds the project's release role (decisions.release in .workflow/config.json, the owner unless the project names another) runs it.
-
 ## plugins/review/agents/
 
 - `code-reviewer.md`: Read-only code reviewer.
@@ -537,6 +548,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `process.mjs`: Running things from the kit: the project's own commands, quoted for sh, a program's output, and waiting for a server or a page to come up.
 - `shell.mjs`: The programs the kit's core runs a project's commands and its own scripts with, the same on every machine: a POSIX shell, and Python 3.
 - `windows.mjs`: Windows' own programs, for the parts of the kit that start, stop, and show things there (docs/design/windows.md): tasklist and taskkill for a unit's process tree, PowerShell for the tree's memory and…
+- `words.mjs`: Words the choice pages share.
 
 ## shared/browser/
 
@@ -562,7 +574,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `ai.test.mjs`, `app-console-browser.test.mjs`, `app-driver.test.mjs`, `app-keys.test.mjs`, `app-real-input-browser.test.mjs`, `app.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `board-ci.test.mjs`, `board-envfile.test.mjs`, `board-feedback.test.mjs`, `board-frames.test.mjs`, `board-multilevel.test.mjs`, `board-notes.test.mjs`, `board-pinned.test.mjs`, `board-retry.test.mjs`, `board-review.test.mjs`, `board-work.test.mjs`, `board.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `design-render.test.mjs`, `design.test.mjs`, `disk.test.mjs`, `docchecks.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `holder.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reachable.test.mjs`, `reduced-motion-browser.test.mjs`, `release.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `same-picture.test.mjs`, `screens-due.test.mjs`, `screens-sample.test.mjs`, `screens-snapshot.test.mjs`, `screens.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stitch.test.mjs`, `survey.test.mjs`, `team-check.test.mjs`, `team-collab-browser.test.mjs`, `team-collab.test.mjs`, `team-kit.test.mjs`, `team-origin.test.mjs`, `team-server.test.mjs`, `testdata-budget.test.mjs`, `testdata-checks.test.mjs`, `testdata-drop.test.mjs`, `testdata-merge.test.mjs`, `testdata-owner.test.mjs`, `testdata-trace.test.mjs`, `testdata.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `try.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
+- Tests: `ai.test.mjs`, `app-console-browser.test.mjs`, `app-driver.test.mjs`, `app-keys.test.mjs`, `app-real-input-browser.test.mjs`, `app.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `board-ci.test.mjs`, `board-envfile.test.mjs`, `board-feedback.test.mjs`, `board-frames.test.mjs`, `board-multilevel.test.mjs`, `board-notes.test.mjs`, `board-pinned.test.mjs`, `board-retry.test.mjs`, `board-review.test.mjs`, `board-work.test.mjs`, `board.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `design-render.test.mjs`, `design.test.mjs`, `disk.test.mjs`, `docchecks.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `holder.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reachable.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `same-picture.test.mjs`, `screens-due.test.mjs`, `screens-sample.test.mjs`, `screens-snapshot.test.mjs`, `screens.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stitch.test.mjs`, `survey.test.mjs`, `team-check.test.mjs`, `team-collab-browser.test.mjs`, `team-collab.test.mjs`, `team-kit.test.mjs`, `team-origin.test.mjs`, `team-server.test.mjs`, `testdata-budget.test.mjs`, `testdata-checks.test.mjs`, `testdata-drop.test.mjs`, `testdata-merge.test.mjs`, `testdata-owner.test.mjs`, `testdata-trace.test.mjs`, `testdata.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `try.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 

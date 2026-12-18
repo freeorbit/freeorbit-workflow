@@ -1,0 +1,7 @@
+{
+  "id": "release",
+  "summary": "Releases: wf release, the release skill, and releasing.md.",
+  "requires": [],
+  "auto": { "plugins": ["release"] },
+  "parts": { "commands": ["release"], "skills": ["release"], "agents": [], "docs": ["releasing"], "gates": [], "config": ["release"] }
+}
