@@ -21,13 +21,13 @@
 // gh, or no sign-in, no line counts. A line covers only the Q-IDs it names, so
 // a question raised after it blocks again.
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { words } from "../../docs/lib/table.mjs";
-import { laneOf } from "../../docs/lib/lanes.mjs";
+import { CHUNK_ID, laneOf } from "../../docs/lib/lanes.mjs";
 import { blockingRows } from "../../docs/lib/logs/questions.mjs";
-import { chosenChunk } from "./tracks.mjs";
+import { chosenChunk, chunkRow } from "./tracks.mjs";
 import { lf, readText } from "../../config/lib/config.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 
@@ -163,18 +163,33 @@ export function bypassLine(config, texts, reason, date, gh, chunk = null) {
 /**
  * The branch's chunk for its sign-offs: { chunk } from --chunk or the Ref in
  * the pull request's title or the branch, or { chunk: null, why } when none
- * is known.
+ * is known, or { problem } for a --chunk that names no chunk of the build
+ * order, or another chunk than the branch carries: a name that matched no
+ * heading would let every question through.
  */
 export function branchChunk(root, config, named, title, io = {}) {
-  if (named) return { chunk: named };
-  let found;
+  const read = io.read ?? ((path) => (existsSync(join(root, path)) ? lf(readFileSync(join(root, path), "utf8")) : ""));
+  let own;
   try {
-    found = chosenChunk(root, config, "chunk", undefined, { prTitle: () => title ?? "", ...io });
+    own = chosenChunk(root, config, "chunk", undefined, { prTitle: () => title ?? "", read, ...io });
   } catch (err) {
-    return { chunk: null, why: err.message };
+    own = { problem: err.message };
   }
-  if (found.chunk) return { chunk: found.chunk };
-  return { chunk: null, why: found.problem ?? (config.buildOrder?.ref ? "neither the pull request's title nor the branch carries a chunk's Ref; name it with --chunk <id>" : "buildOrder.ref is not set, so no branch names its chunk; name it with --chunk <id>") };
+  if (named) {
+    let found;
+    try {
+      found = chosenChunk(root, config, "chunk", named, { read, ...io });
+    } catch (err) {
+      found = { problem: err.message };
+    }
+    if (found.problem) return { problem: found.problem };
+    const chunk = found.chunk;
+    if (!CHUNK_ID.test(chunk) || !chunkRow([read(config.buildOrder.file), read(config.buildOrder.done)], chunk)) return { problem: `no chunk ${chunk} in ${config.buildOrder.file} or ${config.buildOrder.done}; name a chunk by its id, such as CH-05, as its row has it` };
+    if (own.chunk && own.chunk !== chunk) return { problem: `the branch carries ${own.chunk}, not ${chunk}; run it without --chunk, or name ${own.chunk}` };
+    return { chunk };
+  }
+  if (own.chunk) return { chunk: own.chunk };
+  return { chunk: null, why: own.problem ?? (config.buildOrder?.ref ? "neither the pull request's title nor the branch carries a chunk's Ref; name it with --chunk <id>" : "buildOrder.ref is not set, so no branch names its chunk; name it with --chunk <id>") };
 }
 
 /**
@@ -207,7 +222,11 @@ export function runSignoffs(root, config, argv, today) {
   }
   const body = pr ? String(pr.body ?? "") : null;
   if (body !== null) texts.push([PR_BODY, body]);
-  const { chunk, why } = branchChunk(root, config, named, pr?.title);
+  const { chunk = null, why, problem } = branchChunk(root, config, named, pr?.title);
+  if (problem) {
+    console.log(`wf signoffs: ${problem}`);
+    return 2;
+  }
   if (args[0] === "--bypass") {
     if (args.length !== 2) {
       console.log('Usage: wf signoffs [--chunk <id>] --bypass "<reason>"   (a repository admin only)');

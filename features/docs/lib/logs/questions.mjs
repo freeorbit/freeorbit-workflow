@@ -342,6 +342,20 @@ export function noteAnswer(root, config, id, line) {
   writeFileSync(openPath, insertDetail(text, lines[at].slice(3), `- **${id}.** ${said}`));
 }
 
+/** The note left with an open question, from its detail bullet or a sub-bullet under it, or "". */
+export function questionNote(text, id) {
+  const lines = String(text ?? "").split("\n");
+  const at = lines.findIndex((l) => l.startsWith(`- **${id}.**`));
+  if (at === -1) return "";
+  let end = at + 1;
+  while (end < lines.length && /^\s+\S/.test(lines[end])) end += 1;
+  for (const line of lines.slice(at, end)) {
+    const note = line.match(/(?:^- \*\*Q-\d+\.\*\*|^\s+-) Note: (.+)$/)?.[1];
+    if (note) return note.trim();
+  }
+  return "";
+}
+
 /** Move an answered question to the resolved log, with the date and the decision cell; drops its detail bullets. */
 export function resolveQuestion(root, config, id, decision, date) {
   if (!/^(D-[A-Z]+-\d{3,}(, D-[A-Z]+-\d{3,})*|none: .+)$/.test(decision ?? "")) throw new Error('the decision is decision IDs, such as D-APP-012, or "none: <why>"');

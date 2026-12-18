@@ -154,7 +154,7 @@ Sign-offs follow the rule the docs already state:
 - **One page per deferral, not one per question.** Questions decided together are read together. The cost is a group page with mixed states. The inbox says "1 of 2 answered", and each question shows its own state.
 - **A new page for a second deferral, not a growing page.** Adding questions to a published page changes its hash, which drops sent answers. A new page drops nothing, and the inbox's grouping by source joins them again.
 - **The server as the second source of the context.** The log stays Markdown and doesn't hold specs. A question published from a page that is gone, with no server copy, falls back to its row and says so.
-- **Sign-offs by the branch's chunk.** This lets a branch merge while a later chunk's questions are open. That is what the docs promise, and what the Rust and KEP practice does. A project that wants the old rule can keep it with a config key, `signoffs.scope: "all"`.
+- **Sign-offs by the branch's chunk.** This lets a branch merge while a later chunk's questions are open. That is what the docs promise, and what the Rust and KEP practice does. A project with no `buildOrder.ref` keeps the old rule unless it names the chunk with `--chunk`.
 
 ## Recommendation
 
@@ -162,7 +162,8 @@ Build it in three steps, each tested before the next:
 
 1. **Fixes that change no design** (built in v2.3.0):
    - `record` records before it publishes;
-   - `publish` reads the server's copy and pulls before it republishes;
+   - `publish` pulls before it republishes, keeps the page it published (reading the server's copy is step 2), and never publishes over a page published there again since;
+   - `resolve` and `pull` act only on the page this clone published, by its hash, since two branches can give the same Q-ID (a page id that cannot collide is step 2);
    - `pull` keeps the note and the `for`;
    - `resolve` closes the page;
    - the notification's words, and `forYou` only;

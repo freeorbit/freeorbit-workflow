@@ -121,11 +121,16 @@ test("a bypass names only the branch's chunk's questions", () => {
 });
 
 test("the branch's chunk comes from --chunk, then the pull request's title or the branch, by buildOrder.ref", () => {
-  assert.deepEqual(branchChunk("/nowhere", config(), "CH-07", ""), { chunk: "CH-07" });
-  assert.match(branchChunk("/nowhere", config(), null, "").why, /buildOrder\.ref is not set/);
-  const order = "| Chunk | Title | Who | Ref | Status |\n| --- | --- | --- | --- | --- |\n| CH-05 | Sign-in | developer | RUM-12 | Not started |\n";
+  const order = "| Chunk | Title | Who | Ref | Status |\n| --- | --- | --- | --- | --- |\n| CH-05 | Sign-in | developer | RUM-12 | Not started |\n| CH-07 | Settings | developer | RUM-14 | Not started |\n";
   const read = (path) => (path.endsWith("build-order.md") ? order : "");
+  const plain = config({}, { buildOrder: { ...DEFAULTS.buildOrder, file: "docs/build-order.md" } });
+  assert.deepEqual(branchChunk("/nowhere", plain, "CH-07", "", { read }), { chunk: "CH-07" });
+  assert.match(branchChunk("/nowhere", plain, null, "", { read }).why, /buildOrder\.ref is not set/);
+  // A name that is no chunk of the build order would let every question through, so it is refused.
+  for (const wrong of ["CH-5", "ch-05", "x"]) assert.match(branchChunk("/nowhere", plain, wrong, "", { read }).problem, /no chunk .* in docs\/build-order\.md/, wrong);
   const withRef = config({}, { buildOrder: { ...DEFAULTS.buildOrder, file: "docs/build-order.md", ref: "RUM-\\d+" } });
   assert.deepEqual(branchChunk("/nowhere", withRef, null, "RUM-12: sign-in", { read, branch: () => "tom/sign-in" }), { chunk: "CH-05" });
+  assert.deepEqual(branchChunk("/nowhere", withRef, "RUM-12", "", { read, branch: () => "tom/sign-in" }), { chunk: "CH-05" }, "a Ref names its chunk");
+  assert.match(branchChunk("/nowhere", withRef, "CH-07", "RUM-12: sign-in", { read, branch: () => "tom/sign-in" }).problem, /the branch carries CH-05, not CH-07/);
   assert.match(branchChunk("/nowhere", withRef, null, "", { read, branch: () => "tom/sign-in" }).why, /neither the pull request's title nor the branch carries a chunk's Ref/);
 });

@@ -299,7 +299,7 @@ test("a question left for later is recorded with no token, and publish brings an
     process.env.WF_TEAM_Q2_TEST = dev.token;
     out.length = 0;
     assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
-    assert.match(out.join("\n"), /Q-001: no page of it was published from here, so it goes with the log's words alone/);
+    assert.match(out.join("\n"), /Q-001: no page of it was published from here, so it goes with the log's words and note/);
     assert.match(out.join("\n"), /Q-001: on the team server for designer/);
     // The designer answers; then the asker rewords the row and sends it again: the answer is brought in first, not lost.
     const html = await call(port, "/atlas/ask/oq-q-001/", { headers: headers({ Cookie: ana.cookie }) });
@@ -310,10 +310,35 @@ test("a question left for later is recorded with no token, and publish brings an
     out.length = 0;
     assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
     assert.match(out.join("\n"), /Q-001: ana left it for later again, for owner\. Change its Needs to owner, then npx wf question publish Q-001/);
-    assert.match(out.join("\n"), /Q-001: on the team server for designer/);
+    assert.doesNotMatch(out.join("\n"), /on the team server for designer/, "not sent again to the role that passed it on");
     assert.match(readFileSync(openLog, "utf8"), /- Answer \(ana, on the team server, \d{4}-\d{2}-\d{2}\): left it for later again, for owner \(note: The owner knows\.\)/);
+    writeFileSync(openLog, readFileSync(openLog, "utf8").replace("| Q-001 | Pick a nav? | designer |", "| Q-001 | Pick a nav? | owner |"));
+    out.length = 0;
+    assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
+    assert.match(out.join("\n"), /Q-001: on the team server for owner/);
     const kept = JSON.parse(readFileSync(join(root, ".cache/view/team-questions.json"), "utf8"));
     assert.equal(kept["Q-001"].pulled, null, "the changed page is asked again, so its answer comes in again");
+    // A page published there again since, such as another branch's question of the same ID, is never removed by resolve.
+    const { closeQuestion } = await import("../lib/questions.mjs");
+    const config = JSON.parse(readFileSync(join(root, ".workflow/config.json"), "utf8"));
+    const keptFile = join(root, ".cache/view/team-questions.json");
+    writeFileSync(keptFile, JSON.stringify({ "Q-001": { ...kept["Q-001"], hash: "0".repeat(64) } }));
+    out.length = 0;
+    await closeQuestion(root, config, "Q-001", log);
+    assert.match(out.join("\n"), /Q-001: oq-q-001 on the team server was published again since, from elsewhere, so it is not this question's page now; it stays there/);
+    const state = (await call(port, "/__team/api/atlas/oq-q-001", { headers: headers({ Authorization: `Bearer ${dev.token}` }) })).json();
+    assert.ok(state.hash, "the page stays");
+    // Gone from the server, a resolve says so and forgets it, and publish sends it again.
+    assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
+    assert.equal((await call(port, `/__team/api/atlas/oq-q-001?hash=${state.hash}&force=1`, { method: "DELETE", headers: headers({ Authorization: `Bearer ${ADMIN}` }) })).status, 200);
+    out.length = 0;
+    assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
+    assert.match(out.join("\n"), /Q-001: its page is no longer on the team server\.[\s\S]*Q-001: on the team server for owner/);
+    assert.equal((await call(port, `/__team/api/atlas/oq-q-001?hash=${state.hash}&force=1`, { method: "DELETE", headers: headers({ Authorization: `Bearer ${ADMIN}` }) })).status, 200);
+    out.length = 0;
+    await closeQuestion(root, config, "Q-001", log);
+    assert.match(out.join("\n"), /Q-001: its page was already gone from the team server/);
+    assert.deepEqual(JSON.parse(readFileSync(keptFile, "utf8")), {});
   } finally {
     process.chdir(cwd);
     delete process.env.WF_TEAM_Q2_TEST;

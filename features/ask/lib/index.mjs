@@ -501,9 +501,11 @@ async function record(c, [id], log) {
   // A page kept here sends nothing, its open questions too; they are the project's, so each says how to send it.
   if (!team && !unsent && spec.local && c.config.teamServer?.url) for (const { qid, needs } of later) log(`${qid}: kept on this machine with its page; send it to the team server for ${needs} with npx wf question publish ${qid}.`);
   if (team) {
+    // Who asks and the branch's pull request are the same for every question of the run, so each is read once.
+    const memo = {};
     for (const { qid, question, needs, note } of later) {
       try {
-        const { address } = await teamClient(c).publishQuestion({ root: c.root, view: c.view, config: c.config, kinds: c.kinds, team }, { qid, role: needs, question, note, from: spec.title });
+        const { address } = await teamClient(c).publishQuestion({ root: c.root, view: c.view, config: c.config, kinds: c.kinds, team }, { qid, role: needs, question, note, from: spec.title }, memo);
         log(`${qid}: on the team server for ${needs}, at ${address}`);
       } catch (err) {
         unsent++;

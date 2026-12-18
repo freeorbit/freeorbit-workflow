@@ -288,8 +288,8 @@ test("a question left for later is told only to whom it waits on, in its own wor
   await notifier.enable();
   const ask = (id, more = {}) => ({ id, href: `/k/ask/${id}/`, asked: "2026-11-14T00:00:00Z", state: "waiting", title: id, project: "p", ...more });
   notifier.check([]);
-  notifier.check([ask("oq-q-001", { forYou: false }), ask("oq-q-002", { forYou: true }), ask("pick", { forYou: false })]);
-  assert.deepEqual(told, [["p: oq-q-002", "A question left for later waits on you."], ["p: pick", "An agent is waiting on this ask."]], "another role's question is not news; any other ask still is");
+  notifier.check([ask("oq-q-001", { forYou: false }), ask("oq-q-002", { forYou: true }), ask("oq-q-003"), ask("pick", { forYou: false })]);
+  assert.deepEqual(told, [["p: oq-q-002", "A question left for later waits on you."], ["p: pick", "An agent is waiting on this ask."]], "another role's question, or the asker's own copy on this machine, is not news; any other ask still is");
 });
 
 test("where the server has desktop notifications, the page asks it to show one, with the page's token, in place of the browser's", async () => {

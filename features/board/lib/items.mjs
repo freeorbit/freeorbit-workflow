@@ -5,13 +5,12 @@
 // writes. The two differ only in what they want and which columns they
 // compare.
 
+import { printable } from "../../../shared/words.mjs";
 import { changeValues, createUpdate, editUpdate, moveToGroup, pinUpdate, readUpdates, retryNotFound } from "./monday.mjs";
 
 /** An item's text in one column, trimmed, or "". */
 export const columnText = (item, columnId) => item?.column_values?.find((value) => value.id === columnId)?.text?.trim() ?? "";
 
-/** Board text as one printable line: control characters, a guest's included, cannot move the terminal or fake a line. */
-const printable = (text) => String(text ?? "").replace(/\s+/g, " ").replace(/[\x00-\x1f\x7f-\x9f]/g, "�");
 
 /** "from → to", each cut to the part around where they first differ, so two long texts that share a start still show their change. */
 export function difference(from, to, width = 60) {

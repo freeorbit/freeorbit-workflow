@@ -150,9 +150,9 @@ window.wfAskShared = (() => {
       if (!this.on()) return;
       const known = store.get("wf-ask:notified", null);
       const seen = new Set(known ?? []);
-      // A question left for later is told only to whom it waits on; on this machine alone every ask is yours.
+      // A question left for later is told only to whom the team server says it waits on: on this machine, its page is the asker's own copy.
       const later = (i) => String(i.id ?? "").startsWith("oq-");
-      const fresh = items.filter((i) => (i.state === "waiting" || i.state === "partial") && (!later(i) || i.forYou !== false) && !seen.has(`${i.href}|${i.asked}`));
+      const fresh = items.filter((i) => (i.state === "waiting" || i.state === "partial") && (!later(i) || i.forYou === true) && !seen.has(`${i.href}|${i.asked}`));
       // On a team server, your own ask that someone else sent is told once.
       // A send from before the page was last asked is old news.
       const sent = items.filter((i) => i.mine && i.sentBy && i.sentBy !== i.askedBy && i.sentAt && i.sentAt >= i.asked && !seen.has(`${i.href}|sent|${i.sentAt}`));

@@ -17,16 +17,16 @@ Step 1 of [docs/features/later-questions.md](docs/features/later-questions.md), 
 
 ### Changed
 
-- `wf signoffs` holds a merge only on the questions under the branch's chunk, as `branches.md` says: the chunk named with `--chunk`, which `wf done chunk` passes, or the one whose Ref the pull request's title or the branch carries. Other chunks' questions are listed, and hold nothing. With no chunk found, every chunk's count, as before, and it says why. A bypass names only the branch's chunk's questions.
+- `wf signoffs` holds a merge only on the questions under the branch's chunk, as `branches.md` says: the chunk named with `--chunk`, which `wf done chunk` passes, or the one whose Ref the pull request's title or the branch carries. Other chunks' questions are listed, and hold nothing. With no chunk found, every chunk's count, as before, and it says why. A `--chunk` that names no chunk of the build order, or another chunk than the branch carries, is refused, so a typo never lets every question through. A bypass names only the branch's chunk's questions.
 
 ### Fixed
 
 - `wf ask record` writes the rows of the questions left for later before it asks for the team server, so a missing token no longer loses them; each says to send it with `npx wf question publish`.
 - The page of a question left for later puts the note and who asked before the options it was asked with, so a long list of options no longer cuts the note off, and says the branch and pull request it came from.
-- `wf question publish <Q-ID>` brings in an answer already given before it sends the page again, keeps the options and note the page was published with, and leaves a page that has not changed alone, so its answer stays and no one is told of it again.
-- `wf question pull` keeps an answer's note beside its text, and a "Later" again keeps the role it names, with what to do next.
-- `wf question resolve` takes the question's page off the team server, saying first an answer there not brought in, so a resolved question no longer waits in an inbox.
-- The inbox tells a person of a question left for later only when it waits on them, and says "A question left for later waits on you." in place of "An agent is waiting on this ask."
+- `wf question publish <Q-ID>` brings in an answer already given before it sends the page again, keeps the options and note the page was published with (or the note in the log, when no page was published from here), and leaves a page that has not changed alone, so its answer stays and no one is told of it again. It never publishes over a page another branch's question of the same ID took, and a question passed on to another role waits for its Needs to change. A page gone from the server is sent again.
+- `wf question pull` keeps an answer's note beside its text, and a "Later" again keeps the role it names, with what to do next. Answer text from the server is one printable line, in the log and the terminal.
+- `wf question resolve` takes the question's page off the team server, saying first an answer there not brought in, so a resolved question no longer waits in an inbox: only the page this clone published, by its hash, never one published there again since.
+- The inbox tells a person of a question left for later only when the team server says it waits on them, not the asker's own copy on their machine, and says "A question left for later waits on you." in place of "An agent is waiting on this ask."
 
 ## v2.2.1: ai:sync keeps the config's layout when it upgrades a 1.x project
 
