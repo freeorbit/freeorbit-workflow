@@ -36,6 +36,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DETAIL = /^- \*\*(Q-\d{3,})\.\*\*/;
 const TICKED = /^\s*[-*]\s+\[[xX]\]/;
 const REVISIT = /(?:^|\s)Revisit when:\s*(.+)$/;
+/** An answer brought in from a team server, as `wf question pull` notes it: `Answer (<who>, on the team server, <date>): …`. */
+const ANSWERED = /^Answer \([^)]*, on the team server, \d{4}-\d{2}-\d{2}\): /;
 
 const base = (role) => role.split(":")[0];
 const cellsOf = (line) =>
@@ -374,7 +376,12 @@ export function questionNote(text, id) {
   return "";
 }
 
-/** Move an answered question to the resolved log, with the date and the decision cell; drops its detail bullets. */
+/**
+ * Move an answered question to the resolved log, with the date and the
+ * decision cell. Its detail bullets go, apart from the answers brought in
+ * from a team server, which go with it, under its row there, so who said
+ * what stays in the repository.
+ */
 export function resolveQuestion(root, config, id, decision, date) {
   if (!/^(D-[A-Z]+-\d{3,}(, D-[A-Z]+-\d{3,})*|none: .+)$/.test(decision ?? "")) throw new Error('the decision is decision IDs, such as D-APP-012, or "none: <why>"');
   const openPath = join(root, config.logs.openQuestions);
@@ -384,11 +391,16 @@ export function resolveQuestion(root, config, id, decision, date) {
   if (!row) throw new Error(`${id} is not in ${config.logs.openQuestions}`);
   const lines = text.split("\n");
   lines.splice(row.line - 1, 1);
-  // Its detail bullet, and the sub-bullets under it, go with it.
+  // Its detail bullet, and the sub-bullets under it, go with it; the answers among them are kept for the resolved log.
   const detail = lines.findIndex((line) => line.startsWith(`- **${id}.**`));
+  const answers = [];
   if (detail !== -1) {
     let end = detail + 1;
     while (end < lines.length && /^\s+\S/.test(lines[end])) end += 1;
+    for (const line of lines.slice(detail, end)) {
+      const said = line.replace(/^- \*\*Q-\d{3,}\.\*\* /, "").replace(/^\s+- /, "");
+      if (ANSWERED.test(said)) answers.push(said);
+    }
     lines.splice(detail, end - detail);
   }
   // A table left with only its header becomes "None." again.
@@ -402,6 +414,11 @@ export function resolveQuestion(root, config, id, decision, date) {
   let last = out.indexOf(RESOLVED_HEADER[1]);
   while (out[last + 1]?.startsWith("|")) last += 1;
   out.splice(last + 1, 0, `| ${row.id} | ${row.question} | ${row.needs} | ${row.from} | ${row.story} | ${row.raised} | ${date} | ${cell(decision)} |`);
+  // The answers it was brought, below the table: the first on its detail bullet, the rest under it.
+  if (answers.length) {
+    if (out.at(-1)?.startsWith("|")) out.push("");
+    out.push(`- **${row.id}.** ${answers[0]}`, ...answers.slice(1).map((said) => `  - ${said}`));
+  }
   writeFileSync(resolvedPath, `${out.join("\n")}\n`);
   writeFileSync(openPath, lines.join("\n"));
   return row;

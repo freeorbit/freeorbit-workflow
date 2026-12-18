@@ -103,7 +103,7 @@ The questions one `record` run defers from one page become one page, `oq-<source
 - **`pull`.** Finds the pages from the server, not the clone's file: every `oq-` page whose `later.questions` names a Q-ID that is open in this branch's log. Any clone or worktree can then pull. The kept file only remembers what was pulled.
 - **Each answer.** Goes under its own row, with the choice's label, the other text, and the note, and with `by`. A "Later again, for designer" changes the row's Needs.
 - **The pulled state.** The kit tells the server which questions it pulled (`POST /__team/api/<p>/<id>/pulled`), so the page shows that state.
-- **`wf question resolve`.** Tells the server. When every question on a page is resolved, the page leaves the server.
+- **`wf question resolve`.** Tells the server. When every question on a page is resolved, the page is archived there: out of the inbox, and kept with its answers and threads. The answers brought in go with the row to the resolved log (decided 2026-12-19).
 
 ### Staying in step with the log
 

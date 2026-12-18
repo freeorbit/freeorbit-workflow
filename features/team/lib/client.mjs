@@ -138,5 +138,20 @@ export async function removePage(team, id, { hash, force = false }) {
   }
 }
 
+/**
+ * Archive a page there, as the inbox's Archive does: out of everyone's inbox,
+ * and kept, so its answers and threads can still be read. Only the kit of
+ * whoever asked it, or an admin's. A server older than v2.4.0 has no such
+ * route, which this says.
+ */
+export async function archivePage(team, id) {
+  try {
+    return await call(team, page(team, id, "archive"), { method: "POST", body: {} });
+  } catch (err) {
+    if (err.status === 404 && !/no page/.test(err.message)) throw new Error("the team server is older than kit v2.4.0 and archives no page from a kit; update it, then run the command again");
+    throw err;
+  }
+}
+
 /** The page's address there. */
 export const pageAddress = (team, id) => `${team.server}/${team.project}/ask/${id}/`;

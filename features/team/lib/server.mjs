@@ -21,7 +21,7 @@
 //   GET  /__team/api/<project>/<id>[?since=<n>&waiting=1]   the page's state for the agent's wait
 //   DELETE /__team/api/<project>/<id>?hash=<hash>[&force=1]   remove a page, its answers, and its rounds: the kit of the
 //                                        person who first asked it, or an admin's; only the page the kit judged, and one still asked only with force
-//   POST /__team/api/<project>/<id>/<what>   waiting, told, more, reply, or live, from the agent
+//   POST /__team/api/<project>/<id>/<what>   waiting, told, more, reply, or live, from the agent; or archive, from the asker's kit
 //   GET  /<project>/ask/<id>/            the page, drawn for the person signed in
 //
 // The kit's routes take a bearer token; a browser's, the cookie its invite
@@ -41,7 +41,7 @@ import { BLOCK_LIMITS } from "../../ask/lib/blocks.mjs";
 import { addReply, keepRound, LIVE_LIMITS, LIVE_STATES, readLive, readReplies, rounds, writeLive } from "../../ask/lib/live.mjs";
 import { addAsk, addMore, markTold, moreOf, untoldAsks, withMore } from "../../ask/lib/more.mjs";
 import { pageHtml } from "../../ask/lib/page.mjs";
-import { answersPath, askDir, ID, isArchived, readSpec, removeAskAsync } from "../../ask/lib/store.mjs";
+import { answersPath, archivePath, askDir, ID, isArchived, readSpec, removeAskAsync } from "../../ask/lib/store.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
 import { ANSWERED_DAYS, PAGE_CSP, serve } from "../../ask/lib/view/serve.mjs";
 import { SETTINGS_MARK, settingsScript } from "../../ask/lib/view/settings.mjs";
@@ -415,7 +415,7 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
         publishing = false;
       }
     })],
-    [/^\/__team\/api\/([^/]+)\/([^/]+)\/(waiting|told|more|reply|live|origin)$/, kit(async (req, res, c, key, id, what) => {
+    [/^\/__team\/api\/([^/]+)\/([^/]+)\/(waiting|told|more|reply|live|origin|archive)$/, kit(async (req, res, c, key, id, what) => {
       const p = projects.get(key);
       const spec = p && memberOf(c, key) ? pages.get(keyOf(key, id))?.spec : null;
       if (!spec) return c.json(res, 404, { error: `no page ${id} in ${key} of yours on this server; run npx wf ask page, which publishes it` });
@@ -432,7 +432,15 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
           if (Boolean(was) !== Boolean(body?.on)) team.log(body?.on ? "wait" : "wait end", c.who.name, { project: key, page: id });
           return c.json(res, 200, { ok: true });
         }
-        if (what === "origin") {
+        if (what === "archive") {
+          // Out of everyone's inbox and kept, as the inbox's Archive does, from the kit of whoever asked it, or an admin's:
+          // a question left for later, once resolved. Never one an agent waits on, which would hide what it waits for.
+          const asker = pages.get(keyOf(key, id))?.origin?.first ?? pages.get(keyOf(key, id))?.origin?.by;
+          if (!c.who.admin && asker !== c.who.name) return c.json(res, 403, { error: `only ${asker ?? "the person who asked it"} or an admin archives ${id} from their kit` });
+          if (waitingSince(keyOf(key, id))) return c.json(res, 409, { error: `an agent waits on ${id}; stop its wf ask wait first` });
+          const asked = new Date(statSync(join(askDir(p.view, id), "spec.json")).mtimeMs).toISOString();
+          writeWhole(archivePath(p.view, id), `${JSON.stringify({ asked, at: new Date().toISOString(), by: c.who.name })}\n`);
+        } else if (what === "origin") {
           // The pull request's state, as the kit sees it now: kept beside the page, with when.
           const problem = originProblem(body);
           if (problem) return c.json(res, 422, { error: problem });

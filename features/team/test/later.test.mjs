@@ -83,7 +83,9 @@ async function setup(t) {
     assert.equal(res.status, 200, res.text);
   };
   const state = async (id) => call(port, `/__team/api/atlas/${id}?spec=1`, { headers: headers({ Authorization: `Bearer ${dev.token}` }) });
-  return { port, origin, headers, dev, ana, root, openLog, config: { ...DEFAULTS, ...config }, log, said, answer, state };
+  /** Whether a page is archived there: out of the inbox, and kept. */
+  const archived = async (id) => ((await call(port, "/__hub/inbox?archived=all", { headers: headers({ Authorization: `Bearer ${dev.token}` }) })).json().archived ?? []).some((i) => i.id === id);
+  return { port, origin, headers, dev, ana, root, openLog, config: { ...DEFAULTS, ...config }, log, said, answer, state, archived };
 }
 
 const why = (id) => ({ id, label: id.toUpperCase(), why: `${id}, as it says.` });
@@ -100,7 +102,7 @@ const routePage = {
 };
 
 test("two questions left for later on one page go as one page, each as it was asked, and each answer comes back to its own row once", async (t) => {
-  const { root, openLog, config, log, said, answer, state, ana, dev } = await setup(t);
+  const { root, openLog, config, log, said, answer, state, archived, ana, dev } = await setup(t);
   writeFileSync(join(root, "p.json"), JSON.stringify(routePage));
   assert.equal(await runAsk(["page", "p.json"], log), 0);
   const spec = JSON.parse(readFileSync(join(root, ".cache/view/ask/route/spec.json"), "utf8"));
@@ -151,6 +153,8 @@ test("two questions left for later on one page go as one page, each as it was as
 
   // Resolved one at a time: the page stays while one of its questions is open, and leaves with the last.
   resolveQuestion(root, config, "Q-001", "none: answered on the team server", "2026-12-19");
+  // The answer it was brought goes with it to the resolved log, so who said what stays in the repository.
+  assert.match(readFileSync(join(root, DEFAULTS.logs.questionsResolved), "utf8"), /\| Q-001 \| Which path\? \|.*\n\n- \*\*Q-001\.\*\* Answer \(ana, on the team server, \d{4}-\d{2}-\d{2}\): street STREET \(note: The park is dark\.\)\n/);
   await closeQuestion(root, config, "Q-001", log);
   assert.match(said(), /Q-001: its page stays on the team server for Q-002, still open/);
   await answer(ana, page, { "q-001": { choice: "street" }, "q-002": { choice: "plain" } });
@@ -158,8 +162,9 @@ test("two questions left for later on one page go as one page, each as it was as
   assert.match(said(), /Q-002: ana answered: “plain PLAIN \(recommended\)”/);
   resolveQuestion(root, config, "Q-002", "none: answered on the team server", "2026-12-19");
   await closeQuestion(root, config, "Q-002", log);
-  assert.match(said(), /Q-002: its page left the team server, as its questions are resolved/);
-  assert.equal((await state(page)).status, 404);
+  assert.match(said(), /Q-002: its page is archived on the team server, as its questions are resolved; it is out of the inbox, and kept/);
+  assert.equal((await state(page)).status, 200, "kept, with its answers");
+  assert.ok(await archived(page));
   // Recorded again, nothing is left for later twice.
   assert.equal(await runAsk(["record", "route"], log), 0);
   assert.doesNotMatch(said(), /open question Q-00[34]/);
@@ -204,7 +209,7 @@ test("a question recorded with no token is sent later as it was asked, and one p
 });
 
 test("a page from before v2.4.0, one question each, is still pulled, and sent again as a page of the new shape", async (t) => {
-  const { root, openLog, log, said, answer, state, ana, dev } = await setup(t);
+  const { root, openLog, log, said, answer, state, archived, ana, dev } = await setup(t);
   writeFileSync(join(root, "p.json"), JSON.stringify(routePage));
   assert.equal(await runAsk(["page", "p.json"], log), 0);
   const spec = JSON.parse(readFileSync(join(root, ".cache/view/ask/route/spec.json"), "utf8"));
@@ -239,7 +244,7 @@ test("a page from before v2.4.0, one question each, is still pulled, and sent ag
   // Sent again, it goes as the new shape, and the old page leaves.
   assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
   assert.match(said(), new RegExp(`Q-001: on the team server for designer, at .*${laterPageId("route", ["Q-001"], "work/route")}/`));
-  assert.equal((await state("oq-q-001")).status, 404);
+  assert.ok(await archived("oq-q-001"), "the old page is archived: out of the inbox, and kept");
 });
 
 test("a client's questions go on a page of their own, which shows no answer of the team's, and the server takes only the kit's later", async () => {
@@ -343,7 +348,7 @@ test("only a person's own page answers their Q-ID: another member's page naming 
 });
 
 test("a question sent again on a page of its own leaves its first page to the others: each page goes with its last open question", async (t) => {
-  const { root, config, log, said, answer, state, ana, dev, openLog } = await setup(t);
+  const { root, config, log, said, answer, state, archived, ana, dev, openLog } = await setup(t);
   writeFileSync(join(root, "p.json"), JSON.stringify(routePage));
   assert.equal(await runAsk(["page", "p.json"], log), 0);
   const spec = JSON.parse(readFileSync(join(root, ".cache/view/ask/route/spec.json"), "utf8"));
@@ -361,10 +366,10 @@ test("a question sent again on a page of its own leaves its first page to the ot
   assert.match(said(), new RegExp(`Q-001: on the team server for owner, at .*${second}/`));
   resolveQuestion(root, config, "Q-002", "none: decided in chat", "2026-12-19");
   await closeQuestion(root, config, "Q-002", log);
-  assert.match(said(), /Q-002: its page left the team server/);
-  assert.equal((await state(first)).status, 404);
-  assert.equal((await state(second)).status, 200, "Q-001's own page stays while it is open");
+  assert.match(said(), /Q-002: its page is archived on the team server/);
+  assert.ok(await archived(first));
+  assert.ok(!(await archived(second)), "Q-001's own page stays in the inbox while it is open");
   resolveQuestion(root, config, "Q-001", "none: decided in chat", "2026-12-19");
   await closeQuestion(root, config, "Q-001", log);
-  assert.equal((await state(second)).status, 404);
+  assert.ok(await archived(second));
 });

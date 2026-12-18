@@ -6,7 +6,7 @@
 //   wf question inbox        the asks on the team server waiting on you, open questions first
 //   wf question pull         answers to this branch's open questions there, noted under each in the log
 //   wf question publish <Q-ID> ...   send open questions to the server, as when record could not, or for a new role
-//   wf question resolve <Q-ID>   (in docs) removes its page there once none of its questions is open, through closeQuestion
+//   wf question resolve <Q-ID>   (in docs) archives its page there once none of its questions is open, through closeQuestion
 //
 // A page names the Q-IDs it answers, so any clone of the branch finds it on
 // the server. .cache/view/team-questions.json keeps which page each answer
@@ -28,7 +28,7 @@ import { askedOn, noteAnswer, questionNote, questionRows, UNTIED } from "../../d
 import { kindsFor } from "../../../shared/kinds.mjs";
 import { printable } from "../../../shared/words.mjs";
 import { VIEW_DIR } from "../../ask/lib/view/view.mjs";
-import { call, removePage, sayOrigin, teamFor } from "./client.mjs";
+import { archivePage, call, sayOrigin, teamFor } from "./client.mjs";
 import { laterDigest } from "./check.mjs";
 import { plainAnswer, publishLater, stateOf } from "./later.mjs";
 import { prsByBranch } from "./origin.mjs";
@@ -211,8 +211,8 @@ async function sendQuestions(ctx, pending, states, log) {
       if (!done.error) keepSent(view, done);
       sent.push(done);
     }
-    // A page from before v2.4.0 that this one replaces leaves the server, when it is the one published from here.
-    for (const p of group.filter((each) => each.place && !each.place.grouped && each.place.hash)) await removePage(team, p.place.page, { hash: p.place.hash, force: true }).catch(() => {});
+    // A page from before v2.4.0 that this one replaces is archived, when it is the one published from here: out of the inbox, and kept.
+    for (const p of group.filter((each) => each.place && !each.place.grouped && each.place.hash && states.get(each.place.page)?.hash === each.place.hash)) await archivePage(team, p.place.page).catch(() => {});
   }
   return sent;
 }
@@ -232,10 +232,10 @@ export async function publishRecorded({ root, view, config, kinds, team }, { spe
 }
 
 /**
- * A resolved question's page leaves the team server once none of its
- * questions is open, so it no longer waits in anyone's inbox: only a page
- * this branch published, and only by the kit of whoever published it, or an
- * admin's. A question sent again on a page of its own since is that page's,
+ * A resolved question's page is archived on the team server once none of
+ * its questions is open: out of everyone's inbox, and kept, with its
+ * answers and threads. Only a page this branch published, and only by the
+ * kit of whoever published it, or an admin's. A question sent again on a page of its own since is that page's,
  * not this one's. An answer there not yet brought in is said first.
  * Nothing here fails the resolve; what did not happen is said.
  */
@@ -292,9 +292,9 @@ export async function closeQuestion(root, config, qid, log = console.log) {
       log(`${qid}: its page stays on the team server for ${still.join(", ")}, still open.`);
       return;
     }
-    await removePage(team, page, { hash: s.hash, force: true });
+    await archivePage(team, page);
     forget(later ? Object.values(later.questions).map((each) => each.qid).filter((id) => !now[id] || now[id].page === page) : [qid]);
-    log(`${qid}: its page left the team server, as ${later && Object.keys(later.questions).length > 1 ? "its questions are" : "the question is"} resolved.`);
+    log(`${qid}: its page is archived on the team server, as ${later && Object.keys(later.questions).length > 1 ? "its questions are" : "the question is"} resolved; it is out of the inbox, and kept.`);
   } catch (err) {
     log(`${qid}: its page stays on the team server: ${err.message}.`);
   }

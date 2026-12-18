@@ -13,7 +13,7 @@ Step 2 of [docs/features/later-questions.md](docs/features/later-questions.md). 
 1. Pin `v2.4.0` in `package.json` and `.claude/settings.json`, and run the package install.
 2. Run `npx wf docs sync`: `writing-docs.md` names the "Asked on the ask page" line.
 3. A project with a team server rebuilds its server's image from this version, so the inbox labels and groups these pages, and the kit can find them by their Q-IDs.
-4. Pages published before stay as they are and are still pulled from the clone that published them. `npx wf question publish <Q-ID>` sends one again in the new shape, and takes the old page off the server.
+4. Pages published before stay as they are and are still pulled from the clone that published them. `npx wf question publish <Q-ID>` sends one again in the new shape, and archives the old page.
 
 ### Added
 
@@ -28,7 +28,8 @@ Step 2 of [docs/features/later-questions.md](docs/features/later-questions.md). 
 
 - `wf ask record` writes `Asked on the ask page <page>, question <id>.` under each row it adds, and a mark beside the source page, so a second record leaves no question for later twice.
 - A page's id is `oq-<source page>-<6 hex>`, from the branch, the source page, and its Q-IDs, so two branches that give the same Q-ID never share a page.
-- `wf question resolve` takes a page off the server once none of its questions is open, and only a page of this branch's; a question sent again on a page of its own no longer holds its first page.
+- `wf question resolve` archives a page on the team server once none of its questions is open, in place of v2.3.0's removal: out of everyone's inbox, and kept with its answers and threads. Only a page of this branch's, from the kit of whoever published it or an admin's, through the server's new `POST /__team/api/<project>/<id>/archive`. A question sent again on a page of its own no longer holds its first page.
+- `wf question resolve` keeps the answers brought in from a team server: they move with the row to the resolved log, under it, so who said what stays in the repository. The rest of its detail still goes.
 
 ## v2.3.0: questions left for later keep their note and answers, and hold only their own chunk's merge
 
