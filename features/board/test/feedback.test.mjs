@@ -436,3 +436,10 @@ test("wf board feedback --brief writes the comments for the reader, and drafts c
   assert.equal(checkDraftFile(context, "missing.json", { log: (line) => lines.push(line), readText }), 1);
   assert.match(lines[0], /cannot read the drafts missing.json/);
 });
+
+test("the feedback reader's policy reads the one file the brief is written to", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { FEEDBACK_FILE } = await import("../lib/feedback.mjs");
+  const policy = JSON.parse(readFileSync(new URL("../guard.json", import.meta.url), "utf8"))["feedback-reader"];
+  assert.deepEqual(policy.read, [FEEDBACK_FILE]);
+});

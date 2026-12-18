@@ -33,6 +33,9 @@ function keyedItems(config, board) {
 
 const after = (a, b) => String(a ?? "") > String(b ?? "");
 
+/** The one file the blind feedback reader reads, as its policy in features/board/guard.json names it: the board comments `wf board feedback --brief` writes (SB-3). */
+export const FEEDBACK_FILE = ".cache/board/feedback.json";
+
 /**
  * The most of one client comment a session reads (SEC-081). A guest writes it,
  * and the session that reads it holds Bash and edits, so it is cut here and

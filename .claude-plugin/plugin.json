@@ -1,6 +1,6 @@
 {
   "name": "wf",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "The Freeorbit agent workflow: commit, pull request, handoff, ask pages, the code review, test data, design frames and the screen check, the app driver, end-to-end tests, releases, and the client board, each a feature a project switches in .workflow/config.json; and the guard that keeps the blind agents blind.",
   "license": "MIT",
   "skills": [
@@ -22,5 +22,5 @@
     "./features/screens/agents/screen-reader.md",
     "./features/testdata/agents/test-data-designer.md"
   ],
-  "hooks": "./plugins/core/hooks/hooks.json"
+  "hooks": "./features/guard/hooks.json"
 }

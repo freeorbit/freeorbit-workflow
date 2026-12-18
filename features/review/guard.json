@@ -1,0 +1,3 @@
+{
+  "code-reviewer": { "read": ["**"], "notRead": ["{plan}"], "search": ["**"], "bash": false, "web": "{config review.webDomains or WEB_DOMAINS}" }
+}

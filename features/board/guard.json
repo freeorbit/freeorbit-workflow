@@ -1,0 +1,3 @@
+{
+  "feedback-reader": { "read": [".cache/board/feedback.json"], "search": [], "bash": false, "web": false, "tools": ["Read"] }
+}

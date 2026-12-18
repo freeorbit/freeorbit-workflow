@@ -4,6 +4,22 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.1.1: each blind agent's policy is in its feature's guard.json
+
+Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its eleventh move. The guard moves into `features/guard/`, and each blind agent's policy, what it may read, search, run, and fetch, into its feature's `guard.json`. Every agent is held to the same limits as before.
+
+### Upgrading
+
+1. Pin `v2.1.1` in `package.json` and `.claude/settings.json`, run the package install, and update the plugin in Claude Code to the same tag, so its hook runs the guard from its new place.
+2. If `.workflow/config.json` still sets `features.ask`, take it out first: it is now an unknown key, so every `wf` command that reads the config stops until it goes.
+
+### Changed
+
+- The guard is `features/guard/guard.mjs`, its hook file `features/guard/hooks.json`.
+- A blind agent's policy is in its feature's `guard.json`. A policy the guard cannot find or apply blocks the agent's call, never lets it through.
+- `review.webDomains` is a list of non-empty host names; any other value blocks the code reviewer's calls, where a string once fell back to the kit's list.
+- `features.ask`, retired in v2.1.0, is an unknown key: a config that sets it is refused.
+
 ## v2.1.0: ask pages are always on, in features/ask/
 
 Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its tenth move. Every choice page, the features page, the doctor, `wf init`, design's sheets, and `wf disk` use ask pages, so ask is no longer a feature to switch: it is always on, and its code, the `ask-page` skill, and their tests now sit in `features/ask/`.

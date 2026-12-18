@@ -86,7 +86,7 @@ test("the marketplace lists the one wf plugin at the package's version, and its 
   const agents = [...agentsIn("plugins", plugins), ...agentsIn("features", features)];
   assert.deepEqual(own.agents, agents);
   assert.ok(has(own.hooks.slice(2)), "the guard's hooks file is where the manifest says");
-  assert.match(readFileSync(new URL(`../${own.hooks.slice(2)}`, import.meta.url), "utf8"), /\$\{CLAUDE_PLUGIN_ROOT\}\/plugins\/core\/hooks\/guard\.mjs/);
+  assert.match(readFileSync(new URL(`../${own.hooks.slice(2)}`, import.meta.url), "utf8"), /\$\{CLAUDE_PLUGIN_ROOT\}\/features\/guard\/guard\.mjs/);
 });
 
 test("what the root plugin puts on every machine stays small: bin/ holds only wf.mjs, and the package nothing to install or run", () => {

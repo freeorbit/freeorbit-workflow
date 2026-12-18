@@ -168,7 +168,7 @@ Only a feature turned off changes a project's docs: its blocks are dropped, and 
 
 ### Why the repository root is the plugin
 
-Claude Code copies only the plugin's own folder on install, and rejects paths that leave it. With the root as the plugin, `plugin.json` lists `./features/review/skills` and the like, so a feature's skills sit in its folder. The guard imports `SECRET_GLOBS` and the policies as ordinary code, ending hotspot 4.
+Claude Code copies only the plugin's own folder on install, and rejects paths that leave it. With the root as the plugin, `plugin.json` lists `./features/review/skills` and the like, so a feature's skills sit in its folder. The guard keeps `SECRET_GLOBS` and reads each feature's policy from its `guard.json` as data, ending hotspot 4 (restructure-plan row 11).
 
 What the root plugin brings, as the spike found:
 

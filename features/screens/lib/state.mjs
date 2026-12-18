@@ -35,7 +35,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { writeWhole } from "../../../shared/files.mjs";
-import { isSecret } from "../../../plugins/core/hooks/guard.mjs";
+import { isSecret } from "../../guard/guard.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
 
 /**

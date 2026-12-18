@@ -1,0 +1,8 @@
+{
+  "e2e-tester": {
+    "read": ["{areas}/overview.md", "{areas}/user-stories.md", "{areas}/user-flows.md", "{areas}/design/screens.md", "{areas}/test-data/**", "{config e2e.reads}", ".cache/e2e/**"],
+    "search": ["{areas}/test-data", ".cache/e2e"],
+    "bash": "e2e",
+    "web": false
+  }
+}

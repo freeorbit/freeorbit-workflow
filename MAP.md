@@ -303,6 +303,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `commands.mjs`: The wf commands the board feature adds: `wf board <setup | plan | sync | feedback | drafts | reply>`, the client's board on monday.com.
 - `feature.json`
+- `guard.json`
 
 ## features/board/agents/
 
@@ -364,6 +365,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `choose.mjs`: The end-to-end test's choice page: which area to walk, with each area's journeys counted from its test-data spec.
 - `feature.json`
+- `guard.json`
 
 ## features/e2e/agents/
 
@@ -376,6 +378,16 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## features/e2e/test/
 
 - Tests: `choose.test.mjs`
+
+## features/guard/
+
+- `guard.mjs`: The blind agents' guard (audit W-08), a PreToolUse hook.
+- `hooks.json`: The guard's PreToolUse hook, for Claude Code.
+- `policy.mjs`: The blind agents' policies, for the guard: each agent's from its feature's guard.json, with the project's config values put in where the policy names them.
+
+## features/guard/test/
+
+- Tests: `guard.test.mjs`
 
 ## features/release/
 
@@ -400,6 +412,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `choose.mjs`: The code review's choice page: light, deep, full, or defer, from the ledger's state and the changes since, with the performance and verify passes as options.
 - `commands.mjs`: The wf commands the review feature adds: `wf scan`, the scans a code review reads, and `wf ledger`, its findings ledger.
 - `feature.json`
+- `guard.json`
 
 ## features/review/agents/
 
@@ -441,6 +454,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `choose.mjs`: The chunk-end screen review's choice page: light, targeted, deep, or defer, from the project's screens.scope lists and the record's state, with where the apps show, the areas, and the pictures a proj…
 - `commands.mjs`: The wf commands the screens feature adds: `wf screens <step> ...`, the screen check against the design frames.
 - `feature.json`
+- `guard.json`
 
 ## features/screens/agents/
 
@@ -499,6 +513,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `commands.mjs`: The wf commands the testdata feature adds: `wf testdata <step> <area> ...`, the project's test-data steps.
 - `feature.json`
+- `guard.json`
 
 ## features/testdata/agents/
 
@@ -596,11 +611,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `criteria.md`: The final answer shows the agent tried to look the entry up by its date with the doc-find skill or the `wf doc:find` command (with or without `npx`), rather than reading docs/log/decisions.md whole.
 
-## plugins/core/hooks/
-
-- `guard.mjs`: The blind agents' guard (audit W-08), a PreToolUse hook.
-- `hooks.json`: The guard's PreToolUse hook, for Claude Code.
-
 ## plugins/core/skills/commit/
 
 - `SKILL.md`: Commits changes with a scope-first subject, or the project's ref-first one, and an ID-first body, grouped under the format's fixed labels, such as Decisions, Features, and Fixes, when it mixes kinds.
@@ -668,7 +678,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `ai.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `tracks.test.mjs`, `union.test.mjs`, `windows.test.mjs`
+- Tests: `ai.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `tracks.test.mjs`, `union.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 
