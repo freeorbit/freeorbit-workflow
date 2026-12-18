@@ -30,7 +30,7 @@ export const HOOKS = {
   docchecks: ["problems", "warnings", "status"],
   gates: ["gates", "coversHead"],
   doctor: ["ledgerLine"],
-  asks: ["framePictures", "pageAddress", "publishPage", "publishQuestion", "removePage", "runTeamQuestion", "sendLive", "sendMore", "sendReply", "teamFor", "teamOf", "Unreachable", "waitTeam"],
+  asks: ["closeQuestion", "framePictures", "pageAddress", "publishPage", "publishQuestion", "removePage", "runTeamQuestion", "sendLive", "sendMore", "sendReply", "teamFor", "teamOf", "Unreachable", "waitTeam"],
 };
 
 /** Only a feature the registry has, and a hook HOOKS names, so no path can come from anywhere but the kit. */

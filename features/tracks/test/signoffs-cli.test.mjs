@@ -1,5 +1,5 @@
 // `wf signoffs --bypass`, end to end through the CLI, with a stand-in `gh` on
-// the PATH: what it reads (the pull request's body, who is signed in, their
+// the PATH: what it reads (the pull request's body and title, who is signed in, their
 // permission) and what it writes (the body, through `gh pr edit`).
 
 import assert from "node:assert/strict";
@@ -37,7 +37,7 @@ function project({ permission = "admin", login = "ana" } = {}) {
   writeFileSync(join(fake, "body.md"), "What changed.\n");
   writeFileSync(join(fake, "gh"), `#!/bin/sh
 case "$1 $2" in
-  "pr view") cat "${fake}/body.md" ;;
+  "pr view") "${process.execPath}" -e 'process.stdout.write(JSON.stringify({ title: "", body: require("fs").readFileSync(process.argv[1], "utf8") }))' "${fake}/body.md" ;;
   "pr edit") cat > "${fake}/edited.md" ;;
   "api user") echo "${login}" ;;
   "api repos/{owner}/{repo}/collaborators/${login}/permission") echo "${permission}" ;;

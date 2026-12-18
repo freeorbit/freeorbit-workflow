@@ -66,7 +66,8 @@ export async function call(team, path, { method = "GET", body } = {}) {
   }
   const got = await res.json().catch(() => ({}));
   if (res.status === 401) throw new Error("the team server did not take your token; put the one your invite link gave you in your token's variable, or ask an admin for a new link");
-  if (!res.ok) throw new Error(`the team server said: ${got.error ?? `HTTP ${res.status}`}`);
+  // The status goes with the error, so a caller can tell a page that is not there from a server that refused.
+  if (!res.ok) throw Object.assign(new Error(`the team server said: ${got.error ?? `HTTP ${res.status}`}`), { status: res.status });
   return got;
 }
 
@@ -77,9 +78,9 @@ const page = (team, id, what = "") => `/__team/api/${team.project}/${id}${what ?
  * it. The server draws the page itself, so no one sends another person
  * script. Gives the page's address there.
  */
-export async function publishPage(team, view, spec, { kinds, config, name, root = null }) {
-  // The branch's pull request, so the team sees the work the page came from: asked of gh while the rest goes.
-  const asked = root ? prFor(root, spec.asker?.branch) : Promise.resolve(null);
+export async function publishPage(team, view, spec, { kinds, config, name, root = null, origin = undefined }) {
+  // The branch's pull request, so the team sees the work the page came from: asked of gh while the rest goes, unless the caller knows it.
+  const asked = origin !== undefined ? Promise.resolve(origin) : root ? prFor(root, spec.asker?.branch) : Promise.resolve(null);
   const dir = askDir(view, spec.id);
   const pictures = {};
   let files = [];
@@ -90,8 +91,8 @@ export async function publishPage(team, view, spec, { kinds, config, name, root 
   }
   for (const file of files) pictures[`p/${file}`] = readFileSync(join(dir, "p", file)).toString("base64");
   await call(team, `/__team/api/${team.project}`, { method: "PUT", body: { name, kinds } });
-  const origin = await asked;
-  const { address } = await call(team, page(team, spec.id), { method: "PUT", body: { spec, pictures, team: config ? laterRoles(config) : [], ...(origin ? { origin } : {}) } });
+  const work = await asked;
+  const { address } = await call(team, page(team, spec.id), { method: "PUT", body: { spec, pictures, team: config ? laterRoles(config) : [], ...(work ? { origin: work } : {}) } });
   return address;
 }
 

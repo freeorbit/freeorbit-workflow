@@ -105,7 +105,8 @@ const OWN = {
   quickCheck: ["the project's quick check passes", (ctx) => command(ctx, "the quick check", ctx.config.tracks.check)],
   fullCheck: ["the project's full check passes", (ctx) => command(ctx, "the full check", ctx.config.tracks.fullCheck)],
   docCheck: ["docs are in step", (ctx) => (passes(ctx.wf(["doc:check"])) ? ok() : fail("`wf doc:check` failed"))],
-  signoffs: ["no open sign-offs", (ctx) => (passes(ctx.wf(["signoffs"])) ? ok() : fail("`wf signoffs` lists open needs lines"))],
+  // The chunk named, so only its questions hold its merge; with none, wf signoffs finds it from the branch.
+  signoffs: ["no open sign-offs", (ctx) => (passes(ctx.wf(["signoffs", ...(ctx.chunk ? ["--chunk", ctx.chunk] : [])])) ? ok() : fail("`wf signoffs` lists open needs lines"))],
   chunkNamed: ["the chunk is named", (ctx) => (ctx.chunk ? ok(ctx.chunk) : fail(`say the chunk: wf ${ctx.phase} ${ctx.track} <chunk>`))],
   rowFound: ["its row is in the build order", (ctx) => {
     const { file, done } = ctx.config.buildOrder;

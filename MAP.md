@@ -69,6 +69,8 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `ask-blocks.md`: How an ask page grows from a list of questions into a page made of parts: text, numbers, tables, diffs, charts, and the questions among them.
 - `board-sync.md`: How the kit shows a project's stories on a monday.com board for its client: the design `wf board` was built from, from v0.32.0, kept current with it.
 - `check-groups.md`: Why the check workflow splits into groups, what it does by default, and what was weighed and left out.
+- `later-questions.md`: A question marked "Later" on an ask page keeps the options, reasons, and recommendation it was asked with, and the people who answer it see where it came from.
+- `personal-settings.md`: Each person on an ask page or the team server keeps their own settings: how pages look and read, what their inbox shows, and what they are told.
 - `screen-runs.md`: Two more runs for the chunk-end screen review, for when shared code reaches most screens.
 - `team-server.md`: Ask pages, shared by a team working apart and by its client: one server everyone reaches over HTTPS, which keeps every page and answer on its own disk.
 
@@ -722,7 +724,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `process.mjs`: Running things from the kit: the project's own commands, quoted for sh, a program's output, and waiting for a server or a page to come up.
 - `shell.mjs`: The programs the kit's core runs a project's commands and its own scripts with, the same on every machine: a POSIX shell, and Python 3.
 - `windows.mjs`: Windows' own programs, for the parts of the kit that start, stop, and show things there (docs/platforms/windows.md): tasklist and taskkill for a unit's process tree, PowerShell for the tree's memory…
-- `words.mjs`: Words the choice pages share.
+- `words.mjs`: Words the choice pages share, and text from others made safe to print.
 
 ## shared/browser/
 

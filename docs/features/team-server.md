@@ -77,7 +77,7 @@ The round trip this was asked for (from the start of the design):
 2. The designer's inbox lists it at once, whatever is merged. They answer it on its page.
 3. The teammate's `wf question pull` notes the answer under the row on their own branch, with who gave it. The agent makes it a decision and resolves the row, so the answer merges in the same PR as the question.
 
-`wf question inbox` lists, in the terminal, the asks waiting on you, open questions first. The page is `oq-<q-id>`, and `.cache/view/team-questions.json` keeps which this branch published, so `pull` brings each answer in once.
+`wf question inbox` lists, in the terminal, the asks waiting on you, open questions first. The page is `oq-<q-id>`, and `.cache/view/team-questions.json` keeps which this branch published, so `pull` brings each answer in once. `wf question resolve` takes the page off the server (v2.3.0), and the inbox tells a person of a question left for later only when it waits on them. The next steps are in [later-questions.md](later-questions.md).
 
 ## State that survives a restart
 

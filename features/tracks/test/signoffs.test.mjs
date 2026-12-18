@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { bypassLine, bypassLines, openNeeds, PR_BODY, signoffs } from "../lib/signoffs.mjs";
+import { branchChunk, bypassLine, bypassLines, openNeeds, PR_BODY, signoffs } from "../lib/signoffs.mjs";
 
 const PEOPLE = [
   { name: "Ana", handle: "ana", roles: ["owner", "reviewer"] },
@@ -92,4 +92,45 @@ test("--bypass writes a line for the signed-in admin, and refuses anyone else", 
   assert.throws(() => bypassLine(config(), texts, "a (bracketed) reason", "2026-11-10", fakeGh()), /no brackets or line breaks/);
   assert.throws(() => bypassLine(config(), texts, Array(31).fill("word").join(" "), "2026-11-10", fakeGh()), /keep it to 30/);
   assert.throws(() => bypassLine(config(), [[PR_BODY, "- [ ] needs owner: ship?"]], "why", "2026-11-10", fakeGh()), /no open chunk question/);
+});
+
+test("with the branch's chunk known, only its questions hold the merge, and another chunk's are said", () => {
+  const two = `${QLOG}\n## CH-02: Settings\n\n${QHEAD}\n| Q-003 | Dark mode? | owner | developer | none | 2026-11-10 |\n\n## CH-01-fe: Sign-in screens\n\n${QHEAD}\n| Q-004 | Which icon? | designer | developer | none | 2026-11-10 |\n`;
+  assert.deepEqual(openNeeds(two, "q.md", "CH-01").map((need) => need.id), ["Q-001", "Q-002", "Q-004"], "a lane's question waits on its chunk");
+  assert.deepEqual(openNeeds(two, "q.md", "CH-01-fe").map((need) => need.id), ["Q-001", "Q-002", "Q-004"], "and the chunk's on its lane");
+  const blocked = signoffs(config(), [["q.md", two]], { chunk: "CH-02" });
+  assert.equal(blocked.code, 1);
+  assert.match(blocked.lines.join("\n"), /needs owner \(Ana\): Q-003 Dark mode\?/);
+  assert.match(blocked.lines.join("\n"), /q\.md: waits on CH-01, not CH-02: needs designer: Q-001/);
+  assert.match(blocked.lines.at(-1), /^1 open/);
+  const free = signoffs(config(), [["q.md", QLOG]], { chunk: "CH-02" });
+  assert.equal(free.code, 0, free.lines.join("\n"));
+  assert.match(free.lines.join("\n"), /waits on CH-01, not CH-02/);
+  assert.equal(free.lines.at(-1), "No open sign-offs.");
+  // With none known, every chunk's question holds it, and the reason is said.
+  const all = signoffs(config(), [["q.md", two]], { why: "buildOrder.ref is not set" });
+  assert.equal(all.code, 1);
+  assert.equal(all.lines[0], "Every chunk's questions count: buildOrder.ref is not set.");
+  assert.match(all.lines.at(-1), /^4 open/);
+});
+
+test("a bypass names only the branch's chunk's questions", () => {
+  const two = `${QLOG}\n## CH-02: Settings\n\n${QHEAD}\n| Q-003 | Dark mode? | owner | developer | none | 2026-11-10 |\n`;
+  const line = bypassLine(config(), [["q.md", two]], "signed off by phone", "2026-11-10", fakeGh(), "CH-02");
+  assert.equal(line, "- [x] bypassed by @bo on 2026-11-10: signed off by phone (Q-003)");
+});
+
+test("the branch's chunk comes from --chunk, then the pull request's title or the branch, by buildOrder.ref", () => {
+  const order = "| Chunk | Title | Who | Ref | Status |\n| --- | --- | --- | --- | --- |\n| CH-05 | Sign-in | developer | RUM-12 | Not started |\n| CH-07 | Settings | developer | RUM-14 | Not started |\n";
+  const read = (path) => (path.endsWith("build-order.md") ? order : "");
+  const plain = config({}, { buildOrder: { ...DEFAULTS.buildOrder, file: "docs/build-order.md" } });
+  assert.deepEqual(branchChunk("/nowhere", plain, "CH-07", "", { read }), { chunk: "CH-07" });
+  assert.match(branchChunk("/nowhere", plain, null, "", { read }).why, /buildOrder\.ref is not set/);
+  // A name that is no chunk of the build order would let every question through, so it is refused.
+  for (const wrong of ["CH-5", "ch-05", "x"]) assert.match(branchChunk("/nowhere", plain, wrong, "", { read }).problem, /no chunk .* in docs\/build-order\.md/, wrong);
+  const withRef = config({}, { buildOrder: { ...DEFAULTS.buildOrder, file: "docs/build-order.md", ref: "RUM-\\d+" } });
+  assert.deepEqual(branchChunk("/nowhere", withRef, null, "RUM-12: sign-in", { read, branch: () => "tom/sign-in" }), { chunk: "CH-05" });
+  assert.deepEqual(branchChunk("/nowhere", withRef, "RUM-12", "", { read, branch: () => "tom/sign-in" }), { chunk: "CH-05" }, "a Ref names its chunk");
+  assert.match(branchChunk("/nowhere", withRef, "CH-07", "RUM-12: sign-in", { read, branch: () => "tom/sign-in" }).problem, /the branch carries CH-05, not CH-07/);
+  assert.match(branchChunk("/nowhere", withRef, null, "", { read, branch: () => "tom/sign-in" }).why, /neither the pull request's title nor the branch carries a chunk's Ref/);
 });

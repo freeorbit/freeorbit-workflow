@@ -126,6 +126,14 @@ export const commands = {
     const { localToday } = await import("./lib/check.mjs");
     const { runQuestion } = await import("./lib/logs/questions.mjs");
     const root = projectRoot();
-    return runQuestion(root, loadConfig(root), args, localToday());
+    const config = loadConfig(root);
+    const code = runQuestion(root, config, args, localToday());
+    // A resolved question's page leaves the team server too, so it waits in no one's inbox; with team off there is none.
+    if (code === 0 && args[0] === "resolve") {
+      const { hook } = await import("../index.mjs");
+      const { featuresOn } = await import("../config/lib/switches.mjs");
+      await hook("team", "asks", featuresOn(config, root))?.closeQuestion(root, config, args[1]);
+    }
+    return code;
   },
 };

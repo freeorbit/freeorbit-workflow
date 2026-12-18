@@ -150,7 +150,9 @@ window.wfAskShared = (() => {
       if (!this.on()) return;
       const known = store.get("wf-ask:notified", null);
       const seen = new Set(known ?? []);
-      const fresh = items.filter((i) => (i.state === "waiting" || i.state === "partial") && !seen.has(`${i.href}|${i.asked}`));
+      // A question left for later is told only to whom the team server says it waits on: on this machine, its page is the asker's own copy.
+      const later = (i) => String(i.id ?? "").startsWith("oq-");
+      const fresh = items.filter((i) => (i.state === "waiting" || i.state === "partial") && (!later(i) || i.forYou === true) && !seen.has(`${i.href}|${i.asked}`));
       // On a team server, your own ask that someone else sent is told once.
       // A send from before the page was last asked is old news.
       const sent = items.filter((i) => i.mine && i.sentBy && i.sentBy !== i.askedBy && i.sentAt && i.sentAt >= i.asked && !seen.has(`${i.href}|sent|${i.sentAt}`));
@@ -158,7 +160,7 @@ window.wfAskShared = (() => {
       for (const i of sent) seen.add(`${i.href}|sent|${i.sentAt}`);
       store.set("wf-ask:notified", [...seen].slice(-300));
       if (!known) return;
-      for (const i of fresh) if (i.href !== here) this.show(`${i.asker?.project || i.project}: ${i.title}`, "An agent is waiting on this ask.", `${i.href}|${i.asked}`, i.href);
+      for (const i of fresh) if (i.href !== here) this.show(`${i.asker?.project || i.project}: ${i.title}`, later(i) ? "A question left for later waits on you." : "An agent is waiting on this ask.", `${i.href}|${i.asked}`, i.href);
       for (const i of sent) if (i.href !== here) this.show(`${i.asker?.project || i.project}: ${i.title}`, `${i.sentBy} sent your ask; your agent has the answers.`, `${i.href}|sent|${i.sentAt}`, i.href);
     },
   };

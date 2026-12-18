@@ -81,12 +81,16 @@ The append-only logs carry `merge=union` in `.gitattributes`, from `docs.union`,
 
 A question that waits on someone who holds a role is one of these:
 
-- a row under its chunk's heading in the open questions log, with the role in Needs, until it is resolved and moved out;
+- a row under its chunk's heading in the open questions log, with the role in Needs, until it is resolved and moved out; a row under another chunk waits on that chunk's merge, not this one's;
 - a `- [ ] needs <role>: <question>` line under Needs an answer in the pull request body, ticked once answered, as for an answer given in their place while they were away.
 
 A chunk's pull request body also lists the questions its branch logged, under Questions asked in this chunk: `npx wf question table` prints them, each with its answer and decision IDs: those it logged, answered, or brought back under its chunk, read from the questions logs.
 
 `npx wf signoffs` lists the open ones, and no merge is proposed while any are.
+
+- **The branch's chunk** is the one named with `--chunk <id>`, which `wf done chunk` passes, or the one whose Ref the pull request's title or the branch carries (`buildOrder.ref`).
+- **Another chunk's questions** are listed, and hold no merge here.
+- **With no chunk found**, every chunk's questions count, and it says why.
 
 A repository admin may merge past open chunk questions, with the owner's yes and a reason: `npx wf signoffs --bypass "<reason>"` adds `- [x] bypassed by @handle on <date>: <reason> (Q-012)` to the pull request's body, which the squash keeps on `main`.
 
