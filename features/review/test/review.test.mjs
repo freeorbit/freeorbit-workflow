@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { merge } from "../../../lib/config/config.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
 import { didNotRun, excludePatterns, hotPaths, inScope, ledger, ledgerToMove, OLD_LEDGER, performanceLine, performancePass, scan, statusPaths, touchesDeps } from "../lib/review.mjs";
-import { doctorSteps } from "../../../lib/setup/doctor.mjs";
+import { doctorSteps } from "../../setup/lib/doctor.mjs";
 import { python } from "../../../shared/shell.mjs";
 
 test("scope leaves out excluded folders and files that are gone", () => {

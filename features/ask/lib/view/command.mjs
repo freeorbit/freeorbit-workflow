@@ -17,7 +17,7 @@ import { addAsk, moreOf, withMore } from "../more.mjs";
 import { loadConfig, projectRoot } from "../../../../lib/config/config.mjs";
 import { writeWhole } from "../../../../shared/files.mjs";
 import { flagValue, sleep } from "../../../../shared/process.mjs";
-import { KIT_ROOT } from "../../../../lib/setup/ai.mjs";
+import { KIT_ROOT } from "../../../../shared/kit.mjs";
 import { desktopCommand, desktopHelp, desktopNotifier, notifyNow } from "./desktop.mjs";
 import { ensureHub, hubUp, keptToken, projects, startHub, stateDir } from "./hub.mjs";
 import { kindsFor } from "../../../../shared/kinds.mjs";

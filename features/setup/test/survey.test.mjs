@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { branchForms, refPatternOf, subjectLeads, survey, surveyLines } from "../lib/setup/survey.mjs";
+import { branchForms, refPatternOf, subjectLeads, survey, surveyLines } from "../lib/survey.mjs";
 
 test("branch forms: a tracker's ref after the user, the kit's scope and slug, and the rest", () => {
   const forms = branchForms(["sumneet/2879091174-test-names", "tom/RUM-414-heading", "tom/rum-22-slack", "app/home-page", "dependabot/pip/dash-4.5", "main-copy"]);

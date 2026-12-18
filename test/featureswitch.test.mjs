@@ -13,8 +13,8 @@ import { commandNeeds, refusal } from "../lib/switches.mjs";
 import { CHECKS, steps } from "../features/tracks/lib/tracks.mjs";
 import { problems } from "../lib/docs/check.mjs";
 import { project as loadProject } from "../lib/config/config.mjs";
-import { plan, reconcile } from "../lib/setup/ai.mjs";
-import { doctorSteps } from "../lib/setup/doctor.mjs";
+import { plan, reconcile } from "../features/setup/lib/ai.mjs";
+import { doctorSteps } from "../features/setup/lib/doctor.mjs";
 
 const KIT = fileURLToPath(new URL("../", import.meta.url));
 const WF = join(KIT, "bin", "wf.mjs");
@@ -162,7 +162,6 @@ test("the doctor warns of a feature turned off with items still open", () => {
   assert.equal(leftOpen(merge(DEFAULTS, {})).status, "OK");
 });
 
-
 test("a project's own skill deny rule stays, even one shaped like a kit skill's", async () => {
   const settings = { enabledPlugins: { "wf@freeorbit-workflow": true }, permissions: { deny: ["Skill(wf:release)"] } };
   const root = project({ features: { board: "on", release: "off" } }, settings);
@@ -203,21 +202,3 @@ test("auto follows the one wf plugin, and wf turned off says so rather than nami
   assert.deepEqual([review(["core"]).on, review(["core"]).why], [false, "no review plugin is enabled"], "a project not yet moved keeps its 1.x reading");
 });
 
-test("the doctor wants the wf plugin on, and names 1.x keys in either settings file", () => {
-  const step = (settings, local) => {
-    const root = project({}, settings);
-    if (local) writeFileSync(join(root, ".claude", "settings.local.json"), JSON.stringify(local));
-    return doctorSteps(root, { config: merge(DEFAULTS, {}) }).find(([label]) => label === "Claude Code loads the kit's plugin at the same tag")[1]();
-  };
-  const rows = [
-    // [what it shows, settings, local settings, failing with]
-    ["the 1.x keys in the project's settings", { enabledPlugins: { "core@freeorbit-workflow": true } }, null, /names the 1\.x kit plugins; install wf@freeorbit-workflow, then npx wf ai:sync/],
-    ["a 1.x key left in local settings", { enabledPlugins: { "wf@freeorbit-workflow": true } }, { enabledPlugins: { "e2e@freeorbit-workflow": true } }, /settings\.local\.json names the 1\.x kit plugins/],
-    ["wf not on", { enabledPlugins: { "wf@freeorbit-workflow": false } }, null, /does not turn on wf@freeorbit-workflow/],
-  ];
-  for (const [what, settings, local, failing] of rows) {
-    const result = step(settings, local);
-    assert.equal(result.status, "FAIL", what);
-    assert.match(result.note, failing, what);
-  }
-});

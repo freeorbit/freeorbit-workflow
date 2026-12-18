@@ -291,7 +291,7 @@ test("labels: the forms' and the config's, made or edited through gh, and none d
 });
 
 test("doctor warns of a hand-written check workflow, and fails one the kit writes that drifted", async () => {
-  const { doctorSteps } = await import("../../../lib/setup/doctor.mjs");
+  const { doctorSteps } = await import("../../setup/lib/doctor.mjs");
   const root = mkdtempSync(join(tmpdir(), "wf-doctor-check-"));
   // Steps in groups, so the kit could write the check workflow.
   const grouped = merge(DEFAULTS, { check: { steps: [{ name: "docs", command: "a" }, { name: "web", command: "d", group: "web" }] }, github: { check: { command: "npx wf check", groups: {} } } });

@@ -7,7 +7,8 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { KIT_ROOT, movedScan } from "../../../lib/setup/ai.mjs";
+import { KIT_ROOT } from "../../../shared/kit.mjs";
+import { movedScan } from "../../setup/lib/ai.mjs";
 import { globRegex, matcher } from "../../../lib/config/config.mjs";
 import { languagesIn, languagesText } from "./languages.mjs";
 

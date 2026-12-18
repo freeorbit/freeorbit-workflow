@@ -532,6 +532,39 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Tests: `due.test.mjs`, `pictures.test.mjs`, `sample.test.mjs`, `screens.test.mjs`, `snapshot.test.mjs`
 
+## features/setup/
+
+- `commands.mjs`: The wf commands of setup, always on: `wf init`, a new project from its answers or a survey of an existing one; `wf doctor`, whether a project's set-up is whole; `wf tools`, what this computer has; an…
+
+## features/setup/lib/
+
+- `ai.mjs`: Keeps OpenCode in step with what Claude Code reads.
+- `doctor.mjs`: `wf doctor`: whether a project's set-up is whole, one line each, OK, FAIL, WARN, or SKIP: the config, the kit's pin in package.json, the Claude Code settings, the Claude Code plugins installed for th…
+- `init.mjs`: `wf init <answers.json>`: set up a new project from the answers the workflow-init skill collects.
+- `plugins.mjs`: The Claude Code plugins installed for a project, against the kit's pinned tag.
+- `survey.mjs`: `wf init --survey`: what an existing repository already does, read only, so the workflow-init skill recommends it rather than the kit's defaults: how its branches are named, how its commit subjects s…
+- `tools.mjs`: `wf tools`: what this computer has of the list in the project's tools.md, the kit's table and the project's own.
+
+## features/setup/skills/workflow-doctor/
+
+- `SKILL.md`: Checks that a project's set-up on the workflow kit is whole, with wf doctor, and fixes what it can with the owner's yes.
+
+## features/setup/skills/workflow-init/
+
+- `SKILL.md`: Sets up a new project, or an existing repository, on the workflow kit.
+
+## features/setup/test/
+
+- Tests: `ai.test.mjs`, `init.test.mjs`, `plugins.test.mjs`, `survey.test.mjs`, `tools.test.mjs`
+
+## features/setup/test/fixtures/claude/v1/plugins/
+
+- Fixtures: `installed_plugins.json`
+
+## features/setup/test/fixtures/claude/v2/plugins/
+
+- Fixtures: `installed_plugins.json`, `known_marketplaces.json`
+
 ## features/team/
 
 - `commands.mjs`: The wf commands the team feature adds: `wf team <serve | invite | revoke | members>`, the team server and an admin's invites on it.
@@ -646,34 +679,9 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `questions.mjs`: The open questions log and the resolved questions beside it.
 - `union.mjs`: The append-only logs merge by union, so rows two branches add both land (audit W-13).
 
-## lib/setup/
-
-- `ai.mjs`: Keeps OpenCode in step with what Claude Code reads.
-- `doctor.mjs`: `wf doctor`: whether a project's set-up is whole, one line each, OK, FAIL, WARN, or SKIP: the config, the kit's pin in package.json, the Claude Code settings, the Claude Code plugins installed for th…
-- `init.mjs`: `wf init <answers.json>`: set up a new project from the answers the workflow-init skill collects.
-- `plugins.mjs`: The Claude Code plugins installed for a project, against the kit's pinned tag.
-- `survey.mjs`: `wf init --survey`: what an existing repository already does, read only, so the workflow-init skill recommends it rather than the kit's defaults: how its branches are named, how its commit subjects s…
-- `tools.mjs`: `wf tools`: what this computer has of the list in the project's tools.md, the kit's table and the project's own.
-
-## plugins/core/evals/doc-find-trigger/
-
-- `prompt.md`: In this project, what does the decisions log say on 2026-11-04?
-
-## plugins/core/evals/doc-find-trigger/graders/
-
-- `criteria.md`: The final answer shows the agent tried to look the entry up by its date with the doc-find skill or the `wf doc:find` command (with or without `npx`), rather than reading docs/log/decisions.md whole.
-
 ## plugins/core/skills/doc-find/
 
 - `SKILL.md`: Prints the doc entries that start with an ID, a date, or a heading: a section, a table row with its header, or a bullet with its lines.
-
-## plugins/core/skills/workflow-doctor/
-
-- `SKILL.md`: Checks that a project's set-up on the workflow kit is whole, with wf doctor, and fixes what it can with the owner's yes.
-
-## plugins/core/skills/workflow-init/
-
-- `SKILL.md`: Sets up a new project, or an existing repository, on the workflow kit.
 
 ## scripts/
 
@@ -692,6 +700,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `files.mjs`: Writing a file so no reader sees half of it, through a temporary file and a rename; whether a path is inside a folder, as written or where its links lead; and a project's paths as the kit shows them,…
 - `html.mjs`: Text made safe to put in HTML the kit writes, its entities escaped.
 - `kinds.mjs`: The kinds of mark on a picture: what a box or a pin means, and its colour.
+- `kit.mjs`: The kit's own folder: the package a project installs, and the plugin Claude Code copies, whatever part of the kit asks.
 - `lock.mjs`: A lock that processes share, each taker with its own stale age, wait, and message.
 - `process.mjs`: Running things from the kit: the project's own commands, quoted for sh, a program's output, and waiting for a server or a page to come up.
 - `shell.mjs`: The programs the kit's core runs a project's commands and its own scripts with, the same on every machine: a POSIX shell, and Python 3.
@@ -715,19 +724,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `ai.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `guard-timing.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `union.test.mjs`, `windows.test.mjs`
+- Tests: `bump.test.mjs`, `cells.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `guard-timing.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `lanes.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `stories.test.mjs`, `text-and-paths.test.mjs`, `union.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 
 - Fixtures: `kit.mjs`, `png.mjs`
-
-## test/fixtures/claude/v1/plugins/
-
-- Fixtures: `installed_plugins.json`
-
-## test/fixtures/claude/v2/plugins/
-
-- Fixtures: `installed_plugins.json`, `known_marketplaces.json`
 
 ## test/fixtures/questions/
 

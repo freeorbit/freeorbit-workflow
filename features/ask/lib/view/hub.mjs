@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, openSync, readFileSync, realpathSync, statSync }
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
-import { KIT_ROOT } from "../../../../lib/setup/ai.mjs";
+import { KIT_ROOT } from "../../../../shared/kit.mjs";
 import { VIEW_DIR, VIEW_PORT, projectKey } from "./view.mjs";
 import { writeWhole } from "../../../../shared/files.mjs";
 import { HUB_NAME } from "./serve.mjs";

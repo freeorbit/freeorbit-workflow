@@ -6,10 +6,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { pinnedTag, runDoctor } from "../lib/setup/doctor.mjs";
-import { answerProblems, configFrom, starterFiles, withIgnore, withPackage, withSettings, writeStarter } from "../lib/setup/init.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { pinnedTag, runDoctor } from "../lib/doctor.mjs";
+import { answerProblems, configFrom, starterFiles, withIgnore, withPackage, withSettings, writeStarter } from "../lib/init.mjs";
 
 const ANSWERS = {
   project: "Demo",
@@ -52,10 +52,13 @@ test("the config carries the areas as scopes and story files, and the starter fi
   assert.match(files.get("docs/README.md"), /<!-- wf:index logs -->/);
 });
 
-test("package.json, settings, and .gitignore keep the project's own entries", () => {
+test("package.json, settings, and .gitignore keep the project's own entries, a prepare among them", () => {
   const pkg = JSON.parse(withPackage('{"name":"x","scripts":{"check":"mine"}}', configFrom(ANSWERS), "v9.9.9"));
   assert.equal(pkg.scripts.check, "mine");
   assert.equal(pkg.scripts.prepare, "wf hooks install");
+  // A project's own prepare runs first, and the kit's hooks install after it, once.
+  assert.equal(JSON.parse(withPackage('{"scripts":{"prepare":"husky"}}', { project: "Demo" }, "v1.0.0")).scripts.prepare, "husky && wf hooks install");
+  assert.equal(JSON.parse(withPackage('{"scripts":{"prepare":"husky && wf hooks install"}}', { project: "Demo" }, "v1.0.0")).scripts.prepare, "husky && wf hooks install");
   assert.equal(pinnedTag(pkg), "v9.9.9");
   const settings = JSON.parse(withSettings('{"enabledPlugins":{"x@y":true}}', "v9.9.9"));
   assert.deepEqual(Object.keys(settings.enabledPlugins), ["x@y", "wf@freeorbit-workflow"]);
@@ -80,7 +83,7 @@ test("wf init sets up a project whose docs check passes, and the doctor names wh
   const root = mkdtempSync(join(tmpdir(), "wf-init-e2e-"));
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
   writeFileSync(join(root, "answers.json"), JSON.stringify(ANSWERS));
-  const wf = fileURLToPath(new URL("../bin/wf.mjs", import.meta.url));
+  const wf = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
   execFileSync(process.execPath, [wf, "init", "answers.json"], { cwd: root, encoding: "utf8" });
   assert.ok(existsSync(join(root, "AGENTS.md")) && existsSync(join(root, "CLAUDE.md")));
   assert.ok(!existsSync(join(root, ".opencode")));
@@ -130,7 +133,7 @@ test("init gives a docs check step, turns on the admin bypass for a sole reviewe
   assert.equal(config.github.adminBypass, true);
   const two = configFrom({ ...ANSWERS, people: [...ANSWERS.people, { name: "Rae", handle: "rae", email: "rae@example.com", roles: ["reviewer"] }] });
   assert.equal(two.github, undefined);
-  const { ruleset } = await import("../features/git/lib/github.mjs");
+  const { ruleset } = await import("../../git/lib/github.mjs");
   const set = ruleset(merge(DEFAULTS, config));
   assert.deepEqual(set.bypass_actors, [{ actor_id: 1, actor_type: "OrganizationAdmin", bypass_mode: "pull_request" }]);
   assert.equal(configFrom({ ...ANSWERS, team: "solo" }).github, undefined);
@@ -139,12 +142,12 @@ test("init gives a docs check step, turns on the admin bypass for a sole reviewe
   const root = mkdtempSync(join(tmpdir(), "wf-init-gh-"));
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
   writeFileSync(join(root, "answers.json"), JSON.stringify({ ...ANSWERS, config: { ...ANSWERS.config, github: { prTemplate: true } } }));
-  execFileSync(process.execPath, [fileURLToPath(new URL("../bin/wf.mjs", import.meta.url)), "init", "answers.json"], { cwd: root, encoding: "utf8" });
+  execFileSync(process.execPath, [fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url)), "init", "answers.json"], { cwd: root, encoding: "utf8" });
   assert.ok(existsSync(join(root, ".github/pull_request_template.md")));
 });
 
 test("someone with no GitHub handle is named by email in Who decides", async () => {
-  const { rolesBlock } = await import("../lib/roles.mjs");
+  const { rolesBlock } = await import("../../../lib/roles.mjs");
   const block = rolesBlock(merge(DEFAULTS, configFrom({ ...ANSWERS, people: [...ANSWERS.people, { name: "Dee", email: "dee@example.com", roles: ["designer"] }] })));
   assert.match(block, /- \*\*Dee\.\*\* They work outside the repo; their email is `dee@example.com`\./);
   assert.ok(!block.includes("` <"));
@@ -157,7 +160,7 @@ test("init fails when the GitHub files cannot be written, after saying what is w
   const root = mkdtempSync(join(tmpdir(), "wf-init-gh-bad-"));
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
   writeFileSync(join(root, "answers.json"), JSON.stringify({ ...ANSWERS, config: { ...ANSWERS.config, github: { checkWorkflow: true } } }));
-  const wf = fileURLToPath(new URL("../bin/wf.mjs", import.meta.url));
+  const wf = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
   const result = spawnSync(process.execPath, [wf, "init", "answers.json"], { cwd: root, encoding: "utf8" });
   assert.match(result.stderr, /github.check.command is empty/);
   assert.equal(result.status, 1);
@@ -199,7 +202,7 @@ test("an existing repository's answers: a bad pattern stops init, codex is a too
 });
 
 test("a repository whose base branch is not main keeps it: the hooks protect it, and the checks and the board compare with it", async () => {
-  const { configFrom } = await import("../lib/setup/init.mjs");
+  const { configFrom } = await import("../lib/init.mjs");
   const answers = { project: "Demo", people: [{ name: "Ana", handle: "ana", roles: ["owner"] }], areas: [] };
   assert.equal(configFrom(answers).design?.base, undefined);
   const master = configFrom({ ...answers, base: "origin/master" });
@@ -214,3 +217,4 @@ test("the parts picked at init become switches: what was not picked starts off",
   assert.deepEqual(config.features, { testdata: "off", design: "off", e2e: "off", release: "off" });
   assert.equal(configFrom({ project: "demo", people: [], areas: [], plugins: ["core", "review", "testdata", "design", "stack-web", "e2e", "release"] }).features, undefined, "every part picked: no switch written");
 });
+
