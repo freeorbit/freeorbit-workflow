@@ -2,25 +2,25 @@
 // the kit's own steps: `review`, `drop`, `budget`, `delta`, and `prune` on an
 // area's spec as a whole, `merge` and `fold`, `rename-ids`, `trace`, and the
 // budget gate before `refresh-close`. Any other step is the project's own
-// command (index.mjs). bin/wf.mjs only calls runTestdataCommand.
+// command (index.mjs). The feature's commands.mjs only calls runTestdataCommand.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { loadConfig, project } from "../config/config.mjs";
+import { loadConfig, project } from "../../../lib/config/config.mjs";
 import { foldFile, mergeFolder, mergeLines } from "./merge.mjs";
 import { renameIds, renameLines } from "./rename.mjs";
 import { chunkLines, chunkTrace, trace, traceLines } from "./trace.mjs";
 
-import { chunkStories } from "../docs/shape.mjs";
+import { chunkStories } from "../../../lib/docs/shape.mjs";
 import { areaSpec, runTestdata } from "./index.mjs";
 import { reviewSpec } from "./review.mjs";
 import { dropRows, dropsFromAnswers } from "./drop.mjs";
 import { citingFiles } from "./trace.mjs";
 import { budget, budgetLines, checkDelta, grown } from "./budget.mjs";
 import { builtStories, pruneChecks, pruneLines } from "./prune.mjs";
-import { flagValue, git, readJsonFile } from "../../shared/process.mjs";
-import { localToday } from "../docs/check.mjs";
+import { flagValue, git, readJsonFile } from "../../../shared/process.mjs";
+import { localToday } from "../../../lib/docs/check.mjs";
 
 // The ask page's cap; past it, a review goes a few stories at a time.
 const PAGE_ROWS = 300;

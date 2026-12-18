@@ -1,0 +1,7 @@
+{
+  "id": "testdata",
+  "summary": "Synthetic test data: wf testdata, the design-test-data skill, the blind test-data-designer, its docs, and the checksProven gate.",
+  "requires": [],
+  "auto": { "plugins": ["testdata"] },
+  "parts": { "commands": ["testdata"], "skills": ["design-test-data"], "agents": ["test-data-designer"], "docs": ["test-data-process", "test-data-formats", "project-kinds"], "gates": ["checksProven"], "config": ["testdata"] }
+}

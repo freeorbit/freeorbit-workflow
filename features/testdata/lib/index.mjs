@@ -23,9 +23,9 @@
 
 import { spawnSync } from "node:child_process";
 
-import { bare, cellsOf, isSeparator } from "../docs/table.mjs";
-import { projectCommand } from "../../shared/process.mjs";
-import { shell } from "../../shared/shell.mjs";
+import { bare, cellsOf, isSeparator } from "../../../lib/docs/table.mjs";
+import { projectCommand } from "../../../shared/process.mjs";
+import { shell } from "../../../shared/shell.mjs";
 
 export const commandFor = (config, name, args) => projectCommand(config.testdata.commands, name, args);
 

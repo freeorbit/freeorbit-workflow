@@ -211,11 +211,6 @@ const commands = {
     return 0;
   },
 
-  async testdata(args) {
-    const { runTestdataCommand } = await import("../lib/testdata/cli.mjs");
-    return runTestdataCommand(projectRoot(), args);
-  },
-
   /** `wf id <ID> [--all]`: where an ID is defined, and every place that cites it. */
   async id(args) {
     if (args.includes("--clashes")) {
