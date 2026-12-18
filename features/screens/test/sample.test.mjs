@@ -9,8 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { normalize } from "../../../lib/ask/spec.mjs";
-import { choose } from "../../../lib/choose/index.mjs";
+import { normalize } from "../../ask/lib/spec.mjs";
+import { choose } from "../../ask/lib/choose/index.mjs";
 import { screensSpec } from "../choose.mjs";
 import { merge, valueProblems } from "../../../lib/config/config.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";

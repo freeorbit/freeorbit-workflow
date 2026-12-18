@@ -14,7 +14,7 @@ disable-model-invocation: true
 
 # End-to-end test
 
-**First, check the switch:** run `npx wf features check e2e`. If it exits 1, this project has e2e off: stop, and give the person the line it printed. If it exits 2, show that line and stop, since the config cannot be read. Its ask pages need ask pages on too: when `npx wf features check ask` exits 1, ask each of those questions in the chat instead, and skip piping into `wf ask page`.
+**First, check the switch:** run `npx wf features check e2e`. If it exits 1, this project has e2e off: stop, and give the person the line it printed. If it exits 2, show that line and stop, since the config cannot be read.
 
 Unit tests check the code, and `screen-review` checks how each screen looks. This walks the journeys through the running app, the way a person would, and finds what neither sees. It is a hypothesis under test: the run log, `logs.e2eRuns` in `.workflow/config.json`, says whether it earns its cost.
 

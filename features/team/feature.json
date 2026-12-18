@@ -2,7 +2,7 @@
   "id": "team",
   "summary": "The team server: wf team, and ask pages and questions shared through it.",
   "sends": "the team server",
-  "requires": ["ask"],
+  "requires": [],
   "auto": { "setting": "teamServer.url" },
   "parts": { "commands": ["team"], "skills": [], "agents": [], "docs": [], "gates": [], "config": ["teamServer"] }
 }

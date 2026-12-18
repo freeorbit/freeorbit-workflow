@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { normalize } from "../../../lib/ask/spec.mjs";
+import { normalize } from "../../ask/lib/spec.mjs";
 import { merge } from "../../../lib/config/config.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
 import { ledgerState, reviewAdvice, reviewSpec } from "../choose.mjs";

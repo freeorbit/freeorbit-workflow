@@ -101,7 +101,7 @@ Each change takes one of three tracks, so the ceremony fits its size.
 
 Before anything in a chunk is built, run `npx wf doc:facts status` for where things stand, and start the chunk's branch, as in [branches.md](branches.md).
 
-When the person has not named the chunk, ask which on the choice page, `npx wf choose chunk | npx wf ask page -`. It lists each chunk that can start, any in progress, and a quick fix, each with its `wf ready` command. <!-- wf:feature ask -->
+When the person has not named the chunk, ask which on the choice page, `npx wf choose chunk | npx wf ask page -`. It lists each chunk that can start, any in progress, and a quick fix, each with its `wf ready` command.
 
 A chunk split into lanes runs chunk start and end once per lane, as in [build-order.md](build-order.md#lanes). Then, in order:
 
@@ -116,8 +116,8 @@ A chunk split into lanes runs chunk start and end once per lane, as in [build-or
 
 - Before building a guard, a check, a tool, or test data to make a check easier, say what it protects, what it costs, and what would show it is not worth keeping. Put it to the owner with the questions below.
 - Ask once, in one set of questions, each to the role that owns it: each drift with its suggested fix, each change to the build order, and each question the steps above raised. Work that depends on none of the answers can go on.
-  - On an ask page, that is a `batch` page by role, with the order as a `rank` question. The open questions whose trigger holds go on a `triage` page, and a plan to approve on a `plan` page. <!-- wf:feature ask -->
-  - A test-data refresh's rules go on their own page: `npx wf testdata review <area> --chunk <this> | npx wf ask page -` for the owner's, and `--team` for the craft rules. A solo project gets one page, with the craft rules as one row. <!-- wf:feature testdata --> <!-- wf:feature ask -->
+  - On an ask page, that is a `batch` page by role, with the order as a `rank` question. The open questions whose trigger holds go on a `triage` page, and a plan to approve on a `plan` page.
+  - A test-data refresh's rules go on their own page: `npx wf testdata review <area> --chunk <this> | npx wf ask page -` for the owner's, and `--team` for the craft rules. A solo project gets one page, with the craft rules as one row. <!-- wf:feature testdata -->
 - Last, run `npx wf ready chunk <this>`. Fix each FAIL and answer each ASK before anything is built.
 
 ## Chunk end
@@ -181,8 +181,8 @@ Move the chunk's row in [build-order.md]({{path:buildOrder.file}}#chunks): to Wa
 
 - A row moved to the done list gets a Detail of only the date it was built and its pull request, such as `Built 2026-11-26, #297`. Its note in the area's file shrinks to one line.
 - It also gets its "For the client" sentence: what the client can now do, in plain words, with no ids, such as "You can sign in with your work email and password." The client's board posts it when the chunk's stories are built.
-- When the owner checks what is left by hand, ask on a `signoff` page, one check for each `walk` line the trace lists, by its ID, so each is done or objected to with a note. <!-- wf:feature ask -->
-  - A low-risk line with a `walk` row is on it too. The low-risk lines with no test and no row get one line of text with their count, and no check each. <!-- wf:feature ask -->
+- When the owner checks what is left by hand, ask on a `signoff` page, one check for each `walk` line the trace lists, by its ID, so each is done or objected to with a note.
+  - A low-risk line with a `walk` row is on it too. The low-risk lines with no test and no row get one line of text with their count, and no check each.
 
 After the commit, propose the chunk's pull request with the `pull-request` skill. Its body lists the questions asked in the chunk, from `npx wf question table`, so each question asked in chat along the way is logged with `npx wf question add` when it is asked. It is squash-merged on the owner's yes, as in [branches.md](branches.md).
 

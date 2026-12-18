@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 
-import { buildPage } from "../../../lib/ask/page.mjs";
+import { buildPage } from "../../ask/lib/page.mjs";
 import { openChromium } from "../../../shared/browser/headless.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
 import { browserFor } from "../../../lib/config/platform.mjs";

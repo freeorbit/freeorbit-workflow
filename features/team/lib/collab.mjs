@@ -18,9 +18,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { checkAnswers } from "../../../lib/ask/answers.mjs";
-import { RULES } from "../../../lib/ask/rules.mjs";
-import { answersPath, askDir, samePeople } from "../../../lib/ask/store.mjs";
+import { checkAnswers } from "../../ask/lib/answers.mjs";
+import { RULES } from "../../ask/lib/rules.mjs";
+import { answersPath, askDir, samePeople } from "../../ask/lib/store.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
 
 export const COLLAB_LIMITS = {
@@ -237,7 +237,7 @@ export function openCollab(viewOf) {
     /**
      * The shared answers a page published again with other questions starts
      * from: those the new page still asks, kept to what it takes (the page's
-     * own rule, carry in lib/ask/browser/state.js), each with who gave it and
+     * own rule, carry in features/ask/lib/browser/state.js), each with who gave it and
      * when. Null when none is left, and when the page is now for other people
      * than it was: answers, notes, and names made for one audience are not
      * shown to another (SECURITY.md, a client sees only the pages for the client).

@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { buildPage, exportHtml } from "../../../lib/ask/page.mjs";
+import { buildPage, exportHtml } from "../../ask/lib/page.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { prFor, prsByBranch } from "../lib/origin.mjs";
 import { teamServe } from "../lib/server.mjs";

@@ -4,6 +4,23 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.1.0: ask pages are always on, in features/ask/
+
+Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its tenth move. Every choice page, the features page, the doctor, `wf init`, design's sheets, and `wf disk` use ask pages, so ask is no longer a feature to switch: it is always on, and its code, the `ask-page` skill, and their tests now sit in `features/ask/`.
+
+### Changed
+
+- **Ask pages are always on.** `wf ask`, `wf view`, `wf choose`, the `ask-page` skill, and the modelMatches gate run in every project. `features.ask` is a retired key: a project that set it is not refused, and the setting does nothing. `npx wf features check ask` says it is always on and exits 0.
+- **The docs keep their ask-page lines.** `wf docs sync` no longer writes the chat-only lines a project with ask off had in `AGENTS.md`.
+- The ask pages' code moves into `features/ask/`.
+
+### Upgrading
+
+1. Pin `v2.1.0` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf ai:sync`. OpenCode's skill paths and Codex's skill stubs name `ask-page`'s old folder under `plugins/core/skills/`; until it runs they point at files that are gone. `npx wf doctor` reports it.
+3. Run `npx wf docs sync`, and take `ask` out of `features` in `.workflow/config.json` if it is there. A project that had ask off with `teamServer.url` set now publishes its ask pages to that team server; set `features.team` to `"off"` to keep them on this machine.
+4. A running ask-pages server from before is started again on the kit when a page is next opened, as after any upgrade.
+
 ## v2.0.7: review moves into features/review/
 
 Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its ninth move. The code review's code, its Python scanners, the `code-review-ledger` skill, the `code-reviewer` agent, its `wf choose review` page, the threat-model and hot-paths templates, and their tests now sit in `features/review/`; `wf scan`, `wf ledger`, the skill, the agent, and the reviewed gate are the same.

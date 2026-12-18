@@ -40,8 +40,7 @@ const withOff = (...ids) => allOn().map((state) => (ids.includes(state.id) ? { .
 
 test("each feature's commands refuse while it is off, and run while it is on", () => {
   for (const feature of FEATURES) {
-    // wf view refuses only for its ask-only parts, below.
-    for (const name of feature.parts.commands.filter((each) => each !== "view")) {
+    for (const name of feature.parts.commands) {
       assert.equal(refusal(name, [], allOn()), null, `${name} with every feature on`);
       const line = refusal(name, [], withOff(feature.id));
       assert.match(line ?? "", new RegExp(`^wf ${name}: ${feature.id} is off \\(features\\.${feature.id} is off\\), so it does nothing\\.`), name);
@@ -53,23 +52,20 @@ test("each feature's commands refuse while it is off, and run while it is on", (
     [["question", "inbox"], "team", true],
     [["question", "publish", "Q-01"], "team", true],
     [["question", "add", "none"], "team", false],
-    [["view", "setup"], "ask", true],
-    [["view", "serve"], "ask", false],
-    [["view", "stop"], "ask", false],
     [["docs", "languages"], "review", true],
     [["docs", "sync"], "review", false],
   ];
   for (const [[name, ...args], off, refused] of rows) assert.equal(refusal(name, args, withOff(off)) !== null, refused, `${name} ${args.join(" ")} with ${off} off`);
 });
 
-test("a choice page needs ask pages and the feature it chooses for", () => {
+test("a choice page needs the feature it chooses for; ask pages are always on", () => {
   const rows = [
     // [choice, features it needs]
-    ["chunk", ["ask"]],
-    ["review", ["ask", "review"]],
-    ["screens", ["ask", "screens"]],
-    ["e2e", ["ask", "e2e"]],
-    ["release", ["ask", "release"]],
+    ["chunk", []],
+    ["review", ["review"]],
+    ["screens", ["screens"]],
+    ["e2e", ["e2e"]],
+    ["release", ["release"]],
   ];
   for (const [choice, needs] of rows) assert.deepEqual(commandNeeds("choose", [choice]), needs, choice);
   assert.match(refusal("choose", ["review"], withOff("review")), /review is off/);
@@ -98,8 +94,8 @@ test("a feature's track gates skip while it is off, and every other gate still r
   const io = { wf: () => ({ status: 0, stdout: "" }), sh: () => ({ status: 0, stdout: "" }), branch: () => "app/x", head: () => "abc" };
   const gates = (featuresOn) => Object.fromEntries(steps(root, config, "chunk", "done", "CH-01", { ...io, featuresOn }).filter((item) => Array.isArray(item)).map(([label, run]) => [label, run]));
   const skippedWith = (on) => Object.entries(gates(on)).filter(([, run]) => run().note?.endsWith(" is off")).map(([label]) => label).sort();
-  const featureGates = ["reviewed", "checksProven", "screenGate", "modelMatches"].map((gate) => CHECKS[gate][0]).sort();
-  assert.deepEqual(skippedWith(new Set()), featureGates, "all off: exactly the four feature gates skip");
+  const featureGates = ["reviewed", "checksProven", "screenGate"].map((gate) => CHECKS[gate][0]).sort();
+  assert.deepEqual(skippedWith(new Set()), featureGates, "all off: exactly the feature gates skip, and ask's modelMatches, always on, runs");
   assert.deepEqual(skippedWith(new Set(FEATURE_IDS)), [], "all on: none skips");
   // A question about an off feature goes too.
   const asks = (on) => steps(root, config, "chunk", "done", "CH-01", { featuresOn: on }).filter((item) => typeof item === "string");
@@ -157,14 +153,17 @@ test("every skill of a switchable feature checks its switch first", () => {
 
 test("the doctor warns of a feature turned off with items still open", () => {
   const root = project();
-  mkdirSync(join(root, ".cache", "view", "ask", "pick-a-colour"), { recursive: true });
-  writeFileSync(join(root, ".cache", "view", "ask", "pick-a-colour", "spec.json"), JSON.stringify({ id: "pick-a-colour", title: "Colour", questions: [{ id: "q1", type: "text", title: "Which colour?" }] }));
-  const config = merge(DEFAULTS, { features: { ask: "off" } });
-  const step = doctorSteps(root, { config }).find(([label]) => label === "a feature turned off leaves nothing open")[1]();
+  mkdirSync(join(root, "docs", "log", "review"), { recursive: true });
+  writeFileSync(join(root, "docs", "log", "review", "findings.md"), "# Review findings\n\n| ID | Severity | Status | Title | Where |\n| --- | --- | --- | --- | --- |\n| SEC-01 | High | proposed | A finding | a.ts |\n");
+  const leftOpen = (config) => doctorSteps(root, { config }).find(([label]) => label === "a feature turned off leaves nothing open")[1]();
+  const step = leftOpen(merge(DEFAULTS, { features: { review: "off" } }));
   assert.equal(step.status, "WARN");
-  assert.match(step.note, /^ask is off with 1 unanswered ask page: pick-a-colour; settle them/);
-  assert.equal(doctorSteps(root, { config: merge(DEFAULTS, {}) }).find(([label]) => label === "a feature turned off leaves nothing open")[1]().status, "OK");
+  assert.match(step.note, /^review is off with 1 open finding in docs\/log\/review\/findings\.md; settle them/);
+  assert.equal(leftOpen(merge(DEFAULTS, {})).status, "OK");
+  // Ask pages are always on, so an old features.ask is ignored, never a warning.
+  assert.equal(leftOpen(merge(DEFAULTS, { features: { ask: "off" } })).status, "OK");
 });
+
 
 test("a project's own skill deny rule stays, even one shaped like a kit skill's", async () => {
   const settings = { enabledPlugins: { "wf@freeorbit-workflow": true }, permissions: { deny: ["Skill(wf:release)"] } };
@@ -189,21 +188,6 @@ test("with the switches unreadable, ai:sync stops rather than lift a denial, and
   writeFileSync(join(root, ".claude", "settings.json"), JSON.stringify({ enabledPlugins: { "wf@freeorbit-workflow": true }, permissions: { deny: ["Skill(wf:board-feedback)"] } }));
   await assert.rejects(() => reconcile(root, { write: true, kitRoot: KIT, tools: ["claude"] }), /features\.board is auto, on, off/);
   assert.ok(JSON.parse(readFileSync(join(root, ".claude", "settings.json"), "utf8")).permissions.deny.includes("Skill(wf:board-feedback)"));
-});
-
-test("the doctor lists only ask pages by their ID, and none through a link out of the project", () => {
-  const root = project();
-  const outside = mkdtempSync(join(tmpdir(), "wf-switch-away-"));
-  roots.push(outside);
-  mkdirSync(join(outside, "not-ours"), { recursive: true });
-  mkdirSync(join(root, ".cache", "view"), { recursive: true });
-  symlinkSync(outside, join(root, ".cache", "view", "ask"));
-  const config = merge(DEFAULTS, { features: { ask: "off" } });
-  assert.equal(doctorSteps(root, { config }).find(([label]) => label === "a feature turned off leaves nothing open")[1]().status, "OK");
-  rmSync(join(root, ".cache", "view", "ask"));
-  // Not a page ID: a space and capitals, which Windows allows in a folder name, unlike a control character.
-  mkdirSync(join(root, ".cache", "view", "ask", "Bad Name"), { recursive: true });
-  assert.equal(doctorSteps(root, { config }).find(([label]) => label === "a feature turned off leaves nothing open")[1]().status, "OK");
 });
 
 test("doc:check holds an off feature's settings to nothing", async () => {

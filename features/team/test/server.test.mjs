@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { request as httpRequest } from "node:http";
 import { test } from "node:test";
 
-import { buildPage } from "../../../lib/ask/page.mjs";
+import { buildPage } from "../../ask/lib/page.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { teamServe } from "../lib/server.mjs";
 import { maySee, openTeam, waitsOn } from "../lib/store.mjs";

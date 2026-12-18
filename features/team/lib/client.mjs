@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { askDir } from "../../../lib/ask/store.mjs";
+import { askDir } from "../../ask/lib/store.mjs";
 import { tokenFrom } from "../../board/lib/envfile.mjs";
 import { loadConfig } from "../../../lib/config/config.mjs";
 import { switchedOff } from "../../../lib/features.mjs";

@@ -13,15 +13,15 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { buildPage } from "../../../lib/ask/page.mjs";
-import { LIMITS } from "../../../lib/ask/advice.mjs";
-import { readSpec } from "../../../lib/ask/store.mjs";
+import { buildPage } from "../../ask/lib/page.mjs";
+import { LIMITS } from "../../ask/lib/advice.mjs";
+import { readSpec } from "../../ask/lib/store.mjs";
 import { loadConfig, projectRoot, readText } from "../../../lib/config/config.mjs";
 import { localToday } from "../../../lib/docs/check.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
 import { noteAnswer, questionRows } from "../../../lib/logs/questions.mjs";
 import { kindsFor } from "../../../shared/kinds.mjs";
-import { VIEW_DIR } from "../../../lib/view/view.mjs";
+import { VIEW_DIR } from "../../ask/lib/view/view.mjs";
 import { call, pageState, publishPage, sayOrigin, teamFor } from "./client.mjs";
 import { prsByBranch } from "./origin.mjs";
 

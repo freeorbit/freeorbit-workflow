@@ -247,7 +247,7 @@ The first test of the deny rule passed for the wrong reason: the skill's descrip
 | `lib/app/`, `lib/try/`, `disk.mjs`, both stack plugins | `features/app/` |
 | `plugins/e2e/`, `lib/choose/e2e.mjs` | `features/e2e/` |
 | `release.mjs`, `plugins/release/`, `lib/choose/release.mjs` | `features/release/` |
-| `lib/ask/`, `lib/view/`, ask-page skill, `lib/choose/` helpers | `features/ask/` |
+| `lib/ask/`, `lib/view/`, ask-page skill, `lib/choose/` helpers | `features/ask/`, always on rather than a switch (restructure-plan row 10) |
 | `lib/team/`, `templates/team-server/` | `features/team/` |
 | `lib/board/`, board-feedback, feedback-reader | `features/board/` |
 | `process`, `shell`, `files`, `lock`, `html`, `windows`, `lib/browser/` | `shared/` |

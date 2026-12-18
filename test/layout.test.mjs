@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -78,9 +78,11 @@ test("the guard imports only Node's own modules, and the feature registry nothin
   assert.deepEqual(importsOf("lib/features.mjs").filter((spec) => !spec.startsWith("node:") && spec !== "../features/"), []);
 });
 
-/** The feature a lib/ path belongs to, as step 5 will move it, or "always" for the parts no switch turns off, bin/ among them. */
-const FEATURE_OF = { ask: "ask", view: "ask", choose: "ask" };
-const ownerOf = (file) => (file.startsWith("features/") ? file.split("/")[1] : file.startsWith("lib/") ? FEATURE_OF[file.split("/")[1]] ?? "always" : file.startsWith("bin/") ? "always" : null);
+/** The feature a kit file belongs to: a features/<id>/ folder's id when it has a feature.json, else "always", as lib/, bin/, and an always-on part's folder are. */
+const ownerOf = (file) => {
+  if (file.startsWith("features/")) return existsSync(join(KIT, "features", file.split("/")[1], "feature.json")) ? file.split("/")[1] : "always";
+  return file.startsWith("lib/") || file.startsWith("bin/") ? "always" : null;
+};
 
 test("features import only shared code, the always-on parts, and the features they require (a warning until step 6)", async (t) => {
   const { FEATURES } = await import("../lib/features.mjs");

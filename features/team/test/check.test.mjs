@@ -9,11 +9,11 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { buildPage } from "../../../lib/ask/page.mjs";
+import { buildPage } from "../../ask/lib/page.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { specProblem } from "../lib/check.mjs";
 
-const EXAMPLES = fileURLToPath(new URL("../../../plugins/core/skills/ask-page/examples/", import.meta.url));
+const EXAMPLES = fileURLToPath(new URL("../../ask/skills/ask-page/examples/", import.meta.url));
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
 /** The page an example builds, with a one-pixel stand-in for each picture it names. */

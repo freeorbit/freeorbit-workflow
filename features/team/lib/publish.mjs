@@ -16,8 +16,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { keptReplies, writeReplies } from "../../../lib/ask/live.mjs";
-import { answersPath, askDir, DROPPED_ON_CHANGE } from "../../../lib/ask/store.mjs";
+import { keptReplies, writeReplies } from "../../ask/lib/live.mjs";
+import { answersPath, askDir, DROPPED_ON_CHANGE } from "../../ask/lib/store.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
 import { specProblem } from "./check.mjs";
 import { originProblem } from "./origin.mjs";
@@ -70,7 +70,7 @@ export function publishPage(project, id, body, { who, before, collab }) {
   const work = body.origin ? { pr: String(body.origin.pr), prState: body.origin.prState, checked: new Date().toISOString() } : same ? { pr: had.pr, prState: had.prState, checked: had.checked } : {};
   // Who first asked it stays, whoever publishes it again: they, or an admin, may remove it (SECURITY.md).
   writeWhole(join(next, "origin.json"), `${JSON.stringify({ by: who.name, first: had.first ?? had.by ?? who.name, at: new Date().toISOString(), ...work })}\n`);
-  // What the page said between builds stays with the same page; a changed one drops what was about the page before (as lib/ask/page.mjs does).
+  // What the page said between builds stays with the same page; a changed one drops what was about the page before (as features/ask/lib/page.mjs does).
   if (existsSync(dir)) for (const file of readdirSync(dir).filter((f) => f.endsWith(".json") && !["spec.json", "team.json", "origin.json"].includes(f))) {
     if (before?.hash === spec.hash || !DROPPED_ON_CHANGE.includes(file)) renameSync(join(dir, file), join(next, file));
   }
