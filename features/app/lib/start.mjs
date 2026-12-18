@@ -13,7 +13,7 @@ import { ANSWER_MS, askServer, ownFolder, sleep, waitUntilReachable } from "../.
 import { chromiumArgs, headlessFor, hookContext, PROFILE_GONE, reducedFor, viewport } from "./appsettings.mjs";
 import { PAGE_TEXT } from "./page.mjs";
 import { exitCause } from "./cause.mjs";
-import { BEAT_MS, beat, deadHolder, holderOf, STALE_MS } from "./holder.mjs";
+import { BEAT_MS, BEAT_START_MS, beat, deadHolder, holderOf, STALE_MS } from "./holder.mjs";
 
 /** How long a wait is before it is said. */
 const SAY_MS = 10_000;
@@ -32,9 +32,9 @@ const LOOK_MS = 1000;
  * taken over, and a lock dated ahead of the clock is waited for. waitMs is
  * for each holder, so a queue that moves is waited out. A wait of a while
  * says so. Any error but "it is held", such as no permission, is thrown at
- * once.
+ * once. beatStartMs is how long the beat's thread may take to start.
  */
-export async function acquireLock(dir, { waitMs = START_WAIT_MS, staleMs = STALE_MS, beatMs = BEAT_MS, sayMs = SAY_MS, pause = sleep, held = `${dir} is held by another start; remove it if nothing is starting` } = {}) {
+export async function acquireLock(dir, { waitMs = START_WAIT_MS, staleMs = STALE_MS, beatMs = BEAT_MS, beatStartMs = BEAT_START_MS, sayMs = SAY_MS, pause = sleep, held = `${dir} is held by another start; remove it if nothing is starting` } = {}) {
   mkdirSync(dirname(dir), { recursive: true, mode: 0o700 });
   const dead = deadHolder(staleMs, beatMs);
   let looked = performance.now();
@@ -44,7 +44,7 @@ export async function acquireLock(dir, { waitMs = START_WAIT_MS, staleMs = STALE
   let holder = null;
   for (;;) {
     const lock = tryLock(dir, dead);
-    if (lock) return holding(dir, lock, beatMs);
+    if (lock) return holding(dir, lock, beatMs, beatStartMs);
     const now = holderOf(dir);
     if (now && now.token !== holder?.token) {
       if (holder) waited = 0;
@@ -67,10 +67,10 @@ export async function acquireLock(dir, { waitMs = START_WAIT_MS, staleMs = STALE
 }
 
 /** A lock just taken, kept fresh until the release it resolves with. */
-function holding(dir, lock, beatMs) {
+function holding(dir, lock, beatMs, beatStartMs) {
   let stop;
   try {
-    stop = beat(dir, lock.token, beatMs);
+    stop = beat(dir, lock.token, beatMs, beatStartMs);
   } catch (error) {
     lock.release();
     throw error;
