@@ -19,7 +19,7 @@ import { killTree } from "../../../../shared/windows.mjs";
 
 /** How long Chromium's first page may take to be ready: a busy CI runner has taken about 20 seconds, and 30 was too few. */
 const READY_WAIT = 90_000;
-/** What Chromium writes when its network service dies, after which the page never loads (ubuntu-26.04 runners, 2026-12-18). */
+/** What Chromium writes when its network service dies; on ubuntu-26.04 runners (2026-12-18) the page did not load after it. */
 const NETWORK_CRASH = /Network service crashed/;
 
 const listen = (server) => new Promise((done) => server.listen(0, "127.0.0.1", () => done(server.address().port)));
@@ -62,10 +62,11 @@ async function stop(chromium) {
 
 /**
  * Chromium with wf app's own arguments on `url`, waited for until the page's title reads `ready`; its stop goes on
- * `undo`. When Chromium says its network service crashed, the page will not load: it fails at once, marked
- * networkCrash, rather than at the wait's end.
+ * `undo`. With failOnCrash, when Chromium says its network service crashed, it fails at once, marked networkCrash,
+ * rather than at the wait's end: on a busy runner the page has not loaded after one, though Chromium restarts the
+ * service.
  */
-async function openOn(s, url, ready, undo) {
+async function openOn(s, url, ready, undo, { failOnCrash = true } = {}) {
   const args = chromiumArgs(s, [800, 600], true, false);
   // Chromium's own output, kept so a start that fails says why rather than only that it timed out.
   const chromium = spawn(args[0], args.slice(1), { stdio: ["ignore", "ignore", "pipe"] });
@@ -73,7 +74,7 @@ async function openOn(s, url, ready, undo) {
   let crashed = () => {};
   chromium.stderr.on("data", (chunk) => {
     output = (output + chunk).slice(-2000);
-    if (NETWORK_CRASH.test(output)) crashed();
+    if (failOnCrash && NETWORK_CRASH.test(output)) crashed();
   });
   const chromiumSaid = () => (output.trim() ? `; Chromium said:\n${output.trim()}` : "");
   let settled = false;
@@ -130,13 +131,15 @@ export async function webApp(page, ready) {
     let s = { ...appSettings(dir, config, {}), profile: join(dir, "profile") };
     for (let attempt = 1; ; attempt++) {
       try {
-        await openOn(s, url, ready, undo);
+        // The second start waits as before: Chromium restarts its network service, and the page may load after all.
+        await openOn(s, url, ready, undo, { failOnCrash: attempt === 1 });
         break;
       } catch (err) {
+        if (attempt > 1) err.message += ` (after one start of Chromium again, its network service having crashed)`;
         // A network service that crashed under a busy runner is Chromium's, not the page's: one fresh start, then the error.
-        if (!err.networkCrash || attempt === 2) throw err;
+        if (!err.networkCrash) throw err;
         await undo.pop()();
-        s = { ...s, profile: join(dir, `profile-${attempt + 1}`) };
+        s = { ...s, profile: join(dir, `profile-${attempt + 1}`), debugPort: await freePort() };
       }
     }
     const runner = { kind: "process", active: () => true, stop() {}, run() {}, log: () => "", memoryMb: () => 0 };
