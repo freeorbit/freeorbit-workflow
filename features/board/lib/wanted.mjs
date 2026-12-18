@@ -2,14 +2,14 @@
 // acceptance comment, and the client's open questions. index.mjs plans and
 // writes the difference.
 
-import { escapeHtml } from "../../shared/html.mjs";
-import { projectStories } from "../docs/stories.mjs";
+import { escapeHtml } from "../../../shared/html.mjs";
+import { projectStories } from "../../../lib/docs/stories.mjs";
 import { statusOf, storiesDone, storyRows } from "./status.mjs";
 import { chunkPrs, repoUrl, storyPr } from "./prs.mjs";
 import { HEADING, MARK, pinnedNote } from "./voice.mjs";
-import { laneOf } from "../lanes.mjs";
-import { CLIENT, questionRows } from "../logs/questions.mjs";
-import { storyIds } from "../docs/shape.mjs";
+import { laneOf } from "../../../lib/lanes.mjs";
+import { CLIENT, questionRows } from "../../../lib/logs/questions.mjs";
+import { storyIds } from "../../../lib/docs/shape.mjs";
 
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 /** An area's name as its groups on the board show it: App, from the area id app. */

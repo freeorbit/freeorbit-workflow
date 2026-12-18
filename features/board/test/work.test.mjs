@@ -4,20 +4,20 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { runBoard } from "../lib/board/index.mjs";
-import { feedback } from "../lib/board/feedback.mjs";
-import { workItemProblems } from "../lib/board/settings.mjs";
-import { problems as docProblems } from "../lib/docs/check.mjs";
-import { leakOf, phaseStatus, readPlan, readPlanDocs, readStatus } from "../lib/docs/plan.mjs";
-import { questionProblems } from "../lib/logs/questions.mjs";
-import { findId } from "../lib/idfind.mjs";
-import { kindOf } from "../lib/ids.mjs";
-import { asMondayKeeps, updatesFor } from "./fixtures/board/monday-keeps.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { runBoard } from "../lib/index.mjs";
+import { feedback } from "../lib/feedback.mjs";
+import { workItemProblems } from "../lib/settings.mjs";
+import { problems as docProblems } from "../../../lib/docs/check.mjs";
+import { leakOf, phaseStatus, readPlan, readPlanDocs, readStatus } from "../../../lib/docs/plan.mjs";
+import { questionProblems } from "../../../lib/logs/questions.mjs";
+import { findId } from "../../../lib/idfind.mjs";
+import { kindOf } from "../../../lib/ids.mjs";
+import { asMondayKeeps, updatesFor } from "./fixtures/monday-keeps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const fixture = (name) => readFileSync(join(here, "fixtures/board", name), "utf8");
+const fixture = (name) => readFileSync(join(here, "fixtures", name), "utf8");
 const TOKEN = "tok-secret-123";
 const PLAN_PATH = "docs/app/plan.md";
 const PLAN = `# App: plan

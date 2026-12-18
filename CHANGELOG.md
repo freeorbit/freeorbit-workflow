@@ -4,6 +4,19 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.0.2: board moves into features/board/
+
+Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its fourth move. The board's code, the `board-feedback` skill, the `feedback-reader` agent, and their tests now sit in `features/board/`; `wf board`, the skill, the agent, and the board-sync workflow are the same.
+
+### Upgrading
+
+1. Pin `v2.0.2` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf ai:sync`. OpenCode's skill paths and Codex's agent and skill stubs name `board-feedback`'s and `feedback-reader`'s old folders under `plugins/core/`; until it runs they point at files that are gone. `npx wf doctor` reports it.
+
+### Changed
+
+- The board's code moves into `features/board/`, with its registry entry in `feature.json`.
+
 ## v2.0.1: release, e2e, and team move into features/
 
 Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its first three moves. Each feature's code, skills, agents, and tests now sit in `features/<id>/`; the commands, skills, and switches are the same.

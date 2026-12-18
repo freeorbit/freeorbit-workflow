@@ -133,7 +133,7 @@ One feature per pull request, leaves first, each on a quiet `main`, with no open
 | 1 | release | done: `feature.json`, `commands.mjs`, `choose.mjs`, `lib/`, `skills/`, `test/`; the move script is `scripts/move.mjs`, from step 4 |
 | 2 | e2e | done: `feature.json`, `choose.mjs`, `skills/`, `agents/`; its contract with the review ledger is noted for the contracts work |
 | 3 | team | done: `feature.json`, `commands.mjs`, `lib/`, `templates/team-server/`, `test/`; the image is built from `features/team/templates/team-server/Dockerfile` |
-| 4 | board | takes board-feedback and feedback-reader, and its guard policy |
+| 4 | board | done: `feature.json`, `commands.mjs`, `lib/`, `skills/board-feedback/`, `agents/feedback-reader.md`, `test/` with its fixtures; feedback-reader's guard policy moves with step 11, as e2e-tester's does |
 | 5 | testdata | the Python-free half of the tests |
 | 6 | design | takes `annotate-kinds.json`, and `shared/browser/headless.mjs`, which only design runs |
 | 7 | screens | takes screen-review and screen-reader |

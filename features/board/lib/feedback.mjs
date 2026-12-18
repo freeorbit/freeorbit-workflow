@@ -14,7 +14,7 @@
 
 import { answeredReply, askedQuestion, isBot, isPhaseLead, isPinned, loggedReply, notedReply } from "./voice.mjs";
 import { columnText } from "./items.mjs";
-import { idKinds, kindIn } from "../ids.mjs";
+import { idKinds, kindIn } from "../../../lib/ids.mjs";
 
 /**
  * Each item feedback reads, top-level and subitems, with the ID it is known

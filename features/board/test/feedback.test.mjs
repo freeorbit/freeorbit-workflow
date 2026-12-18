@@ -4,17 +4,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { syncGithub } from "../lib/setup/github.mjs";
-import { plan, runBoard } from "../lib/board/index.mjs";
-import { commentHtml } from "../lib/board/wanted.mjs";
-import { flat, plainOfHtml } from "../lib/board/items.mjs";
-import { boardProblems } from "../lib/board/settings.mjs";
-import { HEADING } from "../lib/board/voice.mjs";
-import { addressed, briefSummary, checkDrafts, COMMENT_MAX, draftLines, feedback, feedbackBrief, textProblem, UNTRUSTED, feedbackLines, replyBatch, replyFor, replyGroups } from "../lib/board/feedback.mjs";
-import { checkDraftFile } from "../lib/board/index.mjs";
-import { answeredReply, ids, isBot, isPinned, loggedReply, notedReply, pinnedNote, questionNote } from "../lib/board/voice.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { syncGithub } from "../../../lib/setup/github.mjs";
+import { plan, runBoard } from "../lib/index.mjs";
+import { commentHtml } from "../lib/wanted.mjs";
+import { flat, plainOfHtml } from "../lib/items.mjs";
+import { boardProblems } from "../lib/settings.mjs";
+import { HEADING } from "../lib/voice.mjs";
+import { addressed, briefSummary, checkDrafts, COMMENT_MAX, draftLines, feedback, feedbackBrief, textProblem, UNTRUSTED, feedbackLines, replyBatch, replyFor, replyGroups } from "../lib/feedback.mjs";
+import { checkDraftFile } from "../lib/index.mjs";
+import { answeredReply, ids, isBot, isPinned, loggedReply, notedReply, pinnedNote, questionNote } from "../lib/voice.mjs";
 
 const ME = "7";
 /** An Orbit reply as the kit sends it: in a quote block, which monday shows grey and italic. */

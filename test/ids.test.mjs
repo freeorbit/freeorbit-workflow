@@ -205,7 +205,7 @@ test("a story past 99, a question past 999, a decision past 999, and a lane are 
 });
 
 test("the board and the questions log take a question past Q-999 and a story past GM-99", async () => {
-  const { askedQuestion } = await import("../lib/board/voice.mjs");
+  const { askedQuestion } = await import("../features/board/lib/voice.mjs");
   assert.equal(askedQuestion("Logged as an open question (Q-1000)."), "Q-1000", "so a sync knows Q-1000 was posted");
   const { readFileSync } = await import("node:fs");
   // No pattern of a story, question, or decision ID is left at a fixed width anywhere in the kit's code.

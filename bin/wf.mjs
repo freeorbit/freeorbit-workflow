@@ -330,18 +330,6 @@ const commands = {
     return runQuestion(root, loadConfig(root), args, localToday());
   },
 
-  async board(args) {
-    const { runBoard } = await import("../lib/board/index.mjs");
-    const { switchedOff } = await import("../lib/features.mjs");
-    const current = project();
-    // The refusal before every command answers first; this holds too, so nothing goes to the board whatever else fails.
-    if (switchedOff(current.config, "board")) {
-      console.log("wf board: features.board is off, so nothing goes to the board. Run npx wf github sync to remove the board-sync workflow.");
-      return 1;
-    }
-    return runBoard(current, args);
-  },
-
   async signoffs(args) {
     const { localToday } = await import("../lib/docs/check.mjs");
     const { runSignoffs } = await import("../lib/logs/signoffs.mjs");

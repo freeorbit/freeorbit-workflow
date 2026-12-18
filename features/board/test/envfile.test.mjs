@@ -6,8 +6,8 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { tokenFrom } from "../lib/board/envfile.mjs";
-import { teamFor } from "../features/team/lib/client.mjs";
+import { ignored, tokenFrom } from "../lib/envfile.mjs";
+import { teamFor } from "../../team/lib/client.mjs";
 
 const NAME = "MONDAY_API_TOKEN";
 const gitWith = ({ tracked = "", rule = ".gitignore:3:.env\t.env" } = {}) => (args) =>
@@ -150,4 +150,11 @@ test("the team server reads the main checkout's token only when its config names
   assert.equal(teamFor(team("https://asks.example.com"), {}, tree).token, "from-main");
   assert.throws(() => teamFor(team("https://elsewhere.example"), {}, tree), /not read for WF_TEAM_TOKEN/);
   assert.throws(() => teamFor({ teamServer: { url: "https://asks.example.com", project: "demo", tokenEnv: "OTHER" } }, {}, tree), /OTHER is not set/);
+});
+
+test("a .env rule from a file on a Windows drive is read past the drive's colon, so a ! rule still un-ignores", () => {
+  assert.equal(ignored(() => "C:/Users/a/.config/git/ignore:3:!.env\t.env"), false);
+  assert.equal(ignored(() => "C:/Users/a/.config/git/ignore:3:.env\t.env"), true);
+  assert.equal(ignored(() => ".gitignore:1:.env\t.env"), true);
+  assert.equal(ignored(() => ""), false);
 });

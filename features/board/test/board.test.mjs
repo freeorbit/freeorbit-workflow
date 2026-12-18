@@ -4,20 +4,20 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { readStories } from "../lib/docs/stories.mjs";
-import { statusOf, storiesDone, storyRows } from "../lib/board/status.mjs";
-import { mondayClient } from "../lib/board/monday.mjs";
-import { difference, LONG_TEXT_LIMIT, plan, runBoard } from "../lib/board/index.mjs";
-import { setupProblems } from "../lib/board/setup.mjs";
-import { commentHtml, wanted } from "../lib/board/wanted.mjs";
-import { flat, plainOfHtml, tags } from "../lib/board/items.mjs";
-import { HEADING } from "../lib/board/voice.mjs";
-import { asMondayKeeps, updatesFor } from "./fixtures/board/monday-keeps.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { readStories } from "../../../lib/docs/stories.mjs";
+import { statusOf, storiesDone, storyRows } from "../lib/status.mjs";
+import { mondayClient } from "../lib/monday.mjs";
+import { difference, LONG_TEXT_LIMIT, plan, runBoard } from "../lib/index.mjs";
+import { setupProblems } from "../lib/setup.mjs";
+import { commentHtml, wanted } from "../lib/wanted.mjs";
+import { flat, plainOfHtml, tags } from "../lib/items.mjs";
+import { HEADING } from "../lib/voice.mjs";
+import { asMondayKeeps, updatesFor } from "./fixtures/monday-keeps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const fixture = (name) => readFileSync(join(here, "fixtures/board", name), "utf8");
+const fixture = (name) => readFileSync(join(here, "fixtures", name), "utf8");
 const TOKEN = "tok-secret-123";
 const config = (more = {}) =>
   merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], stories: { files: ["docs/app/user-stories.md"] }, board: { boardId: "42" }, ...more });

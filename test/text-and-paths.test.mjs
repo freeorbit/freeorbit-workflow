@@ -134,13 +134,6 @@ test("a file replaced on Windows while another program holds it is tried again, 
   assert.throws(() => replaceFile(join(dir, "b.part"), join(dir, "b"), "linux", busyTwice.bind(null, (tries = 0))), /busy/);
 });
 
-test("a .env rule from a file on a Windows drive is read past the drive's colon, so a ! rule still un-ignores", async () => {
-  const { ignored } = await import("../lib/board/envfile.mjs");
-  assert.equal(ignored(() => "C:/Users/a/.config/git/ignore:3:!.env\t.env"), false);
-  assert.equal(ignored(() => "C:/Users/a/.config/git/ignore:3:.env\t.env"), true);
-  assert.equal(ignored(() => ".gitignore:1:.env\t.env"), true);
-  assert.equal(ignored(() => ""), false);
-});
 
 test("a test notification tries each notifier in turn and says which showed it", async () => {
   const { notifyNow } = await import("../lib/view/desktop.mjs");

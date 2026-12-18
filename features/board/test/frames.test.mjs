@@ -6,16 +6,16 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { runBoard } from "../lib/board/index.mjs";
-import { fileNames, readPicture, wantedFrames } from "../lib/board/frames.mjs";
-import { boardProblems } from "../lib/board/settings.mjs";
-import { keepBuilt, keepsBuilt } from "../lib/screens/built.mjs";
-import { updatesFor } from "./fixtures/board/monday-keeps.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { runBoard } from "../lib/index.mjs";
+import { fileNames, readPicture, wantedFrames } from "../lib/frames.mjs";
+import { boardProblems } from "../lib/settings.mjs";
+import { keepBuilt, keepsBuilt } from "../../../lib/screens/built.mjs";
+import { updatesFor } from "./fixtures/monday-keeps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const fixture = (name) => readFileSync(join(here, "fixtures/board", name), "utf8");
+const fixture = (name) => readFileSync(join(here, "fixtures", name), "utf8");
 const SCREENS = `# app screens
 
 ## Sign in

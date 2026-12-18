@@ -4,15 +4,15 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { runBoard } from "../lib/board/index.mjs";
-import { commentDiff, pinnedChange } from "../lib/board/items.mjs";
-import { leadHtml } from "../lib/board/work.mjs";
-import { asMondayKeeps, updatesFor } from "./fixtures/board/monday-keeps.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { runBoard } from "../lib/index.mjs";
+import { commentDiff, pinnedChange } from "../lib/items.mjs";
+import { leadHtml } from "../lib/work.mjs";
+import { asMondayKeeps, updatesFor } from "./fixtures/monday-keeps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const fixture = (name) => readFileSync(join(here, "fixtures/board", name), "utf8");
+const fixture = (name) => readFileSync(join(here, "fixtures", name), "utf8");
 const TOKEN = "tok-secret-123";
 const BASE = { "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md") };
 const ANGLED = BASE["docs/app/user-stories.md"].replace(

@@ -1,0 +1,8 @@
+{
+  "id": "board",
+  "summary": "The client's board: wf board, its sync workflow, board-feedback, and feedback-reader.",
+  "sends": "the board",
+  "requires": [],
+  "auto": { "setting": "board.boardId" },
+  "parts": { "commands": ["board"], "skills": ["board-feedback"], "agents": ["feedback-reader"], "docs": [], "gates": [], "config": ["board"] }
+}

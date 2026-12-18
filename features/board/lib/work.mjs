@@ -10,9 +10,9 @@
 // which sync writes. Nothing is deleted: a phase or step no longer in its
 // plan moves to the retired group.
 
-import { escapeHtml } from "../../shared/html.mjs";
-import { phaseStatus, readPlanDocs } from "../docs/plan.mjs";
-import { escapeRe, keyedPrefixes, phaseOf, workIdSource } from "../ids.mjs";
+import { escapeHtml } from "../../../shared/html.mjs";
+import { phaseStatus, readPlanDocs } from "../../../lib/docs/plan.mjs";
+import { escapeRe, keyedPrefixes, phaseOf, workIdSource } from "../../../lib/ids.mjs";
 import { createItem, createSubitem, retryNotFound } from "./monday.mjs";
 import { columnText, difference, pinnedChange, postPinned, resendDropped, writeChange } from "./items.mjs";
 import { isPhaseLead, isPinned, MARK, PHASE_HEADING, phaseNote } from "./voice.mjs";

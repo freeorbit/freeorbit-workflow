@@ -6,15 +6,15 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { githubFiles, syncGithub } from "../lib/setup/github.mjs";
-import { plan } from "../lib/board/index.mjs";
-import { wanted } from "../lib/board/wanted.mjs";
-import { chunkPrs, prNumber, repoUrl, runGit, storyPr } from "../lib/board/prs.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { githubFiles, syncGithub } from "../../../lib/setup/github.mjs";
+import { plan } from "../lib/index.mjs";
+import { wanted } from "../lib/wanted.mjs";
+import { chunkPrs, prNumber, repoUrl, runGit, storyPr } from "../lib/prs.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const fixture = (name) => readFileSync(join(here, "fixtures/board", name), "utf8");
+const fixture = (name) => readFileSync(join(here, "fixtures", name), "utf8");
 const config = (board = {}, more = {}) =>
   merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], stories: { files: ["docs/app/user-stories.md"] }, board: { boardId: "42", ...board }, ...more });
 const DONE = "docs/log/chunks-done.md";
