@@ -4,6 +4,8 @@
 
 import { addDecision } from "../../docs/lib/logs/decisions.mjs";
 import { addQuestion, askedOn } from "../../docs/lib/logs/questions.mjs";
+import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
+import { stillToDo } from "./buildorder.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -75,6 +77,13 @@ export function checkAnswers(spec, raw, kinds) {
       if (out.decide !== "later") problems.push(`${id}: for is only with decide "later"`);
       else if (typeof value.for !== "string" || !/^(?:[a-z][a-z-]*(?::[a-z][a-z-]*)?)$/.test(value.for)) problems.push(`${id}: for is a role, such as designer, or client`);
       else out.for = value.for;
+    }
+    // When a question left for later is asked again: when a chunk starts, or on a date; with none, when its own chunk
+    // starts, or with the next ask about its page.
+    if (value.again != null && value.again !== "") {
+      if (out.decide !== "later") problems.push(`${id}: again is only with decide "later"`);
+      else if (!againProblem(value.again)) out.again = value.again;
+      else problems.push(`${id}: ${againProblem(value.again)}`);
     }
     if (value.number != null) {
       const sc = q.scale;
@@ -178,6 +187,19 @@ export function answered(value, q) {
   return S.answered(value, q);
 }
 
+/** Why an "Ask again" is not one: `chunk:<id>`, such as chunk:CH-40, or `date:<YYYY-MM-DD>`, a real day; "" when it is. */
+export function againProblem(again) {
+  const m = /^(chunk|date):(.+)$/.exec(String(again));
+  if (m?.[1] === "chunk" && CHUNK_ID.test(m[2])) return "";
+  // A day that is no day, such as month 13, parses to nothing; one past its month's end rolls on to the next.
+  const day = m?.[1] === "date" && /^\d{4}-\d{2}-\d{2}$/.test(m[2]) ? Date.parse(`${m[2]}T00:00:00Z`) : NaN;
+  if (!Number.isNaN(day) && new Date(day).toISOString().slice(0, 10) === m[2]) return "";
+  return "again is chunk:<id>, such as chunk:CH-40, or date:<YYYY-MM-DD>";
+}
+
+/** "Ask again" in words: "when CH-40 starts", or "on 2027-01-15". */
+export const againWords = (again) => (String(again).startsWith("chunk:") ? `when ${again.slice(6)} starts` : `on ${String(again).slice(5)}`);
+
 /** What a question answered in its note alone did not get, by its type. */
 const NOTHING = { one: "no option was picked", many: "no option was picked", rank: "no order was given", text: "no text was given", scale: "no number was given", grid: "no row was placed", buckets: "no item was placed", edits: "no edit was accepted or rejected", form: "the form was left empty" };
 const labelOf = (q, id) => (id === "other" ? "other" : q.options.find((each) => each.id === id)?.label ?? id);
@@ -193,7 +215,7 @@ export function answerLine(q, value) {
   }
   if (S.inNote(value)) return `the note is the answer; ${NOTHING[q.type] ?? "nothing else was given"}`;
   if (value.decide === "agent") return "you decide";
-  if (value.decide === "later") return value.for ? `later, for ${value.for}` : "later";
+  if (value.decide === "later") return `later${value.for ? `, for ${value.for}` : ""}${value.again ? `, asked again ${againWords(value.again)}` : ""}`;
   const rec = Array.isArray(q.recommended) ? q.recommended : q.recommended ? [q.recommended] : [];
   if (value.order) return `order: ${value.order.map((id) => labelOf(q, id)).join(" → ")}`;
   if (value.number != null) return `**${value.number}**${q.scale?.unit ? ` ${q.scale.unit}` : ""}${q.recommended === value.number ? " (recommended)" : ""}`;
@@ -317,11 +339,24 @@ export function recordAnswers(root, config, spec, record, date, later = [], done
           lines.push(`${q.id}: already open question ${known}, from this page`);
           continue;
         }
-        const chunk = q.chunk || spec.chunk || "none";
-        const id = addQuestion(root, config, { chunk, question: clip(q.text), needs, from: spec.from || "developer", date, revisit: q.chunk || spec.chunk ? "" : `the next ask about ${spec.id}`, note: value.note ? clip(value.note) : "", asked: { page: spec.id, question: q.id } });
+        // Asked again when a chunk starts: it goes under that chunk, whose merge it then holds. On a date: an untied
+        // question's trigger; a chunk's question stays under its chunk, and the date goes with its note.
+        const own = q.chunk || spec.chunk || "none";
+        let again = String(value.again ?? "");
+        // Only a chunk the build order lists and has not done: an answer from anyone else moves no question off its own.
+        if (again.startsWith("chunk:") && !stillToDo(root, config, again.slice(6))) {
+          lines.push(`${q.id}: ${again.slice(6)} is not a chunk the build order has still to do, so it stays ${own === "none" ? "untied" : `under ${own}`}`);
+          again = "";
+        }
+        const chunk = again.startsWith("chunk:") ? again.slice(6) : own;
+        const onDate = again.startsWith("date:") ? again.slice(5) : "";
+        const revisit = chunk !== "none" ? "" : onDate ? `on ${onDate}` : `the next ask about ${spec.id}`;
+        const note = [value.note ? clip(value.note) : "", chunk !== "none" && onDate ? `Ask again on ${onDate}.` : ""].filter(Boolean).join(" ");
+        const id = addQuestion(root, config, { chunk, question: clip(q.text), needs, from: spec.from || "developer", date, revisit, note, asked: { page: spec.id, question: q.id } });
         lines.push(`${q.id}: open question ${id}, for ${needs}`);
         // The questions left for later, for a caller that sends them on, such as to a team server.
         later.push({ qid: id, question: q, needs, note: value.note ?? "", chunk });
+        if (again) lines.push(`${q.id}: asked again ${againWords(again)}`);
       } else if (q.record && S.inNote(value)) {
         lines.push(`${q.id}: answered in its note alone, so no decision was written; record it by hand if it is one`);
       } else if (q.record && value.choice != null) {

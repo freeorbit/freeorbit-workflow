@@ -37,7 +37,7 @@
 //   wf board <setup [--create] | plan | sync | feedback [--json | --brief] | drafts <file> | reply <id> <Q-ID ...|--noted|--answered <Q-ID>>>   the client's monday.com board
 //   wf signoffs [--chunk <id>] [--bypass "<reason>"]   the questions this branch's chunk still waits on, or an admin's bypass of them
 //   wf decision add <file> "<decision>" "<why>" | supersede <ID> [<ID> ...] <by ID>   the decisions log
-//   wf question add <chunk | none> "<question>" <needs> "<from>" [story IDs ...] [--revisit "<when>"] | resolve <Q-ID> "<decision>" | table   the open questions log, and the branch's questions for its pull request; with a team server, inbox | pull | publish <Q-ID>
+//   wf question add <chunk | none> "<question>" <needs> "<from>" [story IDs ...] [--revisit "<when>"] | resolve <Q-ID> "<decision>" | table | ask <Q-ID> ...   the open questions log, the branch's questions for its pull request, and open questions asked again as they were asked; with a team server, inbox | pull | publish <Q-ID> ...
 //   wf release <next | check | set | verify | <step>> ...   the project's release commands
 //   wf ready <quick | chunk | area> [chunk]   what a track needs before work starts
 //   wf done <quick | chunk | area> [chunk or ref] [--agreed]    what a track needs before its pull request

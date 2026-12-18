@@ -36,8 +36,13 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DETAIL = /^- \*\*(Q-\d{3,})\.\*\*/;
 const TICKED = /^\s*[-*]\s+\[[xX]\]/;
 const REVISIT = /(?:^|\s)Revisit when:\s*(.+)$/;
-/** An answer brought in from a team server, as `wf question pull` notes it: `Answer (<who>, on the team server, <date>): …`. */
-const ANSWERED = /^Answer \([^)]*, on the team server, \d{4}-\d{2}-\d{2}\): /;
+/**
+ * An answer noted under its row: from a team server, as `wf question pull`
+ * notes it, `Answer (<who>, on the team server, <date>): …`; or from a page
+ * asked again here, as `wf ask record` notes it, `Answer (on the ask page
+ * <id>, <date>): …`.
+ */
+const ANSWERED = /^Answer \((?:[^)]*, on the team server|on the ask page [a-z0-9-]+), \d{4}-\d{2}-\d{2}\): /;
 
 const base = (role) => role.split(":")[0];
 const cellsOf = (line) =>
@@ -210,6 +215,22 @@ export function revisitTriggers(text) {
     if (trigger && !triggers.has(id)) triggers.set(id, trigger);
   }
   return triggers;
+}
+
+/**
+ * doc:check's notes on the open questions: each untied question whose
+ * trigger is a day, `Revisit when: on <YYYY-MM-DD>`, that has come, so it is
+ * asked again, or given a new day.
+ */
+export function questionWarnings({ config, files, tracked }, today) {
+  const path = config.logs.openQuestions;
+  if (!tracked.includes(path)) return [];
+  const text = files(path);
+  const lines = new Map(questionRows(text).map((row) => [row.id, row.line]));
+  return untiedRows(text).flatMap((row) => {
+    const day = /^on (\d{4}-\d{2}-\d{2})\b/.exec(row.revisit ?? "")?.[1];
+    return day && day <= today ? [`${path}:${lines.get(row.id)}: ${row.id} was to be asked again on ${day}; ask it, or give it another day with its Revisit when`] : [];
+  });
 }
 
 /** The questions under the untied heading, each { id, role, question, revisit }, `revisit` null when it has no trigger. */
@@ -430,7 +451,7 @@ export function resolveQuestion(root, config, id, decision, date) {
 /** Story IDs from arguments, such as ["GM-01", "GM-02,GM-03"], as one cell: "GM-01, GM-02, GM-03", or "none". */
 export const storyList = (args) => [...new Set(args.flatMap((arg) => arg.split(/[,\s]+/)).filter((id) => id && id !== "none"))].join(", ") || "none";
 
-const QUESTION_USAGE = 'Usage: wf question add <chunk | none> "<question>" <needs role> "<from: role, client (<channel>), or team (<channel>)>" [story or work item IDs] [--revisit "<when to ask again>"]   or   wf question resolve <Q-ID> "<D-IDs or none: why>"   or   wf question table   or, with a team server, wf question inbox | pull | publish <Q-ID>';
+const QUESTION_USAGE = 'Usage: wf question add <chunk | none> "<question>" <needs role> "<from: role, client (<channel>), or team (<channel>)>" [story or work item IDs] [--revisit "<when to ask again>"]   or   wf question resolve <Q-ID> "<D-IDs or none: why>"   or   wf question table   or   wf question ask <Q-ID> ...   or, with a team server, wf question inbox | pull | publish <Q-ID> ...';
 
 /** `wf question add ... | resolve ...`; prints what it did and returns the exit code. */
 export function runQuestion(root, config, [sub, ...rest], today) {

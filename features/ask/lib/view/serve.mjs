@@ -141,7 +141,9 @@ export function inbox(list, stateOf, liveOf = () => null, now = Date.now()) {
         const asked = new Date(specAt).toISOString();
         // An archive covers the page as it was asked then; asked again, it shows again.
         const archived = isArchived(project.view, id, asked);
-        line = { stamp, item: { id, title: spec.title, template: spec.template, questions: spec.questions.length, open, state, asked, sent: answers?.submitted ?? null, asker: spec.asker ?? null, ...(archived ? { archived: true } : {}), ...(live ? { live: { state: live.state, step: live.step, progress: live.progress, at: live.at } } : {}) } };
+        // A page of open questions asked again says where they came from and each one's Q-ID, which the inbox labels.
+        const later = spec.later ? { source: { id: spec.later.source.id, title: spec.later.source.title, at: spec.later.source.at }, questions: Object.values(spec.later.questions).slice(0, 60).map((q) => ({ qid: q.qid, needs: q.needs, chunk: q.chunk })) } : null;
+        line = { stamp, item: { id, title: spec.title, template: spec.template, questions: spec.questions.length, open, state, asked, sent: answers?.submitted ?? null, asker: spec.asker ?? null, ...(later ? { later } : {}), ...(archived ? { archived: true } : {}), ...(live ? { live: { state: live.state, step: live.step, progress: live.progress, at: live.at } } : {}) } };
         lines.set(cacheKey, line);
       }
       const { item } = line;

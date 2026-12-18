@@ -1,6 +1,6 @@
 # Questions left for later
 
-A question marked "Later" on an ask page keeps the options, reasons, and recommendation it was asked with, and the people who answer it see where it came from. Questions deferred together stay together. Research, 2026-12-19, from a report by the Rumblings project. Step 1 of the recommendation is built in v2.3.0, step 2 in v2.4.0; step 3 is not.
+A question marked "Later" on an ask page keeps the options, reasons, and recommendation it was asked with, and the people who answer it see where it came from. Questions deferred together stay together. Research, 2026-12-19, from a report by the Rumblings project. Step 1 of the recommendation is built in v2.3.0, step 2 in v2.4.0, and step 3 in v2.5.0.
 
 ## What happens today
 
@@ -177,9 +177,11 @@ Build it in three steps, each tested before the next:
    - a client's questions on a page of their own, which shows none of the team's answers.
 
    Left to step 3, with "Outdated": a page's questions marked pulled or resolved there, and a reworded row sent again. Step 2 keeps a resolved question on its page while another on it is open, and `publish` leaves a reworded question on the server as it was.
-3. **Staying in step and Revisit:**
-   - the row hashes, "Outdated", and the `doc:check` warning;
-   - "Ask again" on Later.
+3. **Staying in step and Revisit** (built in v2.5.0):
+   - each question's words kept as a digest; `doc:check` and `pull` note a reworded row, and `publish` sends its page again with the new words, marked reworded, rather than `pull` doing it unasked;
+   - each question's state on the page and in the inbox: brought in, or resolved;
+   - "Ask again" on Later, on every ask page: when a chunk of the build order starts, or on a day, which `doc:check` notes once it has come;
+   - on this machine, with no team server: `wf question ask <Q-ID> ...` asks open questions again on a page of their own, each as it was asked, and `wf ask record` on it notes each answer under its row.
 
 Tests cover `record` → publish → answer → pull, for one question and for a pair deferred together.
 

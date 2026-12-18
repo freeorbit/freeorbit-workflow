@@ -19,6 +19,7 @@ import { projectReaders } from "./sources.mjs";
 import { escapeAttribute, jsonForScript } from "../../../shared/html.mjs";
 import { projectKey } from "./view/view.mjs";
 import { laterRoles } from "../../config/lib/roles.mjs";
+import { laterChunks } from "./buildorder.mjs";
 import { pageStyles } from "./styles.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -114,7 +115,7 @@ ${js}</script>
  * and spec, and advice on how it groups its questions. Answers to the same
  * page, by hash, are shown on it again.
  */
-export function buildPage(root, viewDir, raw, kinds, custom = {}, { asker = null, key = projectKey(root), ctx = {}, carried = null, later = null } = {}) {
+export function buildPage(root, viewDir, raw, kinds, custom = {}, { asker = null, key = projectKey(root), ctx = {}, carried = null, later = null, sections = null } = {}) {
   // A code block reads the project's files, inside it only (sources.mjs).
   const { spec, problems, advice } = normalize(raw, custom, { ...projectReaders(root), ...ctx });
   if (problems.length) throw new Error(`the spec is not right:\n- ${problems.join("\n- ")}`);
@@ -122,6 +123,9 @@ export function buildPage(root, viewDir, raw, kinds, custom = {}, { asker = null
   // of the spec's question of its id, which holds its place on the page. A checked question is not checked again,
   // as the check reads a spec's own words, not what it made of them.
   if (carried) spec.questions = spec.questions.map((q) => (carried[q.id] ? { ...structuredClone(carried[q.id]), id: q.id } : q));
+  // A page sent again keeps the sections it was checked with, as its questions are carried; where a picture was copied
+  // from is set by the kit for a carried question alone, never read from sections.
+  if (sections) spec.sections = structuredClone(sections).map((section) => ({ ...section, blocks: section.blocks.map((b) => (b.type === "pictures" ? { ...b, items: (b.items ?? []).map(({ from: _, ...pic }) => pic) } : b)) }));
   const dir = askDir(viewDir, spec.id);
   // The page asked before, if any, to say what changed since.
   const before = readSpec(viewDir, spec.id);
@@ -174,7 +178,9 @@ export function buildPage(root, viewDir, raw, kinds, custom = {}, { asker = null
   const page = join(dir, "index.html");
   // Who a question left for later may go to, from the project's roles and people; like who asks, not part of the page.
   const team = ctx.config ? laterRoles(ctx.config) : [];
-  writeWhole(page, pageHtml({ spec, kinds, key, team, offline: false, previous: previous?.hash === spec.hash ? previous : null,
+  // The chunks a question left for later may be asked again at, from the build order; not part of the page either.
+  const chunks = laterChunks(root, ctx.config);
+  writeWhole(page, pageHtml({ spec, kinds, key, team, chunks, offline: false, previous: previous?.hash === spec.hash ? previous : null,
     // Sent to the page before this one: the page starts from what of them it still asks (carry in browser/state.js).
     earlier: previous?.answers && previous.hash !== spec.hash ? { submitted: previous.submitted, answers: previous.answers } : null,
     // The questions the agent's replies are under: only there is the person's reply to them carried from a page before.

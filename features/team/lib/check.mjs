@@ -4,8 +4,6 @@
 // attributes, so this keeps a bad page from breaking the inbox or the page
 // for others, and a hash or a picture name from naming any other file.
 
-import { createHash } from "node:crypto";
-
 import { BLOCK_KINDS, BLOCK_LIMITS } from "../../ask/lib/blocks.mjs";
 import { ERD_LIMITS as E } from "../../ask/lib/erd.mjs";
 import { HASH } from "../../ask/lib/live.mjs";
@@ -51,7 +49,8 @@ export function erdModel(m) {
     && (m.source == null || (isMap(m.source) && list(m.source.migrations, 20, (d) => text(d, 400)) && list(m.source.proposed, 50, (d) => text(d, 400))));
 }
 
-const picture = (p) => isMap(p) && PICTURE_SRC.test(String(p.src ?? "")) && text(p.label, 200) && text(p.name, 200) && list(p.boxes, 100, (b) => isMap(b) && Array.isArray(b.rect) && b.rect.every(Number.isFinite));
+// `from` is where the kit copies a carried picture from as it builds a page, never part of one.
+const picture = (p) => isMap(p) && !Object.hasOwn(p, "from") && PICTURE_SRC.test(String(p.src ?? "")) && text(p.label, 200) && text(p.name, 200) && list(p.boxes, 100, (b) => isMap(b) && Array.isArray(b.rect) && b.rect.every(Number.isFinite));
 const option = (o) => isMap(o) && QID.test(String(o.id)) && text(o.label, 400) && text(o.why, 2000) && text(o.preview, 4000) && text(o.kind, 40);
 
 // The largest spec.json a real project's kit made was 172 KB (Atlas NX, 2026-12-07); a page past this is no kit's,
@@ -83,9 +82,6 @@ export function specProblem(spec, id) {
   if (spec.later != null && laterProblem(spec.later, spec.questions)) return laterProblem(spec.later, spec.questions);
   return "";
 }
-
-/** A short digest of a question's words in the log, which the inbox carries in their place, so a kit can tell its own question by them. */
-export const laterDigest = (text) => createHash("sha256").update(String(text ?? "")).digest("hex").slice(0, 12);
 
 /**
  * Why where a page's questions left for later came from is not as the kit

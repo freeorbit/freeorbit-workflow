@@ -2,6 +2,21 @@
 // file order inside a single function, so they share its names; a part is
 // not a script on its own. The parts are listed at pageScript
 // in features/ask/lib/page.mjs.
+  // --- a question left for later ---------------------------------------------
+  // On a page of questions left for later, each says its row in the open questions log, the chunk it holds, and
+  // whether the asker's kit has brought its answer in, or resolved it, since.
+  function laterChips(q) {
+    const l = spec.later?.questions?.[q.id];
+    if (!l) return [];
+    const st = data.laterState?.[q.id];
+    const said = st ? (st.state === "resolved" ? "Resolved" : "Brought in") : null;
+    return [
+      h("span", { class: "chip", title: "Its row in the open questions log" }, l.qid),
+      h("span", { class: "chip", title: "The merge it holds until it is answered" }, l.chunk && l.chunk !== "none" ? `blocks ${l.chunk}` : "blocks nothing yet"),
+      said ? h("span", { class: `chip later-${st.state}`, title: `${said} by the asker's kit, ${String(st.at).slice(0, 10)}` }, said) : null,
+    ];
+  }
+
   // --- one question ----------------------------------------------------------
   // A question is its head, then a body built by the part for its type, the
   // quiet row, and pins; syncQuestion draws it from the answers.
@@ -18,7 +33,7 @@
     ui.foldLine = h("div", { class: "fold-line" }, h("div", null, ui.folded));
     ui.foldBody = h("div", { class: "fold-body" }, h("div", null, body));
     sec.append(
-      h("div", { class: "q-head" }, ui.selBox, h("h2", { id: `t-${q.id}` }, h("span", { class: "n" }, `${number}.`), q.text), q.showIf ? h("span", { class: "chip follow", title: "Shown because of an earlier answer" }, `Follows ${qs.findIndex((x) => x.id === q.showIf.question) + 1}`) : null, changeChip(q), q.role ? h("span", { class: "chip" }, q.role) : null),
+      h("div", { class: "q-head" }, ui.selBox, h("h2", { id: `t-${q.id}` }, h("span", { class: "n" }, `${number}.`), q.text), q.showIf ? h("span", { class: "chip follow", title: "Shown because of an earlier answer" }, `Follows ${qs.findIndex((x) => x.id === q.showIf.question) + 1}`) : null, changeChip(q), q.role ? h("span", { class: "chip" }, q.role) : null, ...laterChips(q)),
       ui.foldLine, ui.foldBody);
     if (q.detail) body.append(h("p", { class: "q-sub" }, q.detail));
     if (q.look) body.append(h("p", { class: "look" }, h("b", null, "Where to look: "), q.look));
@@ -201,6 +216,52 @@
         sel.value = v?.for ?? own;
       };
       meta.append(ui.laterFor);
+    }
+    // Ask again: when a chunk of the build order starts, or, for a question no chunk holds, on a date; by default when
+    // its own chunk starts, or with the next ask about this page. Built the first time Later is picked.
+    if (q.defer) {
+      // On a page of questions left for later, its own chunk is its row's, which its chip shows.
+      const ownChunk = spec.later?.questions?.[q.id]?.chunk ?? (q.chunk || spec.chunk || "");
+      const own = ownChunk && ownChunk !== "none" ? ownChunk : "";
+      // "On a date" with no day picked yet stays picked, so the day can be chosen.
+      let picking = false;
+      let againSel = null;
+      let dateBox = null;
+      const set = (value) => { snapshot(); const v = entry(q.id); if (value) v.again = value; else delete v.again; changed(q.id); };
+      const build = () => {
+        const chunks = (data.chunks ?? []).filter((c) => c.id !== own);
+        dateBox = h("input", { type: "date", class: "pick", "aria-label": `Ask again on what day: ${q.text}`, hidden: true, onchange: (e) => set(e.target.value ? `date:${e.target.value}` : "") });
+        againSel = h("select", { class: "pick later-again", "aria-label": `Ask again when: ${q.text}`, onchange: (e) => {
+          picking = e.target.value === "date";
+          dateBox.hidden = !picking;
+          set(picking ? (dateBox.value ? `date:${dateBox.value}` : "") : e.target.value);
+          if (picking) dateBox.focus();
+        } },
+          h("option", { value: "" }, own ? `when ${own} starts` : "with the next ask about this page"),
+          chunks.map((c) => h("option", { value: `chunk:${c.id}` }, `when ${c.id} starts${c.title ? `: ${c.title}` : ""}`)),
+          own ? null : h("option", { value: "date" }, "on a date"));
+        ui.laterAgain.append(againSel, dateBox);
+      };
+      ui.laterAgain = h("label", { class: "later-for later-again-box", hidden: true }, h("span", { class: "muted small" }, "Ask again"));
+      meta.append(ui.laterAgain);
+      const drawFor = ui.drawLater;
+      ui.drawLater = () => {
+        drawFor?.();
+        const v = A[q.id];
+        ui.laterAgain.hidden = v?.decide !== "later";
+        if (ui.laterAgain.hidden && !againSel) return;
+        if (!againSel) build();
+        const again = v?.again ?? "";
+        // A chunk saved before that the list no longer offers still shows as picked.
+        if (again.startsWith("chunk:") && ![...againSel.options].some((o) => o.value === again)) againSel.append(h("option", { value: again }, `when ${again.slice(6)} starts`));
+        // A day saved for a question its own chunk holds, which the list does not offer, still shows as picked.
+        if (own && again.startsWith("date:") && ![...againSel.options].some((o) => o.value === again)) againSel.append(h("option", { value: again }, `on ${again.slice(5)}`));
+        const onDate = again.startsWith("date:");
+        againSel.value = (onDate || (picking && !again)) && !own ? "date" : again;
+        if (againSel.value !== "date") picking = false;
+        dateBox.hidden = againSel.value !== "date";
+        if (onDate) dateBox.value = again.slice(5);
+      };
     }
     ui.noteBtn = h("button", { class: "ghost", type: "button", onclick: () => ui.focusNote() }, "+ Note", h("kbd", { class: "hint" }, "N"));
     if (meta.childNodes.length) meta.append(h("span", { class: "sep" }));
