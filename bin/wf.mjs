@@ -5,6 +5,7 @@
 //   wf doc:check
 //   wf config [key]    the project's settings over the defaults, as JSON, or one by its dotted path; docs/workflow/config.md says why
 //   wf features [check <id>]   each feature, on or off, and why; check exits 0 when one is on, 1 when off, 2 when it cannot say
+//   wf features --ask [id] | --from <id> [--write]   a page of the switches for wf ask page -, and its answers applied
 //   wf roles [--write] the Who decides block, or write it into AGENTS.md
 //   wf ai:sync         OpenCode agents, commands, and skill paths from the project and the kit
 //   wf ai:check        fail if any of those is out of step
@@ -488,7 +489,11 @@ const commands = {
   },
 
   async features(args) {
-    const usage = "wf features [check <id>]";
+    if (args[0] === "--ask" || args[0] === "--from") {
+      const { runFeaturesPage } = await import("../lib/featurespage.mjs");
+      return runFeaturesPage(projectRoot(), args);
+    }
+    const usage = "wf features [check <id>] | --ask [id] | --from <id> [--write]";
     const [sub, id, ...rest] = args;
     if ((sub !== undefined && sub !== "check") || (sub === "check" && (!id || rest.length))) {
       console.log(`Usage: ${usage}`);
@@ -534,7 +539,13 @@ async function switchedOffLine(name, args) {
   } catch {
     return null;
   }
-  const config = loadConfig(root);
+  let config;
+  try {
+    config = loadConfig(root);
+  } catch (error) {
+    // Which features are on cannot be said, so nothing gated runs: 2, as wf features check answers it.
+    return { line: `wf ${name}: ${error.message}`, code: 2 };
+  }
   const { featureStates } = await import("../lib/features.mjs");
   let states;
   try {
@@ -542,14 +553,15 @@ async function switchedOffLine(name, args) {
   } catch {
     states = featureStates(config, null);
   }
-  return refusal(name, args, states);
+  const line = refusal(name, args, states);
+  return line ? { line, code: 1 } : null;
 }
 
 try {
   const refused = await switchedOffLine(name, args);
   if (refused) {
-    console.log(refused);
-    process.exit(1);
+    console.log(refused.line);
+    process.exit(refused.code);
   }
   process.exit(await command(args));
 } catch (error) {

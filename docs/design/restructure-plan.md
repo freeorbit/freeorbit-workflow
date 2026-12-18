@@ -92,9 +92,9 @@ Feature-switches' phase 1, on today's layout. After it, each feature has a switc
 
 Needs step 1, and `ask` on.
 
-- **What.** `wf features --ask` opens an ask page with a toggle per feature, its summary, what it requires, and what turning it off removes: commands, skills, docs, and gates.
-- **Answers.** On Send, it writes `features` into `.workflow/config.json`, then runs `wf docs sync` and `wf ai:sync`, and prints what changed.
-- **Checks.** A toggle that breaks a requires edge shows the reason on the page and is not written.
+- **What.** `wf features --ask` prints a page's spec, for `wf ask page -`: one grid, a row per feature with its summary and what it requires, and a column each for auto, on, and off.
+- **Answers.** `wf features --from <id> --write`, after the wait, writes `features` into `.workflow/config.json`, then runs `wf docs sync` and `wf ai:sync`, and prints what changed, as `wf testdata drop --from` applies a page.
+- **Checks.** A pick that breaks a requires edge is named and not written; each row says what the feature needs.
 - **Release.** A minor version.
 
 ## 3. One plugin
