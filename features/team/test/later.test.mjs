@@ -160,11 +160,18 @@ test("two questions left for later on one page go as one page, each as it was as
   await answer(ana, page, { "q-001": { choice: "street" }, "q-002": { choice: "plain" } });
   assert.equal(await runTeamQuestion(["pull"], log), 0);
   assert.match(said(), /Q-002: ana answered: “plain PLAIN \(recommended\)”/);
+  const beforeResolve = readFileSync(openLog, "utf8");
   resolveQuestion(root, config, "Q-002", "none: answered on the team server", "2026-12-19");
   await closeQuestion(root, config, "Q-002", log);
   assert.match(said(), /Q-002: its page is archived on the team server, as its questions are resolved; it is out of the inbox, and kept/);
   assert.equal((await state(page)).status, 200, "kept, with its answers");
   assert.ok(await archived(page));
+  // Reopened, as a log put back with git: its archived page is not where it waits, so publish sends it again.
+  writeFileSync(openLog, beforeResolve);
+  assert.equal(await runTeamQuestion(["publish", "Q-002"], log), 0);
+  assert.match(said(), /Q-002: on the team server for designer/);
+  assert.ok(!(await archived(laterPageId("route", ["Q-002"], "work/route"))), "it is in the inbox again");
+  writeFileSync(openLog, readFileSync(openLog, "utf8").replace(/\| Q-002 \|[^\n]*\n/, ""));
   // Recorded again, nothing is left for later twice.
   assert.equal(await runAsk(["record", "route"], log), 0);
   assert.doesNotMatch(said(), /open question Q-00[34]/);

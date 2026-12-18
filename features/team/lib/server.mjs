@@ -579,7 +579,7 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
     const { state, open, answers } = askState(p.view, id, page.spec);
     // With spec=1, a member's kit gets the page's questions too, as the page draws them for that member, so it can say an answer in words and send the page again; a client's never.
     const withSpec = q.get("spec") === "1" && c.who && !c.who.client ? { spec: page.spec } : {};
-    return c.json(res, 200, { version: page.version, hash: page.spec.hash, state, open, answers, untold: untoldAsks(p.view, page.spec), more: moreOf(p.view, id), replies: readReplies(p.view, id), ...withSpec });
+    return c.json(res, 200, { version: page.version, hash: page.spec.hash, state, open, answers, untold: untoldAsks(p.view, page.spec), more: moreOf(p.view, id), replies: readReplies(p.view, id), ...(page.line.archived ? { archived: true } : {}), ...withSpec });
   }
 
   /** The inbox, from memory: the pages the person sees, each saying whether it waits on them. */

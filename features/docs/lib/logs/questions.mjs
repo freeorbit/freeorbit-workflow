@@ -51,7 +51,10 @@ const cellsOf = (line) =>
  * The question rows in a text, each { id, question, needs, from, story, raised,
  * resolved?, decision?, heading, line, width }: rows of a table whose first
  * header cell is ID and whose first cell is not a separator. `width` is the
- * number of cells, so a row that lost one is caught.
+ * number of cells, so a row that lost one is caught. A table goes on past
+ * blank lines and bullets under its heading: a log merged by union, from two
+ * branches that each added a row and a detail bullet, can put a row below
+ * the other's bullet, and that row is still the table's.
  */
 export function questionRows(text) {
   const rows = [];
@@ -62,7 +65,7 @@ export function questionRows(text) {
     .forEach((line, index) => {
       heading = line.match(/^## (.+)$/)?.[1] ?? heading;
       if (!line.startsWith("|")) {
-        inTable = false;
+        if (line.trim() !== "" && !/^\s*[-*] /.test(line)) inTable = false;
         return;
       }
       const cells = cellsOf(line);

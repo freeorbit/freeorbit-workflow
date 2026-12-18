@@ -89,14 +89,16 @@ export function answerWords(value, q = null) {
  * published, as the server stamps it, is theirs to bring answers from: any
  * member can publish a page naming any Q-ID. Of theirs, one from another
  * branch is another question of the same ID unless its words are the
- * row's. The newest page asking a Q-ID is its place. A page the inbox no
- * longer lists, answered long ago or archived, and one from before v2.4.0,
- * are found from this clone's kept file.
+ * row's. The newest page asking a Q-ID is its place. An archived page,
+ * which a resolve leaves, is no question's place: one reopened since is sent
+ * again. A page the inbox no longer lists, answered long ago or archived by
+ * someone while its questions are open, and one from before v2.4.0, are found
+ * from this clone's kept file.
  */
 async function placesOf(team, view, rows, branch) {
   const places = new Map();
-  const got = await call(team, "/__hub/inbox?archived=all");
-  const items = [...(got.items ?? []), ...(got.archived ?? [])].filter((i) => i.key === team.project && i.later && i.mine);
+  const got = await call(team, "/__hub/inbox");
+  const items = (got.items ?? []).filter((i) => i.key === team.project && i.later && i.mine);
   for (const i of items) {
     for (const q of i.later.questions ?? []) {
       const row = rows.get(q.qid);
@@ -207,12 +209,16 @@ async function sendQuestions(ctx, pending, states, log) {
     // The answers beside them only as given to the page as it is now.
     const answers = spec ? readAnswers(view, page) : null;
     const source = spec ? { spec, answers: answers?.hash === spec.hash ? answers : null, onServer: !spec.local, dir: askDir(view, page) } : null;
+    const delivered = new Set();
     for (const done of await publishLater({ root, view, config, kinds: kindsFor(config), team }, { source, items, date: localToday() }, memo)) {
-      if (!done.error) keepSent(view, done);
+      if (!done.error) {
+        keepSent(view, done);
+        for (const it of done.items) delivered.add(it.qid);
+      }
       sent.push(done);
     }
-    // A page from before v2.4.0 that this one replaces is archived, when it is the one published from here: out of the inbox, and kept.
-    for (const p of group.filter((each) => each.place && !each.place.grouped && each.place.hash && states.get(each.place.page)?.hash === each.place.hash)) await archivePage(team, p.place.page).catch(() => {});
+    // A page from before v2.4.0 that a page sent now replaces is archived, when it is the one published from here: out of the inbox, and kept.
+    for (const p of group.filter((each) => delivered.has(each.qid) && each.place && !each.place.grouped && each.place.hash && states.get(each.place.page)?.hash === each.place.hash)) await archivePage(team, p.place.page).catch(() => {});
   }
   return sent;
 }
@@ -235,8 +241,9 @@ export async function publishRecorded({ root, view, config, kinds, team }, { spe
  * A resolved question's page is archived on the team server once none of
  * its questions is open: out of everyone's inbox, and kept, with its
  * answers and threads. Only a page this branch published, and only by the
- * kit of whoever published it, or an admin's. A question sent again on a page of its own since is that page's,
- * not this one's. An answer there not yet brought in is said first.
+ * kit of whoever first asked it, or an admin's. A question sent again on a
+ * page of its own since is that page's, not this one's. An answer there not
+ * yet brought in is said first.
  * Nothing here fails the resolve; what did not happen is said.
  */
 export async function closeQuestion(root, config, qid, log = console.log) {
@@ -256,8 +263,8 @@ export async function closeQuestion(root, config, qid, log = console.log) {
     // Its page: the one brought in from or published from here, else one this person published from this branch naming it.
     let page = entry?.page ?? null;
     if (!page) {
-      const got = await call(team, "/__hub/inbox?archived=all");
-      const items = [...(got.items ?? []), ...(got.archived ?? [])].filter((i) => i.key === team.project && i.later && i.mine && i.asker?.branch === branch && i.later.questions.some((q) => q.qid === qid));
+      const got = await call(team, "/__hub/inbox");
+      const items = (got.items ?? []).filter((i) => i.key === team.project && i.later && i.mine && i.asker?.branch === branch && i.later.questions.some((q) => q.qid === qid));
       page = items[0]?.id ?? null;
     }
     if (!page) return;
@@ -364,7 +371,7 @@ export async function runTeamQuestion([sub, ...args], log = console.log) {
       }
       // Passed on to another role: sent once the row says so, not again to the role that passed it on.
       if (got.brought && got.value?.decide === "later" && got.value.for && got.value.for !== row.needs) continue;
-      if (got.state && place.grouped && (place.needs ?? row.needs) === row.needs) {
+      if (got.state && !got.state.archived && place.grouped && (place.needs ?? row.needs) === row.needs) {
         log(`${qid}: already on the team server for ${row.needs}, at ${team.server}/${team.project}/ask/${place.page}/`);
         continue;
       }

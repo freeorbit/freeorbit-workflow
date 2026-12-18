@@ -176,6 +176,17 @@ test("resolve keeps the answers brought in from a team server, under the row in 
   assert.deepEqual(check({ [OPEN]: readFileSync(join(root, OPEN), "utf8"), [RESOLVED]: after }), []);
 });
 
+test("a row a union merge put below another branch's answer bullet is still the resolved table's", () => {
+  const head = "| ID | Question | Needs | From | Story | Raised | Resolved | Decision |\n| --- | --- | --- | --- | --- | --- | --- | --- |";
+  // Branch A added Q-002 and its answer; main added Q-003; git's union merge keeps both, A's first.
+  const merged = `# Resolved questions\n\n${head}\n| Q-001 | One? | owner | developer | none | 2026-11-01 | 2026-11-02 | none: done |\n| Q-002 | Two? | owner | developer | none | 2026-11-01 | 2026-11-03 | none: done |\n\n- **Q-002.** Answer (ana, on the team server, 2026-11-03): yes\n| Q-003 | Three? | owner | developer | none | 2026-11-01 | 2026-11-03 | none: done |\n`;
+  assert.deepEqual(questionRows(merged).map((row) => row.id), ["Q-001", "Q-002", "Q-003"]);
+  assert.equal(nextId([merged]), "Q-004", "no ID is given twice");
+  assert.deepEqual(check({ [RESOLVED]: merged }), []);
+  // A paragraph still ends a table, as a heading does.
+  assert.deepEqual(questionRows(`${head}\n| Q-001 | One? | owner | developer | none | 2026-11-01 | 2026-11-02 | none: done |\n\nA note.\n| Q-009 | Stray? |`).map((row) => row.id), ["Q-001"]);
+});
+
 const UNTIED_LOG = [
   "# Open questions",
   "",

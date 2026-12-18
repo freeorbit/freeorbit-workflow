@@ -149,7 +149,8 @@ export async function publishLater({ root, view, config, kinds, team }, { source
       const { raw, carried, later } = laterPage({ source, items: group, branch: memo.asker.branch, team, date, isTeam });
       const { spec } = buildPage(root, view, raw, kinds, {}, { asker: memo.asker, ctx: { config }, carried, later });
       const there = memo.states.has(spec.id) ? memo.states.get(spec.id) : await stateOf(team, spec.id);
-      const unchanged = there?.hash === spec.hash;
+      // An archived page, out of everyone's inbox, is sent again, which brings it back, though it is as it was.
+      const unchanged = there?.hash === spec.hash && !there.archived;
       if (!unchanged && memo.origin === undefined) memo.origin = await prFor(root, memo.asker.branch);
       const address = unchanged ? pageAddress(team, spec.id) : await publishPage(team, view, spec, { kinds, config, name: config.project?.name || team.project, root, origin: memo.origin });
       out.push({ id: spec.id, address, unchanged, hash: spec.hash, items: group });

@@ -28,8 +28,10 @@ Step 2 of [docs/features/later-questions.md](docs/features/later-questions.md). 
 
 - `wf ask record` writes `Asked on the ask page <page>, question <id>.` under each row it adds, and a mark beside the source page, so a second record leaves no question for later twice.
 - A page's id is `oq-<source page>-<6 hex>`, from the branch, the source page, and its Q-IDs, so two branches that give the same Q-ID never share a page.
-- `wf question resolve` archives a page on the team server once none of its questions is open, in place of v2.3.0's removal: out of everyone's inbox, and kept with its answers and threads. Only a page of this branch's, from the kit of whoever published it or an admin's, through the server's new `POST /__team/api/<project>/<id>/archive`. A question sent again on a page of its own no longer holds its first page.
+- `wf question resolve` archives a page on the team server once none of its questions is open, in place of v2.3.0's removal: out of everyone's inbox, and kept with its answers and threads. Only a page of this branch's, from the kit of whoever first asked it or an admin's, through the server's new `POST /__team/api/<project>/<id>/archive`. A question sent again on a page of its own no longer holds its first page.
 - `wf question resolve` keeps the answers brought in from a team server: they move with the row to the resolved log, under it, so who said what stays in the repository. The rest of its detail still goes.
+- A questions log's table goes on past blank lines and bullets under its heading, so a row that a union merge of two branches put below the other's answer is still counted, and its ID never given twice.
+- An archived page is no question's page: a question reopened after its page was archived is sent again, and a page sent again as it was comes back to the inbox.
 
 ## v2.3.0: questions left for later keep their note and answers, and hold only their own chunk's merge
 
