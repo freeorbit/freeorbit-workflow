@@ -6,8 +6,8 @@
 
 import path from "node:path";
 
-import { matcher, parseJson } from "./config/config.mjs";
-import { languageDoc } from "./docs/docsync.mjs";
+import { matcher, parseJson } from "../../../lib/config/config.mjs";
+import { languageDoc } from "../../../lib/docs/docsync.mjs";
 
 const LISTED = ".cache/review-scan/languages.txt";
 

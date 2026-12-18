@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
+import { problems } from "../lib/docs/check.mjs";
 import { readStories, riskLines } from "../lib/docs/stories.mjs";
 import { findId } from "../lib/idfind.mjs";
 import { kindOf } from "../lib/ids.mjs";
@@ -36,4 +37,11 @@ test("wf id knows an acceptance line, and finds it in its story", () => {
   const found = findId(context(cfg, texts), "GM-07.2");
   assert.deepEqual(found.defined.map((d) => d.text), ["GM-07. A story: Kept"]);
   assert.deepEqual(found.cited.map((c) => c.path), ["src/a.test.ts"]);
+});
+
+test("a story ID inside a fenced example is not a reference", async () => {
+  const texts = { "docs/a.md": "# A\n\n```markdown\n### APP-01. Short name\n```\n\nSee APP-02.\n" };
+  const context = { root: "/nowhere", config: merge(DEFAULTS, { docs: { index: "none.md" }, areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], stories: { files: ["docs/app/user-stories.md"] } }), tracked: Object.keys(texts), files: (path) => texts[path] };
+  const found = (await problems(context, "2026-11-09")).filter((line) => line.includes("no story"));
+  assert.deepEqual(found, ["docs/a.md: no story APP-02"]);
 });

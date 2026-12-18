@@ -4,6 +4,21 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.0.7: review moves into features/review/
+
+Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its ninth move. The code review's code, its Python scanners, the `code-review-ledger` skill, the `code-reviewer` agent, its `wf choose review` page, the threat-model and hot-paths templates, and their tests now sit in `features/review/`; `wf scan`, `wf ledger`, the skill, the agent, and the reviewed gate are the same.
+
+### Upgrading
+
+1. Pin `v2.0.7` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf ai:sync`. It moves each scan in `review.scans` that runs a kit scanner from `$KIT/plugins/review/scripts/` to `$KIT/features/review/scripts/`, and points OpenCode's skill paths and Codex's stubs at the moved skill and agent. Until it runs, `wf scan` still runs a scan from the old folder; `npx wf ai:check` names each one, and `npx wf doctor` counts them among its problems. That reading of the old folder goes at 3.0.
+3. Commit `.workflow/config.json` with the moved scans.
+
+### Changed
+
+- The code review's code moves into `features/review/`, with its registry entry in `feature.json`; the scanners are in `features/review/scripts/` and the templates in `features/review/templates/`.
+- `wf docs languages`, which lists the languages for `review.languages`, says review is off when it is.
+
 ## v2.0.6: app moves into features/app/
 
 Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its eighth move. The app driver's code, `wf try`, `wf disk`, both stacks' skills (`app-testing`, `disk-check`, and `web-app-testing`), and their tests now sit in `features/app/`; the commands, the skills, and which stack's skills are on are the same.

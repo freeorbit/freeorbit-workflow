@@ -65,7 +65,7 @@ jobs:
       # Chocolatey adds ImageMagick to the machine's PATH, which this job's later steps do not read, so its folder is added here.
       - run: cygpath -w "$(ls -d "/c/Program Files/ImageMagick-"* | head -1)" >> "$GITHUB_PATH"
       - run: npm run test:windows
-      - run: py -3 -I plugins/review/scripts/ledger_test.py
-      - run: py -3 -I plugins/review/scripts/scan_test.py
-      - run: py -3 -I plugins/review/scripts/perf_scan_test.py
+      - run: py -3 -I features/review/scripts/ledger_test.py
+      - run: py -3 -I features/review/scripts/scan_test.py
+      - run: py -3 -I features/review/scripts/perf_scan_test.py
       - run: node scripts/smoke.mjs

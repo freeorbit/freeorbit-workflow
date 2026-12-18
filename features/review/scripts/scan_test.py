@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for structure-scan.py and direct-outdated.py, on small fixture trees.
 
-    python3 -I plugins/review/scripts/scan_test.py
+    python3 -I features/review/scripts/scan_test.py
 """
 
 import json
@@ -16,7 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 STRUCTURE = HERE / "structure-scan.py"
 # What wf scan passes for review.diffExclude ["docs/**", "plugins/*/testdata/fixtures/**"]:
-# the kit's own matcher's regular expressions (lib/review.mjs excludePatterns).
+# the kit's own matcher's regular expressions (features/review/lib/review.mjs excludePatterns).
 EXCLUDE = json.dumps(["^docs\\/.*$", "^plugins\\/[^/]*\\/testdata\\/fixtures\\/.*$"])
 OUTDATED = HERE / "direct-outdated.py"
 sys.path.insert(0, str(HERE))

@@ -27,7 +27,7 @@ For how the plugin, the `wf` command, the docs, GitHub, the app, and the client 
 
    Then run `npx wf ai:sync`, which adds the kit's skills paths and writes the OpenCode agents and commands. Turn off what the project does not use with `features` in the config, or on a page with `npx wf features --ask | npx wf ask page -`.
 
-4. Write `.workflow/config.json`: at least `project` and `people`, with `"team": "solo"` for one person. List the project's `areas` (each with its story prefix) and `scopes` (commit and branch prefixes). Run `npx wf docs sync`: it writes `AGENTS.md` with the Who decides block, and the workflow docs. Put `<!-- wf:index words -->`, `workflow`, and `logs` marker pairs in the docs index for its kit tables. Copy `templates/threat-model.md` to the file `review.threatModel` names when the first area reaches Step 3. `npx wf docs sync` writes `docs/workflow/config.md`, every setting with what it does, its default, and why, and `.workflow/config.schema.json`, which the config names as `$schema` so an editor shows the same on hover.
+4. Write `.workflow/config.json`: at least `project` and `people`, with `"team": "solo"` for one person. List the project's `areas` (each with its story prefix) and `scopes` (commit and branch prefixes). Run `npx wf docs sync`: it writes `AGENTS.md` with the Who decides block, and the workflow docs. Put `<!-- wf:index words -->`, `workflow`, and `logs` marker pairs in the docs index for its kit tables. Copy `features/review/templates/threat-model.md` to the file `review.threatModel` names when the first area reaches Step 3. `npx wf docs sync` writes `docs/workflow/config.md`, every setting with what it does, its default, and why, and `.workflow/config.schema.json`, which the config names as `$schema` so an editor shows the same on hover.
 
 5. Turn on the branch hooks: add `"prepare": "wf hooks install"` to the package's scripts, so each install runs it, and run `npx wf hooks install` once. `wf init` does both for a new project.
 
@@ -88,9 +88,9 @@ The performance pass's scans go under `review.scans.perf`, and run only when the
 
 ```json
 "perf": [
-  { "name": "perf-scan", "run": "\"$PYTHON\" -I \"$KIT/plugins/review/scripts/perf-scan.py\" $SCAN $FILES" },
-  { "name": "perf-clippy", "run": "\"$PYTHON\" -I \"$KIT/plugins/review/scripts/perf-clippy.py\" $SCAN $FILES > $SCAN/perf-clippy.err 2>&1" },
-  { "name": "bundle-size", "run": "pnpm build > $SCAN/build.txt 2>&1 && \"$PYTHON\" -I \"$KIT/plugins/review/scripts/bundle-size.py\" $SCAN dist" }
+  { "name": "perf-scan", "run": "\"$PYTHON\" -I \"$KIT/features/review/scripts/perf-scan.py\" $SCAN $FILES" },
+  { "name": "perf-clippy", "run": "\"$PYTHON\" -I \"$KIT/features/review/scripts/perf-clippy.py\" $SCAN $FILES > $SCAN/perf-clippy.err 2>&1" },
+  { "name": "bundle-size", "run": "pnpm build > $SCAN/build.txt 2>&1 && \"$PYTHON\" -I \"$KIT/features/review/scripts/bundle-size.py\" $SCAN dist" }
 ]
 ```
 

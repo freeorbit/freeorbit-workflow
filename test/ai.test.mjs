@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { symlink } from "node:fs/promises";
 
-import { parseAgent, parseSkill, reconcile, renderAgent } from "../lib/setup/ai.mjs";
+import { movedScan, parseAgent, parseSkill, reconcile, renderAgent } from "../lib/setup/ai.mjs";
 
 const source = `---
 name: sample-agent
@@ -292,4 +292,35 @@ test("a kit skills path an older layout named is taken out, the moved one added,
   assert.ok(!skills.includes("../kit/plugins/release/skills"), "the gone folder's path is taken out");
   assert.ok(skills.includes("../kit/features/release/skills"), "the moved one is listed");
   assert.ok(skills.includes("skills/ours") && skills.includes(lookalike), "the project's own stay, a lookalike too");
+});
+
+/** A project with a .workflow/config.json of `config`, for reconcile's moves of what the config names. */
+async function configured(t, config) {
+  const { root } = await fixture(t, {});
+  await mkdir(path.join(root, ".workflow"), { recursive: true });
+  await writeFile(path.join(root, ".workflow", "config.json"), JSON.stringify({ project: "demo", ...config }));
+  return root;
+}
+
+test("a scan on the review's old scanner folder is renamed by movedScan, named by ai:check, and moved by ai:sync", async (t) => {
+  assert.equal(movedScan('"$PYTHON" -I "$KIT/plugins/review/scripts/perf-scan.py" $SCAN $FILES'), '"$PYTHON" -I "$KIT/features/review/scripts/perf-scan.py" $SCAN $FILES');
+  assert.equal(movedScan("python3 ${KIT}/plugins/review/scripts/x.py"), "python3 ${KIT}/features/review/scripts/x.py");
+  assert.equal(movedScan('"$KIT"/plugins/review/scripts/x.py'), '"$KIT"/features/review/scripts/x.py');
+  assert.equal(movedScan("./plugins/review/scripts/mine.py"), "./plugins/review/scripts/mine.py", "a project's own folder of that name is left alone");
+  for (const run of ["${KIT/plugins/review/scripts/x}", "$KIT}/plugins/review/scripts/x", "$KITX/plugins/review/scripts/x"]) assert.equal(movedScan(run), run, `${run} is not the kit's folder`);
+  const old = { name: "perf-scan", run: '"$PYTHON" -I "$KIT/plugins/review/scripts/perf-scan.py" $SCAN $FILES' };
+  const root = await configured(t, { review: { scans: { perf: [old], every: [{ name: "lint", run: "pnpm lint" }] } } });
+  const checked = await reconcile(root, { tools: ["claude"] });
+  assert.ok(checked.problems.some((line) => /review\.scans runs the kit's scanners from their old folder.*perf\.perf-scan.*npx wf ai:sync/.test(line)), checked.problems.join("\n"));
+  await reconcile(root, { write: true, tools: ["claude"] });
+  const scans = JSON.parse(await readFile(path.join(root, ".workflow", "config.json"), "utf8")).review.scans;
+  assert.equal(scans.perf[0].run, '"$PYTHON" -I "$KIT/features/review/scripts/perf-scan.py" $SCAN $FILES');
+  assert.deepEqual(scans.every, [{ name: "lint", run: "pnpm lint" }], "a scan of the project's own is as it was");
+  assert.ok(!(await reconcile(root, { tools: ["claude"] })).problems.some((line) => /old (scanner )?folder/.test(line)), "once moved, nothing to report");
+  // A form the rewrite does not know is named for a person, never left to stop running unseen.
+  const odd = await configured(t, { review: { scans: { deps: [{ name: "outdated", run: "python3 ${KIT:-.}/plugins/review/scripts/direct-outdated.py" }] } } });
+  for (const write of [false, true]) {
+    const { problems } = await reconcile(odd, { write, tools: ["claude"] });
+    assert.ok(problems.some((line) => /deps\.outdated.*by hand/.test(line)), problems.join("\n"));
+  }
 });

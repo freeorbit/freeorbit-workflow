@@ -1,6 +1,6 @@
 {
   "name": "freeorbit-workflow",
-  "version": "2.0.6",
+  "version": "2.0.7",
   "description": "The Freeorbit agent workflow: one Claude Code plugin, wf, shared with OpenCode, and the scripts it runs.",
   "license": "MIT",
   "type": "module",
@@ -9,7 +9,7 @@
   "files": ["bin", "docs", "lib", "shared", "features", "templates", "plugins", ".claude-plugin", "LICENSE", "README.md", "CHANGELOG.md", "SECURITY.md"],
   "engines": { "node": ">=24" },
   "scripts": {
-    "test": "node --test \"test/*.test.mjs\" \"shared/test/*.test.mjs\" \"features/*/test/*.test.mjs\" && python3 -I plugins/review/scripts/ledger_test.py && python3 -I plugins/review/scripts/scan_test.py && python3 -I plugins/review/scripts/perf_scan_test.py",
+    "test": "node --test \"test/*.test.mjs\" \"shared/test/*.test.mjs\" \"features/*/test/*.test.mjs\" && python3 -I features/review/scripts/ledger_test.py && python3 -I features/review/scripts/scan_test.py && python3 -I features/review/scripts/perf_scan_test.py",
     "test:windows": "node --test \"test/*.test.mjs\" \"shared/test/*.test.mjs\" \"features/*/test/*.test.mjs\"",
     "map": "node scripts/map.mjs",
     "bump": "node scripts/bump.mjs"

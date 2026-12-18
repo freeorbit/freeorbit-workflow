@@ -56,6 +56,8 @@ test("each feature's commands refuse while it is off, and run while it is on", (
     [["view", "setup"], "ask", true],
     [["view", "serve"], "ask", false],
     [["view", "stop"], "ask", false],
+    [["docs", "languages"], "review", true],
+    [["docs", "sync"], "review", false],
   ];
   for (const [[name, ...args], off, refused] of rows) assert.equal(refusal(name, args, withOff(off)) !== null, refused, `${name} ${args.join(" ")} with ${off} off`);
 });

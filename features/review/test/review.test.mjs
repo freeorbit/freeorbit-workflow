@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { didNotRun, excludePatterns, hotPaths, inScope, ledger, ledgerToMove, OLD_LEDGER, performanceLine, performancePass, scan, touchesDeps } from "../lib/review.mjs";
-import { doctorSteps } from "../lib/setup/doctor.mjs";
-import { python } from "../shared/shell.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { didNotRun, excludePatterns, hotPaths, inScope, ledger, ledgerToMove, OLD_LEDGER, performanceLine, performancePass, scan, statusPaths, touchesDeps } from "../lib/review.mjs";
+import { doctorSteps } from "../../../lib/setup/doctor.mjs";
+import { python } from "../../../shared/shell.mjs";
 
 test("scope leaves out excluded folders and files that are gone", () => {
   const exists = (p) => p !== "gone.ts";
@@ -90,6 +90,20 @@ test("a missing scanner is reported as one that did not run, and full mode runs 
   assert.equal(readFileSync(join(root, ".cache/review-scan/files.txt"), "utf8"), "");
   // Every scan gets what the review leaves out, so a scan of every file leaves it out too.
   assert.equal(readFileSync(join(root, ".cache/review-scan/exclude.txt"), "utf8"), excludePatterns(DEFAULTS.review.diffExclude));
+});
+
+test("a scan that names the kit's scanners in their old folder runs them from the new one, in every group", async () => {
+  const root = repo();
+  // Until ai:sync rewrites it, a project's scan may still name $KIT/plugins/review/scripts/; without the rewrite, test -f exits 1.
+  const old = (name) => ({ name, run: 'test -f "$KIT/plugins/review/scripts/scanlib.py"' });
+  const config = merge(DEFAULTS, { review: { performance: "always", scans: { every: [old("every")], full: [old("full")], structure: [old("structure")], perf: [old("perf")] } } });
+  const { ran } = await scan(root, config, { mode: "full" });
+  assert.deepEqual(ran, [["every", 0], ["full", 0], ["structure", 0], ["perf", 0]]);
+});
+
+test("git status -z paths: a rename's new name, and names with spaces as they are", () => {
+  assert.deepEqual(statusPaths("R  new name.md\0old.md\0?? café.ts\0 M src/a b.ts\0"), ["new name.md", "café.ts", "src/a b.ts"]);
+  assert.deepEqual(statusPaths(""), []);
 });
 
 test("a diff scan from something that is not a commit fails before it empties the last run's output", async () => {
@@ -197,7 +211,7 @@ test("a Python scan leaves out what the review's scope does, from the patterns W
   const paths = ["docs/a.rs", "docsy/a.rs", "src/bindings.ts", "bindings.ts", "plugins/up/testdata/fixtures/f.rs", "plugins/up/deep/testdata/fixtures/f.rs", "ab.rs", "abc.rs", "x+y/(z)/q.rs", "xxy/z/q.rs", "Cargo.lock", "crate/Cargo.lock"];
   const [py, args] = python();
   const read = "import json, sys; sys.path.insert(0, sys.argv[1]); from scanlib import excluded; skip = excluded(); print(json.dumps([skip(p) for p in json.load(sys.stdin)]))";
-  const out = execFileSync(py, [...args, "-I", "-c", read, join(import.meta.dirname, "..", "plugins", "review", "scripts")], { input: JSON.stringify(paths), encoding: "utf8", env: { ...process.env, WF_EXCLUDE: excludePatterns(globs) } });
+  const out = execFileSync(py, [...args, "-I", "-c", read, join(import.meta.dirname, "..", "scripts")], { input: JSON.stringify(paths), encoding: "utf8", env: { ...process.env, WF_EXCLUDE: excludePatterns(globs) } });
   const kept = inScope(paths, globs, () => true);
   assert.deepEqual(JSON.parse(out), paths.map((p) => !kept.includes(p)));
 });
