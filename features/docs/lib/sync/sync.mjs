@@ -19,11 +19,11 @@ import path from "node:path";
 
 import { KIT_ROOT } from "../../../../shared/kit.mjs";
 import { ALL_ON, docIsOn, docOwner, withFeatures } from "./featureblocks.mjs";
-import { featuresOn } from "../../../../lib/switches.mjs";
-import { lf, readText } from "../../../../lib/config/config.mjs";
-import { configDoc, configSchema, SCHEMA_FILE } from "../../../../lib/config/configdoc.mjs";
+import { featuresOn } from "../../../config/lib/switches.mjs";
+import { lf, readText } from "../../../config/lib/config.mjs";
+import { configDoc, configSchema, SCHEMA_FILE } from "../../../config/lib/doc.mjs";
 import { indexProblems, withIndex } from "./index.mjs";
-import { BLOCK_END, BLOCK_START, rolesBlock } from "../../../../lib/roles.mjs";
+import { BLOCK_END, BLOCK_START, rolesBlock } from "../../../config/lib/roles.mjs";
 import { withUnion } from "../logs/union.mjs";
 import { localToday } from "../check.mjs";
 import { realWithin } from "../../../../shared/files.mjs";

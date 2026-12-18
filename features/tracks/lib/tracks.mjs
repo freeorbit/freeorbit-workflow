@@ -18,7 +18,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { lf, matcher } from "../../../lib/config/config.mjs";
+import { lf, matcher } from "../../config/lib/config.mjs";
 import { ledgerFiles, ledgerOnlyAfter, reviewCovers } from "../../review/lib/review.mjs";
 import { chunkRows, findChunk, rowsByRef } from "../../docs/lib/shape.mjs";
 import { CHUNK_ID, chunkId, laneOf, waitsOn } from "../../docs/lib/lanes.mjs";
@@ -27,7 +27,7 @@ import { nameForm } from "../../git/lib/hooks.mjs";
 import { branchChanges } from "../../git/lib/changes.mjs";
 import { gitProgram, shell, spawnProgram } from "../../../shared/shell.mjs";
 import { LOW_NOTE } from "../../testdata/lib/trace.mjs";
-import { featuresOn, gateOwner } from "../../../lib/switches.mjs";
+import { featuresOn, gateOwner } from "../../config/lib/switches.mjs";
 
 const WF = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
 

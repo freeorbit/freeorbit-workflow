@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { storyPattern } from "./ids/ids.mjs";
 import { chunkId } from "./lanes.mjs";
 import { git } from "../../../shared/process.mjs";
-import { readText } from "../../../lib/config/config.mjs";
+import { readText } from "../../config/lib/config.mjs";
 
 /** Every link target in Markdown text, leaving out code. */
 export function links(text) {

@@ -37,7 +37,7 @@ import { questionRows } from "../../docs/lib/logs/questions.mjs";
 import { boardProblems, ownerSynced, workItemsOn } from "./settings.mjs";
 import { phaseOf } from "../../docs/lib/ids/ids.mjs";
 import { tokenFrom } from "./envfile.mjs";
-import { loadConfig } from "../../../lib/config/config.mjs";
+import { loadConfig } from "../../config/lib/config.mjs";
 import { PICTURE_SETS, UNSYNCED, SYNCED, WORK_COLUMNS, setupBoard, setupProblems } from "./setup.mjs";
 import { applyWork, planWork, wantedWork, workLines } from "./work.mjs";
 import { checkKept, columnText, difference, pinnedChange, postPinned, resendDropped, writeChange } from "./items.mjs";

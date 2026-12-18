@@ -15,7 +15,7 @@
 // (up to the story's cap), and none for a low-risk story. `limits.allow`
 // names a story, a rule, or a flow area the owner agreed may hold more.
 
-import { matcher } from "../../../lib/config/config.mjs";
+import { matcher } from "../../config/lib/config.mjs";
 import { storiesIn } from "../../docs/lib/shape.mjs";
 import { readStories, riskLines } from "../../docs/lib/stories.mjs";
 import { RULE_IN_TEXT } from "../../docs/lib/ids/ids.mjs";

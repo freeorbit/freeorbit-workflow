@@ -11,7 +11,7 @@
 // gets the text it got before the markers were added. A wf:local slot never
 // sits inside a block, since dropping it would drop the project's own part.
 
-import { FEATURE_IDS, featureOf, ownerOf } from "../../../../lib/features.mjs";
+import { FEATURE_IDS, featureOf, ownerOf } from "../../../index.mjs";
 
 const BLOCK = /^<!-- (\/?)wf:feature (!?)([a-z0-9|-]+) -->$/;
 const INLINE = / ?<!-- wf:feature (!?)([a-z0-9|-]+) -->/g;

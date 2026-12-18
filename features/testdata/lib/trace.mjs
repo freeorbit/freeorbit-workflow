@@ -12,7 +12,7 @@
 // v0.69.0, is counted and never gated.
 
 import { chunkRows, chunkStories, storiesIn } from "../../docs/lib/shape.mjs";
-import { matcher } from "../../../lib/config/config.mjs";
+import { matcher } from "../../config/lib/config.mjs";
 import { readStories, riskLines } from "../../docs/lib/stories.mjs";
 import { ACCEPTANCE_IN_TEXT, CHECK_OR_RULE_IN_TEXT } from "../../docs/lib/ids/ids.mjs";
 import { CHUNK_ID, chunkId } from "../../docs/lib/lanes.mjs";

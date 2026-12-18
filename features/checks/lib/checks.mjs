@@ -21,7 +21,7 @@ import { join, resolve } from "node:path";
 
 import { cachesOn, chosen, groupsOf, setsEveryStep, stepsIn } from "./checkgroups.mjs";
 import { inputsHash, keepPass, projectFiles, readPasses, salt } from "./checkpass.mjs";
-import { matcher } from "../../../lib/config/config.mjs";
+import { matcher } from "../../config/lib/config.mjs";
 import { below } from "../../../shared/files.mjs";
 import { shell } from "../../../shared/shell.mjs";
 import { branchChanges } from "../../git/lib/changes.mjs";

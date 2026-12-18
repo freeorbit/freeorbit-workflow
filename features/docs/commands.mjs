@@ -5,7 +5,7 @@
 
 import { relative, resolve, sep } from "node:path";
 
-import { loadConfig, project, projectRoot } from "../../lib/config/config.mjs";
+import { loadConfig, project, projectRoot } from "../config/lib/config.mjs";
 import { strayArgs } from "../../shared/process.mjs";
 
 export const commands = {

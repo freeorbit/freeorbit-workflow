@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { DATA_MODEL_SINCE, problems, warnings } from "../lib/check.mjs";
 
 const TEMPLATE = readFileSync(new URL("../../../templates/data-model.md", import.meta.url), "utf8");

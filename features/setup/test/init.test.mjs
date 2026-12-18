@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { doctorSteps, pinnedTag, runDoctor } from "../lib/doctor.mjs";
 import { answerProblems, configFrom, starterFiles, withIgnore, withPackage, withSettings, writeStarter } from "../lib/init.mjs";
 
@@ -147,7 +147,7 @@ test("init gives a docs check step, turns on the admin bypass for a sole reviewe
 });
 
 test("someone with no GitHub handle is named by email in Who decides", async () => {
-  const { rolesBlock } = await import("../../../lib/roles.mjs");
+  const { rolesBlock } = await import("../../config/lib/roles.mjs");
   const block = rolesBlock(merge(DEFAULTS, configFrom({ ...ANSWERS, people: [...ANSWERS.people, { name: "Dee", email: "dee@example.com", roles: ["designer"] }] })));
   assert.match(block, /- \*\*Dee\.\*\* They work outside the repo; their email is `dee@example.com`\./);
   assert.ok(!block.includes("` <"));

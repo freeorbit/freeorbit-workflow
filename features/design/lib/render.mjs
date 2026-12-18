@@ -15,7 +15,7 @@ import { pathToFileURL } from "node:url";
 
 import { openChromium } from "../../../shared/browser/headless.mjs";
 import { projectPath, within } from "../../../shared/files.mjs";
-import { browserFor } from "../../../lib/config/platform.mjs";
+import { browserFor } from "../../../shared/platform.mjs";
 import { git } from "../../../shared/process.mjs";
 import { pickFrames } from "./frames.mjs";
 import { keptPicture, LIMITS, samePicture, sameSize } from "./same-picture.mjs";

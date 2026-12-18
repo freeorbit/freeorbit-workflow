@@ -28,13 +28,14 @@ What a person waits for, and the most it may take. Each budget is the median abo
 A Grep over 3,000 files took 31 ms above Node's start, and over 20,000 files 108 ms: about 5 ms per 1,000 files listed.
 
 
-`node scripts/hooks-timing.mjs --runs 60`, on the same computer, when git moved into `features/git/`: the move itself added under 1 ms.
+`node scripts/hooks-timing.mjs --runs 200`, on the same computer, when config moved into `features/config/`, the last of step 5's moves. When git moved into `features/git/`, the same runs were 18.7 and 16.9 ms above Node's start: the tracks, setup, docs, and config moves added about 2 ms between them, so pre-commit has about 4 ms left.
 
 | Case | Median ms | p95 ms | Median above Node's start |
 | --- | --- | --- | --- |
-| Node's start (`node -e ""`) | 15.9 | 17.7 | |
-| `wf hooks pre-commit` | 34.6 | 38.3 | 18.7 |
-| `wf hooks pre-push`, nothing pushed | 32.8 | 36.0 | 16.9 |
+| Node's start (`node -e ""`) | 16.2 | 18.5 | |
+| `wf hooks pre-commit` | 37.4 | 40.4 | 21.1 |
+| `wf hooks pre-push`, nothing pushed | 35.8 | 38.6 | 19.6 |
+
 ## How large the data gets
 
 What the hook reads on each call. Nothing is kept between calls, since each is a new process.
@@ -43,10 +44,11 @@ What the hook reads on each call. Nothing is kept between calls, since each is a
 | --- | --- | --- |
 | The hook's input on stdin, a tool call as JSON | Under 2 KB | A Write or Edit of a large file, a few MB. Each MB adds 3 to 5 ms, in the JSON parse. |
 | The project's `.workflow/config.json`, read on a guarded call | 0.5 to 20 KB; the largest seen in use is 17 KB | 100 KB |
-| `features/`, listed on a guarded call | 16 folders | 30 |
+| `features/`, listed on a guarded call | 17 folders and the registry | 30 |
 | Each feature's `guard.json`, read on a guarded call | 5 files, 1 KB in all | 16 KB in all; `test/guard-timing.test.mjs` holds it |
 | Files `git ls-files` lists for a guarded Grep over a folder | A few thousand | 50,000, in a large monorepo |
-| The kit parts' `commands.mjs`, each imported at every `wf` start, the hooks' too | 14 files | 20; each one adds its import to every commit and push |
+| The kit parts' `commands.mjs`, each imported at every `wf` start, the hooks' too | 15 files | 20; each one adds its import to every commit and push |
+| `features/` at every `wf` start, the hooks' too: listed twice, by the registry for each `feature.json` and by `bin/wf.mjs` for each `commands.mjs`, and each `feature.json` read | 17 folders; 9 `feature.json` files | 30 folders; each one adds a check, or a read, to every commit and push |
 
 ## Hot paths
 
@@ -56,7 +58,7 @@ Each path that runs often or while a person waits. Files are globs in code spans
 | --- | --- | --- | --- | --- | --- |
 | The guard hook, unguarded calls | `features/guard/guard.mjs`, `features/guard/hooks.json` | A new Node process for every Read, Grep, Glob, Bash, Edit, Write, and web call, in every session.<br>• Most calls are the main session's or an unguarded agent's. | The stdin JSON only: `main()` returns before reading a file. | 10 ms above Node's start; no file, no process | PERF-BOUND, PERF-START |
 | The guard hook, guarded calls | `features/guard/guard.mjs`, `features/guard/policy.mjs`, `features/*/guard.json` | Every matching tool call of the five blind agents in `GUARDED`. | The project's config, the `features/` listing, each `guard.json`.<br>• A Grep over a folder also runs `git ls-files` once. | 20 ms above Node's start; a Grep over a folder 25 ms plus 10 ms per 1,000 files | PERF-LOOP, PERF-BOUND, PERF-IPC |
-| The git hooks, every commit and push | `bin/wf.mjs`, `features/*/commands.mjs`, `features/git/lib/hooks.mjs` | A new Node process for `wf hooks pre-commit` on every commit and `wf hooks pre-push` on every push, which the person waits for. | The branch name from `git branch --show-current`, or the pushed refs on stdin; then the project's own runner when `hooks.chain` names one. | 25 ms above Node's start | Each part's `commands.mjs` imports only the config and `shared/` at load, and its own code inside each command, so the hooks load nothing of the parts they do not run (PERF-START). |
+| The git hooks, every commit and push | `bin/wf.mjs`, `features/*/commands.mjs`, `features/git/lib/hooks.mjs` | A new Node process for `wf hooks pre-commit` on every commit and `wf hooks pre-push` on every push, which the person waits for. | The `features/` listing and each `feature.json`, at start.<br>• The branch name from `git branch --show-current`, or the pushed refs on stdin; then the project's own runner when `hooks.chain` names one. | 25 ms above Node's start | Each part's `commands.mjs` imports only the config and `shared/` at load, and its own code inside each command, so the hooks load nothing of the parts they do not run (PERF-START). |
 
 - **One decision before any read.** The unguarded branch names the agent from stdin and returns: no config, no policy, no `git`. A change that reads before that check moves every call in every session onto the guarded path's cost.
 - **One listing per Grep.** A guarded Grep over a folder lists it once with `git ls-files`, and both the secret check and the plan check use that list. A second listing, or a stat per file, breaks PERF-LOOP.
@@ -69,4 +71,4 @@ Each cost accepted for now, with why and what would remove it. A cost listed her
 - **Reading stdin.** Reading the input as an async stream costs about 3 ms above Node's start on its own. Reading fd 0 at once would be faster, but it is a file read, which the unguarded branch keeps out.
 - **Parsing the whole input.** The unguarded branch parses all of stdin to find `agent_type`, so a large Write costs it 3 to 5 ms per MB. Finding the name without the parse would trade that for a parser of its own.
 - **Reading the policies on every guarded call.** Each call is a new process, so the policies are read each time. At 1 KB in five files this costs under 2 ms; a single built file would save little.
-- **Every part's commands at every start.** `bin/wf.mjs` imports each `features/*/commands.mjs` one after another before it runs any command, the git hooks' too: about 14 small files, already cached config, under 1 ms each. A table of which part owns which command, read before any import, would load only the one that runs, at the cost of a list to keep in step.
+- **Every part's commands at every start.** `bin/wf.mjs` imports each `features/*/commands.mjs` one after another before it runs any command, the git hooks' too: about 15 small files, already cached config, under 1 ms each. A table of which part owns which command, read before any import, would load only the one that runs, at the cost of a list to keep in step.

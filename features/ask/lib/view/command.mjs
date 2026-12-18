@@ -14,7 +14,7 @@ import { answersMarkdown, askState, checkAnswers } from "../answers.mjs";
 import { claudePalettes, claudeTheme } from "../claudetheme.mjs";
 import { keepRound, readLive, readReplies, rounds } from "../live.mjs";
 import { addAsk, moreOf, withMore } from "../more.mjs";
-import { loadConfig, projectRoot } from "../../../../lib/config/config.mjs";
+import { loadConfig, projectRoot } from "../../../config/lib/config.mjs";
 import { writeWhole } from "../../../../shared/files.mjs";
 import { flagValue, sleep } from "../../../../shared/process.mjs";
 import { KIT_ROOT } from "../../../../shared/kit.mjs";

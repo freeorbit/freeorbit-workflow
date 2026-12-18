@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { chosen, line, logName, passed, runChecks, skipReason } from "../lib/checks.mjs";
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 
 // No event, as on a laptop, whatever event the CI that runs these tests is on.
 const NO_EVENT = {};

@@ -12,8 +12,8 @@ import { test } from "node:test";
 
 import { SETS_EVERY_STEP } from "../../checks/lib/checkgroups.mjs";
 import { runChecks } from "../../checks/lib/checks.mjs";
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { syncGithub } from "../lib/github.mjs";
 import { branchChanges } from "../lib/changes.mjs";
 

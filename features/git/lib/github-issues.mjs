@@ -3,7 +3,7 @@
 // github.issueTemplates is on, and the labels `wf github labels` compares
 // and, with --write, makes through gh.
 
-import { parseJson } from "../../../lib/config/config.mjs";
+import { parseJson } from "../../config/lib/config.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 import { MARK, quoted } from "./github-text.mjs";
 

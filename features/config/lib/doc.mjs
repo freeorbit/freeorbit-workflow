@@ -7,7 +7,7 @@
 
 import { CHOICES, OPEN, RETIRED } from "./config.mjs";
 import { DEFAULTS, REASONS } from "./defaults.mjs";
-import { DESCRIPTIONS, settingPaths } from "./descriptions.mjs";
+import { DESCRIPTIONS } from "./descriptions.mjs";
 
 export const SCHEMA_FILE = ".workflow/config.schema.json";
 export const SCHEMA_LINK = "./config.schema.json";

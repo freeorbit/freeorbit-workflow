@@ -175,7 +175,7 @@ test("wf team: an admin invites and revokes from their kit; serve starts from th
 });
 
 test("a question left for later goes to the team server; its role answers it there, and pull brings the answer to the log", async () => {
-  const { DEFAULTS } = await import("../../../lib/config/defaults.mjs");
+  const { DEFAULTS } = await import("../../config/lib/defaults.mjs");
   const { emptyOpen, emptyResolved } = await import("../../docs/lib/logs/questions.mjs");
   const { runTeamQuestion } = await import("../lib/questions.mjs");
   const port = await freePort();
@@ -369,6 +369,6 @@ test("the team server's image copies every folder of code the package ships", ()
   const docker = readFileSync(new URL("../templates/team-server/Dockerfile", import.meta.url), "utf8");
   // Worked out from what the package ships, so a new folder of code fails here until the image copies it.
   const code = codeFolders();
-  assert.ok(code.includes("lib") && code.includes("shared"), code.join(", "));
+  assert.ok(code.includes("features") && code.includes("shared"), code.join(", "));
   for (const folder of code) assert.match(docker, new RegExp(`^COPY ${folder} \\./${folder}$`, "m"), `${folder} is shipped but not copied into the image`);
 });

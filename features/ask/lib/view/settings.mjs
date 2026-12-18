@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 import { writeWhole } from "../../../../shared/files.mjs";
 import { jsonForScript } from "../../../../shared/html.mjs";
-import { parseJson } from "../../../../lib/config/config.mjs";
+import { parseJson } from "../../../config/lib/config.mjs";
 
 /** The browser storage keys the server keeps; anything else a page stores stays in that browser. */
 export const SETTINGS_KEYS = ["wf-ask:look", "wf-ask:notify", "wf-ask:inbox"];

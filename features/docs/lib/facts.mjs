@@ -4,7 +4,7 @@
 // docs, repeated headings, a prompt that tells an agent to read a large doc,
 // and docs still waiting to be tightened.
 
-import { matcher } from "../../../lib/config/config.mjs";
+import { matcher } from "../../config/lib/config.mjs";
 import { screensStatus } from "../../design/lib/docchecks.mjs";
 import { loadExtensions } from "./extensions.mjs";
 import { questionCounts, untiedRows } from "./logs/questions.mjs";

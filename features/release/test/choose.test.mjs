@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { normalize } from "../../ask/lib/spec.mjs";
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { releaseAdvice, releaseSpec, unreleasedNotes } from "../choose.mjs";
 
 test("a release recommends the open line's next pre-release, else a patch line, and knows when notes are written", () => {

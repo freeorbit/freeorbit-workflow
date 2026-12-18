@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { forOwner, isJargon } from "../lib/index.mjs";
 import { testdataProblems, testdataWarnings } from "../lib/checks.mjs";
 import { chunkChecks } from "../lib/trace.mjs";

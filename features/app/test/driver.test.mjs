@@ -12,9 +12,9 @@ import { after, test } from "node:test";
 
 import { agentBase, appSettings } from "../lib/appsettings.mjs";
 import { driver, exceptionMessage } from "../lib/driver.mjs";
-import { merge } from "../../../lib/config/config.mjs";
+import { merge } from "../../config/lib/config.mjs";
 import { ownFolder } from "../../../shared/process.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 
 const NAME = `wf-driver-test-${process.pid}`;
 after(() => rmSync(agentBase(NAME), { recursive: true, force: true }));

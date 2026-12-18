@@ -24,7 +24,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { loadConfig, projectRoot } from "../../../lib/config/config.mjs";
+import { loadConfig, projectRoot } from "../../config/lib/config.mjs";
 import { localToday } from "../../docs/lib/check.mjs";
 import { KIT_ROOT } from "../../../shared/kit.mjs";
 import { desktopNotifier } from "./view/desktop.mjs";

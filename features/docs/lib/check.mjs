@@ -10,15 +10,15 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, posix } from "node:path";
 
-import { matcher } from "../../../lib/config/config.mjs";
+import { matcher } from "../../config/lib/config.mjs";
 import { loadExtensions } from "./extensions.mjs";
 import { decisionProblems } from "./logs/decisions.mjs";
 import { questionProblems } from "./logs/questions.mjs";
 import { boardProblems, workItemProblems } from "../../board/lib/settings.mjs";
 import { readPlanDocs } from "./plan.mjs";
 import { docProblems, ownText, syncedFiles } from "./sync/sync.mjs";
-import { featuresOn } from "../../../lib/switches.mjs";
-import { roleProblems, rolesBlock, withBlock } from "../../../lib/roles.mjs";
+import { featuresOn } from "../../config/lib/switches.mjs";
+import { roleProblems, rolesBlock, withBlock } from "../../config/lib/roles.mjs";
 import { frameProblems } from "../../design/lib/docchecks.mjs";
 import { chunkId, laneOf, laneProblems } from "./lanes.mjs";
 import { refPattern } from "../../git/lib/refs.mjs";

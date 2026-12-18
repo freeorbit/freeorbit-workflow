@@ -51,73 +51,11 @@
 
 import { existsSync, readdirSync } from "node:fs";
 
-import { loadConfig, projectRoot } from "../lib/config/config.mjs";
+import { loadConfig, projectRoot } from "../features/config/lib/config.mjs";
 
-const commands = {
-  async roles([flag]) {
-    const { roleProblems, rolesBlock, writeRoles } = await import("../lib/roles.mjs");
-    const root = projectRoot();
-    const config = loadConfig(root);
-    for (const problem of roleProblems(config)) console.error(`.workflow/config.json: ${problem}`);
-    if (flag !== "--write") {
-      console.log(rolesBlock(config));
-      return 0;
-    }
-    const lines = writeRoles(root, config);
-    for (const line of lines) (line.error ? console.error : console.log)(line.text);
-    return lines.some((line) => line.error) ? 1 : 0;
-  },
+const commands = {};
 
-  async config([key]) {
-    const config = loadConfig(projectRoot());
-    // One setting by its dotted path, such as commits.subject, prints just its value, for a skill to read.
-    if (key) {
-      const value = key.split(".").reduce((at, part) => (at !== null && typeof at === "object" && Object.hasOwn(at, part) ? at[part] : undefined), config);
-      if (value === undefined) {
-        console.error(`wf config: no setting ${key}`);
-        return 1;
-      }
-      console.log(typeof value === "string" ? value : JSON.stringify(value, null, 2));
-      return 0;
-    }
-    console.log(JSON.stringify(config, null, 2));
-    console.log(`\nWhat each setting does, its default, and why: ${config.docs.workflow}/config.md, and on hover in an editor from .workflow/config.schema.json.`);
-    return 0;
-  },
-
-  async features(args) {
-    if (args[0] === "--ask" || args[0] === "--from") {
-      const { runFeaturesPage } = await import("../lib/featurespage.mjs");
-      return runFeaturesPage(projectRoot(), args);
-    }
-    const usage = "wf features [check <id>] | --ask [id] | --from <id> [--write]";
-    const [sub, id, ...rest] = args;
-    if ((sub !== undefined && sub !== "check") || (sub === "check" && (!id || rest.length))) {
-      console.log(`Usage: ${usage}`);
-      return 2;
-    }
-    const { featuresReport, checkFeature, requireProblems } = await import("../lib/features.mjs");
-    const { projectStates } = await import("../lib/switches.mjs");
-    // A skill reads exit 1 as off and skips its step, so a config it cannot read is 2, never 1.
-    let states;
-    try {
-      const root = projectRoot();
-      states = projectStates(loadConfig(root), root);
-    } catch (error) {
-      console.log(`wf features: ${error.message}`);
-      return 2;
-    }
-    if (sub === "check") {
-      const { code, line } = checkFeature(states, id);
-      console.log(line);
-      return code;
-    }
-    for (const line of featuresReport(states)) console.log(line);
-    return requireProblems(states).length ? 1 : 0;
-  },
-};
-
-// Each moved feature's or always-on part's commands, from its features/<id>/commands.mjs, beside those of the parts not moved yet above.
+// Every part's commands, each from its features/<id>/commands.mjs.
 for (const entry of readdirSync(new URL("../features/", import.meta.url), { withFileTypes: true })) {
   const file = new URL(`../features/${entry.name}/commands.mjs`, import.meta.url);
   if (entry.isDirectory() && existsSync(file)) Object.assign(commands, (await import(file)).commands);
@@ -134,7 +72,7 @@ if (!command) {
  * that cannot be read stops the command; and a .claude/settings.json that cannot be read still leaves each "off" off.
  */
 async function switchedOffLine(name, args) {
-  const { commandNeeds, projectStates, refusal } = await import("../lib/switches.mjs");
+  const { commandNeeds, projectStates, refusal } = await import("../features/config/lib/switches.mjs");
   if (!commandNeeds(name, args).length) return null;
   let root;
   try {
@@ -149,7 +87,7 @@ async function switchedOffLine(name, args) {
     // Which features are on cannot be said, so nothing gated runs: 2, as wf features check answers it.
     return { line: `wf ${name}: ${error.message}`, code: 2 };
   }
-  const { featureStates } = await import("../lib/features.mjs");
+  const { featureStates } = await import("../features/index.mjs");
   let states;
   try {
     states = projectStates(config, root);

@@ -11,8 +11,8 @@ import { normalize } from "../lib/spec.mjs";
 import { pictures } from "../lib/advice.mjs";
 import { chunkAdvice, chunkDetails, chunkSpec, startable } from "../lib/choose/chunk.mjs";
 import { choose } from "../lib/choose/index.mjs";
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 
 const EXAMPLE = JSON.parse(readFileSync(new URL("../skills/ask-page/examples/launch.json", import.meta.url), "utf8"));
 

@@ -18,7 +18,7 @@ import { moreOf } from "./more.mjs";
 import { projectReaders } from "./sources.mjs";
 import { escapeAttribute, jsonForScript } from "../../../shared/html.mjs";
 import { projectKey } from "./view/view.mjs";
-import { laterRoles } from "../../../lib/roles.mjs";
+import { laterRoles } from "../../config/lib/roles.mjs";
 import { pageStyles } from "./styles.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));

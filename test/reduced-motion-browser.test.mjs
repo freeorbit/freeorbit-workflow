@@ -13,9 +13,9 @@ import { test } from "node:test";
 
 import { appSettings, chromiumArgs } from "../features/app/lib/appsettings.mjs";
 import { openChromium } from "../shared/browser/headless.mjs";
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { browserFor } from "../lib/config/platform.mjs";
+import { merge } from "../features/config/lib/config.mjs";
+import { DEFAULTS } from "../features/config/lib/defaults.mjs";
+import { browserFor } from "../shared/platform.mjs";
 
 const PAGE = `data:text/html,${encodeURIComponent("<!doctype html><title>m</title><p id=m></p><script>document.getElementById('m').textContent = 'reduce=' + matchMedia('(prefers-reduced-motion: reduce)').matches</script>")}`;
 

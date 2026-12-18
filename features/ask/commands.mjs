@@ -2,7 +2,7 @@
 // `wf view`, the ask-pages server; and `wf choose`, a choice page's spec for wf ask. bin/wf.mjs
 // takes them in; each loads its code only when run.
 
-import { loadConfig, projectRoot } from "../../lib/config/config.mjs";
+import { loadConfig, projectRoot } from "../config/lib/config.mjs";
 
 export const commands = {
   async ask(args) {

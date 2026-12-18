@@ -5,7 +5,7 @@
 // test fails when a setting has no line here. The entries of an open map, such
 // as each kind of decision, share their map's line.
 
-import { FEATURES, featureLine } from "../features.mjs";
+import { FEATURES, featureLine } from "../../index.mjs";
 
 export const DESCRIPTIONS = {
   project: "The project's name, as its docs and AGENTS.md show it.",

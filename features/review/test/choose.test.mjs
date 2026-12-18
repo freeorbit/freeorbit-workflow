@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { normalize } from "../../ask/lib/spec.mjs";
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { ledgerState, reviewAdvice, reviewSpec } from "../choose.mjs";
 
 test("the ledger's state, and the run the code review's page recommends", () => {

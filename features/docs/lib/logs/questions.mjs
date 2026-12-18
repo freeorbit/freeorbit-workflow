@@ -23,7 +23,7 @@ import { join } from "node:path";
 import { findChunk, readBuildOrder } from "../shape.mjs";
 import { cell, words } from "../table.mjs";
 import { escapeRe, keyedPrefixes, workIdSource } from "../ids/ids.mjs";
-import { readText } from "../../../../lib/config/config.mjs";
+import { readText } from "../../../config/lib/config.mjs";
 
 export const OPEN_HEADER = ["| ID | Question | Needs | From | Story | Raised |", "| --- | --- | --- | --- | --- | --- |"];
 export const RESOLVED_HEADER = ["| ID | Question | Needs | From | Story | Raised | Resolved | Decision |", "| --- | --- | --- | --- | --- | --- | --- | --- |"];

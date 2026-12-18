@@ -11,8 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { lf, merge, project } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
+import { lf, merge, project } from "../features/config/lib/config.mjs";
+import { DEFAULTS } from "../features/config/lib/defaults.mjs";
 import { frames } from "../features/design/lib/storyboard.mjs";
 import { problems } from "../features/docs/lib/check.mjs";
 import { findEntries } from "../features/docs/lib/shape.mjs";

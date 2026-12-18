@@ -6,14 +6,14 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { FEATURE_IDS, featureStates } from "../lib/features.mjs";
+import { merge } from "../lib/config.mjs";
+import { DEFAULTS } from "../lib/defaults.mjs";
+import { FEATURE_IDS, featureStates } from "../../index.mjs";
 import { chosenSwitches, featuresSpec, planSwitches, withSwitches } from "../lib/featurespage.mjs";
-import { normalize } from "../features/ask/lib/spec.mjs";
-import { adviceProblems, groupingAdvice, lengthProblems } from "../features/ask/lib/advice.mjs";
+import { normalize } from "../../ask/lib/spec.mjs";
+import { adviceProblems, groupingAdvice, lengthProblems } from "../../ask/lib/advice.mjs";
 
-const WF = fileURLToPath(new URL("../bin/wf.mjs", import.meta.url));
+const WF = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
 const roots = [];
 after(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true })));
 

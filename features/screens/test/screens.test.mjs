@@ -7,8 +7,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { parseScreens, screensFiles } from "../../docs/lib/screens.mjs";
 import { dueLists, leftByLight, LOST_WHY, NEVER_WHY, untilAccepted } from "../lib/due.mjs";
 import { keepTime } from "../lib/times.mjs";
@@ -21,7 +21,7 @@ import { displayApart, jobsFor, lookStep, sessionSteps, showFor, shotsFor, shots
 import { words } from "../../app/lib/page.mjs";
 import { afterAccept, afterDefer, fromV1, markOf, readState, recordDir, statePath, writeState } from "../lib/state.mjs";
 import { withRecordLock } from "../lib/lock.mjs";
-import { retiredRuns } from "../../../lib/config/config.mjs";
+import { retiredRuns } from "../../config/lib/config.mjs";
 import { reviewCovers } from "../../review/lib/review.mjs";
 
 const STRESS = { appearance: "light", corners: "round", density: "compact", textSize: "large" };
@@ -211,7 +211,7 @@ test("each kind of run says where its apps show and how many at once", () => {
 });
 
 test("a setting a run cannot use stops every command, and the old keys say what to write", async () => {
-  const { valueProblems, unknownKeys } = await import("../../../lib/config/config.mjs");
+  const { valueProblems, unknownKeys } = await import("../../config/lib/config.mjs");
   const check = (given) => valueProblems(merge(DEFAULTS, given), given);
   assert.deepEqual(check({}), []);
   assert.deepEqual(check({ screens: { runs: { build: { show: "screen" } } } }), [], "the default jobs is not blamed");

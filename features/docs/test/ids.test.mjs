@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge, project } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge, project } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { storyIds } from "../lib/shape.mjs";
 import { findId, idLines } from "../lib/ids/find.mjs";
 import { idKinds, kindOf, qualify, within } from "../lib/ids/ids.mjs";

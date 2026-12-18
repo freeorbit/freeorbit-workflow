@@ -23,8 +23,9 @@ test("a command that deletes or writes files refuses an argument it does not tak
   assert.match(wf("ai:sync").stdout, /OpenCode is not in ai\.tools/, "a Claude-only project is not told of OpenCode files");
 });
 
-test("wf loads only the config statically, and each command imports its own modules when it runs (P-7)", () => {
+test("bin/wf.mjs holds no command, and statically imports only the config (P-7, with the layout test's rule for each commands.mjs)", () => {
   const source = readFileSync(new URL("../bin/wf.mjs", import.meta.url), "utf8");
-  const statics = [...source.matchAll(/^import .* from "(\.\.\/lib\/[^"]+)";$/gm)].map((m) => m[1]);
-  assert.deepEqual(statics, ["../lib/config/config.mjs"]);
+  const statics = [...source.matchAll(/^import .* from "(\.\.\/[^"]+)";$/gm)].map((m) => m[1]);
+  assert.deepEqual(statics, ["../features/config/lib/config.mjs"]);
+  assert.match(source, /^const commands = \{\};$/m, "every command is in a features/<id>/commands.mjs");
 });

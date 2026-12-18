@@ -104,6 +104,10 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `tools.md`: Every program the workflow and this project need outside their own lockfiles, why each is here, and what happens without it.
 - `writing-docs.md`: How to write the project's docs so later steps can rely on them.
 
+## features/
+
+- `index.mjs`: The feature registry: each feature a project can switch off, what it requires, and the parts it owns: its wf commands, kit docs, track gates, skills, agents, and config keys.
+
 ## features/app/
 
 - `commands.mjs`: The wf commands the app feature adds: `wf app`, the app driver; `wf try`, a branch's app opened to try by hand; and `wf disk`, the disk check before a build.
@@ -352,6 +356,24 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Tests: `checks.test.mjs`, `groups.test.mjs`, `pass.test.mjs`
 
+## features/config/
+
+- `commands.mjs`: The wf commands of the config, always on: `wf config`, the project's settings over the kit's defaults, or one of them; `wf roles`, who decides what; and `wf features`, which features are on and why,…
+
+## features/config/lib/
+
+- `config.mjs`: Loads a project's .workflow/config.json over the kit's defaults, and finds the project from where the agent or person runs, never from the kit's own location (K0: an installed kit lives elsewhere).
+- `defaults.mjs`: The kit's defaults, each with the reason it has that value.
+- `descriptions.mjs`: What each setting in .workflow/config.json does, one sentence a key.
+- `doc.mjs`: The config's schema and its reference doc, both made from the defaults, the reasons, and the one-line descriptions in descriptions.mjs.
+- `featurespage.mjs`: `wf features --ask`: an ask page with one choice per feature, auto, on, or off, each saying what it does now and what turning it off removes; and `wf features --from <ask id> [--write]`, which reads…
+- `roles.mjs`: Who decides what.
+- `switches.mjs`: Which features are on in a project: its switches in .workflow/config.json, and under "auto" whether its .claude/settings.json enables the wf plugin.
+
+## features/config/test/
+
+- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `roles.test.mjs`
+
 ## features/design/
 
 - `commands.mjs`: The wf commands the design feature adds: `wf design <render | check | storyboard | annotate>`, design frames, their pictures, and question sheets.
@@ -417,7 +439,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/docs/test/
 
-- Tests: `cells.test.mjs`, `check.test.mjs`, `chunk-questions.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `docs-screens.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `lanes.test.mjs`, `questions.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `stories.test.mjs`, `sync.test.mjs`, `union.test.mjs`
+- Tests: `cells.test.mjs`, `check.test.mjs`, `chunk-questions.test.mjs`, `cli.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `docs-screens.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `lanes.test.mjs`, `questions.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `stories.test.mjs`, `sync.test.mjs`, `union.test.mjs`
 
 ## features/docs/test/fixtures/questions/
 
@@ -473,7 +495,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/git/test/
 
-- Tests: `changes.test.mjs`, `github.test.mjs`, `hooks.test.mjs`, `refs.test.mjs`, `workflow-changes.test.mjs`
+- Tests: `changes.test.mjs`, `cli.test.mjs`, `github.test.mjs`, `hooks.test.mjs`, `refs.test.mjs`, `workflow-changes.test.mjs`
 
 ## features/guard/
 
@@ -543,7 +565,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/review/test/
 
-- Tests: `choose.test.mjs`, `languages.test.mjs`, `review.test.mjs`, `threat-model.test.mjs`
+- Tests: `choose.test.mjs`, `cli.test.mjs`, `languages.test.mjs`, `review.test.mjs`, `threat-model.test.mjs`
 
 ## features/screens/
 
@@ -682,24 +704,9 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Tests: `lanes.test.mjs`, `signoffs-cli.test.mjs`, `signoffs.test.mjs`, `tracks.test.mjs`
 
-## lib/
-
-- `features.mjs`: The feature registry: each feature a project can switch off, what it requires, and the parts it owns: its wf commands, kit docs, track gates, skills, agents, and config keys.
-- `featurespage.mjs`: `wf features --ask`: an ask page with one choice per feature, auto, on, or off, each saying what it does now and what turning it off removes; and `wf features --from <ask id> [--write]`, which reads…
-- `roles.mjs`: Who decides what.
-- `switches.mjs`: Which features are on in a project: its switches in .workflow/config.json, and under "auto" whether its .claude/settings.json enables the wf plugin.
-
 ## lib/ask/browser/style/
 
 - `README.md`: Ask pages moved to `features/ask/` in v2.1.0.
-
-## lib/config/
-
-- `config.mjs`: Loads a project's .workflow/config.json over the kit's defaults, and finds the project from where the agent or person runs, never from the kit's own location (K0: an installed kit lives elsewhere).
-- `configdoc.mjs`: The config's schema and its reference doc, both made from the defaults, the reasons, and the one-line descriptions in descriptions.mjs.
-- `defaults.mjs`: The kit's defaults, each with the reason it has that value.
-- `descriptions.mjs`: What each setting in .workflow/config.json does, one sentence a key.
-- `platform.mjs`: Where the kit finds programs and files that sit in different places on Linux, macOS, and Windows: the browser the design tools and the web driver run, ImageMagick, and the font an annotated sheet's l…
 
 ## scripts/
 
@@ -720,6 +727,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `kinds.mjs`: The kinds of mark on a picture: what a box or a pin means, and its colour.
 - `kit.mjs`: The kit's own folder: the package a project installs, and the plugin Claude Code copies, whatever part of the kit asks.
 - `lock.mjs`: A lock that processes share, each taker with its own stale age, wait, and message.
+- `platform.mjs`: Where the kit finds programs and files that sit in different places on Linux, macOS, and Windows: the browser the design tools and the web driver run, ImageMagick, and the font an annotated sheet's l…
 - `process.mjs`: Running things from the kit: the project's own commands, quoted for sh, a program's output, and waiting for a server or a page to come up.
 - `shell.mjs`: The programs the kit's core runs a project's commands and its own scripts with, the same on every machine: a POSIX shell, and Python 3.
 - `windows.mjs`: Windows' own programs, for the parts of the kit that start, stop, and show things there (docs/design/windows.md): tasklist and taskkill for a unit's process tree, PowerShell for the tree's memory and…
@@ -733,7 +741,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## shared/test/
 
-- Tests: `cdp.test.mjs`, `kinds.test.mjs`, `lock.test.mjs`, `reachable.test.mjs`, `within.test.mjs`
+- Tests: `cdp.test.mjs`, `kinds.test.mjs`, `lock.test.mjs`, `platform.test.mjs`, `reachable.test.mjs`, `within.test.mjs`
 
 ## templates/
 
@@ -742,7 +750,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `bump.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `guard-timing.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shell.test.mjs`, `text-and-paths.test.mjs`, `windows.test.mjs`
+- Tests: `bump.test.mjs`, `guard-timing.test.mjs`, `layout.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `scripts.test.mjs`, `shell.test.mjs`, `text-and-paths.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 

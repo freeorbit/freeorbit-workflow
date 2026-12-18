@@ -82,8 +82,8 @@ import { withRecordLock } from "./lock.mjs";
 import { keepTime } from "./times.mjs";
 import { flagValue, git } from "../../../shared/process.mjs";
 import { shell } from "../../../shared/shell.mjs";
-import { magickProgram } from "../../../lib/config/platform.mjs";
-import { matcher, retiredRuns } from "../../../lib/config/config.mjs";
+import { magickProgram } from "../../../shared/platform.mjs";
+import { matcher, retiredRuns } from "../../config/lib/config.mjs";
 import { reviewCoversHead } from "../../review/lib/review.mjs";
 
 const ON_A_SHEET = 6;

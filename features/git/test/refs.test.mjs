@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { refOf } from "../lib/refs.mjs";
 
 test("a ref is read from a branch with no ref group, a part or a pair of parts at a time, and never when buildOrder.ref is empty", () => {

@@ -11,9 +11,9 @@ import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 
 import { openChromium } from "../../../shared/browser/headless.mjs";
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
-import { browserFor } from "../../../lib/config/platform.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
+import { browserFor } from "../../../shared/platform.mjs";
 import { findProblems } from "../lib/check.mjs";
 import { designPaths } from "../lib/frames.mjs";
 import { pngSize } from "../lib/index.mjs";

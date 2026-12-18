@@ -4,7 +4,7 @@
 // refuses a set that leaves a feature on without one it requires, and writes
 // the switches into .workflow/config.json, then the docs and the agent files.
 
-import { FEATURES, featureLine, featureStates, requireProblems } from "./features.mjs";
+import { FEATURES, featureLine, featureStates, requireProblems } from "../../index.mjs";
 
 /** The page's id, unless the person names another. */
 export const PAGE_ID = "features";
@@ -16,7 +16,7 @@ const QUESTION = "switches";
 export function featuresSpec(states, id = PAGE_ID) {
   const rows = FEATURES.map((feature) => {
     const state = states.find((each) => each.id === feature.id);
-    // The why is the registry's line, which test/featurespage.test.mjs holds to the page's 160 characters.
+    // The why is the registry's line, which features/config/test/featurespage.test.mjs holds to the page's 160 characters.
     return { id: feature.id, label: `${feature.id}, ${state.on ? "on" : "off"} now`, why: featureLine(feature) };
   });
   return {
@@ -89,13 +89,13 @@ export function withSwitches(raw, switches) {
 export async function runFeaturesPage(root, args, log = console.log) {
   const { existsSync, mkdirSync, readFileSync, writeFileSync } = await import("node:fs");
   const { join } = await import("node:path");
-  const { loadConfig, parseJson } = await import("./config/config.mjs");
-  const { reconcile } = await import("../features/setup/lib/ai.mjs");
+  const { loadConfig, parseJson } = await import("./config.mjs");
+  const { reconcile } = await import("../../setup/lib/ai.mjs");
   const { enabledPlugins } = await import("./switches.mjs");
-  const { answersPath, ID, readSpec } = await import("../features/ask/lib/store.mjs");
-  const { readJsonFile } = await import("../shared/process.mjs");
-  const { VIEW_DIR } = await import("../features/ask/lib/view/view.mjs");
-  const { syncDocs } = await import("../features/docs/lib/sync/sync.mjs");
+  const { answersPath, ID, readSpec } = await import("../../ask/lib/store.mjs");
+  const { readJsonFile } = await import("../../../shared/process.mjs");
+  const { VIEW_DIR } = await import("../../ask/lib/view/view.mjs");
+  const { syncDocs } = await import("../../docs/lib/sync/sync.mjs");
   const [flag, id = PAGE_ID, ...rest] = args;
   // The id names a file under .cache/view, so it is a page id or nothing.
   if (!ID.test(id)) {

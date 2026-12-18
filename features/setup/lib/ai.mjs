@@ -11,10 +11,10 @@ import path from "node:path";
 
 import { realWithin } from "../../../shared/files.mjs";
 import { SECRET_GLOBS } from "../../guard/guard.mjs";
-import { lf, loadConfig, parseJson } from "../../../lib/config/config.mjs";
+import { lf, loadConfig, parseJson } from "../../config/lib/config.mjs";
 import { KIT_ROOT } from "../../../shared/kit.mjs";
-import { featureOf, featureStates, FEATURES, MARKETPLACE, OLD_PLUGINS, PLUGIN } from "../../../lib/features.mjs";
-import { enabledPlugins } from "../../../lib/switches.mjs";
+import { featureOf, featureStates, FEATURES, MARKETPLACE, OLD_PLUGINS, PLUGIN } from "../../index.mjs";
+import { enabledPlugins } from "../../config/lib/switches.mjs";
 
 /**
  * The review's scanners moved from the kit's plugins/review/scripts/ to features/review/scripts/ in v2.0.7, and a

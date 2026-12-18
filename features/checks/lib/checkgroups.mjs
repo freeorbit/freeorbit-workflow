@@ -5,7 +5,7 @@
 // packages (and whether to cache them), and time limit. A project with no
 // groups keeps one job.
 
-import { isObject } from "../../../lib/config/config.mjs";
+import { isObject } from "../../config/lib/config.mjs";
 
 const REST = "rest";
 const NAME = /^[a-z][a-z0-9-]{0,29}$/;

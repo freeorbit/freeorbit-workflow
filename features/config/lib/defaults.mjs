@@ -2,7 +2,7 @@
 // .workflow/config.json overrides any of them. `wf config` prints both, so no
 // number in the workflow is without a reason (audit W-14).
 
-import { FEATURE_IDS } from "../features.mjs";
+import { FEATURE_IDS } from "../../index.mjs";
 
 export const DEFAULTS = {
   project: "",

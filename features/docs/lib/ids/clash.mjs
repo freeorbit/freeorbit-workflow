@@ -20,7 +20,7 @@ import { join, posix } from "node:path";
 
 import { idKinds, kindIn } from "./ids.mjs";
 import { CHUNK_ID } from "../lanes.mjs";
-import { matcher, readText } from "../../../../lib/config/config.mjs";
+import { matcher, readText } from "../../../config/lib/config.mjs";
 import { gitProgram } from "../../../../shared/shell.mjs";
 
 /** The kinds a branch numbers for itself, so two branches can take the same one. */

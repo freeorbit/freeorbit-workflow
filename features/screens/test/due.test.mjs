@@ -10,8 +10,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { screensAdvice, screensSpec } from "../choose.mjs";
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { dueLists, leftByLight, NEVER_WHY, sharedSplit } from "../lib/due.mjs";
 import { runContext } from "../lib/context.mjs";
 import { screens, unacceptedReview } from "../lib/run.mjs";

@@ -27,7 +27,7 @@
 // { level, reasons, raw }, with level "high", "low", or "" when it says neither.
 // Pure: it knows no file system.
 
-import { matcher } from "../../../lib/config/config.mjs";
+import { matcher } from "../../config/lib/config.mjs";
 
 /** Each story in one story file's text. `prefixes` are the areas' story ID prefixes. */
 export function readStories(text, prefixes, path = "") {

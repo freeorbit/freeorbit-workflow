@@ -8,7 +8,7 @@ How to change the freeorbit-workflow kit itself: where a file goes, what it may 
 
 - **The plan.** [restructure-plan.md](docs/design/restructure-plan.md) says where the layout is going, and which step it is at.
 - **The hot paths.** [hot-paths.md](docs/design/hot-paths.md) is the kit's hot-paths doc, the one a project's `review.hotPaths` would name: the guard hook's budgets, and `node scripts/guard-timing.mjs` to measure them.
-- **The features.** `lib/features.mjs` is the registry: each feature's commands, skills, agents, docs, gates, and config keys, its entry inline until it moves, then in `features/<id>/feature.json`, which the registry reads from the folder. A new part belongs to one feature, or to `ALWAYS_ON`, or a kit test fails.
+- **The features.** `features/index.mjs` is the registry: each feature's commands, skills, agents, docs, gates, and config keys, its entry in `features/<id>/feature.json`, which the registry reads from the folder. A new part belongs to one feature, or to `ALWAYS_ON`, or a kit test fails.
 
 ## Where a file goes
 
@@ -17,16 +17,15 @@ A file goes where its owner's other files are; this table says where each kind l
 | A file that is | Goes in |
 | --- | --- |
 | Code no feature owns: processes, the shell, files, locks, HTML, words, Windows, the browser's protocol | `shared/`, its tests in `shared/test/` |
-| Code of a feature that has moved, or of an always-on part that has, such as ask (no `feature.json`; its parts are in `ALWAYS_ON`) | `features/<id>/`: `feature.json` (its registry entry), `commands.mjs`, `choose.mjs`, `lib/`, `scripts/` (what runs in a project outside Node, with its Python tests beside it), `skills/`, `agents/`, `templates/`, `test/` |
-| Code of a feature not moved yet, or of the always-on parts | `lib/`, beside the part's other files |
+| Code of a feature, or of an always-on part such as ask, docs, or config (no `feature.json`; its parts are in `ALWAYS_ON`) | `features/<id>/`: `feature.json` (its registry entry), `commands.mjs`, `choose.mjs`, `lib/`, `scripts/` (what runs in a project outside Node, with its Python tests beside it), `skills/`, `agents/`, `templates/`, `test/` |
 | A skill or an agent | its feature's `skills/` or `agents/`; every skills folder and agent is listed in `.claude-plugin/plugin.json` |
 | The guard | `features/guard/`: `guard.mjs`, the hook, `policy.mjs`, which reads the policies, and `hooks.json` |
 | A blind agent's policy, what it may read, search, run, and fetch | its feature's `guard.json`, keyed by the agent's name; the agent's name goes in `GUARDED` in `features/guard/guard.mjs` too |
 | A doc a project receives | `docs/workflow/`, `docs/root/`, `docs/languages/`, or `docs/data-engines/` |
 | A doc about the kit itself, such as a design | `docs/design/` |
-| A template a command copies into a project, or a project builds from | its feature's `templates/` once the feature has moved, else `templates/` |
+| A template a command copies into a project, or a project builds from | its feature's `templates/`; the top-level `templates/` keeps only the paths projects name, until step 6 |
 | A script for the kit's own development, never run in a project | `scripts/` |
-| A test | beside the code it tests: `shared/test/`, `features/<id>/test/`, or `test/` for the rest until it moves; a Python test beside its script, run by `npm test` and CI's Windows job |
+| A test | beside the code it tests: `shared/test/`, `features/<id>/test/`, or `test/` for tests of the kit's own scripts and of more than one part; a Python test beside its script, run by `npm test` and CI's Windows job |
 
 - **One line on what it is for.** Every code file that ships starts with a comment whose first sentence says what the file does; `MAP.md` shows it, and a kit test fails a file without one. Tests are named for what they test instead.
 - **A move** uses `node scripts/move.mjs <from> <to> ... --write`, which runs `git mv` and rewrites every import that points at the moved path.
@@ -37,7 +36,7 @@ Imports go one way, from a feature to the shared code it builds on, so a feature
 
 - **`shared/`** imports only Node's own modules, other `shared/` files, and the guard (`features/guard/guard.mjs`), which is self-contained. A kit test fails any other import.
 - **The guard** imports only Node's own modules, so it runs from Claude Code's plugin copy whatever else breaks. It reads each feature's `guard.json` as data, and a policy it cannot find or apply blocks the agent.
-- **`lib/features.mjs`** imports no kit code, only Node's, and reads each `feature.json` as data, so the config can read its IDs and switch words. A test holds this, and the guard's imports.
+- **`features/index.mjs`**, the registry, imports no kit code, only Node's, and reads each `feature.json` as data, so the config can read its IDs and switch words. A test holds this, and the guard's imports.
 - **A feature's `commands.mjs`** imports its own code inside each command, since `bin/wf.mjs` loads every one at start, the branch hooks' runs too. A test holds this.
 - **A feature** imports `shared/`, the always-on parts, and the features it requires. `test/layout.test.mjs` lists each import that crosses into another feature, as a warning until step 6.
 

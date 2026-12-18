@@ -9,8 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
-import { merge } from "../../../lib/config/config.mjs";
-import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { pngSize } from "../../design/lib/index.mjs";
 import { keepBuilt, keepsBuilt } from "../lib/built.mjs";
 import { frameInWindow } from "../lib/run.mjs";

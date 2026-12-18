@@ -15,7 +15,7 @@ import { join } from "node:path";
 
 import { ownText, syncedFiles } from "../sync/sync.mjs";
 import { cell, words } from "../table.mjs";
-import { readText } from "../../../../lib/config/config.mjs";
+import { readText } from "../../../config/lib/config.mjs";
 
 export const HEADER = ["| ID | Date | Decision | Why | Status |", "| --- | --- | --- | --- | --- |"];
 const ROW = /^\| (D-[A-Z]+-\d{3,}) \| (\d{4}-\d{2}-\d{2}) \| (.*) \| (.*) \| ([^|]*) \|$/;
