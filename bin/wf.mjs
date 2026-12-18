@@ -183,39 +183,6 @@ const commands = {
     return found.defined.length || found.cited.length ? 0 : 1;
   },
 
-  async github([sub, ...args]) {
-    const { ruleset, rulesetBlocked, syncGithub } = await import("../lib/setup/github.mjs");
-    const { ghIn, syncLabels } = await import("../lib/setup/github-issues.mjs");
-    const root = projectRoot();
-    const config = loadConfig(root);
-    if (sub === "labels") {
-      const write = args.includes("--write");
-      const { problems, changed, wanted } = syncLabels(config, ghIn(root), { write });
-      for (const problem of problems) console.error(problem);
-      if (!wanted) console.log("No labels to make: github.issueTemplates is off and github.labels is empty.");
-      else if (!problems.length) console.log(write ? `Labels are in step (${changed} updated).` : "Labels are in step.");
-      return problems.length ? 1 : 0;
-    }
-    if (sub === "ruleset") {
-      const blocked = rulesetBlocked(config);
-      if (blocked) {
-        console.log(`No ruleset: ${blocked}.`);
-        return 0;
-      }
-      console.log(JSON.stringify(ruleset(config), null, 2));
-      console.error("Apply it with: gh api repos/{owner}/{repo}/rulesets -X POST --input <file>");
-      return 0;
-    }
-    if (sub !== "sync" && sub !== "check") {
-      console.log("Usage: wf github <sync | check | ruleset | labels [--write]>");
-      return 2;
-    }
-    const { problems, changed } = syncGithub(root, config, { write: sub === "sync" });
-    for (const problem of problems) console.error(problem);
-    if (!problems.length) console.log(sub === "sync" ? `GitHub files are in step (${changed} updated).` : "GitHub files are in step.");
-    return problems.length ? 1 : 0;
-  },
-
   async decision([sub, ...args]) {
     const { localToday } = await import("../lib/docs/check.mjs");
     const { addDecision, supersedeAll } = await import("../lib/logs/decisions.mjs");
@@ -280,8 +247,8 @@ const commands = {
     }
     const { KIT_ROOT, reconcile } = await import("../lib/setup/ai.mjs");
     const { localToday } = await import("../lib/docs/check.mjs");
-    const { syncGithub } = await import("../lib/setup/github.mjs");
-    const { install } = await import("../lib/setup/hooks.mjs");
+    const { syncGithub } = await import("../features/git/lib/github.mjs");
+    const { install } = await import("../features/git/lib/hooks.mjs");
     const { answerProblems, writeStarter } = await import("../lib/setup/init.mjs");
     const { syncDocs } = await import("../lib/docs/docsync.mjs");
     if (!file) {
@@ -331,22 +298,6 @@ const commands = {
     }
     const root = projectRoot();
     return runChecks(root, loadConfig(root), withCI(args));
-  },
-
-  async hooks([hook, ...args]) {
-    const { install, runHook } = await import("../lib/setup/hooks.mjs");
-    const root = projectRoot();
-    if (hook === "install") {
-      for (const line of install(root)) console.log(line);
-      return 0;
-    }
-    if (hook !== "pre-commit" && hook !== "pre-push") {
-      console.log("Usage: wf hooks <install | pre-commit | pre-push>");
-      return 2;
-    }
-    const { code, lines } = runHook(root, loadConfig(root), hook, { args });
-    for (const line of lines) console.error(line);
-    return code;
   },
 
   async config([key]) {

@@ -4,6 +4,19 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.1.2: git moves into features/git/
+
+Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), row 12's first always-on part. The git hooks, the GitHub files, the branch and ref names, and the commit, pull-request, handoff, and handoff-resume skills now sit in `features/git/`; `wf hooks`, `wf github`, and the skills are the same.
+
+### Upgrading
+
+1. Pin `v2.1.2` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf ai:sync`. OpenCode's skill paths and Codex's skill stubs name the four skills' old folders under `plugins/core/skills/`; until it runs they point at files that are gone. `npx wf doctor` reports it.
+
+### Changed
+
+- The git hooks' and GitHub files' code moves into `features/git/`.
+
 ## v2.1.1: each blind agent's policy is in its feature's guard.json
 
 Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its eleventh move. The guard moves into `features/guard/`, and each blind agent's policy, what it may read, search, run, and fetch, into its feature's `guard.json`. Every agent is held to the same limits as before.

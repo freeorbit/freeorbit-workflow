@@ -11,10 +11,10 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { boardProblems } from "../../features/board/lib/settings.mjs";
-import { cachesOn, groupProblems, groupsOf, prSteps, runsAll, SETS_EVERY_STEP } from "../checkgroups.mjs";
-import { globRegex, parseJson, readText } from "../config/config.mjs";
-import { switchedOff } from "../features.mjs";
+import { boardProblems } from "../../board/lib/settings.mjs";
+import { cachesOn, groupProblems, groupsOf, prSteps, runsAll, SETS_EVERY_STEP } from "../../../lib/checkgroups.mjs";
+import { globRegex, parseJson, readText } from "../../../lib/config/config.mjs";
+import { switchedOff } from "../../../lib/features.mjs";
 import { bugForm, issueConfig, issueSettingsProblems, storyForm } from "./github-issues.mjs";
 import { MARK, quoted } from "./github-text.mjs";
 

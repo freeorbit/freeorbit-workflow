@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { merge } from "../../../lib/config/config.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
-import { syncGithub } from "../../../lib/setup/github.mjs";
+import { syncGithub } from "../../git/lib/github.mjs";
 import { plan, runBoard } from "../lib/index.mjs";
 import { commentHtml } from "../lib/wanted.mjs";
 import { flat, plainOfHtml } from "../lib/items.mjs";

@@ -380,6 +380,39 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Tests: `choose.test.mjs`
 
+## features/git/
+
+- `commands.mjs`: The wf commands of git, always on: `wf github <sync | check | ruleset | labels>`, the project's GitHub files, and `wf hooks <install | pre-commit | pre-push>`, the git hooks that hold branches.md.
+
+## features/git/lib/
+
+- `github-issues.mjs`: The issue side of `wf github`: the story and bug forms and the issue chooser's config.yml, which `wf github sync` writes while github.issueTemplates is on, and the labels `wf github labels` compares…
+- `github-text.mjs`: What every file wf github sync writes shares: the mark that tells the kit's files from the project's own, and how a value goes into YAML safely.
+- `github.mjs`: `wf github sync | check | ruleset | labels`: the project's GitHub files, from the `github` key in its config (audit W-12).
+- `hooks.mjs`: The git hooks that hold branches.md: nothing is committed or pushed to a protected branch (the base, or a release line), and a pushed branch is named <scope>/<slug>, with its scope from `scopes` or a…
+- `refs.mjs`: A project's own names: its branch pattern, and the ref an outside tracker gives each piece of work.
+
+## features/git/skills/commit/
+
+- `SKILL.md`: Commits changes with a scope-first subject, or the project's ref-first one, and an ID-first body, grouped under the format's fixed labels, such as Decisions, Features, and Fixes, when it mixes kinds.
+- `message-format.md`: How a commit message or a pull request's title and body are written.
+
+## features/git/skills/handoff/
+
+- `SKILL.md`: Writes a local handoff so another AI coding tool can continue the current task.
+
+## features/git/skills/handoff-resume/
+
+- `SKILL.md`: Reads the local agent handoff, reconciles it with the current repository, and continues the task.
+
+## features/git/skills/pull-request/
+
+- `SKILL.md`: Proposes a pull request and waits for a yes before pushing or opening it, then squash-merges it on a second yes from whoever holds the merge.
+
+## features/git/test/
+
+- Tests: `github.test.mjs`, `hooks.test.mjs`, `refs.test.mjs`
+
 ## features/guard/
 
 - `guard.mjs`: The blind agents' guard (audit W-08), a PreToolUse hook.
@@ -553,7 +586,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `idfind.mjs`: `wf id <ID> [--all]`: where an ID is defined, and every place that cites it, across the docs, the logs, the spec, and the code.
 - `ids.mjs`: Every ID the workflow makes, in one place: its kind, its pattern, an example, what it names, and where it is defined, and the patterns that find one inside text.
 - `lanes.mjs`: Lanes: one chunk split so a front-end and a back-end developer build at once, each in a worktree of their own.
-- `refs.mjs`: A project's own names: its branch pattern, and the ref an outside tracker gives each piece of work.
 - `roles.mjs`: Who decides what.
 - `switches.mjs`: Which features are on in a project: its switches in .workflow/config.json, and under "auto" whether its .claude/settings.json enables the wf plugin.
 - `tracks.mjs`: `wf ready <track> [chunk]` and `wf done <track> [chunk]`: the facts a track needs before work starts and before its pull request, each OK, FAIL, or SKIP, then the judgement items for the agent to ans…
@@ -595,10 +627,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `ai.mjs`: Keeps OpenCode in step with what Claude Code reads.
 - `doctor.mjs`: `wf doctor`: whether a project's set-up is whole, one line each, OK, FAIL, WARN, or SKIP: the config, the kit's pin in package.json, the Claude Code settings, the Claude Code plugins installed for th…
-- `github-issues.mjs`: The issue side of `wf github`: the story and bug forms and the issue chooser's config.yml, which `wf github sync` writes while github.issueTemplates is on, and the labels `wf github labels` compares…
-- `github-text.mjs`: What every file wf github sync writes shares: the mark that tells the kit's files from the project's own, and how a value goes into YAML safely.
-- `github.mjs`: `wf github sync | check | ruleset | labels`: the project's GitHub files, from the `github` key in its config (audit W-12).
-- `hooks.mjs`: The git hooks that hold branches.md: nothing is committed or pushed to a protected branch (the base, or a release line), and a pushed branch is named <scope>/<slug>, with its scope from `scopes` or a…
 - `init.mjs`: `wf init <answers.json>`: set up a new project from the answers the workflow-init skill collects.
 - `plugins.mjs`: The Claude Code plugins installed for a project, against the kit's pinned tag.
 - `survey.mjs`: `wf init --survey`: what an existing repository already does, read only, so the workflow-init skill recommends it rather than the kit's defaults: how its branches are named, how its commit subjects s…
@@ -612,26 +640,9 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `criteria.md`: The final answer shows the agent tried to look the entry up by its date with the doc-find skill or the `wf doc:find` command (with or without `npx`), rather than reading docs/log/decisions.md whole.
 
-## plugins/core/skills/commit/
-
-- `SKILL.md`: Commits changes with a scope-first subject, or the project's ref-first one, and an ID-first body, grouped under the format's fixed labels, such as Decisions, Features, and Fixes, when it mixes kinds.
-- `message-format.md`: How a commit message or a pull request's title and body are written.
-
 ## plugins/core/skills/doc-find/
 
 - `SKILL.md`: Prints the doc entries that start with an ID, a date, or a heading: a section, a table row with its header, or a bullet with its lines.
-
-## plugins/core/skills/handoff/
-
-- `SKILL.md`: Writes a local handoff so another AI coding tool can continue the current task.
-
-## plugins/core/skills/handoff-resume/
-
-- `SKILL.md`: Reads the local agent handoff, reconciles it with the current repository, and continues the task.
-
-## plugins/core/skills/pull-request/
-
-- `SKILL.md`: Proposes a pull request and waits for a yes before pushing or opening it, then squash-merges it on a second yes from whoever holds the merge.
 
 ## plugins/core/skills/workflow-doctor/
 
@@ -645,6 +656,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `bump.mjs`: `npm run bump <version> [title]`: the kit's version, written into every file that holds it: package.json, package-lock.json, the marketplace, and each plugin's plugin.json, which a test holds equal.
 - `guard-timing.mjs`: Times the blind agents' guard hook on this computer, as Claude Code runs it: a new Node process per tool call, for the main session's call, a guarded agent's Read, a guarded agent's Grep over a folde…
+- `hooks-timing.mjs`: Times the git hooks' path on this computer, as git runs it: a new Node process for `wf hooks pre-commit` on every commit and `wf hooks pre-push` on every push, each against Node's own start.
 - `issue-reader.md`: You read the issues people opened on the freeorbit-workflow repository, and draft how each should be triaged.
 - `issues.mjs`: This repository's own issue process, for the `issues` skill in .claude/skills.
 - `map.mjs`: `npm run map`: writes MAP.md, every tracked file of the kit by folder, each with what it is for, so a person or an agent finds the right file without opening many.
@@ -680,7 +692,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `ai.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard-timing.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `tracks.test.mjs`, `union.test.mjs`, `windows.test.mjs`
+- Tests: `ai.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `guard-timing.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `signoffs.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `tracks.test.mjs`, `union.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 

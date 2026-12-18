@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { merge } from "../../../lib/config/config.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
-import { installSteps } from "../../../lib/setup/github.mjs";
+import { installSteps } from "../../git/lib/github.mjs";
 import { plan, planLines, runBoard } from "../lib/index.mjs";
 import { commentHtml, wanted } from "../lib/wanted.mjs";
 import { mondayClient, retryNotFound, STATUS_COLORS, withLabels } from "../lib/monday.mjs";
