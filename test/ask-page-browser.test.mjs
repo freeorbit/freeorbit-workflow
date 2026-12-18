@@ -1,6 +1,6 @@
 // The ask page's behaviour, in a real browser: each test builds a page,
 // serves it from the kit's own server, opens it in headless Chromium through
-// lib/browser, and does what a person does (keys, buttons, Send), then reads
+// shared/browser, and does what a person does (keys, buttons, Send), then reads
 // what the page shows and what the server received.
 //
 // Chromium is found as the design tools find it (lib/config/platform.mjs).
@@ -18,7 +18,7 @@ import { askState, checkAnswers } from "../lib/ask/answers.mjs";
 import { EXAMPLES } from "../lib/ask/index.mjs";
 import { buildPage } from "../lib/ask/page.mjs";
 import { placeholderPng } from "../lib/ask/placeholder.mjs";
-import { openChromium } from "../lib/browser/headless.mjs";
+import { openChromium } from "../shared/browser/headless.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { browserFor } from "../lib/config/platform.mjs";

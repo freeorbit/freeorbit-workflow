@@ -22,7 +22,7 @@ What the proposal left open, as decided on 2026-12-17.
 
 Each is settled in the step named, before its pull request opens.
 
-1. **Tests' place.** In each feature's `test/`, or in `test/<feature>/`. Settled in step 4.
+1. **Tests' place.** Settled on 2026-12-18: beside the code they test, `shared/test/` and then `features/<id>/test/`; test files are listed in MAP.md by name, with no purpose line of their own.
 2. **Choose pages.** In each feature's `choose.mjs`, or together in `ask`. Settled in step 5.
 3. **Release kinds.** Settled on 2026-12-18: the one-plugin release is v2.0.0.
 
@@ -135,9 +135,9 @@ One feature per pull request, leaves first, each on a quiet `main`, with no open
 | 3 | team | takes the team-server Dockerfile template |
 | 4 | board | takes board-feedback and feedback-reader, and its guard policy |
 | 5 | testdata | the Python-free half of the tests |
-| 6 | design | takes `annotate-kinds.json` |
+| 6 | design | takes `annotate-kinds.json`, and `shared/browser/headless.mjs`, which only design runs |
 | 7 | screens | takes screen-review and screen-reader |
-| 8 | app | takes both stack plugins, `try`, and `disk` |
+| 8 | app | takes both stack plugins, `try`, `disk`, and `shared/browser/settle.mjs`, which only the app driver runs |
 | 9 | review | takes the Python scanners and their tests, `languages.mjs`, and the threat-model and hot-paths templates |
 | 10 | ask | takes `view/` and the choose helpers |
 | 11 | guard | the hook reads each feature's `guard.json` |

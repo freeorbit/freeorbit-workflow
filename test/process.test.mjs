@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { flagValue, git, ownFolder, readJsonFile } from "../lib/process.mjs";
+import { flagValue, git, ownFolder, readJsonFile } from "../shared/process.mjs";
 import { desktopCommand } from "../lib/view/desktop.mjs";
 
 test("a run folder in a shared place is made this user's alone, and a link is refused (SA-2)", { skip: process.platform === "win32" && "Windows has no POSIX modes, and its temporary folder is the user's own" }, () => {

@@ -394,7 +394,7 @@ const commands = {
       return 2;
     }
     const root = process.cwd();
-    const { readJsonFile } = await import("../lib/process.mjs");
+    const { readJsonFile } = await import("../shared/process.mjs");
     const answers = readJsonFile(file);
     const found = answerProblems(answers);
     if (found.length) {

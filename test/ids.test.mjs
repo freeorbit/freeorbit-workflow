@@ -14,6 +14,7 @@ import { idKinds, kindOf, qualify, within } from "../lib/ids.mjs";
 import { testdataProblems, testdataWarnings } from "../lib/testdata/checks.mjs";
 import { areaOfPath, renameIds, textSpans } from "../lib/testdata/rename.mjs";
 import { rootOf } from "../plugins/core/hooks/guard.mjs";
+import { codeFolders } from "./fixtures/kit.mjs";
 
 const AREAS = [
   { id: "uplink", prefix: "GM", docs: "docs/plugins/uplink" },
@@ -209,7 +210,7 @@ test("the board and the questions log take a question past Q-999 and a story pas
   const { readFileSync } = await import("node:fs");
   // No pattern of a story, question, or decision ID is left at a fixed width anywhere in the kit's code.
   const { execFileSync } = await import("node:child_process");
-  const files = execFileSync("git", ["ls-files", "lib", "bin", "plugins"], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" }).split("\n").filter((f) => f.endsWith(".mjs"));
+  const files = execFileSync("git", ["ls-files", ...codeFolders()], { cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8" }).split("\n").filter((f) => f.endsWith(".mjs"));
   const fixed = /Q-\\d\{3\}(?!,)|D-\[A-Z\]\+-\\d\{3\}(?!,)|\)-\\\\d\{2\}(?![,0-9])/;
   const left = files.filter((f) => fixed.test(readFileSync(new URL(`../${f}`, import.meta.url), "utf8")));
   assert.deepEqual(left, [], "each counts on past its digits");

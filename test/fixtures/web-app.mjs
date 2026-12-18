@@ -15,7 +15,7 @@ import { agentBase, appSettings, chromiumArgs } from "../../lib/app/appsettings.
 import { driver } from "../../lib/app/driver.mjs";
 import { merge } from "../../lib/config/config.mjs";
 import { DEFAULTS } from "../../lib/config/defaults.mjs";
-import { killTree } from "../../lib/windows.mjs";
+import { killTree } from "../../shared/windows.mjs";
 
 const listen = (server) => new Promise((done) => server.listen(0, "127.0.0.1", () => done(server.address().port)));
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));

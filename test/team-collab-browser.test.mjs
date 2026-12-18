@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 
 import { buildPage } from "../lib/ask/page.mjs";
-import { openChromium } from "../lib/browser/headless.mjs";
+import { openChromium } from "../shared/browser/headless.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { browserFor } from "../lib/config/platform.mjs";
 import { KIT_KINDS } from "../lib/design/annotate.mjs";

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import test from "node:test";
 
-import { channel, evaluate, openSocket } from "../lib/browser/cdp.mjs";
+import { channel, evaluate, openSocket } from "../browser/cdp.mjs";
 
 test("a call gets its own reply, and events go to the listeners", async () => {
   const sent = [];

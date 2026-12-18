@@ -5,8 +5,9 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { gitProgram as guardGit } from "../plugins/core/hooks/guard.mjs";
-import { gitProgram, gitSh, onWindowsPath, program, python, shell, spawnProgram } from "../lib/shell.mjs";
+import { gitProgram, gitSh, onWindowsPath, program, python, shell, spawnProgram } from "../shared/shell.mjs";
 import { pathExtensions, report, toolFinder } from "../lib/setup/tools.mjs";
+import { codeFolders } from "./fixtures/kit.mjs";
 
 test("the shell is sh on Linux and macOS, and Git for Windows' own on Windows, found from git's exec path", () => {
   assert.equal(shell({ platform: "linux", env: {} }), "sh");
@@ -62,7 +63,7 @@ test("gh, which the kit can do without, is found as git is, and none on Windows 
 
 test("no kit code runs git or gh by its bare name, which Windows would look for in the project's folder first", () => {
   const kit = fileURLToPath(new URL("..", import.meta.url));
-  const files = execFileSync("git", ["ls-files", "lib", "bin", "plugins"], { cwd: kit, encoding: "utf8" }).split("\n");
+  const files = execFileSync("git", ["ls-files", ...codeFolders()], { cwd: kit, encoding: "utf8" }).split("\n");
   // Node's spawns, and a Python script's argument list; the Python tests make their own fixture repos.
   const bare = { ".mjs": /\b(?:spawn|spawnSync|execFile|execFileSync|sh)\(\s*["'`](?:git|gh)["'`]/, ".py": /\[\s*["'](?:git|gh)["']/ };
   const runsBare = (f) => Object.entries(bare).some(([ending, pattern]) => f.endsWith(ending) && !f.endsWith("_test.py") && pattern.test(readFileSync(new URL(`../${f}`, import.meta.url), "utf8")));

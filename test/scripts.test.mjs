@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { chosen, line, logName, passed, runChecks, skipReason } from "../lib/checks.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { shell } from "../lib/shell.mjs";
+import { shell } from "../shared/shell.mjs";
 import { chained, hooksLine, HOOKS_PATH, install, isProtected, nameProblem, pushProblems, runHook, scopesOf, shim } from "../lib/setup/hooks.mjs";
 import { report, runTools, toolRows } from "../lib/setup/tools.mjs";
 

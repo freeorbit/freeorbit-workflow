@@ -17,7 +17,7 @@ import { frames } from "../lib/design/storyboard.mjs";
 import { problems } from "../lib/docs/check.mjs";
 import { findEntries } from "../lib/docs/shape.mjs";
 import { openNeeds } from "../lib/logs/signoffs.mjs";
-import { readJsonFile } from "../lib/process.mjs";
+import { readJsonFile } from "../shared/process.mjs";
 import { statusPaths } from "../lib/review.mjs";
 import { parseSkill, reconcile } from "../lib/setup/ai.mjs";
 import { syncGithub } from "../lib/setup/github.mjs";
@@ -120,7 +120,7 @@ test("doc:check finds a link whose case differs from the file's, which GitHub an
 });
 
 test("a file replaced on Windows while another program holds it is tried again, and elsewhere fails at once", async () => {
-  const { replaceFile } = await import("../lib/files.mjs");
+  const { replaceFile } = await import("../shared/files.mjs");
   const dir = mkdtempSync(join(tmpdir(), "wf-replace-"));
   writeFileSync(join(dir, "a.part"), "x");
   let tries = 0;

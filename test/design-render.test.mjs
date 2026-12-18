@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 
-import { openChromium } from "../lib/browser/headless.mjs";
+import { openChromium } from "../shared/browser/headless.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { browserFor } from "../lib/config/platform.mjs";

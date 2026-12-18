@@ -13,7 +13,7 @@ import { after, test } from "node:test";
 import { agentBase, appSettings } from "../lib/app/appsettings.mjs";
 import { driver, exceptionMessage } from "../lib/app/driver.mjs";
 import { merge } from "../lib/config/config.mjs";
-import { ownFolder } from "../lib/process.mjs";
+import { ownFolder } from "../shared/process.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 
 const NAME = `wf-driver-test-${process.pid}`;
