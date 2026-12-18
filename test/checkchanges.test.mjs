@@ -14,7 +14,7 @@ import { SETS_EVERY_STEP } from "../lib/checkgroups.mjs";
 import { runChecks } from "../lib/checks.mjs";
 import { merge } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { syncGithub } from "../lib/setup/github.mjs";
+import { syncGithub } from "../features/git/lib/github.mjs";
 import { changedFiles } from "../lib/tracks.mjs";
 
 const STEPS = [

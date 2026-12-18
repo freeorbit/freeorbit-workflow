@@ -19,7 +19,7 @@ import { findEntries } from "../lib/docs/shape.mjs";
 import { openNeeds } from "../lib/logs/signoffs.mjs";
 import { readJsonFile } from "../shared/process.mjs";
 import { parseSkill, reconcile } from "../lib/setup/ai.mjs";
-import { syncGithub } from "../lib/setup/github.mjs";
+import { syncGithub } from "../features/git/lib/github.mjs";
 
 const crlf = (text) => text.replace(/\n/g, "\r\n");
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });

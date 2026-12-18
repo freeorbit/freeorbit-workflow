@@ -14,7 +14,7 @@ import { doctorSteps } from "../lib/setup/doctor.mjs";
 import { CHECKS } from "../lib/tracks.mjs";
 import { teamFor } from "../features/team/lib/client.mjs";
 import { keepsBuilt } from "../features/screens/lib/built.mjs";
-import { githubFiles } from "../lib/setup/github.mjs";
+import { githubFiles } from "../features/git/lib/github.mjs";
 
 const KIT = fileURLToPath(new URL("../", import.meta.url));
 const WF = join(KIT, "bin", "wf.mjs");

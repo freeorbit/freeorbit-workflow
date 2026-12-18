@@ -3,8 +3,8 @@
 // github.issueTemplates is on, and the labels `wf github labels` compares
 // and, with --write, makes through gh.
 
-import { parseJson } from "../config/config.mjs";
-import { spawnProgram } from "../../shared/shell.mjs";
+import { parseJson } from "../../../lib/config/config.mjs";
+import { spawnProgram } from "../../../shared/shell.mjs";
 import { MARK, quoted } from "./github-text.mjs";
 
 /** The labels the issue forms put on a new issue, which `wf github labels` makes. */

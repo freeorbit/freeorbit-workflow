@@ -131,7 +131,7 @@ test("init gives a docs check step, turns on the admin bypass for a sole reviewe
   assert.equal(config.github.adminBypass, true);
   const two = configFrom({ ...ANSWERS, people: [...ANSWERS.people, { name: "Rae", handle: "rae", email: "rae@example.com", roles: ["reviewer"] }] });
   assert.equal(two.github, undefined);
-  const { ruleset } = await import("../lib/setup/github.mjs");
+  const { ruleset } = await import("../features/git/lib/github.mjs");
   const set = ruleset(merge(DEFAULTS, config));
   assert.deepEqual(set.bypass_actors, [{ actor_id: 1, actor_type: "OrganizationAdmin", bypass_mode: "pull_request" }]);
   assert.equal(configFrom({ ...ANSWERS, team: "solo" }).github, undefined);

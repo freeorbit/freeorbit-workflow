@@ -42,7 +42,7 @@ On each pull request, CI runs the tests and the smoke run on Linux, macOS, and W
 
 - Work on a branch named `<scope>/<slug>`, such as `workflow/terraform-rubric`, and open a pull request against `main`. Pull requests are squash-merged.
 - The title is the commit subject, `<scope>: <what changed>`, where the scope is the part it touches most: `workflow` for the kit as a whole, a part such as `core`, `review`, `design`, or `testdata`, a feature such as `ask` or `screens`, or `repo` for the repository itself.
-- The body groups its bullets under fixed labels, as [message-format.md](plugins/core/skills/commit/message-format.md) says.
+- The body groups its bullets under fixed labels, as [message-format.md](features/git/skills/commit/message-format.md) says.
 - Keep one change to one pull request.
 - **A change a project sees** is a release: its entry goes at the top of [CHANGELOG.md](CHANGELOG.md), with what a project does to upgrade, and `npm run bump <version> "<title>"` sets the version everywhere, as the README's Develop section says. The maintainer tags it after the merge.
 

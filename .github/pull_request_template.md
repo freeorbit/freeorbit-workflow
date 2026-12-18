@@ -1,5 +1,5 @@
 <!-- The title is the commit subject: "<scope>: <what changed>", with ", vX.Y.Z" when it is a release, such as "review: a Terraform rubric for the code review, v1.54.0". -->
-<!-- The body is the commit body: one bullet per topic, grouped under the fixed labels (Breaking:, Decisions:, Features:, Changes:, Security:, Performance:, Fixes:, Refactors:, Tests:, Docs:, Tooling:, Other:) as plugins/core/skills/commit/message-format.md says. -->
+<!-- The body is the commit body: one bullet per topic, grouped under the fixed labels (Breaking:, Decisions:, Features:, Changes:, Security:, Performance:, Fixes:, Refactors:, Tests:, Docs:, Tooling:, Other:) as features/git/skills/commit/message-format.md says. -->
 
 - <what changed and why>
 

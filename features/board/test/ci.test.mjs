@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { merge } from "../../../lib/config/config.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
-import { githubFiles, syncGithub } from "../../../lib/setup/github.mjs";
+import { githubFiles, syncGithub } from "../../git/lib/github.mjs";
 import { plan } from "../lib/index.mjs";
 import { wanted } from "../lib/wanted.mjs";
 import { chunkPrs, prNumber, repoUrl, runGit, storyPr } from "../lib/prs.mjs";
