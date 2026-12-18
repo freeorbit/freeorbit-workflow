@@ -201,6 +201,36 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Tests: `check.test.mjs`, `collab-browser.test.mjs`, `collab.test.mjs`, `kit.test.mjs`, `origin.test.mjs`, `server.test.mjs`
 
+## features/testdata/
+
+- `commands.mjs`: The wf commands the testdata feature adds: `wf testdata <step> <area> ...`, the project's test-data steps.
+- `feature.json`
+
+## features/testdata/agents/
+
+- `test-data-designer.md`: Blind test-data designer for one area of the project.
+
+## features/testdata/lib/
+
+- `budget.mjs`: `wf testdata budget <area> [story ids] [--check]` and `wf testdata delta <area> <file>`: the budgets a refresh is held to, counted by the tool and never left to the designer's judgement.
+- `checks.mjs`: doc:check's checks of each area's test-data folder: the problems that fail it and the warnings it prints, as index.mjs's header lists them.
+- `cli.mjs`: `wf testdata`: the one place its steps are chosen (runTestdataCommand), and the kit's own steps: `review`, `drop`, `budget`, `delta`, and `prune` on an area's spec as a whole, `merge` and `fold`, `re…
+- `drop.mjs`: `wf testdata drop <area> <ID>...
+- `index.mjs`: `wf testdata`: the project's test-data steps, named in `testdata.commands` in its config, run with the rest of the arguments after them.
+- `merge.mjs`: `wf testdata merge <folder> [--write]` and `wf testdata fold <file> <sibling> [--write]`: fewer test-data files, every row kept.
+- `prune.mjs`: `wf testdata prune <area> [--all] [--write]`: take out the check rows nothing uses.
+- `rename.mjs`: `wf testdata rename-ids [area] [--write]`: qualify each area's old IDs with its prefix, so every ID is unique across the app: R-12 becomes R-GM-12, C-41 C-GM-41, G-03 G-GM-03, and a dataset D27 DS-GM…
+- `review.mjs`: `wf testdata review <area> [--chunk <id> | --stories <ids>] [--team]`: an ask page's spec, built from the area's rules, so the owner reviews only what is theirs and the team the rest.
+- `trace.mjs`: `wf testdata trace [area] [--all]`: how an area's test-data spec and the project's code point at each other, both ways.
+
+## features/testdata/skills/design-test-data/
+
+- `SKILL.md`: Designs synthetic test data so development never uses real personal data: runs the blind test-data-designer agent to check stories for gaps, write an area's data spec as page-sized tables, and refres…
+
+## features/testdata/test/
+
+- Tests: `budget.test.mjs`, `checks.test.mjs`, `drop.test.mjs`, `ids.test.mjs`, `merge.test.mjs`, `owner.test.mjs`, `testdata.test.mjs`, `trace.test.mjs`
+
 ## lib/
 
 - `checkgroups.mjs`: The check's groups: the steps of `check.steps` split into parallel jobs of the check workflow, by each step's `group`.
@@ -385,19 +415,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `survey.mjs`: `wf init --survey`: what an existing repository already does, read only, so the workflow-init skill recommends it rather than the kit's defaults: how its branches are named, how its commit subjects s…
 - `tools.mjs`: `wf tools`: what this computer has of the list in the project's tools.md, the kit's table and the project's own.
 
-## lib/testdata/
-
-- `budget.mjs`: `wf testdata budget <area> [story ids] [--check]` and `wf testdata delta <area> <file>`: the budgets a refresh is held to, counted by the tool and never left to the designer's judgement.
-- `checks.mjs`: doc:check's checks of each area's test-data folder: the problems that fail it and the warnings it prints, as index.mjs's header lists them.
-- `cli.mjs`: `wf testdata`: the one place its steps are chosen (runTestdataCommand), and the kit's own steps: `review`, `drop`, `budget`, `delta`, and `prune` on an area's spec as a whole, `merge` and `fold`, `re…
-- `drop.mjs`: `wf testdata drop <area> <ID>...
-- `index.mjs`: `wf testdata`: the project's test-data steps, named in `testdata.commands` in its config, run with the rest of the arguments after them.
-- `merge.mjs`: `wf testdata merge <folder> [--write]` and `wf testdata fold <file> <sibling> [--write]`: fewer test-data files, every row kept.
-- `prune.mjs`: `wf testdata prune <area> [--all] [--write]`: take out the check rows nothing uses.
-- `rename.mjs`: `wf testdata rename-ids [area] [--write]`: qualify each area's old IDs with its prefix, so every ID is unique across the app: R-12 becomes R-GM-12, C-41 C-GM-41, G-03 G-GM-03, and a dataset D27 DS-GM…
-- `review.mjs`: `wf testdata review <area> [--chunk <id> | --stories <ids>] [--team]`: an ask page's spec, built from the area's rules, so the owner reviews only what is theirs and the team the rest.
-- `trace.mjs`: `wf testdata trace [area] [--all]`: how an area's test-data spec and the project's code point at each other, both ways.
-
 ## lib/try/
 
 - `index.mjs`: `wf try`: open the project's app for a person, at a test-data scenario, in a throwaway data folder, so their real data is never touched.
@@ -557,14 +574,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `SKILL.md`: Runs, tests, and debugs the project's web app without the user, on Linux, macOS, or Windows: runs the project's checks, starts its servers and a headless Chromium under a memory cap where the system…
 
-## plugins/testdata/agents/
-
-- `test-data-designer.md`: Blind test-data designer for one area of the project.
-
-## plugins/testdata/skills/design-test-data/
-
-- `SKILL.md`: Designs synthetic test data so development never uses real personal data: runs the blind test-data-designer agent to check stories for gaps, write an area's data spec as page-sized tables, and refres…
-
 ## scripts/
 
 - `bump.mjs`: `npm run bump <version> [title]`: the kit's version, written into every file that holds it: package.json, package-lock.json, the marketplace, and each plugin's plugin.json, which a test holds equal.
@@ -604,7 +613,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `ai.test.mjs`, `app-console-browser.test.mjs`, `app-driver.test.mjs`, `app-keys.test.mjs`, `app-real-input-browser.test.mjs`, `app.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `design-render.test.mjs`, `design.test.mjs`, `disk.test.mjs`, `docchecks.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `holder.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reachable.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `same-picture.test.mjs`, `screens-due.test.mjs`, `screens-sample.test.mjs`, `screens-snapshot.test.mjs`, `screens.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stitch.test.mjs`, `survey.test.mjs`, `testdata-budget.test.mjs`, `testdata-checks.test.mjs`, `testdata-drop.test.mjs`, `testdata-merge.test.mjs`, `testdata-owner.test.mjs`, `testdata-trace.test.mjs`, `testdata.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `try.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
+- Tests: `ai.test.mjs`, `app-console-browser.test.mjs`, `app-driver.test.mjs`, `app-keys.test.mjs`, `app-real-input-browser.test.mjs`, `app.test.mjs`, `ask-erd-life.test.mjs`, `ask-erd.test.mjs`, `ask-grouping.test.mjs`, `ask-limits.test.mjs`, `ask-live.test.mjs`, `ask-markdown.test.mjs`, `ask-more.test.mjs`, `ask-motion.test.mjs`, `ask-page-browser.test.mjs`, `ask-parts.test.mjs`, `ask-prune.test.mjs`, `ask-wait-rebuild.test.mjs`, `ask-waiting.test.mjs`, `ask.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `choose.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `design-render.test.mjs`, `design.test.mjs`, `disk.test.mjs`, `docchecks.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard.test.mjs`, `harness.test.mjs`, `holder.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reachable.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `review.test.mjs`, `roles.test.mjs`, `same-picture.test.mjs`, `screens-due.test.mjs`, `screens-sample.test.mjs`, `screens-snapshot.test.mjs`, `screens.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stitch.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `threat-model.test.mjs`, `tracks.test.mjs`, `try.test.mjs`, `union.test.mjs`, `view-serve.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 

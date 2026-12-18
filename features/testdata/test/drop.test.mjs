@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { areaSpec } from "../lib/testdata/index.mjs";
-import { testdataProblems } from "../lib/testdata/checks.mjs";
-import { runDrop } from "../lib/testdata/cli.mjs";
-import { dropRows, dropsFromAnswers } from "../lib/testdata/drop.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { areaSpec } from "../lib/index.mjs";
+import { testdataProblems } from "../lib/checks.mjs";
+import { runDrop } from "../lib/cli.mjs";
+import { dropRows, dropsFromAnswers } from "../lib/drop.mjs";
 
 const DIR = "docs/plugins/uplink/test-data";
 const config = merge(DEFAULTS, { areas: [{ id: "uplink", prefix: "GM", docs: "docs/plugins/uplink" }] });

@@ -1,14 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { merge } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { readStories, riskLines } from "../lib/docs/stories.mjs";
-import { findId } from "../lib/idfind.mjs";
-import { kindOf } from "../lib/ids.mjs";
-import { testdataProblems, testdataWarnings } from "../lib/testdata/checks.mjs";
-import { budget, budgetLines, checkDelta, grown } from "../lib/testdata/budget.mjs";
-import { builtStories, pruneChecks, pruneLines } from "../lib/testdata/prune.mjs";
+import { merge } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { testdataProblems, testdataWarnings } from "../lib/checks.mjs";
+import { budget, budgetLines, checkDelta, grown } from "../lib/budget.mjs";
+import { builtStories, pruneChecks, pruneLines } from "../lib/prune.mjs";
 
 const DOCS = "docs/plugins/uplink";
 const DIR = `${DOCS}/test-data`;
@@ -17,27 +14,6 @@ const context = (cfg, texts) => ({ config: cfg, tracked: Object.keys(texts), fil
 const story = (id, lines, risk = "") => `### ${id}. A story\n\nAs a user, I want it.\n\n${risk ? `${risk}\n\n` : ""}Acceptance:\n\n${lines.map((l) => `- ${l}`).join("\n")}\n`;
 const FIXTURES = "| Fixture | Varies | Expect | Stories | Rules | Reach |\n| --- | --- | --- | --- | --- | --- |";
 const fixtures = (name, n, stories, rules = "") => Array.from({ length: n }, (_, i) => `| \`${name}-${i}\` | a state | kept | ${stories} | ${rules} | typed at \`ready\` |`);
-
-test("an acceptance line has an ID by its place, a removed line keeps its place, and a line can be tagged high-risk on its own", () => {
-  const [s] = readStories(story("GM-07", ["The letter is filled in.", "My details are kept for the next letter. Risk: high (privacy)", "Removed (2026-11-14).", "The step finishes\n  with AI off. Risk: high"]), ["GM"]);
-  assert.deepEqual(s.acceptance.map((a) => [a.id, a.text, Boolean(a.risk), a.removed]), [["GM-07.1", "The letter is filled in.", false, false], ["GM-07.2", "My details are kept for the next letter.", true, false], ["GM-07.3", "Removed (2026-11-14).", false, true], ["GM-07.4", "The step finishes with AI off.", true, false]]);
-  assert.deepEqual(s.acceptance[1].risk, { level: "high", reasons: ["privacy"] });
-  const found = riskLines(s);
-  assert.deepEqual([found.by, found.lines.length, found.high.map((a) => a.id)], ["line", 3, ["GM-07.2", "GM-07.4"]]);
-  const [whole] = readStories(story("GM-08", ["One", "Two"], "Risk: high (money)"), ["GM"]);
-  assert.deepEqual([riskLines(whole).by, riskLines(whole).high.length], ["story", 2], "a story's own Risk line makes every line high");
-  assert.equal(riskLines(readStories(story("GM-09", ["One"]), ["GM"])[0]).by, "low");
-});
-
-test("wf id knows an acceptance line, and finds it in its story", () => {
-  const cfg = config();
-  assert.equal(kindOf("GM-07.2", cfg), "acceptance");
-  assert.equal(kindOf("GM-07", cfg), "story");
-  const texts = { [`${DOCS}/user-stories.md`]: story("GM-07", ["Shown", "Kept"]), "src/a.test.ts": "test('kept', () => {}) // GM-07.2\n" };
-  const found = findId(context(cfg, texts), "GM-07.2");
-  assert.deepEqual(found.defined.map((d) => d.text), ["GM-07. A story: Kept"]);
-  assert.deepEqual(found.cited.map((c) => c.path), ["src/a.test.ts"]);
-});
 
 test("a fixture budget follows the risk: a high story's cap, two for each high line, none for a low story; allow raises one", () => {
   const texts = {
@@ -112,7 +88,7 @@ test("prune takes out check rows nothing cites, for built stories; cited, walked
 });
 
 test("a refresh is held to what it added: an overage already there at the last commit does not stop the close, and an area the kit cannot read is the project's to report", async () => {
-  const { runCloseGate } = await import("../lib/testdata/cli.mjs");
+  const { runCloseGate } = await import("../lib/cli.mjs");
   const stories = { [`${DOCS}/user-stories.md`]: [story("GM-01", ["a"], "Risk: high (money)"), story("GM-03", ["a"]), story("GM-04", ["a"]), story("GM-05", ["a"])].join("\n") };
   const before = { ...stories, [`${DIR}/move.md`]: [FIXTURES, ...fixtures("m-one", 6, "GM-01"), ...fixtures("m-three", 1, "GM-03")].join("\n") };
   const now = { ...stories, [`${DIR}/move.md`]: [FIXTURES, ...fixtures("m-one", 7, "GM-01"), ...fixtures("m-three", 1, "GM-03")].join("\n") };
@@ -128,11 +104,9 @@ test("a refresh is held to what it added: an overage already there at the last c
   assert.deepEqual(budget(context(config(), ranged), "uplink").stories.map((s) => [s.id, s.fixtures]), [["GM-01", 0], ["GM-03", 2], ["GM-04", 2], ["GM-05", 2]]);
 });
 
-test("a retired setting is ignored, not refused; a line's own words ending in risk: high are not a tag", async () => {
-  const { unknownKeys } = await import("../lib/config/config.mjs");
+test("a retired testdata setting is ignored, not refused", async () => {
+  const { unknownKeys } = await import("../../../lib/config/config.mjs");
   assert.deepEqual(unknownKeys({ testdata: { limits: { checks: { story: 12 }, cheks: 1 } } }), ["testdata.limits.cheks"]);
-  const [s] = readStories(story("GM-07", ["A late request shows its risk: high", "Kept. Risk: high (privacy)"]), ["GM"]);
-  assert.deepEqual(s.acceptance.map((a) => [a.text, Boolean(a.risk)]), [["A late request shows its risk: high", false], ["Kept.", true]]);
 });
 
 test("prune leaves an empty table that is not a checks table, and the kit's own docs cite nothing; a Drop on the solo craft row names no rule", async () => {
@@ -147,7 +121,7 @@ test("prune leaves an empty table that is not a checks table, and the kit's own 
   const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const { runDrop } = await import("../lib/testdata/cli.mjs");
+  const { runDrop } = await import("../lib/cli.mjs");
   const root = mkdtempSync(join(tmpdir(), "wf-craft-"));
   mkdirSync(join(root, ".cache/view/answers"), { recursive: true });
   writeFileSync(join(root, ".cache/view/answers/page.json"), JSON.stringify({ answers: { "craft.craft": { choice: "drop", note: "all of them" } } }));
@@ -156,18 +130,15 @@ test("prune leaves an empty table that is not a checks table, and the kit's own 
   assert.deepEqual(out, ["The craft row stands for every craft rule: mark the ones to drop on npx wf testdata review uplink --team.", "Nothing marked Drop."]);
 });
 
-test("an acceptance line holds no date or decision ID, and the board leaves out a removed line", async () => {
-  const { commentHtml } = await import("../features/board/lib/wanted.mjs");
+test("an acceptance line holds no date or decision ID", () => {
   const text = story("GM-07", ["The letter is filled in.", "Kept for the next letter (added 2026-11-14, D-GM-047).", "Removed (2026-11-14).", "Offered, not filled.\n  - Changed by D-GM-051."]);
   const warned = testdataWarnings(context(config(), { [`${DOCS}/user-stories.md`]: text })).filter((w) => /a date or a decision ID/.test(w));
   assert.deepEqual(warned, [`${DOCS}/user-stories.md: 2 acceptance lines hold a date or a decision ID (GM-07.2, GM-07.4); the client reads these lines, so each note goes in the area's story-changes.md, | Line | Change | Date | Decision |`], "a removed line keeps its date; a sub-line counts");
-  const html = commentHtml(readStories(text, ["GM"])[0]);
-  assert.ok(html.includes("The letter is filled in.") && !html.includes("Removed"));
 });
 
 test("a proof row may name a rule: the line is proven once a test cites that rule; chunk ids may end in a digit", async () => {
-  const { chunkChecks } = await import("../lib/testdata/trace.mjs");
-  const { CHUNK_ID, laneOf } = await import("../lib/lanes.mjs");
+  const { chunkChecks } = await import("../lib/trace.mjs");
+  const { CHUNK_ID, laneOf } = await import("../../../lib/lanes.mjs");
   const spec = (cite) => ({
     [`${DOCS}/user-stories.md`]: story("GM-07", ["Shown", "The step finishes with AI off", "Also off"]),
     [`${DIR}/move.md`]: ["| Line | By |", "| --- | --- |", "| GM-07.2 | R-GM-27 |", "| GM-07.3 | R-GM-99 |", "", "| ID | Category | Type | Rule | Stories | Accepted |", "| --- | --- | --- | --- | --- | --- |", "| R-GM-27 | State | craft | Every state runs with AI off | GM-01 | 2026-11-13 |"].join("\n"),

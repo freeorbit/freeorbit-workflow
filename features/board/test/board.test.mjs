@@ -364,3 +364,9 @@ test("a pinned comment with the same words in another layout is edited to the ki
   assert.notEqual(tags(bubble), tags(want));
   assert.equal(tags(want.replaceAll("<li>", '<li style="color:red">')), tags(want), "monday's own attributes do not count");
 });
+
+test("the board leaves out a removed acceptance line", () => {
+  const text = "### GM-07. A story\n\nAs a user, I want it.\n\nAcceptance:\n\n- The letter is filled in.\n- Removed (2026-11-14).\n";
+  const html = commentHtml(readStories(text, ["GM"])[0]);
+  assert.ok(html.includes("The letter is filled in.") && !html.includes("Removed"), html);
+});

@@ -10,7 +10,7 @@
 //   the code files that cite it are named, for the agent to take the citation
 //     out, or the test when proving that row was all it did.
 
-import { bare, cellsOf, isSeparator } from "../docs/table.mjs";
+import { bare, cellsOf, isSeparator } from "../../../lib/docs/table.mjs";
 import { tableRows } from "./index.mjs";
 
 export const DROPPED_HEADER = ["ID", "What", "Why", "Dropped"];
