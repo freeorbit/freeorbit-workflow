@@ -21,8 +21,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { merge, parseJson, unknownKeys, valueProblems } from "../../../lib/config/config.mjs";
-import { decisionFiles, emptyFile } from "../../../lib/logs/decisions.mjs";
-import { emptyOpen, emptyResolved } from "../../../lib/logs/questions.mjs";
+import { decisionFiles, emptyFile } from "../../docs/lib/logs/decisions.mjs";
+import { emptyOpen, emptyResolved } from "../../docs/lib/logs/questions.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
 import { withViewServer } from "../../ask/lib/view/view.mjs";
 import { roleProblems } from "../../../lib/roles.mjs";

@@ -9,7 +9,7 @@ import { availableParallelism } from "node:os";
 import { join } from "node:path";
 
 import { KIT_ROOT } from "../../../shared/kit.mjs";
-import { allScreens, parseReach } from "../../../lib/docs/screens.mjs";
+import { allScreens, parseReach } from "../../docs/lib/screens.mjs";
 import { exitCause, sameCause } from "../../app/lib/cause.mjs";
 
 // The kit's own command line, run by its path with the kit's own Node, so no shell or npx sits between, and no node.exe in the project runs in its place on Windows.

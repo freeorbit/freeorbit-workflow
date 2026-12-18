@@ -144,11 +144,9 @@ async function folders(dir) {
   return (await readdir(dir, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
 }
 
-/** The kit's plugin folders that hold something, as [name, path]. */
+/** The kit's part folders, features/<id>/, which hold its skills and agents, as [name, path]. */
 async function kitPlugins(kitRoot) {
-  // The parts still in plugins/, and each feature moved into features/<id>/, which holds its skills and agents there.
-  const under = async (top) => (await folders(path.join(kitRoot, top))).map((name) => [name, path.join(kitRoot, top, name)]);
-  return [...(await under("plugins")), ...(await under("features"))];
+  return (await folders(path.join(kitRoot, "features"))).map((name) => [name, path.join(kitRoot, "features", name)]);
 }
 
 /** The kit as the project reaches it: its node_modules link when that is this kit, so a path survives an upgrade. */

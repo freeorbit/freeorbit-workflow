@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { project } from "../../../lib/config/config.mjs";
+import { latestToday, problems } from "../lib/check.mjs";
+import { growth, status } from "../lib/facts.mjs";
+
+/** A throwaway git project with the given files. */
+function scratch(files) {
+  const root = mkdtempSync(join(tmpdir(), "wf-test-"));
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(join(root, path, ".."), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+  return root;
+}
+
+test("doc:check finds a broken link, an unindexed doc, a long block, a missing story, and a future date", async () => {
+  const words = Array(61).fill("word").join(" ");
+  const root = scratch({
+    ".workflow/config.json": '{"areas":[{"id":"xy","prefix":"XY"}],"docs":{"synced":[]}}',
+    "docs/README.md": "# Index\n\n[a](workflow/a.md)\n",
+    "docs/workflow/a.md": `# A\n\n[gone](nope.md) XY-07\n\n${words}\n\n| 2099-01-01 | later |\n`,
+    "docs/workflow/b.md": "# B\n",
+  });
+  const found = await problems(project(root), "2026-11-08");
+  assert.deepEqual(found, [
+    "docs/workflow/a.md: no file nope.md",
+    "docs/README.md: no row for docs/workflow/b.md",
+    "docs/workflow/a.md: no story XY-07",
+    "docs/workflow/a.md:5: 61 words in one block, over 60",
+    "docs/workflow/a.md:7: 2099-01-01 is after today in every time zone, 2026-11-08 at the latest",
+  ]);
+});
+
+test("doc:check finds a missing story only in a synced kit doc's project parts", async () => {
+  const root = scratch({
+    ".workflow/config.json": '{"areas":[{"id":"xy","prefix":"XY"}]}',
+    "docs/workflow/ids.md": "# IDs\n\nSuch as XY-99.\n\n<!-- wf:local intro -->\nOurs is XY-08.\n<!-- /wf:local intro -->\n",
+  });
+  const found = (await problems(project(root), "2026-11-08")).filter((problem) => problem.includes("no story"));
+  assert.deepEqual(found, ["docs/workflow/ids.md: no story XY-08"]);
+});
+
+test("an extension adds its checks and status lines", async () => {
+  const root = scratch({
+    ".workflow/config.json": '{"extensions":["ext.mjs"],"docs":{"synced":[]}}',
+    "ext.mjs": 'export const checks = () => ["ext: problem"]; export const status = () => ["  Ext: line"];',
+  });
+  const context = project(root);
+  assert.deepEqual(await problems(context, "2026-11-08"), ["ext: problem"]);
+  assert.ok((await status(context)).includes("  Ext: line"));
+});
+
+test("doc:check flags a Who decides block that no longer matches the config", async () => {
+  const root = scratch({
+    ".workflow/config.json": '{"people":[{"name":"Ana"}],"docs":{"synced":[]}}',
+    "AGENTS.md": "# Rules\n\n<!-- wf:roles -->\nstale\n<!-- /wf:roles -->\n",
+  });
+  assert.deepEqual(await problems(project(root), "2026-11-08"), ["AGENTS.md: the Who decides block is out of date, run wf roles --write"]);
+});
+
+test("a loose doc that no longer exists is named, not a crash", () => {
+  const root = scratch({ ".workflow/config.json": '{"docs":{"loose":["docs/gone.md"]}}', "AGENTS.md": "# A\n" });
+  assert.ok(growth(project(root)).includes("  Loose doc: docs/gone.md is gone, take it off loose"));
+});
+
+test("a written date is checked against the latest date on Earth, not the runner's own", async () => {
+  // At noon UTC it is already the next day at UTC+11 and later, so a date written there is fine.
+  const noon = new Date("2026-11-10T12:00:00Z");
+  assert.equal(latestToday(noon), "2026-11-11");
+  assert.equal(latestToday(new Date("2026-11-10T09:59:00Z")), "2026-11-10", "before 10:00 UTC no zone has reached the next day");
+  assert.equal(latestToday(new Date("2026-12-31T23:00:00Z")), "2027-01-01");
+  const docs = (date) => scratch({ ".workflow/config.json": '{"docs":{"synced":[]}}', "docs/README.md": "# Index\n", "docs/log/a.md": `# A\n\n| ${date} | written |\n` });
+  const dated = async (date, today) => (await problems(project(docs(date)), today)).filter((line) => line.includes("after today"));
+  assert.deepEqual(await dated("2026-11-11", latestToday(noon)), [], "one day ahead of UTC passes");
+  assert.deepEqual(await dated("2026-11-12", latestToday(noon)), ["docs/log/a.md:3: 2026-11-12 is after today in every time zone, 2026-11-11 at the latest"]);
+  // With no date given, doc:check takes the latest date on Earth now, so the date some time zone is on passes wherever this runs.
+  const shift = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+  assert.deepEqual(await dated(latestToday(), undefined), []);
+  assert.equal((await dated(shift(latestToday(), 1), undefined)).length, 1);
+});
+
+test("doc:check takes one index row for a folder's README, which stands for the files it links", async () => {
+  const root = scratch({
+    ".workflow/config.json": '{"docs":{"synced":[]}}',
+    "docs/README.md": "# Index\n\n[area](app/test-data/README.md)\n",
+    "docs/app/test-data/README.md": "# Test data\n\n[core](core.md), [tab](tab/README.md)\n",
+    "docs/app/test-data/core.md": "# Core\n",
+    "docs/app/test-data/stray.md": "# Stray\n",
+    "docs/app/test-data/tab/README.md": "# Tab\n\n[rules](rules.md)\n",
+    "docs/app/test-data/tab/rules.md": "# Rules\n",
+    "docs/app/test-data/tab/gaps.md": "# Gaps\n",
+    "docs/app/loose/README.md": "# Loose\n\n[a](a.md)\n",
+    "docs/app/loose/a.md": "# A\n",
+  });
+  assert.deepEqual(await problems(project(root), "2026-11-08"), [
+    "docs/README.md: no row for docs/app/loose/README.md",
+    "docs/README.md: no row for docs/app/loose/a.md",
+    "docs/README.md: no row for docs/app/test-data/stray.md",
+    "docs/README.md: no row for docs/app/test-data/tab/gaps.md",
+  ]);
+});
+
+test("a link that leads out of the project is not listed and not read", { skip: process.platform === "win32" && "Windows makes no symbolic link without the right to, and Git for Windows checks one out as a plain file" }, () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-links-"));
+  const outside = mkdtempSync(join(tmpdir(), "wf-outside-"));
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  mkdirSync(join(root, ".workflow"));
+  writeFileSync(join(root, ".workflow/config.json"), "{}");
+  writeFileSync(join(outside, "secret.md"), "not the project's\n");
+  writeFileSync(join(root, "real.md"), "ours\n");
+  symlinkSync(join(outside, "secret.md"), join(root, "out.md"));
+  symlinkSync(join(root, "real.md"), join(root, "in.md"));
+  const p = project(root);
+  assert.equal(p.tracked.includes("out.md"), false);
+  assert.equal(p.tracked.includes("in.md"), true);
+  assert.equal(p.files("in.md"), "ours\n");
+  assert.throws(() => p.files("out.md"), /leads out of the project/);
+});
+
+test("doc:check fails a Ref cell that is not a ref, and a ref two chunks claim; a chunk's lanes share one", async () => {
+  const head = "| Chunk | Title | Who | Ref | Status |\n| --- | --- | --- | --- | --- |\n";
+  const root = scratch({
+    ".workflow/config.json": '{"buildOrder":{"ref":"\\\\d{10}"},"docs":{"synced":[]}}',
+    "docs/log/build-order.md": `# Build order\n\n### Not started\n\n${head}| CH-12-fe | Home | developer | 2929080561 | Not started |\n| CH-12-be | Home API | developer | 2929080561 | Not started |\n| CH-13 | Export | developer | RUM-4 | Not started |\n| CH-14 | Ask | developer | 2929080561 | Not started |\n`,
+  });
+  const found = (await problems(project(root), "2026-11-08")).filter((problem) => problem.includes("Ref"));
+  assert.deepEqual(found, [
+    "docs/log/build-order.md: CH-13 has Ref RUM-4, which is not a ref by buildOrder.ref",
+    "docs/log/build-order.md: CH-14 and CH-12 both have Ref 2929080561; a ref names one chunk",
+  ]);
+});

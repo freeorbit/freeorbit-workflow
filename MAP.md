@@ -376,6 +376,53 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Tests: `design.test.mjs`, `docchecks.test.mjs`, `render.test.mjs`, `same-picture.test.mjs`
 
+## features/docs/
+
+- `commands.mjs`: The wf commands of the docs, always on: `wf doc:find`, `wf doc:facts`, and `wf doc:check`, the docs' entries, facts, and checks; `wf docs sync | languages`, the kit's docs kept in step; `wf id`, wher…
+
+## features/docs/lib/
+
+- `check.mjs`: Facts about the docs that nobody checks by hand: links that lead nowhere, a doc missing from the index, story IDs no story file defines, a chunk whose status does not match its place, an area's step…
+- `extensions.mjs`: A project's own checks and facts, loaded from the modules its config lists under `extensions`, as paths from the project root.
+- `facts.mjs`: Where the work stands, and how the docs are growing, as facts for a person or a model to judge.
+- `lanes.mjs`: Lanes: one chunk split so a front-end and a back-end developer build at once, each in a worktree of their own.
+- `plan.mjs`: Reads an area's plan doc: the work before and around its stories that is not a story, in the shape writing-docs.md#plan-docs gives:
+- `screens.mjs`: The one list of screens to check, read from every screens.md.
+- `shape.mjs`: Pure readers of a Markdown doc's shape: links, headings, blocks, and the table and log forms the workflow's logs keep.
+- `stories.mjs`: Reads the stories out of a project's story files, in the shape writing-docs.md gives:
+- `table.mjs`: The two things every Markdown table the kit writes or checks needs: a value made safe for one cell, and a cell's length in words.
+
+## features/docs/lib/ids/
+
+- `clash.mjs`: `wf id --clashes`: the IDs this branch defines that main, or another open branch, defines too, for something else.
+- `find.mjs`: `wf id <ID> [--all]`: where an ID is defined, and every place that cites it, across the docs, the logs, the spec, and the code.
+- `ids.mjs`: Every ID the workflow makes, in one place: its kind, its pattern, an example, what it names, and where it is defined, and the patterns that find one inside text.
+
+## features/docs/lib/logs/
+
+- `chunkQuestions.mjs`: `wf question table`: the questions this branch asked, for its pull request's body, as one table:
+- `decisions.mjs`: The decisions log: one file per area and per project-wide topic, under logs.decisions, each a short table, newest on top:
+- `questions.mjs`: The open questions log and the resolved questions beside it.
+- `union.mjs`: The append-only logs merge by union, so rows two branches add both land (audit W-13).
+
+## features/docs/lib/sync/
+
+- `featureblocks.mjs`: A kit doc's lines that belong to one feature, kept or dropped by the project's switches as wf docs sync writes the doc (docs/design/feature-switches.md).
+- `index.mjs`: The docs index's kit tables, written by `wf docs sync` between `<!-- wf:index name -->` and `<!-- /wf:index name -->` lines in docs.index:
+- `sync.mjs`: The kit's generic docs, copied into a project with its own parts kept: the workflow docs into docs.workflow, and the root ones, such as AGENTS.md, into the project's root.
+
+## features/docs/skills/doc-find/
+
+- `SKILL.md`: Prints the doc entries that start with an ID, a date, or a heading: a section, a table row with its header, or a bullet with its lines.
+
+## features/docs/test/
+
+- Tests: `cells.test.mjs`, `check.test.mjs`, `chunk-questions.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `docs-screens.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `lanes.test.mjs`, `questions.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `stories.test.mjs`, `sync.test.mjs`, `union.test.mjs`
+
+## features/docs/test/fixtures/questions/
+
+- Fixtures: `old-open.md`, `open.md`, `resolved.md`
+
 ## features/e2e/
 
 - `choose.mjs`: The end-to-end test's choice page: which area to walk, with each area's journeys counted from its test-data spec.
@@ -637,13 +684,8 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## lib/
 
-- `extensions.mjs`: A project's own checks and facts, loaded from the modules its config lists under `extensions`, as paths from the project root.
 - `features.mjs`: The feature registry: each feature a project can switch off, what it requires, and the parts it owns: its wf commands, kit docs, track gates, skills, agents, and config keys.
 - `featurespage.mjs`: `wf features --ask`: an ask page with one choice per feature, auto, on, or off, each saying what it does now and what turning it off removes; and `wf features --from <ask id> [--write]`, which reads…
-- `idclash.mjs`: `wf id --clashes`: the IDs this branch defines that main, or another open branch, defines too, for something else.
-- `idfind.mjs`: `wf id <ID> [--all]`: where an ID is defined, and every place that cites it, across the docs, the logs, the spec, and the code.
-- `ids.mjs`: Every ID the workflow makes, in one place: its kind, its pattern, an example, what it names, and where it is defined, and the patterns that find one inside text.
-- `lanes.mjs`: Lanes: one chunk split so a front-end and a back-end developer build at once, each in a worktree of their own.
 - `roles.mjs`: Who decides what.
 - `switches.mjs`: Which features are on in a project: its switches in .workflow/config.json, and under "auto" whether its .claude/settings.json enables the wf plugin.
 
@@ -658,30 +700,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `defaults.mjs`: The kit's defaults, each with the reason it has that value.
 - `descriptions.mjs`: What each setting in .workflow/config.json does, one sentence a key.
 - `platform.mjs`: Where the kit finds programs and files that sit in different places on Linux, macOS, and Windows: the browser the design tools and the web driver run, ImageMagick, and the font an annotated sheet's l…
-
-## lib/docs/
-
-- `check.mjs`: Facts about the docs that nobody checks by hand: links that lead nowhere, a doc missing from the index, story IDs no story file defines, a chunk whose status does not match its place, an area's step…
-- `docsindex.mjs`: The docs index's kit tables, written by `wf docs sync` between `<!-- wf:index name -->` and `<!-- /wf:index name -->` lines in docs.index:
-- `docsync.mjs`: The kit's generic docs, copied into a project with its own parts kept: the workflow docs into docs.workflow, and the root ones, such as AGENTS.md, into the project's root.
-- `facts.mjs`: Where the work stands, and how the docs are growing, as facts for a person or a model to judge.
-- `featureblocks.mjs`: A kit doc's lines that belong to one feature, kept or dropped by the project's switches as wf docs sync writes the doc (docs/design/feature-switches.md).
-- `plan.mjs`: Reads an area's plan doc: the work before and around its stories that is not a story, in the shape writing-docs.md#plan-docs gives:
-- `screens.mjs`: The one list of screens to check, read from every screens.md.
-- `shape.mjs`: Pure readers of a Markdown doc's shape: links, headings, blocks, and the table and log forms the workflow's logs keep.
-- `stories.mjs`: Reads the stories out of a project's story files, in the shape writing-docs.md gives:
-- `table.mjs`: The two things every Markdown table the kit writes or checks needs: a value made safe for one cell, and a cell's length in words.
-
-## lib/logs/
-
-- `chunkQuestions.mjs`: `wf question table`: the questions this branch asked, for its pull request's body, as one table:
-- `decisions.mjs`: The decisions log: one file per area and per project-wide topic, under logs.decisions, each a short table, newest on top:
-- `questions.mjs`: The open questions log and the resolved questions beside it.
-- `union.mjs`: The append-only logs merge by union, so rows two branches add both land (audit W-13).
-
-## plugins/core/skills/doc-find/
-
-- `SKILL.md`: Prints the doc entries that start with an ID, a date, or a heading: a section, a table row with its header, or a bullet with its lines.
 
 ## scripts/
 
@@ -724,12 +742,8 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `bump.test.mjs`, `cells.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `guard-timing.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `lanes.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `stories.test.mjs`, `text-and-paths.test.mjs`, `union.test.mjs`, `windows.test.mjs`
+- Tests: `bump.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `guard-timing.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shell.test.mjs`, `text-and-paths.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 
 - Fixtures: `kit.mjs`, `png.mjs`
-
-## test/fixtures/questions/
-
-- Fixtures: `old-open.md`, `open.md`, `resolved.md`

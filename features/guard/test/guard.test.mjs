@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import path from "node:path";
 
-import { agentName, decide, e2eCommand, inside, isSecret } from "../guard.mjs";
+import { agentName, decide, e2eCommand, inside, isSecret, rootOf } from "../guard.mjs";
 
 const ROOT = "/p";
 const CONFIG = {
@@ -363,4 +363,19 @@ test("a policy that is gone, twice over, broken, or unknown blocks the agent, ne
   // The guard matches braces as they are, so a policy's glob with braces, which a deny list would let past, blocks.
   const braces = JSON.stringify({ "x-reader": { read: [], notRead: ["src/{a,b}/**"], search: [], bash: false, web: false } });
   assert.throws(() => policyFor("x-reader", {}, kit({ "one/guard.json": braces })), /globs hold no braces/);
+});
+
+test("the guard's root is the project or a worktree of it with a workflow config; a parent's or a fixture's config is not", () => {
+  const top = realpathSync(mkdtempSync(join(tmpdir(), "wf-root-")));
+  const main = join(top, "repo");
+  const tree = join(main, ".claude", "worktrees", "chunk");
+  const config = (dir) => { mkdirSync(join(dir, ".workflow"), { recursive: true }); writeFileSync(join(dir, ".workflow", "config.json"), "{}"); };
+  for (const dir of [top, main, tree, join(tree, "test", "fixture")]) config(dir);
+  mkdirSync(join(main, ".git", "worktrees", "chunk"), { recursive: true });
+  mkdirSync(join(main, "src"));
+  writeFileSync(join(tree, ".git"), `gitdir: ${join(main, ".git", "worktrees", "chunk")}\n`);
+  assert.equal(rootOf(join(tree, "test", "fixture"), main), tree, "a fixture's config inside the worktree is passed over");
+  assert.equal(rootOf(join(main, "src"), main), main);
+  assert.equal(rootOf(top, main), main, "a parent's config never becomes the root");
+  rmSync(top, { recursive: true, force: true });
 });

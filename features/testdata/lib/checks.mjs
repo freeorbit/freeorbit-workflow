@@ -1,11 +1,11 @@
 // doc:check's checks of each area's test-data folder: the problems that fail
 // it and the warnings it prints, as index.mjs's header lists them.
 
-import { bare } from "../../../lib/docs/table.mjs";
+import { bare } from "../../docs/lib/table.mjs";
 import { matcher } from "../../../lib/config/config.mjs";
-import { readStories, riskLines } from "../../../lib/docs/stories.mjs";
-import { ACCEPTANCE_IN_TEXT, CHECK_OR_RULE_IN_TEXT, LETTER, OLD, RULE_IN_TEXT, prefixesOf, qualify, splitId } from "../../../lib/ids.mjs";
-import { CHUNK_ID } from "../../../lib/lanes.mjs";
+import { readStories, riskLines } from "../../docs/lib/stories.mjs";
+import { ACCEPTANCE_IN_TEXT, CHECK_OR_RULE_IN_TEXT, LETTER, OLD, RULE_IN_TEXT, prefixesOf, qualify, splitId } from "../../docs/lib/ids/ids.mjs";
+import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
 import { budget } from "./budget.mjs";
 import { BY_FILE, MergeRefused, lineCount, mergeFolder } from "./merge.mjs";
 import { categoryCells, categoryNames, CRAFT_CATEGORIES, flowAreas, folders, isJargon, KINDS, proofRows, specIds, tableRows, TYPES } from "./index.mjs";

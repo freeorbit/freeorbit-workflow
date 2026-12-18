@@ -1,5 +1,5 @@
 // The lane gates of wf ready and wf done: a lane waits for the rows it names to be done, and its contract's checks run
-// at its end. The build order's chunk IDs and lane rules are tested beside them, in test/lanes.test.mjs.
+// at its end. The build order's chunk IDs and lane rules are tested beside them, in features/docs/test/lanes.test.mjs.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

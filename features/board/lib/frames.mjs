@@ -19,7 +19,7 @@ import { resolve } from "node:path";
 
 import { realWithin, within } from "../../../shared/files.mjs";
 
-import { parseScreens } from "../../../lib/docs/screens.mjs";
+import { parseScreens } from "../../docs/lib/screens.mjs";
 
 /** A picture's bytes, only from a real .png file inside the review folder. Throws on anything else. */
 export function readPicture(root, reviewDir, path) {

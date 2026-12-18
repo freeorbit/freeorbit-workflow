@@ -21,7 +21,7 @@
 // in one go, and only a row the person doubts needs a mark. The page's spec is
 // printed as JSON, for `npx wf ask page -`.
 
-import { storiesIn } from "../../../lib/docs/shape.mjs";
+import { storiesIn } from "../../docs/lib/shape.mjs";
 import { areaSpec, bare, forOwner, specIds, tableRows } from "./index.mjs";
 
 const label = (row) => row.type || "untyped";

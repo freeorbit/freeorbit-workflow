@@ -12,7 +12,7 @@ import { featuresOn, projectStates } from "../../../lib/switches.mjs";
 import { ledger as openFindings } from "../../ask/lib/sources.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
 import { parseJson, unknownKeys } from "../../../lib/config/config.mjs";
-import { problems as docProblems } from "../../../lib/docs/check.mjs";
+import { problems as docProblems } from "../../docs/lib/check.mjs";
 import { hooksLine, hooksPathOf } from "../../git/lib/hooks.mjs";
 import { KIT_REPO } from "./init.mjs";
 import { claudeDir, installedPlugins } from "./plugins.mjs";

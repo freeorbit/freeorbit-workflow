@@ -43,10 +43,10 @@ What the hook reads on each call. Nothing is kept between calls, since each is a
 | --- | --- | --- |
 | The hook's input on stdin, a tool call as JSON | Under 2 KB | A Write or Edit of a large file, a few MB. Each MB adds 3 to 5 ms, in the JSON parse. |
 | The project's `.workflow/config.json`, read on a guarded call | 0.5 to 20 KB; the largest seen in use is 17 KB | 100 KB |
-| `features/`, listed on a guarded call | 15 folders | 30 |
+| `features/`, listed on a guarded call | 16 folders | 30 |
 | Each feature's `guard.json`, read on a guarded call | 5 files, 1 KB in all | 16 KB in all; `test/guard-timing.test.mjs` holds it |
 | Files `git ls-files` lists for a guarded Grep over a folder | A few thousand | 50,000, in a large monorepo |
-| The kit parts' `commands.mjs`, each imported at every `wf` start, the hooks' too | 13 files | 20; each one adds its import to every commit and push |
+| The kit parts' `commands.mjs`, each imported at every `wf` start, the hooks' too | 14 files | 20; each one adds its import to every commit and push |
 
 ## Hot paths
 
@@ -69,4 +69,4 @@ Each cost accepted for now, with why and what would remove it. A cost listed her
 - **Reading stdin.** Reading the input as an async stream costs about 3 ms above Node's start on its own. Reading fd 0 at once would be faster, but it is a file read, which the unguarded branch keeps out.
 - **Parsing the whole input.** The unguarded branch parses all of stdin to find `agent_type`, so a large Write costs it 3 to 5 ms per MB. Finding the name without the parse would trade that for a parser of its own.
 - **Reading the policies on every guarded call.** Each call is a new process, so the policies are read each time. At 1 KB in five files this costs under 2 ms; a single built file would save little.
-- **Every part's commands at every start.** `bin/wf.mjs` imports each `features/*/commands.mjs` one after another before it runs any command, the git hooks' too: about 13 small files, already cached config, under 1 ms each. A table of which part owns which command, read before any import, would load only the one that runs, at the cost of a list to keep in step.
+- **Every part's commands at every start.** `bin/wf.mjs` imports each `features/*/commands.mjs` one after another before it runs any command, the git hooks' too: about 14 small files, already cached config, under 1 ms each. A table of which part owns which command, read before any import, would load only the one that runs, at the cost of a list to keep in step.

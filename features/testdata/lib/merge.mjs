@@ -14,8 +14,8 @@
 
 import path from "node:path";
 
-import { anchor } from "../../../lib/docs/shape.mjs";
-import { cellsOf, isSeparator } from "../../../lib/docs/table.mjs";
+import { anchor } from "../../docs/lib/shape.mjs";
+import { cellsOf, isSeparator } from "../../docs/lib/table.mjs";
 
 /** A merge or fold refused on purpose: its message says why, in a sentence. */
 export class MergeRefused extends Error {}

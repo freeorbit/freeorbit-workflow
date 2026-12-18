@@ -9,11 +9,11 @@ import { BLOCK_LIMITS } from "../blocks.mjs";
 import { matcher, project } from "../../../../lib/config/config.mjs";
 import { projectPath } from "../../../../shared/files.mjs";
 import { designPaths, frameFiles } from "../../../design/lib/frames.mjs";
-import { chunkRows, readBuildOrder, storiesIn } from "../../../../lib/docs/shape.mjs";
-import { areaOf, readStories, riskLines } from "../../../../lib/docs/stories.mjs";
-import { CHUNK_ID, chunkId, waitsOn } from "../../../../lib/lanes.mjs";
-import { questionRows } from "../../../../lib/logs/questions.mjs";
-import { allScreens, gateProblems } from "../../../../lib/docs/screens.mjs";
+import { chunkRows, readBuildOrder, storiesIn } from "../../../docs/lib/shape.mjs";
+import { areaOf, readStories, riskLines } from "../../../docs/lib/stories.mjs";
+import { CHUNK_ID, chunkId, waitsOn } from "../../../docs/lib/lanes.mjs";
+import { questionRows } from "../../../docs/lib/logs/questions.mjs";
+import { allScreens, gateProblems } from "../../../docs/lib/screens.mjs";
 import { plural } from "../../../../shared/words.mjs";
 
 /** A run's id from a chunk's, as an option id takes it. */

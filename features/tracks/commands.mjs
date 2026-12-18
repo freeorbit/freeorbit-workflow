@@ -18,7 +18,7 @@ export const commands = {
   },
 
   async signoffs(args) {
-    const { localToday } = await import("../../lib/docs/check.mjs");
+    const { localToday } = await import("../docs/lib/check.mjs");
     const { runSignoffs } = await import("./lib/signoffs.mjs");
     const root = projectRoot();
     return runSignoffs(root, loadConfig(root), args, localToday());

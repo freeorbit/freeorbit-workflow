@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -11,7 +11,7 @@ import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { FEATURE_IDS, FEATURES, featureStates } from "../lib/features.mjs";
 import { commandNeeds, refusal } from "../lib/switches.mjs";
 import { CHECKS, steps } from "../features/tracks/lib/tracks.mjs";
-import { problems } from "../lib/docs/check.mjs";
+import { problems } from "../features/docs/lib/check.mjs";
 import { project as loadProject } from "../lib/config/config.mjs";
 import { plan, reconcile } from "../features/setup/lib/ai.mjs";
 import { doctorSteps } from "../features/setup/lib/doctor.mjs";
@@ -139,8 +139,8 @@ test("ai:sync leaves out an off feature's agents and Codex stubs, denies its ski
 });
 
 test("every skill of a switchable feature checks its switch first", () => {
-  // A skill is in plugins/<part>/skills/ or, once its feature has moved, features/<id>/skills/.
-  const skillFile = (skill) => ["plugins", "features"].flatMap((top) => readdirSync(join(KIT, top)).map((part) => join(KIT, top, part, "skills", skill, "SKILL.md"))).find((file) => existsSync(file));
+  // Every skill is in features/<id>/skills/.
+  const skillFile = (skill) => readdirSync(join(KIT, "features")).map((part) => join(KIT, "features", part, "skills", skill, "SKILL.md")).find((file) => existsSync(file));
   for (const feature of FEATURES) {
     for (const skill of feature.parts.skills) {
       const text = readFileSync(skillFile(skill), "utf8");

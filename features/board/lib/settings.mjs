@@ -1,7 +1,7 @@
 // Checks on the `board` config that the board commands, wf github, and doc:check share.
 
 import { relativeInside } from "../../../shared/files.mjs";
-import { PLAN_KEY } from "../../../lib/ids.mjs";
+import { PLAN_KEY } from "../../docs/lib/ids/ids.mjs";
 
 /**
  * The board config's problems: names that go into a workflow file and a shell

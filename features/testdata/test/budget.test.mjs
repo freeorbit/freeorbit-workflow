@@ -138,7 +138,7 @@ test("an acceptance line holds no date or decision ID", () => {
 
 test("a proof row may name a rule: the line is proven once a test cites that rule; chunk ids may end in a digit", async () => {
   const { chunkChecks } = await import("../lib/trace.mjs");
-  const { CHUNK_ID, laneOf } = await import("../../../lib/lanes.mjs");
+  const { CHUNK_ID, laneOf } = await import("../../docs/lib/lanes.mjs");
   const spec = (cite) => ({
     [`${DOCS}/user-stories.md`]: story("GM-07", ["Shown", "The step finishes with AI off", "Also off"]),
     [`${DIR}/move.md`]: ["| Line | By |", "| --- | --- |", "| GM-07.2 | R-GM-27 |", "| GM-07.3 | R-GM-99 |", "", "| ID | Category | Type | Rule | Stories | Accepted |", "| --- | --- | --- | --- | --- | --- |", "| R-GM-27 | State | craft | Every state runs with AI off | GM-01 | 2026-11-13 |"].join("\n"),

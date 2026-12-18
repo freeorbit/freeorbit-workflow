@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { ALWAYS_ON, checkFeature, FEATURE_IDS, FEATURES, featureOf, featureStates, featuresReport, names, requireProblems } from "../lib/features.mjs";
 import { merge, unknownKeys, valueProblems } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { KIT_DOCS, kitDocs, shipped as shippedDocs } from "../lib/docs/docsync.mjs";
+import { KIT_DOCS, kitDocs, shipped as shippedDocs } from "../features/docs/lib/sync/sync.mjs";
 import { doctorSteps } from "../features/setup/lib/doctor.mjs";
 import { CHECKS } from "../features/tracks/lib/tracks.mjs";
 import { teamFor } from "../features/team/lib/client.mjs";
@@ -24,9 +24,10 @@ after(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true 
 
 /** What the kit ships, by kind of part, read from where each lives. */
 function shipped() {
-  // Skills and agents in plugins/<part>/, and in each feature moved to features/<id>/.
-  const parts = ["plugins", "features"].flatMap((top) => folders(join(KIT, top)).map((part) => join(KIT, top, part)));
-  const inPlugins = (kind, pick) => parts.flatMap((dir) => {
+  // Skills and agents in each features/<id>/, and the commands in its commands.mjs.
+  const ids = folders(join(KIT, "features"));
+  const parts = ids.map((id) => join(KIT, "features", id));
+  const inFeatures = (kind, pick) => parts.flatMap((dir) => {
     try {
       return pick(readdirSync(join(dir, kind), { withFileTypes: true }));
     } catch {
@@ -36,11 +37,11 @@ function shipped() {
   const source = readFileSync(WF, "utf8");
   const start = source.indexOf("const commands = {");
   const named = (text) => [...text.matchAll(/^ {2}(?:async )?"?([a-z:]+)"?\(/gm)].map((match) => match[1]);
-  const moved = folders(join(KIT, "features")).flatMap((id) => (existsSync(join(KIT, "features", id, "commands.mjs")) ? named(readFileSync(join(KIT, "features", id, "commands.mjs"), "utf8")) : []));
+  const moved = ids.flatMap((id) => (existsSync(join(KIT, "features", id, "commands.mjs")) ? named(readFileSync(join(KIT, "features", id, "commands.mjs"), "utf8")) : []));
   return {
     commands: [...named(source.slice(start)), ...moved],
-    skills: inPlugins("skills", (entries) => entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)),
-    agents: inPlugins("agents", (entries) => entries.filter((entry) => entry.name.endsWith(".md")).map((entry) => entry.name.slice(0, -3))),
+    skills: inFeatures("skills", (entries) => entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)),
+    agents: inFeatures("agents", (entries) => entries.filter((entry) => entry.name.endsWith(".md")).map((entry) => entry.name.slice(0, -3))),
     docs: [...kitDocs(), ...["languages", "data-engines"].flatMap((folder) => shippedDocs(KIT_DOCS, folder).map((name) => `${folder}/${name}`))],
     gates: Object.keys(CHECKS),
     config: Object.keys(DEFAULTS),

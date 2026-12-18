@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { merge } from "../../../lib/config/config.mjs";
 import { DEFAULTS } from "../../../lib/config/defaults.mjs";
-import { pinnedTag, runDoctor } from "../lib/doctor.mjs";
+import { doctorSteps, pinnedTag, runDoctor } from "../lib/doctor.mjs";
 import { answerProblems, configFrom, starterFiles, withIgnore, withPackage, withSettings, writeStarter } from "../lib/init.mjs";
 
 const ANSWERS = {
@@ -218,3 +218,9 @@ test("the parts picked at init become switches: what was not picked starts off",
   assert.equal(configFrom({ project: "demo", people: [], areas: [], plugins: ["core", "review", "testdata", "design", "stack-web", "e2e", "release"] }).features, undefined, "every part picked: no switch written");
 });
 
+test("the doctor does not want review's rubrics while review is off", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-doctor-"));
+  const step = (features) => doctorSteps(root, { config: merge(DEFAULTS, { features }) }).find(([label]) => label === "the code review's rubrics are there")[1]();
+  assert.deepEqual(step({ review: "off" }), { status: "SKIP", note: "review is off; npx wf features says why" });
+  assert.equal(step({ review: "on" }).status, "FAIL", "on, a missing rubric still fails");
+});

@@ -9,11 +9,11 @@ import { DEFAULTS } from "../../../lib/config/defaults.mjs";
 import { runBoard } from "../lib/index.mjs";
 import { feedback } from "../lib/feedback.mjs";
 import { workItemProblems } from "../lib/settings.mjs";
-import { problems as docProblems } from "../../../lib/docs/check.mjs";
-import { leakOf, phaseStatus, readPlan, readPlanDocs, readStatus } from "../../../lib/docs/plan.mjs";
-import { questionProblems } from "../../../lib/logs/questions.mjs";
-import { findId } from "../../../lib/idfind.mjs";
-import { kindOf } from "../../../lib/ids.mjs";
+import { problems as docProblems } from "../../docs/lib/check.mjs";
+import { leakOf, phaseStatus, readPlan, readPlanDocs, readStatus } from "../../docs/lib/plan.mjs";
+import { questionProblems } from "../../docs/lib/logs/questions.mjs";
+import { findId } from "../../docs/lib/ids/find.mjs";
+import { kindOf } from "../../docs/lib/ids/ids.mjs";
 import { asMondayKeeps, updatesFor } from "./fixtures/monday-keeps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));

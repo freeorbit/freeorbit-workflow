@@ -54,7 +54,7 @@ export const commands = {
     const { syncGithub } = await import("../git/lib/github.mjs");
     const { install } = await import("../git/lib/hooks.mjs");
     const { answerProblems, writeStarter } = await import("./lib/init.mjs");
-    const { syncDocs } = await import("../../lib/docs/docsync.mjs");
+    const { syncDocs } = await import("../docs/lib/sync/sync.mjs");
     if (!file) {
       console.log("Usage: wf init <answers.json>, which the workflow-init skill writes; or wf init --survey [--json], what an existing repository already does.");
       return 2;

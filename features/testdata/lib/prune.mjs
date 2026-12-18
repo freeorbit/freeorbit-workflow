@@ -14,9 +14,9 @@
 // Rules, fixtures, input classes, states, and datasets are never touched: a
 // rule the generator follows is not cited by a test. Git keeps what was cut.
 
-import { cellsOf, isSeparator } from "../../../lib/docs/table.mjs";
-import { chunkRows, storiesIn } from "../../../lib/docs/shape.mjs";
-import { CHECK_OR_RULE_IN_TEXT, TEXT } from "../../../lib/ids.mjs";
+import { cellsOf, isSeparator } from "../../docs/lib/table.mjs";
+import { chunkRows, storiesIn } from "../../docs/lib/shape.mjs";
+import { CHECK_OR_RULE_IN_TEXT, TEXT } from "../../docs/lib/ids/ids.mjs";
 import { areaSpec, bare, specIds } from "./index.mjs";
 import { namedInCode } from "./trace.mjs";
 

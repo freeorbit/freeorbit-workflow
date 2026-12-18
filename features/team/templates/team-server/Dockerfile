@@ -13,7 +13,6 @@ COPY bin ./bin
 COPY lib ./lib
 COPY shared ./shared
 COPY features ./features
-COPY plugins ./plugins
 COPY package.json ./
 ENV NODE_ENV=production WF_TEAM_DATA=/data PORT=8080
 RUN mkdir -p /data && chown node:node /data

@@ -14,8 +14,8 @@ import { test } from "node:test";
 import { lf, merge, project } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { frames } from "../features/design/lib/storyboard.mjs";
-import { problems } from "../lib/docs/check.mjs";
-import { findEntries } from "../lib/docs/shape.mjs";
+import { problems } from "../features/docs/lib/check.mjs";
+import { findEntries } from "../features/docs/lib/shape.mjs";
 import { openNeeds } from "../features/tracks/lib/signoffs.mjs";
 import { readJsonFile } from "../shared/process.mjs";
 import { parseSkill, reconcile } from "../features/setup/lib/ai.mjs";
@@ -68,9 +68,9 @@ test("agent files checked out with \\r\\n are in step, and a project skill's set
   const base = mkdtempSync(join(tmpdir(), "wf-ai-crlf-"));
   const root = join(base, "project");
   const kit = join(base, "kit");
-  await mkdir(join(kit, "plugins/core/skills/handoff"), { recursive: true });
+  await mkdir(join(kit, "features/core/skills/handoff"), { recursive: true });
   await writeFile(join(kit, "package.json"), '{"name":"wf-kit"}');
-  await writeFile(join(kit, "plugins/core/skills/handoff/SKILL.md"), "---\nname: handoff\ndescription: Hands off. Use when someone invokes /handoff.\ndisable-model-invocation: true\n---\n\nBody.\n");
+  await writeFile(join(kit, "features/core/skills/handoff/SKILL.md"), "---\nname: handoff\ndescription: Hands off. Use when someone invokes /handoff.\ndisable-model-invocation: true\n---\n\nBody.\n");
   await mkdir(join(root, ".claude/skills/deploy"), { recursive: true });
   const deploy = "---\nname: deploy\ndescription: Deploys.\ndisable-model-invocation: true\n---\n\nBody.\n";
   await writeFile(join(root, ".claude/skills/deploy/SKILL.md"), crlf(deploy));
@@ -129,7 +129,7 @@ test("a file replaced on Windows while another program holds it is tried again, 
 });
 
 test("a diff's +++ path with a space, which git ends with a tab, is the file's path", async () => {
-  const { addedLines } = await import("../lib/idclash.mjs");
+  const { addedLines } = await import("../features/docs/lib/ids/clash.mjs");
   assert.deepEqual(addedLines("+++ b/docs/my notes.md\t\n+## D-X-001\n"), [{ path: "docs/my notes.md", line: "## D-X-001" }]);
 });
 

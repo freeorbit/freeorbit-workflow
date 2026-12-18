@@ -176,7 +176,7 @@ test("wf team: an admin invites and revokes from their kit; serve starts from th
 
 test("a question left for later goes to the team server; its role answers it there, and pull brings the answer to the log", async () => {
   const { DEFAULTS } = await import("../../../lib/config/defaults.mjs");
-  const { emptyOpen, emptyResolved } = await import("../../../lib/logs/questions.mjs");
+  const { emptyOpen, emptyResolved } = await import("../../docs/lib/logs/questions.mjs");
   const { runTeamQuestion } = await import("../lib/questions.mjs");
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;

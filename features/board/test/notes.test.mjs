@@ -10,7 +10,7 @@ import { runBoard } from "../lib/index.mjs";
 import { feedback, replyBatch, replyGroups } from "../lib/feedback.mjs";
 import { answeredReply, deliveredNote, isBot, loggedReply, notedReply, questionNote } from "../lib/voice.mjs";
 import { hasBotReply } from "../lib/feedback.mjs";
-import { questionProblems } from "../../../lib/logs/questions.mjs";
+import { questionProblems } from "../../docs/lib/logs/questions.mjs";
 import { signoffs } from "../../tracks/lib/signoffs.mjs";
 import { updatesFor } from "./fixtures/monday-keeps.mjs";
 
