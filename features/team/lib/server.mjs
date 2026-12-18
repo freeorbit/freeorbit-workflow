@@ -46,10 +46,14 @@ import { writeWhole } from "../../../shared/files.mjs";
 import { ANSWERED_DAYS, PAGE_CSP, serve } from "../../ask/lib/view/serve.mjs";
 import { SETTINGS_MARK, settingsScript } from "../../ask/lib/view/settings.mjs";
 import { SEEN_MS } from "../../ask/lib/view/waiting.mjs";
-import { cleanKinds, drawableBlocks, laterDigest, specProblem } from "./check.mjs";
+import { cleanKinds, drawableBlocks, specProblem } from "./check.mjs";
+import { laterDigest } from "./digest.mjs";
 
 /** The most questions left for later an inbox line names: a page's worth, so one page never weighs on every poll. */
 const LATER_LINE = 60;
+/** Where a page's questions left for later stand in the asker's log, beside the page: brought in, or resolved. */
+const LATER_STATE = "later-state.json";
+const LATER_STATES = ["pulled", "resolved"];
 import { inProject, maySee, openTeam, PROJECT, TEAM_LIMITS, waitsOn } from "./store.mjs";
 import { openCollab } from "./collab.mjs";
 import { originProblem } from "./origin.mjs";
@@ -200,7 +204,7 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
     return fresh;
   };
   /** Make a page's entry again from its files: after a publish, or a write to it. */
-  function refresh(key, id) {
+  function refresh(key, id, { published = false } = {}) {
     const p = projects.get(key);
     const { spec, problem } = p ? specOf(p, key, id) : { spec: null, problem: "" };
     if (!spec || problem) {
@@ -219,9 +223,14 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
     const work = origin.pr ? { pr: origin.pr, prState: origin.prState } : null;
     // A page of questions left for later says where they came from, and each one's Q-ID, so the inbox labels and groups it,
     // and a kit finds its own: the words as a digest, and no more than a page's worth, since every poll carries the line.
-    const later = spec.later ? { source: { id: spec.later.source.id, title: spec.later.source.title, at: spec.later.source.at }, questions: Object.values(spec.later.questions).slice(0, LATER_LINE).map((q) => ({ qid: q.qid, needs: q.needs, chunk: q.chunk, digest: laterDigest(q.text) })) } : null;
+    // Where each stands, kept in memory for the page, which shows it; the line counts them.
+    const stood = spec.later ? (readJson(join(askDir(p.view, id), LATER_STATE)) ?? {}) : {};
+    const count = (state) => Object.values(stood).filter((each) => each?.state === state).length;
+    const later = spec.later ? { source: { id: spec.later.source.id, title: spec.later.source.title, at: spec.later.source.at }, questions: Object.values(spec.later.questions).slice(0, LATER_LINE).map((q) => ({ qid: q.qid, needs: q.needs, chunk: q.chunk, digest: laterDigest(q.text) })), pulled: count("pulled"), resolved: count("resolved") } : null;
     const line = { id, title: spec.title, template: spec.template, questions: spec.questions.length, open, state, asked, sent: answers?.submitted ?? null, asker: spec.asker ?? null, ...(later ? { later } : {}), ...(origin.by ? { askedBy: origin.by } : {}), ...(work ? { origin: work } : {}), last: Math.max(Date.parse(asked), answeredAt), ...(isArchived(p.view, id, asked) ? { archived: true } : {}), ...(live ? { live: { state: live.state, step: live.step, progress: live.progress, at: live.at } } : {}) };
-    pages.set(keyOf(key, id), { spec, asked, line, origin, roles: readJson(join(askDir(p.view, id), "team.json")) ?? [], version: ++version });
+    // Its chunks change only when it is published, as they are each time; any other write to it reads them no more.
+    const had = pages.get(keyOf(key, id));
+    pages.set(keyOf(key, id), { spec, asked, line, origin, roles: readJson(join(askDir(p.view, id), "team.json")) ?? [], chunks: had && !published ? had.chunks : (readJson(join(askDir(p.view, id), "chunks.json")) ?? []), laterState: spec.later ? Object.fromEntries(Object.entries(stood).filter(([, each]) => each?.state).map(([q, each]) => [q, { state: each.state, at: each.at }])) : null, version: ++version });
   }
   for (const key of readdirSync(projectsDir).filter((k) => PROJECT.test(k))) {
     loadProject(key);
@@ -415,7 +424,7 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
         publishing = false;
       }
     })],
-    [/^\/__team\/api\/([^/]+)\/([^/]+)\/(waiting|told|more|reply|live|origin|archive)$/, kit(async (req, res, c, key, id, what) => {
+    [/^\/__team\/api\/([^/]+)\/([^/]+)\/(waiting|told|more|reply|live|origin|archive|later)$/, kit(async (req, res, c, key, id, what) => {
       const p = projects.get(key);
       const spec = p && memberOf(c, key) ? pages.get(keyOf(key, id))?.spec : null;
       if (!spec) return c.json(res, 404, { error: `no page ${id} in ${key} of yours on this server; run npx wf ask page, which publishes it` });
@@ -432,7 +441,18 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
           if (Boolean(was) !== Boolean(body?.on)) team.log(body?.on ? "wait" : "wait end", c.who.name, { project: key, page: id });
           return c.json(res, 200, { ok: true });
         }
-        if (what === "archive") {
+        if (what === "later") {
+          // Questions left for later brought into the asker's log, or resolved there, as their kit says, all of a page's at
+          // once: the page shows each.
+          const asker = pages.get(keyOf(key, id))?.origin?.first ?? pages.get(keyOf(key, id))?.origin?.by;
+          if (!c.who.admin && asker !== c.who.name) return c.json(res, 403, { error: `only ${asker ?? "the person who asked it"} or an admin says where ${id}'s questions stand` });
+          const said = Array.isArray(body?.questions) ? body.questions : [];
+          const own = (q) => Boolean(spec.later?.questions) && Object.hasOwn(spec.later.questions, q);
+          if (!said.length || said.length > 300 || !said.every((each) => own(String(each?.question ?? "")) && LATER_STATES.includes(each?.state))) return c.json(res, 422, { error: `later lists ${id}'s questions left for later, each pulled or resolved` });
+          const file = join(askDir(p.view, id), LATER_STATE);
+          const at = new Date().toISOString();
+          writeWhole(file, `${JSON.stringify({ ...(readJson(file) ?? {}), ...Object.fromEntries(said.map((each) => [String(each.question), { state: each.state, at, by: c.who.name }])) })}\n`);
+        } else if (what === "archive") {
           // Out of everyone's inbox and kept, as the inbox's Archive does, from the kit of whoever asked it, or an admin's:
           // a question left for later, once resolved. Never one an agent waits on, which would hide what it waits for.
           const asker = pages.get(keyOf(key, id))?.origin?.first ?? pages.get(keyOf(key, id))?.origin?.by;
@@ -511,7 +531,10 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
       const shown = c.who.client && found.spec.asker ? { ...found.spec, asker: { project: found.spec.asker.project ?? "" } } : found.spec;
       // The team's roles and names are for the Later picker, which is the team's: a client's page gets none, as an exported page does.
       const roles = c.who.client ? [] : pages.get(keyOf(key, id))?.roles ?? [];
-      const html = pageHtml({ spec: shown, kinds: found.project.kinds, key, team: roles, offline: false, previous: null, working, collab: { me: { name: c.who.name, role: c.who.client ? "client" : c.who.role, client: c.who.client }, people: peopleFor(c.who, key, found.spec, together, askedBy), ...together }, origin: originFor(key, id, c.who.client) }, c.pageToken(key, id)).replace(SETTINGS_MARK, () => settingsScript({}));
+      const chunks = c.who.client ? [] : pages.get(keyOf(key, id))?.chunks ?? [];
+      // Where its questions left for later stand in the asker's log, which each question says.
+      const laterState = pages.get(keyOf(key, id))?.laterState ?? null;
+      const html = pageHtml({ spec: shown, kinds: found.project.kinds, key, team: roles, chunks, offline: false, previous: null, ...(laterState ? { laterState } : {}), working, collab: { me: { name: c.who.name, role: c.who.client ? "client" : c.who.role, client: c.who.client }, people: peopleFor(c.who, key, found.spec, together, askedBy), ...together }, origin: originFor(key, id, c.who.client) }, c.pageToken(key, id)).replace(SETTINGS_MARK, () => settingsScript({}));
       return c.send(res, 200, req.method === "HEAD" ? "" : html, "text/html; charset=utf-8", PAGE_CSP);
     }],
   ];
@@ -558,7 +581,7 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
   function publish(res, c, p, id, body) {
     const done = publishPage(p, id, body, { who: c.who, before: pages.get(keyOf(p.key, id))?.spec, collab });
     if (done.error) return c.json(res, done.status, { error: done.error });
-    refresh(p.key, id);
+    refresh(p.key, id, { published: true });
     team.log("publish", c.who.name, { project: p.key, page: id, hash: done.hash });
     return c.json(res, 200, { ok: true, address: `${origin}/${p.key}/ask/${id}/` });
   }

@@ -13,7 +13,7 @@ import { join, posix } from "node:path";
 import { matcher } from "../../config/lib/config.mjs";
 import { loadExtensions } from "./extensions.mjs";
 import { decisionProblems } from "./logs/decisions.mjs";
-import { questionProblems } from "./logs/questions.mjs";
+import { questionProblems, questionWarnings } from "./logs/questions.mjs";
 import { readPlanDocs, workItemProblems } from "./plan.mjs";
 import { docProblems, ownText, syncedFiles } from "./sync/sync.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
@@ -404,5 +404,5 @@ export async function problems(context, today = latestToday()) {
 export function warnings(context) {
   const present = new Set(context.tracked);
   const added = hooks("docchecks", featuresOn(context.config, context.root)).flatMap((feature) => feature.warnings?.(context) ?? []);
-  return [...added, ...dataModels(context, (path) => present.has(path), { shape: true }).warnings];
+  return [...added, ...questionWarnings(context, localToday()), ...dataModels(context, (path) => present.has(path), { shape: true }).warnings];
 }

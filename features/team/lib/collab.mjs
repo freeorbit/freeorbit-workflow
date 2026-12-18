@@ -248,7 +248,10 @@ export function openCollab(viewOf) {
       if (!samePeople(before, spec)) return null;
       const { working } = load(key, id);
       const check = (answers) => checkAnswers(spec, { id: spec.id, hash: spec.hash, answers }, kinds);
-      const fits = Object.entries(RULES.carry(working.answers, spec.questions, replied)).filter(([q, v]) => !check({ [q]: v }).problems);
+      // A question left for later that was reworded since asks something else: it starts empty.
+      const reworded = (q) => Boolean(spec.later?.questions && before?.later?.questions) && Object.hasOwn(spec.later.questions, q) && Object.hasOwn(before.later.questions, q) && before.later.questions[q].text !== spec.later.questions[q].text;
+      const still = Object.fromEntries(Object.entries(working.answers ?? {}).filter(([q]) => !reworded(q)));
+      const fits = Object.entries(RULES.carry(still, spec.questions, replied)).filter(([q, v]) => !check({ [q]: v }).problems);
       const answers = check(Object.fromEntries(fits)).answers?.answers ?? {};
       const of = (map) => Object.fromEntries(Object.keys(answers).filter((q) => map?.[q] != null).map((q) => [q, map[q]]));
       return Object.keys(answers).length ? { answers, by: of(working.by), at: of(working.at) } : null;
