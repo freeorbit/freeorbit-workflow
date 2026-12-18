@@ -5,7 +5,7 @@
 import { addDecision } from "../../docs/lib/logs/decisions.mjs";
 import { addQuestion, askedOn } from "../../docs/lib/logs/questions.mjs";
 import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
-import { laterChunks } from "./buildorder.mjs";
+import { stillToDo } from "./buildorder.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -344,7 +344,7 @@ export function recordAnswers(root, config, spec, record, date, later = [], done
         const own = q.chunk || spec.chunk || "none";
         let again = String(value.again ?? "");
         // Only a chunk the build order lists and has not done: an answer from anyone else moves no question off its own.
-        if (again.startsWith("chunk:") && !laterChunks(root, config).some((c) => c.id === again.slice(6))) {
+        if (again.startsWith("chunk:") && !stillToDo(root, config, again.slice(6))) {
           lines.push(`${q.id}: ${again.slice(6)} is not a chunk the build order has still to do, so it stays ${own === "none" ? "untied" : `under ${own}`}`);
           again = "";
         }

@@ -204,7 +204,7 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
     return fresh;
   };
   /** Make a page's entry again from its files: after a publish, or a write to it. */
-  function refresh(key, id) {
+  function refresh(key, id, { published = false } = {}) {
     const p = projects.get(key);
     const { spec, problem } = p ? specOf(p, key, id) : { spec: null, problem: "" };
     if (!spec || problem) {
@@ -228,9 +228,9 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
     const count = (state) => Object.values(stood).filter((each) => each?.state === state).length;
     const later = spec.later ? { source: { id: spec.later.source.id, title: spec.later.source.title, at: spec.later.source.at }, questions: Object.values(spec.later.questions).slice(0, LATER_LINE).map((q) => ({ qid: q.qid, needs: q.needs, chunk: q.chunk, digest: laterDigest(q.text) })), pulled: count("pulled"), resolved: count("resolved") } : null;
     const line = { id, title: spec.title, template: spec.template, questions: spec.questions.length, open, state, asked, sent: answers?.submitted ?? null, asker: spec.asker ?? null, ...(later ? { later } : {}), ...(origin.by ? { askedBy: origin.by } : {}), ...(work ? { origin: work } : {}), last: Math.max(Date.parse(asked), answeredAt), ...(isArchived(p.view, id, asked) ? { archived: true } : {}), ...(live ? { live: { state: live.state, step: live.step, progress: live.progress, at: live.at } } : {}) };
-    // Its chunks change only when it is published again; a write to it reads them no more.
+    // Its chunks change only when it is published, as they are each time; any other write to it reads them no more.
     const had = pages.get(keyOf(key, id));
-    pages.set(keyOf(key, id), { spec, asked, line, origin, roles: readJson(join(askDir(p.view, id), "team.json")) ?? [], chunks: had && had.spec.hash === spec.hash ? had.chunks : (readJson(join(askDir(p.view, id), "chunks.json")) ?? []), laterState: spec.later ? Object.fromEntries(Object.entries(stood).map(([q, each]) => [q, { state: each.state, at: each.at }])) : null, version: ++version });
+    pages.set(keyOf(key, id), { spec, asked, line, origin, roles: readJson(join(askDir(p.view, id), "team.json")) ?? [], chunks: had && !published ? had.chunks : (readJson(join(askDir(p.view, id), "chunks.json")) ?? []), laterState: spec.later ? Object.fromEntries(Object.entries(stood).filter(([, each]) => each?.state).map(([q, each]) => [q, { state: each.state, at: each.at }])) : null, version: ++version });
   }
   for (const key of readdirSync(projectsDir).filter((k) => PROJECT.test(k))) {
     loadProject(key);
@@ -581,7 +581,7 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
   function publish(res, c, p, id, body) {
     const done = publishPage(p, id, body, { who: c.who, before: pages.get(keyOf(p.key, id))?.spec, collab });
     if (done.error) return c.json(res, done.status, { error: done.error });
-    refresh(p.key, id);
+    refresh(p.key, id, { published: true });
     team.log("publish", c.who.name, { project: p.key, page: id, hash: done.hash });
     return c.json(res, 200, { ok: true, address: `${origin}/${p.key}/ask/${id}/` });
   }

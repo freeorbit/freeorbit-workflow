@@ -254,6 +254,8 @@
         const again = v?.again ?? "";
         // A chunk saved before that the list no longer offers still shows as picked.
         if (again.startsWith("chunk:") && ![...againSel.options].some((o) => o.value === again)) againSel.append(h("option", { value: again }, `when ${again.slice(6)} starts`));
+        // A day saved for a question its own chunk holds, which the list does not offer, still shows as picked.
+        if (own && again.startsWith("date:") && ![...againSel.options].some((o) => o.value === again)) againSel.append(h("option", { value: again }, `on ${again.slice(5)}`));
         const onDate = again.startsWith("date:");
         againSel.value = (onDate || (picking && !again)) && !own ? "date" : again;
         if (againSel.value !== "date") picking = false;

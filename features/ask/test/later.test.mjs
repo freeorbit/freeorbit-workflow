@@ -75,6 +75,13 @@ test("a question left for later is asked again here as it was asked, and its ans
   assert.equal(await runAsk(["record", id], log), 0);
   assert.match(said(), /q-001: Q-001 has this answer already/);
   assert.equal(readFileSync(openLog, "utf8").match(/Answer \(on the ask page/g).length, 1);
+  // Reworded in the log since, it is asked again in the log's words, saying what it asked before.
+  writeFileSync(openLog, readFileSync(openLog, "utf8").replace("| Q-001 | Which path? |", "| Q-001 | Which path after dark? |"));
+  assert.equal(await runAskAgain(["Q-001"], log), 0);
+  const reworded = JSON.parse(readFileSync(join(root, `.cache/view/ask/${id}/spec.json`), "utf8")).questions[0];
+  assert.equal(reworded.text, "Which path after dark?");
+  assert.match(reworded.detail, /^Reworded since it was asked; it asked: “Which path\?”\./);
+  assert.equal(reworded.options.length, 2, "still as it was asked");
   // Resolved, its answer goes with it to the resolved log.
   resolveQuestion(root, DEFAULTS, "Q-001", "none: decided here", "2026-12-19");
   assert.match(readFileSync(join(root, DEFAULTS.logs.questionsResolved), "utf8"), new RegExp(`- \\*\\*Q-001\\.\\*\\* Answer \\(on the ask page ${id}, `));

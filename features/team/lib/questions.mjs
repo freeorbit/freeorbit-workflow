@@ -20,6 +20,7 @@ import { basename, join } from "node:path";
 import { askDir, readSpec } from "../../ask/lib/store.mjs";
 import { buildPage, readAnswers } from "../../ask/lib/page.mjs";
 import { againWords } from "../../ask/lib/answers.mjs";
+import { againStep } from "../../ask/lib/later.mjs";
 import { answered } from "../../ask/lib/answers.mjs";
 import { asker } from "../../ask/lib/view/hub.mjs";
 import { loadConfig, projectRoot, readText } from "../../config/lib/config.mjs";
@@ -156,7 +157,7 @@ async function pullFrom(ctx, qid, place, states, log) {
   // The page says it was brought in, with the rest of its page's, once the run has brought in what it will.
   if (place.grouped && s.spec?.later?.questions && Object.hasOwn(s.spec.later.questions, place.question)) ctx.said?.push({ page: place.page, question: place.question, state: "pulled" });
   const role = value.decide === "later" && value.for ? printable(value.for) : "";
-  const when = value.decide === "later" && value.again ? ` They asked for it again ${againWords(value.again)}: ${String(value.again).startsWith("chunk:") ? `move its row under ${value.again.slice(6)}` : `give it Revisit when: on ${value.again.slice(5)}`}.` : "";
+  const when = value.decide === "later" && value.again ? ` They asked for it again ${againWords(value.again)}: ${againStep(root, config, value.again)}.` : "";
   if (value.decide === "later" && role) log(`${qid}: ${by} left it for later again, for ${role}.${when} Change its Needs to ${role}, then npx wf question publish ${qid} sends it again.`);
   else if (value.decide === "later") log(`${qid}: ${by} left it for later again.${when} It stays open for ${place.needs ?? "its role"}; answer it in chat, or change its Needs and npx wf question publish ${qid} sends it to them.`);
   else log(`${qid}: ${by} answered: “${clip(said, 300)}”. Make it a decision, then npx wf question resolve ${qid} "<D-ID>".`);
@@ -445,6 +446,9 @@ export async function runTeamQuestion([sub, ...args], log = console.log) {
         const place = places.get(l.qid);
         if (place?.page === page) await pullFrom(ctx, l.qid, place, states, log);
       }
+      // Where its questions stand is said before it goes again, so a reworded question's goes with its old words.
+      await sayAll(team, ctx.said.filter((each) => each.page === page));
+      ctx.said = ctx.said.filter((each) => each.page !== page);
       try {
         const done = await resendReworded(ctx, page, s, rows, log);
         if (done) for (const qid of done.reworded) log(`${qid}: on the team server with its new words, marked reworded, at ${done.address}`);

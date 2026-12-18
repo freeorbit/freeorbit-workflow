@@ -212,7 +212,7 @@ test("a question recorded with no token is sent later as it was asked, and one p
   await answer(ana, page, { "q-001": { decide: "later", for: "owner", again: "chunk:CH-40", note: "The owner knows." } });
   assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
   const words = said();
-  assert.match(words, /Q-001: ana left it for later again, for owner\. They asked for it again when CH-40 starts: move its row under CH-40\. Change its Needs to owner, then npx wf question publish Q-001/);
+  assert.match(words, /Q-001: ana left it for later again, for owner\. They asked for it again when CH-40 starts: CH-40 is not a chunk the build order has still to do, so it stays where it is\. Change its Needs to owner, then npx wf question publish Q-001/);
   assert.match(readFileSync(openLog, "utf8"), /left it for later again, for owner, asked again when CH-40 starts \(note: The owner knows\.\)/);
   assert.doesNotMatch(words, /on the team server for/);
   writeFileSync(openLog, readFileSync(openLog, "utf8").replace("| Q-001 | Which path? | designer |", "| Q-001 | Which path? | owner |"));
@@ -436,5 +436,6 @@ test("a question reworded in the log is noted by doc:check and pull, and publish
   const html = (await call(port, `/atlas/ask/${page}/`, { headers: headers({ Cookie: ana.cookie }) })).text;
   const data = JSON.parse(html.match(/<script type="application\/json" id="ask-data">([\s\S]*?)<\/script>/)[1]);
   assert.equal(data.working?.answers?.["q-001"], undefined, "the reworded question starts empty");
+  assert.equal((await stands(page))["Q-001"], "", "and with no state, though its answer to the old words came in");
   assert.match(readFileSync(openLog, "utf8"), /Answer \(ana, on the team server, [\d-]+\): park PARK/, "its answer to the old words came in first");
 });

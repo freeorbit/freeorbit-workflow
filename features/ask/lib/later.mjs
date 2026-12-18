@@ -15,6 +15,7 @@ import { join } from "node:path";
 
 import { againWords, answerLine, answered } from "./answers.mjs";
 import { buildPage, readAnswers } from "./page.mjs";
+import { stillToDo } from "./buildorder.mjs";
 import { askDir, readSpec } from "./store.mjs";
 import { askedOn, noteAnswer, questionNote, questionRows, UNTIED } from "../../docs/lib/logs/questions.mjs";
 import { printable } from "../../../shared/words.mjs";
@@ -175,10 +176,32 @@ export function askAgainPages({ root, view, config, kinds }, qids, { date, who, 
     const source = spec ? { spec, answers: answers?.hash === spec.hash ? answers : null, dir: askDir(view, page) } : null;
     // Its id is its own, never the team server's page of the same questions, whose copy here it would replace.
     const { raw, carried, later } = laterPage({ source, items, branch: `${who.branch}#here`, date, isTeam: () => true });
+    // A question reworded in the log since it was asked is asked in the log's words, saying what it asked before, as the
+    // team server's page sent again does.
+    for (const [id, q] of Object.entries(carried)) {
+      const words = later.questions[id]?.text;
+      if (words == null || words === String(q.text).replace(/\s+/g, " ").trim()) continue;
+      const before = q.text;
+      q.text = clip(words, 2000);
+      q.detail = clip(`Reworded since it was asked; it asked: “${before}”.${q.detail ? ` ${q.detail}` : ""}`, 1000);
+    }
     const built = buildPage(root, view, { ...raw, local: true }, kinds, {}, { asker: who, key, ctx: { config }, carried, later });
     out.push({ page: built.page, spec: built.spec, items, missing: page && !spec ? page : "" });
   }
   return out;
+}
+
+/**
+ * What to do with a row whose answer asked for it again: move it under a
+ * chunk the build order still has to do, or give an untied one its day. A
+ * chunk not there, or done, moves nothing: an answer from anyone else takes
+ * no question off its own chunk.
+ */
+export function againStep(root, config, again) {
+  const value = String(again);
+  if (value.startsWith("date:")) return `give it Revisit when: on ${value.slice(5)}, if no chunk holds it`;
+  const chunk = value.slice(6);
+  return stillToDo(root, config, chunk) ? `move its row under ${chunk}` : `${chunk} is not a chunk the build order has still to do, so it stays where it is`;
 }
 
 /** The answer line `wf ask record` notes under a question asked again here: who is the person at this machine. */
@@ -215,7 +238,7 @@ export function recordLater(root, config, spec, record, date, done = new Map()) 
     noteAnswer(root, config, l.qid, askedAgainLine(spec.id, date, said));
     noted.push(q.id);
     if (value.decide === "later" && value.for && value.for !== row.needs) lines.push(`${q.id}: ${l.qid} left for later again, for ${value.for}; change its Needs to ${value.for}`);
-    else if (value.decide === "later") lines.push(`${q.id}: ${l.qid} left for later again${value.again ? `, asked again ${againWords(value.again)}: ${String(value.again).startsWith("chunk:") ? `move its row under ${value.again.slice(6)}` : `give it Revisit when: on ${value.again.slice(5)}`}` : ""}`);
+    else if (value.decide === "later") lines.push(`${q.id}: ${l.qid} left for later again${value.again ? `, asked again ${againWords(value.again)}: ${againStep(root, config, value.again)}` : ""}`);
     else lines.push(`${q.id}: ${l.qid} answered: “${clip(said, 300)}”. Make it a decision, then npx wf question resolve ${l.qid} "<D-ID>"`);
   }
   return { lines, noted };

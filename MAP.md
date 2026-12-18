@@ -152,6 +152,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `advice.mjs`: Advice on a page that builds but could ask better: grouping, the template it fits, its pictures, and the wording problems that stop it.
 - `answers.mjs`: An ask page's answers: checked against the spec they answer, written as Markdown for the agent and the record, and turned into rows of the decisions and open-questions logs.
 - `blocks.mjs`: An ask page's blocks: the parts a page shows around its questions, checked and made ready here so the page only draws data.
+- `buildorder.mjs`: The chunks of the build order a question left for later may be asked again at: Later's "Ask again" offers them, and wf ask record takes one only when the build order still lists it.
 - `claudetheme.mjs`: The Claude Desktop theme on this machine, so an ask page can look like the app beside it.
 - `erd.mjs`: A data model for an ask page's erd block and its datamodel template: tables, their columns and keys, and the links between them, from tables the spec lists or from the project's SQLite migrations.
 - `fieldnames.mjs`: Every field a spec may carry, by place, so a misspelt one is named and never silently dropped.
