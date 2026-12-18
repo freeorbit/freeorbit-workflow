@@ -41,7 +41,7 @@ const PLAN_KEY_ID = "[A-Z][A-Z0-9]{0,11}";
  * A work item's ID for an area prefix pattern, as a regex source: W-GM-07 for
  * a plan step and W-GM-P2 for a phase. `keyed`, the prefixes of the areas that
  * list their plans by key, adds W-GM-AWS-P2, a phase of the plan listed as aws
- * (docs/design/board-sync.md#ids); an area listed by one path takes no such
+ * (docs/features/board-sync.md#ids); an area listed by one path takes no such
  * ID, so text a guest types in that shape is no key there.
  */
 export const workIdSource = (p, keyed = "") => `W-(?:(?:${p})-(?:\\d{2,}|P\\d+)${keyed ? `|(?:${keyed})-${PLAN_KEY_ID}-P\\d+` : ""})`;

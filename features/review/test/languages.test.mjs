@@ -84,7 +84,7 @@ test("review.languages takes a list of globs for each language, and review.dataE
 
 // Each rule a language rubric adds sharpens a rule of the generic ones, which it names; it never stands alone.
 test("each language rubric has its three passes' sections, a project part, and rules that each name the generic rule they sharpen", () => {
-  const kit = new URL("../../../docs/", import.meta.url);
+  const kit = new URL("../../../sync/", import.meta.url);
   const generic = ["code-standards", "performance-standards", "data-standards"].map((name) => readFileSync(new URL(`workflow/${name}.md`, kit), "utf8")).join("\n");
   const known = new Set([...generic.matchAll(/\*\*([A-Z]+-[A-Z]+)\.\*\*/g)].map((match) => match[1]));
   const names = shipped(KIT_DOCS, "languages");

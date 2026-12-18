@@ -6,8 +6,8 @@ How to change the freeorbit-workflow kit itself: where a file goes, what it may 
 
 [MAP.md](MAP.md) lists every file by folder with what it is for. Search it for a folder's `## <folder>/` heading, or for a word, before searching the code; it is long, so never read it whole. Run `npm run map` after adding, moving, or removing a file, or changing its first line.
 
-- **The plan.** [restructure-plan.md](docs/design/restructure-plan.md) says where the layout is going, and which step it is at.
-- **The hot paths.** [hot-paths.md](docs/design/hot-paths.md) is the kit's hot-paths doc, the one a project's `review.hotPaths` would name: the guard hook's budgets, and `node dev/guard-timing.mjs` to measure them.
+- **The plan.** [restructure-plan.md](docs/layout/restructure-plan.md) says where the layout is going, and which step it is at.
+- **The hot paths.** [hot-paths.md](docs/performance/hot-paths.md) is the kit's hot-paths doc, the one a project's `review.hotPaths` would name: the guard hook's budgets, and `node dev/guard-timing.mjs` to measure them.
 - **The features.** `features/index.mjs` is the registry: each feature's commands, skills, agents, docs, gates, and config keys, its entry in `features/<id>/feature.json`, which the registry reads from the folder. A new part belongs to one feature, or to `ALWAYS_ON`, or a kit test fails.
 
 ## Where a file goes
@@ -21,8 +21,8 @@ A file goes where its owner's other files are; this table says where each kind l
 | A skill or an agent | its feature's `skills/` or `agents/`; every skills folder and agent is listed in `.claude-plugin/plugin.json` |
 | The guard | `features/guard/`: `guard.mjs`, the hook, `policy.mjs`, which reads the policies, and `hooks.json` |
 | A blind agent's policy, what it may read, search, run, and fetch | its feature's `guard.json`, keyed by the agent's name; the agent's name goes in `GUARDED` in `features/guard/guard.mjs` too |
-| A doc a project receives | `docs/workflow/`, `docs/root/`, `docs/languages/`, or `docs/data-engines/` |
-| A doc about the kit itself, such as a design | `docs/design/` |
+| A doc a project receives | `sync/workflow/`, `sync/root/`, `sync/languages/`, or `sync/data-engines/` |
+| A doc about the kit itself, such as a design | `docs/`, by what it is about: `layout/`, `features/`, `platforms/`, `performance/` |
 | A template a command copies into a project, or a project builds from | its feature's `templates/` |
 | A script for the kit's own development, never run in a project | `dev/` |
 | A test | beside the code it tests: `shared/test/`, `features/<id>/test/`, or `test/` for tests of the kit's own scripts and of more than one part; a Python test beside its script, run by `npm test` and CI's Windows job |

@@ -2,7 +2,7 @@
 // what one answers shows on the other's page as it is made, with who gave
 // it; who is on the page; a warning when someone changes what you are
 // writing; assigning, threads, the ready check, and who sent it
-// (docs/design/team-server.md, "Working together").
+// (docs/features/team-server.md, "Working together").
 
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";

@@ -1,5 +1,5 @@
 // Windows' own programs, for the parts of the kit that start, stop, and show
-// things there (docs/design/windows.md): tasklist and taskkill for a unit's
+// things there (docs/platforms/windows.md): tasklist and taskkill for a unit's
 // process tree, PowerShell for the tree's memory and a desktop notice, reg for
 // where a browser is installed, and rundll32 to open an address. Each runs
 // from System32 by its full path, never found by name, so nothing in a

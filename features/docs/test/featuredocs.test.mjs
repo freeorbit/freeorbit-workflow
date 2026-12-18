@@ -61,8 +61,8 @@ test("a marker out of place stops the doc, naming what is wrong", () => {
 
 test("every kit doc's markers are in place, with every feature on and with every one off", () => {
   for (const folder of ["root", "workflow", "languages", "data-engines"]) {
-    for (const file of readdirSync(join(KIT, "docs", folder))) {
-      const text = readFileSync(join(KIT, "docs", folder, file), "utf8");
+    for (const file of readdirSync(join(KIT, "sync", folder))) {
+      const text = readFileSync(join(KIT, "sync", folder, file), "utf8");
       for (const on of [ALL_ON, new Set()]) assert.doesNotMatch(withFeatures(text, on), /wf:feature/, `${folder}/${file}`);
       // With every feature on, only the markers and the off-only lines go.
       assert.equal(withFeatures(text, ALL_ON), withoutMarkers(text), `${folder}/${file}`);
@@ -163,13 +163,13 @@ test("a project with every feature on plans the docs it planned before the marke
   const bare = temp("wf-bare-kit-");
   for (const folder of ["root", "workflow", "languages", "data-engines"]) {
     mkdirSync(join(bare, folder));
-    for (const file of readdirSync(join(KIT, "docs", folder))) {
-      const text = readFileSync(join(KIT, "docs", folder, file), "utf8");
+    for (const file of readdirSync(join(KIT, "sync", folder))) {
+      const text = readFileSync(join(KIT, "sync", folder, file), "utf8");
       writeFileSync(join(bare, folder, file), withoutMarkers(text));
     }
   }
   const before = planDocs(config, fromDisk(root), bare).docs;
-  const now = planDocs(config, fromDisk(root), join(KIT, "docs"), ALL_ON).docs;
+  const now = planDocs(config, fromDisk(root), join(KIT, "sync"), ALL_ON).docs;
   assert.deepEqual([...now.keys()].sort(), [...before.keys()].sort());
   for (const [file, text] of now) assert.equal(text, before.get(file), file);
 });

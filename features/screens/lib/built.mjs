@@ -1,5 +1,5 @@
 // The built app's Default picture of each screen, kept for the board's Built
-// screens column (docs/design/board-sync.md). wf screens --accept copies each
+// screens column (docs/features/board-sync.md). wf screens --accept copies each
 // screen shot in that run to <design.built>/<area>/<screen>.png, so the
 // pictures are committed and CI's board sync can upload them, and removes the
 // picture of a screen no longer on the screen list, or no longer picked by

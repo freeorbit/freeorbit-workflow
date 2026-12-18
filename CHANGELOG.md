@@ -4,6 +4,22 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.2.0: the kit is laid out by feature
+
+Step 6 of [docs/layout/restructure-plan.md](docs/layout/restructure-plan.md), which closes it. Every feature's parts sit in `features/<id>/`, and no feature imports another it does not require: an always-on part, such as doc:check, the tracks, `wf doctor`, or ask pages, calls a feature through its hook file, which the kit loads only while the feature is on. The synced docs move to `sync/`, the kit's development scripts to `dev/`, and the top-level `templates/` into `features/docs/templates/`.
+
+### Upgrading
+
+1. Pin `v2.2.0` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf docs sync`. A few lines of the synced docs name the kit's files where they now are: the data-model and plan templates in `features/docs/templates/`, the kit's notes in `docs/features/` and `docs/platforms/`, and `dev/smoke.mjs`. Each synced doc's first line is unchanged.
+3. A project that copied a template from `node_modules/freeorbit-workflow/templates/` finds it in `node_modules/freeorbit-workflow/features/docs/templates/`.
+
+### Changed
+
+- With review off, a chunk-end screen review no longer waits for a code review, and its page says review is off; `wf doctor` skips the ledger step.
+- With design off, `wf doc:facts` prints no screens line, and the chunk page shows no frame pictures.
+- `wf github sync` checks the board's names only while it writes the board-sync workflow, not with board switched off.
+
 ## v2.1.8: lib/ is gone
 
 After step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), the kit's last file in `lib/`, a placeholder for ask pages, is gone, and the package no longer ships `lib/`. With config's move into `features/config/`, every part of the kit's code is in `features/`, `shared/`, or `bin/`.

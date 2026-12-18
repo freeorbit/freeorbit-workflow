@@ -101,7 +101,7 @@ freeorbit-workflow/
 ├── shared/                     knows no feature: process, shell, files, lock, html, windows, browser (CDP), its tests
 ├── sync/                       what wf docs sync writes, laid out as it lands in a project
 │   ├── AGENTS.md, CLAUDE.md
-│   └── docs/workflow/          the workflow docs, languages/, data-engines/
+│   └── docs/workflow/          the workflow docs, languages/, data-engines/ (built: sync/workflow/, root/, languages/, data-engines/)
 ├── docs/                       the kit's own docs only: design/ notes such as this one
 ├── dev/                        kit development only, never run in a project: smoke.mjs, issues.mjs
 └── .github/
@@ -254,7 +254,7 @@ The first test of the deny rule passed for the wrong reason: the skill's descrip
 | `lib/board/`, board-feedback, feedback-reader | `features/board/`; the `.env` token reader went to `shared/envfile.mjs`, `repoUrl` to `features/git/lib/remote.mjs`, and the built pictures' paths to `features/docs/lib/screens.mjs` (restructure-plan step 6) |
 | `process`, `shell`, `files`, `lock`, `html`, `windows`, `lib/browser/` | `shared/` |
 | `docs/workflow/`, `languages/`, `data-engines/`, `docs/root/` | `sync/` |
-| `docs/design/` | stays: `docs/` becomes the kit's own docs |
+| `docs/design/` | `docs/`, the kit's own docs, sorted into `layout/`, `features/`, `platforms/`, and `performance/` (restructure-plan step 6) |
 | `templates/*.md` | the owning feature's `templates/` |
 | `test/<prefix>-*.test.mjs` | the owning feature's `test/` |
 | `scripts/` | `dev/` |

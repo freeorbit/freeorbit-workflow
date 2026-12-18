@@ -3,7 +3,7 @@
 // macOS they are sh and python3. On Windows the shell is Git for Windows' own,
 // which every clone there already has, so a command in .workflow/config.json
 // means what it means elsewhere, and Python is the py launcher's Python 3.
-// WF_SH and WF_PYTHON name others (docs/design/existing-repos.md, Windows).
+// WF_SH and WF_PYTHON name others (docs/platforms/existing-repos.md, Windows).
 //
 // On Windows a bare program name is looked for in the current folder before
 // PATH, so a py.exe committed in a project would run in the launcher's place.

@@ -43,7 +43,7 @@ Open a private security advisory on this repository (Security, then "Report a vu
 
 ## The team server
 
-`wf team serve` is the one part of the kit made to be reached from other machines: by a team working apart, and by its client (docs/design/team-server.md). Where it runs, it promises:
+`wf team serve` is the one part of the kit made to be reached from other machines: by a team working apart, and by its client (docs/features/team-server.md). Where it runs, it promises:
 
 - **HTTPS only**, by its host's ingress or a TLS proxy; `wf team serve` refuses a `WF_TEAM_ORIGIN` that is not `https://`. It answers only its own address, `WF_TEAM_ORIGIN`, as Host, and its own Origin for a browser's writes, which a write with no Origin lacks; only a GET or HEAD of its health probe answers at any Host, and it says only that the server is up.
 - **Every request is signed in**, but its health probe, the invite link's page, and the sign-in page.

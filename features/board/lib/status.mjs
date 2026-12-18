@@ -1,4 +1,4 @@
-// A story's status for the board, from the build order (docs/design/board-sync.md#status):
+// A story's status for the board, from the build order (docs/features/board-sync.md#status):
 //
 //   Drafting     the area's Stories step is not Done
 //   Backlog      no chunk row, open or done, lists the story

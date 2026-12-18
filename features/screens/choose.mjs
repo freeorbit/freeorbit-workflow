@@ -2,7 +2,7 @@
 // the project's screens.scope lists and the record's state, with where the
 // apps show, the areas, and the pictures a project sets as options. The
 // answer is the `wf screens` command the screen-review skill runs. A light
-// run with no screens is not offered; the design is docs/design/screen-runs.md.
+// run with no screens is not offered; the design is docs/features/screen-runs.md.
 //
 // With --sample @<file>, the agent's short list from the deep list is a row
 // too, with its groups and reasons shown under the runs. The kit checks the

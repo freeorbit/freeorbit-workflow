@@ -11,7 +11,7 @@
 // WF_TEAM_ORIGIN, its public address; WF_TEAM_ADMIN_TOKEN, the first admin's
 // secret, at least 32 characters, kept in the host's secret store; WF_TEAM_DATA,
 // its data folder on a volume that outlasts a restart (/data); and PORT (8080).
-// The design is docs/design/team-server.md.
+// The design is docs/features/team-server.md.
 
 import { loadConfig, projectRoot } from "../../config/lib/config.mjs";
 import { flagValue } from "../../../shared/process.mjs";

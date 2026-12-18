@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Times the blind agents' guard hook on this computer, as Claude Code runs it: a new Node process per tool call,
 // for the main session's call, a guarded agent's Read, a guarded agent's Grep over a folder, and a large Write, each against
-// Node's own start. docs/design/hot-paths.md holds the budgets these numbers are judged against.
+// Node's own start. docs/performance/hot-paths.md holds the budgets these numbers are judged against.
 //
 //   node dev/guard-timing.mjs              40 runs of each, interleaved, as a markdown table
 //   node dev/guard-timing.mjs --runs 200   more runs, for steadier tails

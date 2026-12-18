@@ -1,6 +1,6 @@
 // The frame pictures on each story's item, while board.show.frames is on, and
 // the built screens on a Built story's item, while board.show.screenshots is
-// on (docs/design/board-sync.md). A story shows every frame whose screen-list row
+// on (docs/features/board-sync.md). A story shows every frame whose screen-list row
 // names it, in screen-list order: the rows of each area's screens.md tables
 // headed "Frame", read with the screen check's own parser. A frame's picture
 // is <design.review>/<area>/<section>/<frame>.png, found under its area, since

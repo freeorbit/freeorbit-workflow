@@ -1,7 +1,7 @@
 // Publishing a page to the team server: a member's kit sends the page's spec
 // and its pictures, and the server keeps them in the project's folder, from
 // which it draws the page itself (server.mjs). The design is
-// docs/design/team-server.md.
+// docs/features/team-server.md.
 //
 //   ask/<id>/spec.json     the page, checked as the kit makes one
 //   ask/<id>/team.json     the project's roles and people, for Later

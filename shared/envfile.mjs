@@ -1,5 +1,5 @@
 // A token for `wf board` or the team server: the environment first, then a
-// .env at the repo root (docs/design/board-sync.md, "Token and where sync
+// .env at the repo root (docs/features/board-sync.md, "Token and where sync
 // runs"). In a linked worktree, which git gives no copy of an ignored .env,
 // the main checkout's .env is read when the worktree's own does not hold the
 // name, and only when `mainAgrees` says the main checkout's config sends it

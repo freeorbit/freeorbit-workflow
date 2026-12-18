@@ -1,7 +1,7 @@
 // The team server's own records: who may sign in, the invite links not yet
 // used, and a log of who did what. Kept in `<data>/team/`, beside the
 // projects' folders, as files written whole, so a restart loses nothing
-// (docs/design/team-server.md).
+// (docs/features/team-server.md).
 //
 //   team/members.json   { members: [{ name, role, client, admin, projects, secret (the kit token's hash), password (scrypt), created, expires, revoked }] }
 //   team/sessions.json  { sessions: [{ secret (its hash), name, created, expires }] }, one per browser signed in

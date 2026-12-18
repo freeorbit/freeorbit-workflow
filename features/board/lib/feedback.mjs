@@ -1,5 +1,5 @@
 // `wf board feedback` and `wf board reply`: the client's comments on the
-// board, read back as open questions (docs/design/board-sync.md).
+// board, read back as open questions (docs/features/board-sync.md).
 //
 // A comment is the client's when its creator's kind is `guest`. A team
 // member's counts too when it answers one of the bot's questions, as a reply

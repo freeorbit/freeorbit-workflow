@@ -10,7 +10,7 @@
 // `<!-- wf:index name -->` lines, as index.mjs writes them. A `<!-- wf:engines -->`
 // line is replaced by the kit's conventions for each database in
 // review.dataEngines, and each language in review.languages gets its rubric
-// from the kit's docs/languages/, so a kit fix to either reaches the project.
+// from the kit's sync/languages/, so a kit fix to either reaches the project.
 // A feature switched off drops its lines and its own docs (featureblocks.mjs).
 
 import { execFileSync } from "node:child_process";
@@ -29,7 +29,7 @@ import { localToday } from "../check.mjs";
 import { realWithin } from "../../../../shared/files.mjs";
 import { gitProgram } from "../../../../shared/shell.mjs";
 
-export const KIT_DOCS = path.join(KIT_ROOT, "docs");
+export const KIT_DOCS = path.join(KIT_ROOT, "sync");
 const GROUPS = ["workflow", "root"];
 const VALUE = /\{\{([^{}\n]*)\}\}/g;
 const KEY = /^[A-Za-z][\w-]*(\.[A-Za-z][\w-]*)*$/;
@@ -58,6 +58,8 @@ export function kitDocs(dir = KIT_DOCS) {
 export function placeOf(config, name, dir = KIT_DOCS) {
   const [group, base] = name.includes("/") ? name.split("/") : ["workflow", name];
   const into = { workflow: config.docs.workflow, root: "" }[group];
+  // kitPath is the label in each synced doc's first line: docs/<group>/, where the kit kept them before sync/, so a
+  // project's docs do not change with the kit's folder (docs/layout/project-structure.md).
   return { name, source: path.join(dir, group, `${base}.md`), file: into ? `${into}/${base}.md` : `${base}.md`, kitPath: `docs/${group}/${base}.md` };
 }
 

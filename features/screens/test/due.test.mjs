@@ -1,6 +1,6 @@
 // The screen review's lists and times as plain rules, and the choice page
 // and `scope` lines made from them: what shared code is, and how long a run
-// takes (docs/design/screen-runs.md). The runs themselves are in screens.test.mjs.
+// takes (docs/features/screen-runs.md). The runs themselves are in screens.test.mjs.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

@@ -1,7 +1,7 @@
 // The kit's side of `wf ask wait` on a team server, and which pages go to
 // one: features/ask/lib/index.mjs calls these when the project's config names a team
 // server and the page does not stay on this machine. The design is
-// docs/design/team-server.md.
+// docs/features/team-server.md.
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";

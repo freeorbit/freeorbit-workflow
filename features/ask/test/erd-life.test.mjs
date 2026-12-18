@@ -1,4 +1,4 @@
-// The data model's phase 3 (docs/design/ask-blocks.md, "Data models"): how
+// The data model's phase 3 (docs/features/ask-blocks.md, "Data models"): how
 // the app reads it, from each query's plan in SQLite; what a delete takes,
 // which columns hold personal data, and how long a table is kept; and, at
 // chunk end, whether the migrations build the model the person approved.

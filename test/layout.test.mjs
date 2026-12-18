@@ -83,7 +83,7 @@ test("the guard imports only Node's own modules, and the feature registry nothin
 
 test("each kit path a synced doc names, as the kit's `<path>`, is there and ships, so a project finds it in its installed kit", () => {
   const shipped = JSON.parse(read("package.json")).files;
-  const synced = files.filter((file) => /^docs\/(workflow|root|languages|data-engines)\/.+\.md$/.test(file));
+  const synced = files.filter((file) => /^sync\/.+\.md$/.test(file));
   const named = synced.flatMap((file) => [...read(file).matchAll(/the kit's `([a-z][^`]*\/[^`]*)`/g)].map((match) => [file, match[1].replace(/\/$/, "")]));
   assert.ok(named.length > 5, "the synced docs name the kit's own files");
   const missing = named.filter(([, path]) => !existsSync(join(KIT, path)) || !shipped.some((entry) => path === entry || path.startsWith(`${entry}/`)));

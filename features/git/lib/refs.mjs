@@ -1,6 +1,6 @@
 // A project's own names: its branch pattern, and the ref an outside tracker
 // gives each piece of work. Both are optional, and empty keeps the kit's
-// <scope>/<slug> branches and chunks with no ref (docs/design/existing-repos.md).
+// <scope>/<slug> branches and chunks with no ref (docs/platforms/existing-repos.md).
 
 import { relativeInside } from "../../../shared/files.mjs";
 

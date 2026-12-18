@@ -1,7 +1,7 @@
 // Where an ask came from, on a team server: who asked it, stamped by the
 // server from the publisher's token; the work it came from, its repository,
 // branch, commit, and pull request, from their kit; and the pull request's
-// state as their kit last saw it (docs/design/team-server.md, "Where an ask
+// state as their kit last saw it (docs/features/team-server.md, "Where an ask
 // came from").
 
 import assert from "node:assert/strict";

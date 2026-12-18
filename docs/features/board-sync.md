@@ -196,7 +196,7 @@ Weeks of work can come before any story of an area can be built: profiling docum
 
 ### The plan doc
 
-A Markdown file, defined in the workflow's [writing-docs.md](../workflow/writing-docs.md#plan-docs), with a template in `features/docs/templates/plan.md`. It holds only work that is not a story, and ends where the build order takes over.
+A Markdown file, defined in the workflow's [writing-docs.md](../../sync/workflow/writing-docs.md#plan-docs), with a template in `features/docs/templates/plan.md`. It holds only work that is not a story, and ends where the build order takes over.
 
 - **One or several per area.** An area lists its one plan by path, or several by a short key each, such as `aws` and `obs`, when each piece of work that is not a story has a plan of its own (Rumblings' safe area, 2026-12-14). The client sees each plan as its own block of work, not one long list of phases.
 - **Its title.** A plan listed by key, or one whose group's title names `{plan}`, starts with a `# <Title>: plan` heading, which names its group on the board. Only the first line counts, after any comment, so a `#` line in a comment or a code block never does. It is the team's own words, so it may name chunks and decisions: plans are read by technical people too (the owner's call, 2026-12-14). It holds no angle bracket, is at most 80 characters, and is not another plan's in the same area.

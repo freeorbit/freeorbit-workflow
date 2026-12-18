@@ -60,60 +60,28 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `move.mjs`: `node dev/move.mjs <from> <to> [<from> <to> ...] [--write]`: moves kit files or folders with git mv, and rewrites every relative import, dynamic import, and `new URL("…", import.meta.url)` that point…
 - `smoke.mjs`: A new project's first hour on this computer, end to end, with the kit from this checkout: init, the docs check and the doctor, the branch hooks, the tracks, a question sheet, the web driver against a…
 
-## docs/data-engines/
-
-- `mongodb.md`: The project's database is MongoDB, a document store.
-- `mysql.md`: The project's database is MySQL.
-- `postgres.md`: The project's database is Postgres.
-- `sqlite.md`: The project's database is SQLite.
-
-## docs/design/
+## docs/features/
 
 - `ask-blocks.md`: How an ask page grows from a list of questions into a page made of parts: text, numbers, tables, diffs, charts, and the questions among them.
 - `board-sync.md`: How the kit shows a project's stories on a monday.com board for its client: the design `wf board` was built from, from v0.32.0, kept current with it.
 - `check-groups.md`: Why the check workflow splits into groups, what it does by default, and what was weighed and left out.
-- `existing-repos.md`: How a project that already has a repository, with its own branch names, commit subjects, hooks, and tracker, takes up the kit, and how its team works on Windows.
-- `feature-switches.md`: Which features the kit has, which plugin ships each, what depends on what, and where turning one off breaks another.
-- `hot-paths.md`: Where the kit spends a person's time, how large the data it touches gets, and what each path may cost.
-- `project-structure.md`: A proposal: merge the kit's 8 plugins into one, and lay the repository out so each feature's parts sit in one folder.
-- `restructure-plan.md`: Every step from today's kit to the one in [project-structure.md](project-structure.md), in order, with what each pull request holds and when it is done.
 - `screen-runs.md`: Two more runs for the chunk-end screen review, for when shared code reaches most screens.
 - `team-server.md`: Ask pages, shared by a team working apart and by its client: one server everyone reaches over HTTPS, which keeps every page and answer on its own disk.
+
+## docs/layout/
+
+- `feature-switches.md`: Which features the kit has, which plugin ships each, what depends on what, and where turning one off breaks another.
+- `project-structure.md`: A proposal: merge the kit's 8 plugins into one, and lay the repository out so each feature's parts sit in one folder.
+- `restructure-plan.md`: Every step from today's kit to the one in [project-structure.md](project-structure.md), in order, with what each pull request holds and when it is done.
+
+## docs/performance/
+
+- `hot-paths.md`: Where the kit spends a person's time, how large the data it touches gets, and what each path may cost.
+
+## docs/platforms/
+
+- `existing-repos.md`: How a project that already has a repository, with its own branch names, commit subjects, hooks, and tracker, takes up the kit, and how its team works on Windows.
 - `windows.md`: How `wf app`, `wf screens`, `wf try`, and `wf design` run on Windows, natively, with no WSL, and what else in the kit reads the machine there.
-
-## docs/languages/
-
-- `bicep.md`: The rules for this project's Bicep, the templates that make its cloud resources on Azure, beside the generic ones.
-- `python.md`: The rules for this project's Python, beside the generic ones.
-- `react.md`: The rules for this project's React code, beside the generic ones and the [TypeScript rubric](typescript.md), which React files are under too.
-- `rust.md`: The rules for this project's Rust code, beside the generic ones.
-- `terraform.md`: The rules for this project's Terraform, the configuration that makes its cloud resources, written for AWS, beside the generic ones.
-- `typescript.md`: The rules for this project's TypeScript and JavaScript, on Node or in the browser, beside the generic ones.
-
-## docs/root/
-
-- `AGENTS.md`: The AGENTS.md a project gets, which wf docs sync writes into its root.
-- `CLAUDE.md`: The CLAUDE.md a project gets, pointing Claude Code at its AGENTS.md.
-
-## docs/workflow/
-
-- `ai-tools.md`: Claude Code and OpenCode use the same project instructions, skills, and agent prompts.
-- `asking.md`: When an agent asks before choosing, whom it asks, when it does not, and how it asks.
-- `branches.md`: How work reaches `main`: on a named branch, through a pull request, squashed into one commit.
-- `build-order.md`: How each area's stories are put in the order they are built, chunk by chunk.
-- `code-standards.md`: The rules the `code-reviewer` agent checks, and that people and agents follow when they write code here.
-- `data-standards.md`: The rules a project's schemas, migrations, and area data models follow, in any database, and that the `code-reviewer` agent's structure pass checks.
-- `efficiency.md`: Efficiency that leads to our outcome is how we work.
-- `four-steps.md`: The project is built in four steps, and each area goes through them on its own.
-- `ids.md`: Every ID the workflow makes, its pattern, and where it is defined.
-- `overview.md`: How the pieces of the workflow kit fit together, for a person or an agent new to a project that uses it.
-- `performance-standards.md`: The rules the `code-reviewer` agent's performance pass checks, and that people and agents follow when they write code on a hot path.
-- `project-kinds.md`: What a project is decides where its rules come from, and so which test-data layers and steps it needs.
-- `releasing.md`: How a version is made, from the version bump to a published release.
-- `test-data-formats.md`: The shapes of an area's `test-data/` folder: what the blind designer writes, the reviewer reads, and the project's tools parse.
-- `test-data-process.md`: How the project's synthetic test data is designed, made, and kept in step with the stories.
-- `tools.md`: Every program the workflow and this project need outside their own lockfiles, why each is here, and what happens without it.
-- `writing-docs.md`: How to write the project's docs so later steps can rely on them.
 
 ## features/
 
@@ -332,18 +300,18 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/board/lib/
 
-- `feedback.mjs`: `wf board feedback` and `wf board reply`: the client's comments on the board, read back as open questions (docs/design/board-sync.md).
-- `frames.mjs`: The frame pictures on each story's item, while board.show.frames is on, and the built screens on a Built story's item, while board.show.screenshots is on (docs/design/board-sync.md).
-- `index.mjs`: `wf board setup | plan | sync`: the project's stories, and the work items of any listed plan doc (work.mjs), shown on a monday.com board, one way (docs/design/board-sync.md).
+- `feedback.mjs`: `wf board feedback` and `wf board reply`: the client's comments on the board, read back as open questions (docs/features/board-sync.md).
+- `frames.mjs`: The frame pictures on each story's item, while board.show.frames is on, and the built screens on a Built story's item, while board.show.screenshots is on (docs/features/board-sync.md).
+- `index.mjs`: `wf board setup | plan | sync`: the project's stories, and the work items of any listed plan doc (work.mjs), shown on a monday.com board, one way (docs/features/board-sync.md).
 - `items.mjs`: What the story sync (index.mjs) and the work sync (work.mjs) share: an item's column text, a diff line cut to fit, a pinned comment planned, written, compared with what monday kept, and checked after…
 - `monday.mjs`: A small monday.com GraphQL client for `wf board`.
 - `prs.mjs`: Each finished chunk's pull request, from git history: the squash commit that added the chunk's row to the done list ends its subject with "(#N)", as GitHub writes it, and a merge commit says "Merge p…
 - `settings.mjs`: Checks on the `board` config that the board commands, wf github, and doc:check share.
 - `setup.mjs`: `wf board setup [--create]`: the board's columns, status labels, done labels, rollups, and grouped views against the config, and with --create, what is missing made and what differs fixed.
-- `status.mjs`: A story's status for the board, from the build order (docs/design/board-sync.md#status):
+- `status.mjs`: A story's status for the board, from the build order (docs/features/board-sync.md#status):
 - `voice.mjs`: Everything the board's bot says, in one place.
 - `wanted.mjs`: What the board should hold, from the repo: each story's values and its acceptance comment, and the client's open questions.
-- `work.mjs`: Work items on the board: the work of an area that is not a story, from its plan doc (docs/design/board-sync.md#work-items).
+- `work.mjs`: Work items on the board: the work of an area that is not a story, from its plan doc (docs/features/board-sync.md#work-items).
 
 ## features/board/skills/board-feedback/
 
@@ -447,7 +415,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/docs/lib/sync/
 
-- `featureblocks.mjs`: A kit doc's lines that belong to one feature, kept or dropped by the project's switches as wf docs sync writes the doc (docs/design/feature-switches.md).
+- `featureblocks.mjs`: A kit doc's lines that belong to one feature, kept or dropped by the project's switches as wf docs sync writes the doc (docs/layout/feature-switches.md).
 - `index.mjs`: The docs index's kit tables, written by `wf docs sync` between `<!-- wf:index name -->` and `<!-- /wf:index name -->` lines in docs.index:
 - `sync.mjs`: The kit's generic docs, copied into a project with its own parts kept: the workflow docs into docs.workflow, and the root ones, such as AGENTS.md, into the project's root.
 
@@ -611,7 +579,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `accept.mjs`: `wf screens --accept`: a run's pictures become the accepted ones, and each screen it took is marked at the commit the run was shot at.
 - `briefs.mjs`: The listed screens as briefs for the screen-reader agent, and `wf screens --brief`, which writes them.
-- `built.mjs`: The built app's Default picture of each screen, kept for the board's Built screens column (docs/design/board-sync.md).
+- `built.mjs`: The built app's Default picture of each screen, kept for the board's Built screens column (docs/features/board-sync.md).
 - `context.mjs`: What every step of `wf screens` starts from: one run's context, the project's screens, the accepted pictures, and the areas a run is narrowed to, with which runs are review runs and why a screen is r…
 - `due.mjs`: Which screens are due and why: from what changed since each picture's mark, or because no accept took the screen, whatever changed.
 - `lock.mjs`: The lock on the screen review's record, which every worktree of a repository shares: how long it is waited for and what is said.
@@ -741,7 +709,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `annotate-kinds.json`: The kinds of box an annotated picture draws, each with its colour and word.
 - `checkresult.mjs`: A check's result as the tracks and their gates say it: OK with an optional note, FAIL with why, or SKIP with why.
-- `envfile.mjs`: A token for `wf board` or the team server: the environment first, then a .env at the repo root (docs/design/board-sync.md, "Token and where sync runs").
+- `envfile.mjs`: A token for `wf board` or the team server: the environment first, then a .env at the repo root (docs/features/board-sync.md, "Token and where sync runs").
 - `files.mjs`: Writing a file so no reader sees half of it, through a temporary file and a rename; whether a path is inside a folder, as written or where its links lead; and a project's paths as the kit shows them,…
 - `html.mjs`: Text made safe to put in HTML the kit writes, its entities escaped.
 - `kinds.mjs`: The kinds of mark on a picture: what a box or a pin means, and its colour.
@@ -750,7 +718,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `platform.mjs`: Where the kit finds programs and files that sit in different places on Linux, macOS, and Windows: the browser the design tools and the web driver run, ImageMagick, and the font an annotated sheet's l…
 - `process.mjs`: Running things from the kit: the project's own commands, quoted for sh, a program's output, and waiting for a server or a page to come up.
 - `shell.mjs`: The programs the kit's core runs a project's commands and its own scripts with, the same on every machine: a POSIX shell, and Python 3.
-- `windows.mjs`: Windows' own programs, for the parts of the kit that start, stop, and show things there (docs/design/windows.md): tasklist and taskkill for a unit's process tree, PowerShell for the tree's memory and…
+- `windows.mjs`: Windows' own programs, for the parts of the kit that start, stop, and show things there (docs/platforms/windows.md): tasklist and taskkill for a unit's process tree, PowerShell for the tree's memory…
 - `words.mjs`: Words the choice pages share.
 
 ## shared/browser/
@@ -766,6 +734,47 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## shared/test/fixtures/
 
 - Fixtures: `worktree.mjs`
+
+## sync/data-engines/
+
+- `mongodb.md`: The project's database is MongoDB, a document store.
+- `mysql.md`: The project's database is MySQL.
+- `postgres.md`: The project's database is Postgres.
+- `sqlite.md`: The project's database is SQLite.
+
+## sync/languages/
+
+- `bicep.md`: The rules for this project's Bicep, the templates that make its cloud resources on Azure, beside the generic ones.
+- `python.md`: The rules for this project's Python, beside the generic ones.
+- `react.md`: The rules for this project's React code, beside the generic ones and the [TypeScript rubric](typescript.md), which React files are under too.
+- `rust.md`: The rules for this project's Rust code, beside the generic ones.
+- `terraform.md`: The rules for this project's Terraform, the configuration that makes its cloud resources, written for AWS, beside the generic ones.
+- `typescript.md`: The rules for this project's TypeScript and JavaScript, on Node or in the browser, beside the generic ones.
+
+## sync/root/
+
+- `AGENTS.md`: The AGENTS.md a project gets, which wf docs sync writes into its root.
+- `CLAUDE.md`: The CLAUDE.md a project gets, pointing Claude Code at its AGENTS.md.
+
+## sync/workflow/
+
+- `ai-tools.md`: Claude Code and OpenCode use the same project instructions, skills, and agent prompts.
+- `asking.md`: When an agent asks before choosing, whom it asks, when it does not, and how it asks.
+- `branches.md`: How work reaches `main`: on a named branch, through a pull request, squashed into one commit.
+- `build-order.md`: How each area's stories are put in the order they are built, chunk by chunk.
+- `code-standards.md`: The rules the `code-reviewer` agent checks, and that people and agents follow when they write code here.
+- `data-standards.md`: The rules a project's schemas, migrations, and area data models follow, in any database, and that the `code-reviewer` agent's structure pass checks.
+- `efficiency.md`: Efficiency that leads to our outcome is how we work.
+- `four-steps.md`: The project is built in four steps, and each area goes through them on its own.
+- `ids.md`: Every ID the workflow makes, its pattern, and where it is defined.
+- `overview.md`: How the pieces of the workflow kit fit together, for a person or an agent new to a project that uses it.
+- `performance-standards.md`: The rules the `code-reviewer` agent's performance pass checks, and that people and agents follow when they write code on a hot path.
+- `project-kinds.md`: What a project is decides where its rules come from, and so which test-data layers and steps it needs.
+- `releasing.md`: How a version is made, from the version bump to a published release.
+- `test-data-formats.md`: The shapes of an area's `test-data/` folder: what the blind designer writes, the reviewer reads, and the project's tools parse.
+- `test-data-process.md`: How the project's synthetic test data is designed, made, and kept in step with the stories.
+- `tools.md`: Every program the workflow and this project need outside their own lockfiles, why each is here, and what happens without it.
+- `writing-docs.md`: How to write the project's docs so later steps can rely on them.
 
 ## test/
 

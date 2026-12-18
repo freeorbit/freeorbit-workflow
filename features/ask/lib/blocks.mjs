@@ -1,6 +1,6 @@
 // An ask page's blocks: the parts a page shows around its questions, checked
 // and made ready here so the page only draws data. The design is in
-// docs/design/ask-blocks.md.
+// docs/features/ask-blocks.md.
 //
 //   { "sections": [{ "title": "Where it stands", "blocks": [
 //       { "type": "stats", "items": [{ "label": "Checks", "value": "12 of 14", "tone": "warn" }] },

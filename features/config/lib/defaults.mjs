@@ -183,7 +183,7 @@ export const DEFAULTS = {
     // Where wf ask open opens a page: auto, pane, orca, system, or print (nothing opens, not even the browser pane).
     open: "auto",
   },
-  // A team server the ask pages go to as well, so the team and the client answer them from anywhere (docs/design/team-server.md). Empty, and the project works alone.
+  // A team server the ask pages go to as well, so the team and the client answer them from anywhere (docs/features/team-server.md). Empty, and the project works alone.
   teamServer: {
     url: "",
     project: "",
@@ -442,7 +442,7 @@ export const DEFAULTS = {
     largePrompt: 10000,
   },
   extensions: [],
-  // The client's board, which shows the stories one way: the repo writes, the board only shows (docs/design/board-sync.md).
+  // The client's board, which shows the stories one way: the repo writes, the board only shows (docs/features/board-sync.md).
   board: {
     provider: "monday",
     // Empty until the project has a board; the wf board commands refuse while it is.
@@ -464,7 +464,7 @@ export const DEFAULTS = {
     statuses: { drafting: "Drafting", backlog: "Backlog", planned: "Planned", inProgress: "In progress", checking: "Checking", done: "Built" },
     // A work item's own status labels, one a plan doc's status word; the Build column stays for stories.
     workStatuses: { done: "Done", now: "Now", next: "Next", later: "Later", waiting: "Waiting" },
-    // Work that is not a story, from each listed area's plan doc (docs/design/board-sync.md#work-items). No plan listed, and it is off.
+    // Work that is not a story, from each listed area's plan doc (docs/features/board-sync.md#work-items). No plan listed, and it is off.
     workItems: { plans: {}, group: "{area} · Behind the scenes", people: {} },
     // The Client review column's labels when setup --create makes it; after that they are the team's and the client's, never checked.
     reviewLabels: ["Not ready", "Ready for review", "Approved", "Changes requested"],
@@ -479,7 +479,7 @@ export const DEFAULTS = {
     bot: { name: "Orbit" },
     show: { deliveryNotes: true, frames: true, screenshots: true, clientQuestions: true },
   },
-  // Each feature's switch: "auto", "on", or "off" (docs/design/feature-switches.md). auto follows the plugins enabled, or the feature's own setting.
+  // Each feature's switch: "auto", "on", or "off" (docs/layout/feature-switches.md). auto follows the plugins enabled, or the feature's own setting.
   features: Object.fromEntries(FEATURE_IDS.map((id) => [id, "auto"])),
 };
 

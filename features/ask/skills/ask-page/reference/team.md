@@ -1,6 +1,6 @@
 # A team server
 
-Ask pages shared by a team working apart, and its client, for the `ask-page` skill. The design, and the steps to deploy one, are the kit's `docs/design/team-server.md`.
+Ask pages shared by a team working apart, and its client, for the `ask-page` skill. The design, and the steps to deploy one, are the kit's `docs/features/team-server.md`.
 
 - **Turned on by the config.** With `teamServer.url` and `teamServer.project` in `.workflow/config.json`, and your token in the variable `teamServer.tokenEnv` names (`WF_TEAM_TOKEN`, in the environment or a `.env` at the project's root that git ignores and does not track; a worktree with none reads the main checkout's, when its config names the same server and variable), every step of the skill works as it does alone, and:
   - `wf ask page` publishes the page there, instead of to the local server, and prints `Team: <address>`; `wf ask open` opens it.

@@ -42,7 +42,7 @@ syncBuiltinESMExports();
 `;
 
 /**
- * The hook's hot path (docs/design/hot-paths.md): Claude Code starts it for every matching tool call in every session,
+ * The hook's hot path (docs/performance/hot-paths.md): Claude Code starts it for every matching tool call in every session,
  * and most calls are not a guarded agent's. Those it lets through from stdin alone, before any file is read.
  */
 test("an unguarded call is decided from stdin alone: no file read, listed, or stat'd, and no process started", (t) => {

@@ -1,6 +1,6 @@
 # Hot paths
 
-Where the kit spends a person's time, how large the data it touches gets, and what each path may cost. A performance review of the kit starts here, as a project's starts at the doc its `review.hotPaths` names; the kit has no `.workflow/config.json`, so [AGENTS.md](../../AGENTS.md) points here instead. The rules that follow from it are the `PERF-` rules in [performance-standards.md](../workflow/performance-standards.md). Measured on 2026-12-18.
+Where the kit spends a person's time, how large the data it touches gets, and what each path may cost. A performance review of the kit starts here, as a project's starts at the doc its `review.hotPaths` names; the kit has no `.workflow/config.json`, so [AGENTS.md](../../AGENTS.md) points here instead. The rules that follow from it are the `PERF-` rules in [performance-standards.md](../../sync/workflow/performance-standards.md). Measured on 2026-12-18.
 
 ## Budgets
 

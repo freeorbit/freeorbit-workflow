@@ -1,5 +1,5 @@
 // Work items on the board: the work of an area that is not a story, from its
-// plan doc (docs/design/board-sync.md#work-items). A phase is an item; on a
+// plan doc (docs/features/board-sync.md#work-items). A phase is an item; on a
 // multi-level board its steps are its subitems, and on a flat one they sit
 // beside it in a group of the phase's own.
 //

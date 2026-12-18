@@ -1,7 +1,7 @@
 // Working together on a team server's ask page: one shared answer per
 // question, saved as it is made and pushed live to every open page, who is
 // on the page and where, threads, assigning, a ready check, who sent it, and
-// what happened (docs/design/team-server.md, "Working together").
+// what happened (docs/features/team-server.md, "Working together").
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";

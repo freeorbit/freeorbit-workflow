@@ -2,7 +2,7 @@
 // question, saved as it is made and pushed to every open page; who is on the
 // page, where, and typing; threads under a question; who a question is
 // assigned to; who has marked their part done; who sent it; and what
-// happened. The design is docs/design/team-server.md, "Working together".
+// happened. The design is docs/features/team-server.md, "Working together".
 //
 //   ask/<id>/working.json   { answers, by, at }   the shared answers before Send, by question
 //   ask/<id>/collab.json    { threads, assign, done, sent, activity }

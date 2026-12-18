@@ -1,5 +1,5 @@
 // A kit doc's lines that belong to one feature, kept or dropped by the
-// project's switches as wf docs sync writes the doc (docs/design/feature-switches.md).
+// project's switches as wf docs sync writes the doc (docs/layout/feature-switches.md).
 //
 //   <!-- wf:feature review -->     a block: the lines up to its closing line
 //   <!-- /wf:feature review -->    belong to review
