@@ -63,6 +63,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `check-groups.md`: Why the check workflow splits into groups, what it does by default, and what was weighed and left out.
 - `existing-repos.md`: How a project that already has a repository, with its own branch names, commit subjects, hooks, and tracker, takes up the kit, and how its team works on Windows.
 - `feature-switches.md`: Which features the kit has, which plugin ships each, what depends on what, and where turning one off breaks another.
+- `hot-paths.md`: Where the kit spends a person's time, how large the data it touches gets, and what each path may cost.
 - `project-structure.md`: A proposal: merge the kit's 8 plugins into one, and lay the repository out so each feature's parts sit in one folder.
 - `restructure-plan.md`: Every step from today's kit to the one in [project-structure.md](project-structure.md), in order, with what each pull request holds and when it is done.
 - `screen-runs.md`: Two more runs for the chunk-end screen review, for when shared code reaches most screens.
@@ -387,7 +388,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/guard/test/
 
-- Tests: `guard.test.mjs`
+- Tests: `guard.test.mjs`, `unguarded.test.mjs`
 
 ## features/release/
 
@@ -643,6 +644,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## scripts/
 
 - `bump.mjs`: `npm run bump <version> [title]`: the kit's version, written into every file that holds it: package.json, package-lock.json, the marketplace, and each plugin's plugin.json, which a test holds equal.
+- `guard-timing.mjs`: Times the blind agents' guard hook on this computer, as Claude Code runs it: a new Node process per tool call, for the main session's call, a guarded agent's Read, a guarded agent's Grep over a folde…
 - `issue-reader.md`: You read the issues people opened on the freeorbit-workflow repository, and draft how each should be triaged.
 - `issues.mjs`: This repository's own issue process, for the `issues` skill in .claude/skills.
 - `map.mjs`: `npm run map`: writes MAP.md, every tracked file of the kit by folder, each with what it is for, so a person or an agent finds the right file without opening many.
@@ -678,7 +680,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `ai.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `tracks.test.mjs`, `union.test.mjs`, `windows.test.mjs`
+- Tests: `ai.test.mjs`, `bump.test.mjs`, `cells.test.mjs`, `checkchanges.test.mjs`, `checkgroups.test.mjs`, `checkpass.test.mjs`, `chunk-questions.test.mjs`, `cli-args.test.mjs`, `config.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `descriptions.test.mjs`, `docs-screens.test.mjs`, `docsync.test.mjs`, `featuredocs.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `github.test.mjs`, `guard-timing.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `init.test.mjs`, `lanes.test.mjs`, `layout.test.mjs`, `platform.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `questions.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `roles.test.mjs`, `scripts.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `shell.test.mjs`, `signoffs-cli.test.mjs`, `stories.test.mjs`, `survey.test.mjs`, `text-and-paths.test.mjs`, `tracks.test.mjs`, `union.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 
