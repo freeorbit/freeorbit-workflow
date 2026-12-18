@@ -312,8 +312,11 @@ test("a scan on the review's old scanner folder is renamed by movedScan, named b
   const root = await configured(t, { review: { scans: { perf: [old], every: [{ name: "lint", run: "pnpm lint" }] } } });
   const checked = await reconcile(root, { tools: ["claude"] });
   assert.ok(checked.problems.some((line) => /review\.scans runs the kit's scanners from their old folder.*perf\.perf-scan.*npx wf ai:sync/.test(line)), checked.problems.join("\n"));
+  const before = await readFile(path.join(root, ".workflow", "config.json"), "utf8");
   await reconcile(root, { write: true, tools: ["claude"] });
-  const scans = JSON.parse(await readFile(path.join(root, ".workflow", "config.json"), "utf8")).review.scans;
+  const after = await readFile(path.join(root, ".workflow", "config.json"), "utf8");
+  assert.equal(after, before.replace("/plugins/review/scripts/", "/features/review/scripts/"), "only the command's text changes; the file keeps its own layout");
+  const scans = JSON.parse(after).review.scans;
   assert.equal(scans.perf[0].run, '"$PYTHON" -I "$KIT/features/review/scripts/perf-scan.py" $SCAN $FILES');
   assert.deepEqual(scans.every, [{ name: "lint", run: "pnpm lint" }], "a scan of the project's own is as it was");
   assert.ok(!(await reconcile(root, { tools: ["claude"] })).problems.some((line) => /old (scanner )?folder/.test(line)), "once moved, nothing to report");

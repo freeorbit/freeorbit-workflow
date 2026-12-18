@@ -8,6 +8,7 @@
 import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import { realWithin } from "../../../shared/files.mjs";
 import { SECRET_GLOBS } from "../../guard/guard.mjs";
@@ -339,9 +340,11 @@ async function moveToOnePlugin(root, write) {
 async function moveScanPaths(root, write) {
   const configPath = path.join(root, ".workflow", "config.json");
   if (!existsSync(configPath)) return { changed: false };
+  let text;
   let raw;
   try {
-    raw = parseJson(await readFile(configPath, "utf8"));
+    text = await readFile(configPath, "utf8");
+    raw = parseJson(text);
   } catch (error) {
     throw new Error(`.workflow/config.json is not valid JSON (${error.message}); fix it, then run the command again`);
   }
@@ -355,7 +358,23 @@ async function moveScanPaths(root, write) {
   const byHand = unknown.length ? `.workflow/config.json: review.scans names the kit's old scanner folder, plugins/review/scripts/, in a form ai:sync does not rewrite (${unknown.join(", ")}); write it as $KIT/features/review/scripts/ by hand` : null;
   if (!old.length) return { changed: false, problem: byHand };
   if (!write) return { problem: byHand ? [`.workflow/config.json: review.scans runs the kit's scanners from their old folder, $KIT/plugins/review/scripts/ (${old.join(", ")}); npx wf ai:sync moves them to $KIT/features/review/scripts/`, byHand] : `.workflow/config.json: review.scans runs the kit's scanners from their old folder, $KIT/plugins/review/scripts/ (${old.join(", ")}); npx wf ai:sync moves them to $KIT/features/review/scripts/` };
-  await writeFile(configPath, `${JSON.stringify({ ...raw, review: { ...raw.review, scans: moved } }, null, 2)}\n`);
+  const want = { ...raw, review: { ...raw.review, scans: moved } };
+  // Each command's text is changed where it stands, so the rest of the file keeps the project's own layout; a file
+  // that would not read back as the moved config, as one with a command written in another escape, is written whole.
+  let edited = text;
+  for (const [group, list] of Object.entries(scans)) {
+    if (!Array.isArray(list)) continue;
+    list.forEach((scan, i) => {
+      if (scan?.run !== moved[group][i]?.run) edited = edited.split(JSON.stringify(scan.run)).join(JSON.stringify(moved[group][i].run));
+    });
+  }
+  let same = false;
+  try {
+    same = isDeepStrictEqual(parseJson(edited), want);
+  } catch {
+    // Not JSON after the edit: written whole below.
+  }
+  await writeFile(configPath, same ? edited : `${JSON.stringify(want, null, 2)}\n`);
   return { changed: true, problem: byHand };
 }
 

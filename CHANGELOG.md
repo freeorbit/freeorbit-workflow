@@ -4,6 +4,19 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.2.1: ai:sync moves the scan paths and nothing else in the config
+
+`npx wf ai:sync` moves `review.scans`' commands from the kit's old scanner folder, `plugins/review/scripts/`, to `features/review/scripts/`. It wrote the whole of `.workflow/config.json` again to do it, so a short list such as `"dataEngines": ["sqlite"]` was spread over lines. Now it changes only each moved command's text, and the file keeps the project's own layout. Found by running v2.2.0's upgrade on a copy of a 1.x project.
+
+### Upgrading
+
+1. Pin `v2.2.1` in `package.json` and `.claude/settings.json`, and run the package install.
+2. A project still on 1.x upgrades as v2.2.0 says, with this release in its place: `npx wf ai:sync` then changes only the scan lines of its config.
+
+### Fixed
+
+- `wf ai:sync` keeps `.workflow/config.json`'s layout when it moves the scanners' folder.
+
 ## v2.2.0: the kit is laid out by feature
 
 Step 6 of [docs/layout/restructure-plan.md](docs/layout/restructure-plan.md), which closes it. Every feature's parts sit in `features/<id>/`, and no feature imports another it does not require: an always-on part, such as doc:check, the tracks, `wf doctor`, or ask pages, calls a feature through its hook file, which the kit loads only while the feature is on. The synced docs move to `sync/`, the kit's development scripts to `dev/`, and the top-level `templates/` into `features/docs/templates/`.
