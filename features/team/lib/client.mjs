@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { askDir } from "../../ask/lib/store.mjs";
-import { tokenFrom } from "../../board/lib/envfile.mjs";
+import { tokenFrom } from "../../../shared/envfile.mjs";
 import { loadConfig } from "../../config/lib/config.mjs";
 import { switchedOff } from "../../index.mjs";
 import { laterRoles } from "../../config/lib/roles.mjs";
@@ -23,7 +23,7 @@ const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
  * from `root`'s .env, or the main checkout's when `root` is a worktree and
  * the main checkout's config names the same server and variable, read as
  * the board's token is: only when git ignores it and does not track it
- * (features/board/lib/envfile.mjs).
+ * (shared/envfile.mjs).
  */
 export function teamFor(config, env = process.env, root = null) {
   const t = config?.teamServer ?? {};

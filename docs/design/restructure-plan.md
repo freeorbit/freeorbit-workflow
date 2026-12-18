@@ -146,6 +146,8 @@ One feature per pull request, leaves first, each on a quiet `main`, with no open
 
 ## 6. Close
 
+In progress: the imports that crossed from one feature into another it does not require are 15, from 19, once the `.env` token reader went to `shared/`, `repoUrl` to git, the built pictures' paths to docs' screen list, and language detection to docs.
+
 - **Rules fail.** The import rule and the owner rule turn from warnings into failures.
 - **Last moves.** Synced docs to `sync/`, `scripts/` to `dev/`; `templates/` goes, as `lib/` and `plugins/` did in step 5.
 - **Docs.** README, CONTRIBUTING, overview.md, and the issues skill name the new layout; the roadmap entry closes.

@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { loadConfig, merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { KIT_DOCS, shipped } from "../../docs/lib/sync/sync.mjs";
-import { detectLanguages, languageLine, languagesIn } from "../lib/languages.mjs";
+import { languageLine, languagesIn } from "../lib/languages.mjs";
 import { scan } from "../lib/review.mjs";
 
 const LANGUAGES = {
@@ -65,31 +65,6 @@ test("a scan writes which files each language rubric covers", async () => {
   assert.equal(existsSync(file), false, "no languages, no file");
 });
 
-test("Terraform's globs take its code, values, backend settings, and lock file in any folder, and nothing else", () => {
-  const scope = ["main.tf", "infra/envs/dev/network.tf", "infra/envs/dev/dev.tfvars", "infra/envs/dev/dev.s3.tfbackend", "infra/envs/dev/.terraform.lock.hcl", "stack/main.tf.json", "infra/tests/network.tftest.hcl", "live/terragrunt.hcl", "infra/README.md", "packer/build.pkr.hcl", "infra/terraform.tfstate", "apps/api/main.py"];
-  const want = scope.slice(0, 8);
-  assert.deepEqual(languagesIn({ terraform: TERRAFORM }, { mode: "diff", scope }), [{ name: "terraform", files: want }]);
-});
-
-test("the languages a project's files show, as globs for review.languages", () => {
-  const rows = [
-    ["a Rust workspace", { "Cargo.toml": "", "crates/a/Cargo.toml": "", "crates/a/src/lib.rs": "" }, { rust: ["**/*.rs"] }],
-    ["Node with no React", { "package.json": '{"dependencies":{"fastify":"5"}}', "src/a.ts": "" }, { typescript: ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"] }],
-    ["React in one package of several", { "package.json": "{}", "apps/web/package.json": '{"dependencies":{"react":"19"}}' }, { typescript: ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"], react: ["**/*.tsx", "**/*.jsx"] }],
-    ["Bicep templates", { "infra/main.bicep": "", "infra/dev.bicepparam": "" }, { bicep: ["**/*.bicep", "**/*.bicepparam"] }],
-    ["Terraform, with its lock file and backend settings", { "infra/envs/dev/main.tf": "", "infra/envs/dev/dev.tfvars": "", "infra/envs/dev/.terraform.lock.hcl": "" }, { terraform: TERRAFORM }],
-    ["Terraform in JSON", { "stack/main.tf.json": "" }, { terraform: TERRAFORM }],
-    ["an .hcl file alone is not Terraform", { "packer/build.pkr.hcl": "" }, {}],
-    ["a package.json that is not JSON is read as no React", { "package.json": "{nope" }, { typescript: ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs"] }],
-    ["Python by its project file, before any code", { "pyproject.toml": "" }, { python: ["**/*.py", "**/*.pyi"] }],
-    ["Python by an older project file", { "setup.py": "" }, { python: ["**/*.py", "**/*.pyi"] }],
-    ["Python by its requirements, in a folder", { "services/jobs/requirements-dev.txt": "" }, { python: ["**/*.py", "**/*.pyi"] }],
-    ["a lone script is Python too", { "tools/fix.py": "" }, { python: ["**/*.py", "**/*.pyi"] }],
-    ["nothing the kit has rules for", { "main.go": "", "README.md": "" }, {}],
-  ];
-  for (const [what, files, want] of rows) assert.deepEqual(detectLanguages(Object.keys(files), (p) => files[p]), want, what);
-});
-
 test("review.languages takes a list of globs for each language, and review.dataEngines a list of names", () => {
   const root = mkdtempSync(join(tmpdir(), "wf-lang-config-"));
   execFileSync("git", ["init", "-q"], { cwd: root });
@@ -132,4 +107,10 @@ test("each language rubric has its three passes' sections, a project part, and r
     }
     for (const line of text.split("\n")) assert.ok(line.split(/\s+/).length <= 60, `${name}: ${line.slice(0, 40)}`);
   }
+});
+
+test("Terraform's globs take its code, values, backend settings, and lock file in any folder, and nothing else", () => {
+  const scope = ["main.tf", "infra/envs/dev/network.tf", "infra/envs/dev/dev.tfvars", "infra/envs/dev/dev.s3.tfbackend", "infra/envs/dev/.terraform.lock.hcl", "stack/main.tf.json", "infra/tests/network.tftest.hcl", "live/terragrunt.hcl", "infra/README.md", "packer/build.pkr.hcl", "infra/terraform.tfstate", "apps/api/main.py"];
+  const want = scope.slice(0, 8);
+  assert.deepEqual(languagesIn({ terraform: TERRAFORM }, { mode: "diff", scope }), [{ name: "terraform", files: want }]);
 });

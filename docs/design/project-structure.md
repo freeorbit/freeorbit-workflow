@@ -242,7 +242,7 @@ The first test of the deny rule passed for the wrong reason: the skill's descrip
 | `lib/setup/hooks.mjs`, `github*.mjs`, `refs.mjs`; commit, pull-request, handoff skills | `features/git/` |
 | `lib/setup/` rest; workflow-init, workflow-doctor | `features/setup/` |
 | `plugins/core/hooks/` | `features/guard/` |
-| `review.mjs`, `languages.mjs`, `plugins/review/` | `features/review/` |
+| `review.mjs`, `languages.mjs`, `plugins/review/` | `features/review/`; detecting a project's languages, which `wf docs languages` does, went to `features/docs/lib/languages.mjs` (restructure-plan step 6) |
 | `lib/testdata/`, `plugins/testdata/` | `features/testdata/` |
 | `lib/design/`, design-frames | `features/design/`; `annotate-kinds.json` went to `shared/` instead (restructure-plan row 6) |
 | `lib/screens/`, screen-review, screen-reader | `features/screens/`; `lib/screens/list.mjs` went to the docs, now `features/docs/lib/screens.mjs`, instead (restructure-plan row 7) |
@@ -251,7 +251,7 @@ The first test of the deny rule passed for the wrong reason: the skill's descrip
 | `release.mjs`, `plugins/release/`, `lib/choose/release.mjs` | `features/release/` |
 | `lib/ask/`, `lib/view/`, ask-page skill, `lib/choose/` helpers | `features/ask/`, always on rather than a switch (restructure-plan row 10) |
 | `lib/team/`, `templates/team-server/` | `features/team/` |
-| `lib/board/`, board-feedback, feedback-reader | `features/board/` |
+| `lib/board/`, board-feedback, feedback-reader | `features/board/`; the `.env` token reader went to `shared/envfile.mjs`, `repoUrl` to `features/git/lib/remote.mjs`, and the built pictures' paths to `features/docs/lib/screens.mjs` (restructure-plan step 6) |
 | `process`, `shell`, `files`, `lock`, `html`, `windows`, `lib/browser/` | `shared/` |
 | `docs/workflow/`, `languages/`, `data-engines/`, `docs/root/` | `sync/` |
 | `docs/design/` | stays: `docs/` becomes the kit's own docs |

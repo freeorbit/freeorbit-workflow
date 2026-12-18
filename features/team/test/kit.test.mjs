@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,6 +14,7 @@ import { runAsk } from "../../ask/lib/index.mjs";
 import { teamFor } from "../lib/client.mjs";
 import { teamServe } from "../lib/server.mjs";
 import { codeFolders } from "../../../test/fixtures/kit.mjs";
+import { repoWithWorktree } from "../../../shared/test/fixtures/worktree.mjs";
 
 process.env.WF_ASK_NO_SERVER = "1";
 process.env.WF_STATE_DIR = mkdtempSync(join(tmpdir(), "wf-team-kit-state-"));
@@ -362,6 +363,20 @@ test("the team token is read from a .env git ignores, as the board's is, and nev
   assert.throws(() => teamFor(config, {}, root), /\.env is tracked by git/);
   assert.throws(() => teamFor(config, {}, mkdtempSync(join(tmpdir(), "wf-team-noenv-"))), /WF_TEAM_TOKEN is not set: put the token .* in a gitignored \.env/);
 });
+test("the team server reads the main checkout's token only when its config names the same server", (t) => {
+  const { dir, main, tree } = repoWithWorktree("WF_TEAM_TOKEN=from-main\n");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const team = (url) => ({ teamServer: { url, project: "demo" } });
+  const write = (root, config) => {
+    spawnSync("mkdir", ["-p", join(root, ".workflow")]);
+    writeFileSync(join(root, ".workflow", "config.json"), JSON.stringify(config));
+  };
+  write(main, team("https://asks.example.com"));
+  assert.equal(teamFor(team("https://asks.example.com"), {}, tree).token, "from-main");
+  assert.throws(() => teamFor(team("https://elsewhere.example"), {}, tree), /not read for WF_TEAM_TOKEN/);
+  assert.throws(() => teamFor({ teamServer: { url: "https://asks.example.com", project: "demo", tokenEnv: "OTHER" } }, {}, tree), /OTHER is not set/);
+});
+
 
 test("the team server's image copies every folder of code the package ships", () => {
   // A folder of code left out of the image is an import that fails when the server starts.

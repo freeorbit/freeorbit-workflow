@@ -11,7 +11,8 @@ import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { githubFiles, syncGithub } from "../../git/lib/github.mjs";
 import { plan } from "../lib/index.mjs";
 import { wanted } from "../lib/wanted.mjs";
-import { chunkPrs, prNumber, repoUrl, runGit, storyPr } from "../lib/prs.mjs";
+import { chunkPrs, prNumber, runGit, storyPr } from "../lib/prs.mjs";
+import { repoUrl } from "../../git/lib/remote.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (name) => readFileSync(join(here, "fixtures", name), "utf8");
@@ -72,14 +73,6 @@ test("a story shows the pull request of its lane finished last, once any lane is
   assert.equal(storyPr([lane("CH-01-fe", "done"), lane("CH-01-be", "In progress")], prs).number, 8);
   assert.equal(storyPr([lane("CH-01-be", "Waiting")], prs), null);
   assert.equal(storyPr([], prs), null);
-});
-
-test("the repository address comes from Actions' variables in CI, else the origin remote", () => {
-  const git = (remote) => () => remote;
-  assert.equal(repoUrl(git(""), { GITHUB_SERVER_URL: "https://github.com", GITHUB_REPOSITORY: "acme/field-app" }), "https://github.com/acme/field-app");
-  assert.equal(repoUrl(git("https://github.com/acme/field-app.git\n"), {}), "https://github.com/acme/field-app");
-  assert.equal(repoUrl(git("https://user:tok@github.com/acme/field-app\n"), {}), "https://github.com/acme/field-app", "a token in a remote URL never reaches a link");
-  assert.equal(repoUrl(git(""), {}), null);
 });
 
 test("sync links each story's pull request, never clears one, and shows the change in plan", () => {
