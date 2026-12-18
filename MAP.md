@@ -706,7 +706,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## shared/test/
 
-- Tests: `cdp.test.mjs`, `kinds.test.mjs`, `lock.test.mjs`, `reachable.test.mjs`
+- Tests: `cdp.test.mjs`, `kinds.test.mjs`, `lock.test.mjs`, `reachable.test.mjs`, `within.test.mjs`
 
 ## templates/
 

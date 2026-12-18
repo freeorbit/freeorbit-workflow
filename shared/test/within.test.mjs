@@ -71,7 +71,8 @@ const links = { skip: process.platform === "win32" && "Windows makes no symbolic
 
 /** A project with a file, a ..x file, a folder, and a folder outside it, both by their real paths. */
 function project() {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), "wf-within-")));
+  // The native form, as realWithin gives: on Windows the long name of a short one, such as RUNNER~1.
+  const base = realpathSync.native(mkdtempSync(join(tmpdir(), "wf-within-")));
   const root = join(base, "p");
   const away = join(base, "away");
   mkdirSync(join(root, "docs"), { recursive: true });
