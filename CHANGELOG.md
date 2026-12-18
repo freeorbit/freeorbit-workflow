@@ -16,14 +16,14 @@ Step 3 of [docs/features/later-questions.md](docs/features/later-questions.md), 
 
 ### Added
 
-- "Ask again" beside Later, on every ask page, here or on a team server: when a chunk of the build order starts, which files the question under that chunk, whose merge it then holds; or on a day, its `Revisit when: on <day>`. `wf doc:check` notes an untied question whose day has come.
+- "Ask again" beside Later, on every ask page, here or on a team server: when a chunk the build order still has to do starts, which files the question under that chunk, whose merge it then holds; or, for a question no chunk holds, on a day, its `Revisit when: on <day>`. `wf doc:check` notes an untied question whose day has come. `wf ask record` takes a chunk only when the build order still lists it, so an answer moves no question off its own chunk to one that is done or not there.
 - `wf question ask <Q-ID> ...` asks open questions again on this machine, on a page of their own: each as it was asked, with its options, their reasons, the recommendation, its pictures, and the note left with it, under where it came from. `wf ask record` on that page notes each answer under its row, once, and `wf question resolve` keeps it in the resolved log.
-- On a team server, each question left for later shows its Q-ID, the chunk it holds, and whether the asker's kit has brought its answer in, or resolved it; the inbox counts them.
+- On a team server, each question left for later shows its Q-ID, the chunk it holds, and whether the asker's kit has brought its answer in, or resolved it; the inbox counts them. A "Later again" with an Ask again says it, in the log and in what `pull` prints.
 - The local inbox labels a page of questions asked again as the team's does.
 
 ### Changed
 
-- A question reworded in the open questions log since its page went to the team server is noted by `wf doc:check` and `wf question pull`, and `wf question publish` sends the page again with the new words, each reworded question saying what it asked before. Its answers already given are brought in first. A reworded question's state starts again.
+- A question reworded in the open questions log since its page went to the team server is noted by `wf doc:check` and `wf question pull`, and `wf question publish` sends the page again with the new words, each reworded question saying what it asked before. The answers already given to every open question on the page are brought in first. A reworded question starts again: empty, and with no state.
 
 ## v2.4.0: questions left for later go as one page, each as it was asked, with where they came from
 

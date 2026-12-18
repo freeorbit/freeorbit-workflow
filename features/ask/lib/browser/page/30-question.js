@@ -217,34 +217,45 @@
       };
       meta.append(ui.laterFor);
     }
-    // Ask again: when a chunk of the build order starts, or on a date; by default when its own chunk starts, or with the
-    // next ask about this page.
+    // Ask again: when a chunk of the build order starts, or, for a question no chunk holds, on a date; by default when
+    // its own chunk starts, or with the next ask about this page. Built the first time Later is picked.
     if (q.defer) {
-      const ownChunk = q.chunk || spec.chunk || "";
-      const chunks = (data.chunks ?? []).filter((c) => c.id !== ownChunk);
+      // On a page of questions left for later, its own chunk is its row's, which its chip shows.
+      const ownChunk = spec.later?.questions?.[q.id]?.chunk ?? (q.chunk || spec.chunk || "");
+      const own = ownChunk && ownChunk !== "none" ? ownChunk : "";
       // "On a date" with no day picked yet stays picked, so the day can be chosen.
       let picking = false;
+      let againSel = null;
+      let dateBox = null;
       const set = (value) => { snapshot(); const v = entry(q.id); if (value) v.again = value; else delete v.again; changed(q.id); };
-      const dateBox = h("input", { type: "date", class: "pick", "aria-label": `Ask again on what day: ${q.text}`, hidden: true, onchange: (e) => set(e.target.value ? `date:${e.target.value}` : "") });
-      const againSel = h("select", { class: "pick later-again", "aria-label": `Ask again when: ${q.text}`, onchange: (e) => {
-        picking = e.target.value === "date";
-        dateBox.hidden = !picking;
-        set(e.target.value === "date" ? (dateBox.value ? `date:${dateBox.value}` : "") : e.target.value);
-        if (e.target.value === "date") dateBox.focus();
-      } },
-        h("option", { value: "" }, ownChunk ? `when ${ownChunk} starts` : "with the next ask about this page"),
-        chunks.map((c) => h("option", { value: `chunk:${c.id}` }, `when ${c.id} starts${c.title ? `: ${c.title}` : ""}`)),
-        h("option", { value: "date" }, "on a date"));
-      ui.laterAgain = h("label", { class: "later-for later-again-box", hidden: true }, h("span", { class: "muted small" }, "Ask again"), againSel, dateBox);
+      const build = () => {
+        const chunks = (data.chunks ?? []).filter((c) => c.id !== own);
+        dateBox = h("input", { type: "date", class: "pick", "aria-label": `Ask again on what day: ${q.text}`, hidden: true, onchange: (e) => set(e.target.value ? `date:${e.target.value}` : "") });
+        againSel = h("select", { class: "pick later-again", "aria-label": `Ask again when: ${q.text}`, onchange: (e) => {
+          picking = e.target.value === "date";
+          dateBox.hidden = !picking;
+          set(picking ? (dateBox.value ? `date:${dateBox.value}` : "") : e.target.value);
+          if (picking) dateBox.focus();
+        } },
+          h("option", { value: "" }, own ? `when ${own} starts` : "with the next ask about this page"),
+          chunks.map((c) => h("option", { value: `chunk:${c.id}` }, `when ${c.id} starts${c.title ? `: ${c.title}` : ""}`)),
+          own ? null : h("option", { value: "date" }, "on a date"));
+        ui.laterAgain.append(againSel, dateBox);
+      };
+      ui.laterAgain = h("label", { class: "later-for later-again-box", hidden: true }, h("span", { class: "muted small" }, "Ask again"));
       meta.append(ui.laterAgain);
       const drawFor = ui.drawLater;
       ui.drawLater = () => {
         drawFor?.();
         const v = A[q.id];
         ui.laterAgain.hidden = v?.decide !== "later";
+        if (ui.laterAgain.hidden && !againSel) return;
+        if (!againSel) build();
         const again = v?.again ?? "";
+        // A chunk saved before that the list no longer offers still shows as picked.
+        if (again.startsWith("chunk:") && ![...againSel.options].some((o) => o.value === again)) againSel.append(h("option", { value: again }, `when ${again.slice(6)} starts`));
         const onDate = again.startsWith("date:");
-        againSel.value = onDate || (picking && !again) ? "date" : again;
+        againSel.value = (onDate || (picking && !again)) && !own ? "date" : again;
         if (againSel.value !== "date") picking = false;
         dateBox.hidden = againSel.value !== "date";
         if (onDate) dateBox.value = again.slice(5);

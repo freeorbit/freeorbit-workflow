@@ -82,7 +82,8 @@ export function publishPage(project, id, body, { who, before, collab }) {
     // Where a question left for later stood is about the words it asked: a question reworded since starts again.
     const stood = readJson(join(next, "later-state.json"));
     if (stood) {
-      const kept = Object.fromEntries(Object.entries(stood).filter(([q]) => spec.later?.questions?.[q] && before?.later?.questions?.[q]?.text === spec.later.questions[q].text));
+      const has = (later, q) => Boolean(later?.questions) && Object.hasOwn(later.questions, q);
+      const kept = Object.fromEntries(Object.entries(stood).filter(([q]) => has(spec.later, q) && has(before?.later, q) && before.later.questions[q].text === spec.later.questions[q].text));
       writeWhole(join(next, "later-state.json"), `${JSON.stringify(kept)}\n`);
     }
     // The answers being made come along to the changed page, where it still asks for them, so no one picks them again.

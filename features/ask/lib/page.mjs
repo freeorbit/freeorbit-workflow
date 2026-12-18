@@ -19,8 +19,7 @@ import { projectReaders } from "./sources.mjs";
 import { escapeAttribute, jsonForScript } from "../../../shared/html.mjs";
 import { projectKey } from "./view/view.mjs";
 import { laterRoles } from "../../config/lib/roles.mjs";
-import { chunkRows } from "../../docs/lib/shape.mjs";
-import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
+import { laterChunks } from "./buildorder.mjs";
 import { pageStyles } from "./styles.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -124,8 +123,9 @@ export function buildPage(root, viewDir, raw, kinds, custom = {}, { asker = null
   // of the spec's question of its id, which holds its place on the page. A checked question is not checked again,
   // as the check reads a spec's own words, not what it made of them.
   if (carried) spec.questions = spec.questions.map((q) => (carried[q.id] ? { ...structuredClone(carried[q.id]), id: q.id } : q));
-  // A page sent again keeps the sections it was checked with, as its questions are carried.
-  if (sections) spec.sections = structuredClone(sections);
+  // A page sent again keeps the sections it was checked with, as its questions are carried; where a picture was copied
+  // from is set by the kit for a carried question alone, never read from sections.
+  if (sections) spec.sections = structuredClone(sections).map((section) => ({ ...section, blocks: section.blocks.map((b) => (b.type === "pictures" ? { ...b, items: (b.items ?? []).map(({ from: _, ...pic }) => pic) } : b)) }));
   const dir = askDir(viewDir, spec.id);
   // The page asked before, if any, to say what changed since.
   const before = readSpec(viewDir, spec.id);
@@ -201,23 +201,6 @@ export function checkPage(root, raw, custom = {}, ctx = {}) {
     if (size) [pic.w, pic.h] = size;
   }
   return { spec, advice: [...advice, ...pictureAdvice(spec).map((line) => `Pictures: ${line}`)] };
-}
-
-/** The most chunks "Ask again" offers: the build order's next ones, enough to pick from. */
-const LATER_CHUNKS = 40;
-
-/**
- * The chunks a question left for later may be asked again at, for the
- * page's "Ask again": each { id, title } of the build order not yet done,
- * in its order, or none when there is no build order.
- */
-export function laterChunks(root, config) {
-  const file = config?.buildOrder?.file;
-  if (!root || !file || !existsSync(join(root, file))) return [];
-  return chunkRows(readFileSync(join(root, file), "utf8"))
-    .filter((row) => CHUNK_ID.test(row.chunk) && !/^done\b/i.test(row.status))
-    .slice(0, LATER_CHUNKS)
-    .map((row) => ({ id: row.chunk, title: String(row.title).slice(0, 120) }));
 }
 
 /** The answers saved for a page, or null. */

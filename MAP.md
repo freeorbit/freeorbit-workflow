@@ -157,6 +157,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `fieldnames.mjs`: Every field a spec may carry, by place, so a misspelt one is named and never silently dropped.
 - `fields.mjs`: `wf ask fields <part>`: one template's, question type's, or block's fields and limits, so an agent reads a few lines in place of the whole skill.
 - `index.mjs`: `wf ask`: ask a person on a page beside the chat.
+- `later.mjs`: The page of questions left for later: each question as it was asked, with its options, their reasons, the recommendation, its details and pictures, and the note left with it, under a section that say…
 - `live.mjs`: What an ask page says between builds: a live page's status while a step runs, the agent's replies under questions, every round of answers sent, and what changed since the page was last asked.
 - `markdown.mjs`: The Markdown an ask page draws, as the page parses it: the kit loads the page's own parser (features/ask/lib/browser/markdown.js), as rules.mjs loads its rules, so the checks and the tests read what…
 - `model-check.mjs`: `wf ask model-check <id> | --chunk <chunk>`: at chunk end, whether the project's migrations build the data model the person approved on a datamodel page, with the deletes and links they chose there.
@@ -286,7 +287,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/ask/test/
 
-- Tests: `ask.test.mjs`, `choose.test.mjs`, `erd-life.test.mjs`, `erd.test.mjs`, `grouping.test.mjs`, `harness.test.mjs`, `limits.test.mjs`, `live.test.mjs`, `markdown.test.mjs`, `more.test.mjs`, `motion.test.mjs`, `page-browser.test.mjs`, `page-more-browser.test.mjs`, `parts.test.mjs`, `prune.test.mjs`, `view-serve.test.mjs`, `wait-rebuild.test.mjs`, `waiting.test.mjs`
+- Tests: `ask.test.mjs`, `choose.test.mjs`, `erd-life.test.mjs`, `erd.test.mjs`, `grouping.test.mjs`, `harness.test.mjs`, `later.test.mjs`, `limits.test.mjs`, `live.test.mjs`, `markdown.test.mjs`, `more.test.mjs`, `motion.test.mjs`, `page-browser.test.mjs`, `page-more-browser.test.mjs`, `parts.test.mjs`, `prune.test.mjs`, `view-serve.test.mjs`, `wait-rebuild.test.mjs`, `waiting.test.mjs`
 
 ## features/ask/test/fixtures/
 
@@ -641,6 +642,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `asks.mjs`: What the team server adds to ask pages and the questions log: publishing a page, its replies, its live state, and a question, and waiting on the server.
 - `commands.mjs`: The wf commands the team feature adds: `wf team <serve | invite | revoke | members>`, the team server and an admin's invites on it.
+- `docchecks.mjs`: What a team server adds to doc:check: a note for each question left for later sent with words the log has changed since.
 - `feature.json`
 
 ## features/team/lib/
@@ -649,6 +651,8 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `client.mjs`: The kit's side of a team server: what `wf ask` sends to it and reads from it when the project's config names one (`teamServer`).
 - `collab.mjs`: Working together on a team server's ask page: one shared answer per question, saved as it is made and pushed to every open page; who is on the page, where, and typing; threads under a question; who a…
 - `command.mjs`: `wf team`: the team server, and an admin's commands on it.
+- `digest.mjs`: A short digest of a question's words in the open questions log, which a page of questions left for later keeps for each question it was sent with: the inbox carries it in place of the words, and doc:…
+- `docchecks.mjs`: What a team server adds to doc:check: a note for each question left for later whose words or Needs in the open questions log changed since its page went to the server, so the page is sent again befor…
 - `later.mjs`: The questions left for later on a team server: the page of them (features/ask/lib/later.mjs), published for the roles they need, the team's on one page and a client's on another, and a page's state t…
 - `origin.mjs`: Where an ask came from, as the kit knows it: the branch's pull request and its state, read from gh, for the team server's page and inbox.
 - `publish.mjs`: Publishing a page to the team server: a member's kit sends the page's spec and its pictures, and the server keeps them in the project's folder, from which it draws the page itself (server.mjs).

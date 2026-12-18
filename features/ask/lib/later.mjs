@@ -44,7 +44,7 @@ export function answerWords(value, q = null) {
     : "";
   const main =
     value?.decide === "agent" ? "left it to the agent"
-    : value?.decide === "later" ? `left it for later again${value.for ? `, for ${value.for}` : ""}`
+    : value?.decide === "later" ? `left it for later again${value.for ? `, for ${value.for}` : ""}${value.again ? `, asked again ${againWords(value.again)}` : ""}`
     : parts || (q && picked ? plainAnswer(q, value) : String(value?.text ?? value?.other ?? "").trim());
   return printable(main ? (note ? `${main} (note: ${note})` : main) : note).trim();
 }
@@ -173,7 +173,8 @@ export function askAgainPages({ root, view, config, kinds }, qids, { date, who, 
     });
     // On this machine every question is the asker's own, so the page shows all of where they came from.
     const source = spec ? { spec, answers: answers?.hash === spec.hash ? answers : null, dir: askDir(view, page) } : null;
-    const { raw, carried, later } = laterPage({ source, items, branch: who.branch, date, isTeam: () => true });
+    // Its id is its own, never the team server's page of the same questions, whose copy here it would replace.
+    const { raw, carried, later } = laterPage({ source, items, branch: `${who.branch}#here`, date, isTeam: () => true });
     const built = buildPage(root, view, { ...raw, local: true }, kinds, {}, { asker: who, key, ctx: { config }, carried, later });
     out.push({ page: built.page, spec: built.spec, items, missing: page && !spec ? page : "" });
   }
@@ -214,7 +215,7 @@ export function recordLater(root, config, spec, record, date, done = new Map()) 
     noteAnswer(root, config, l.qid, askedAgainLine(spec.id, date, said));
     noted.push(q.id);
     if (value.decide === "later" && value.for && value.for !== row.needs) lines.push(`${q.id}: ${l.qid} left for later again, for ${value.for}; change its Needs to ${value.for}`);
-    else if (value.decide === "later") lines.push(`${q.id}: ${l.qid} left for later again${value.again ? `, asked again ${againWords(value.again)}: change its row to say so` : ""}`);
+    else if (value.decide === "later") lines.push(`${q.id}: ${l.qid} left for later again${value.again ? `, asked again ${againWords(value.again)}: ${String(value.again).startsWith("chunk:") ? `move its row under ${value.again.slice(6)}` : `give it Revisit when: on ${value.again.slice(5)}`}` : ""}`);
     else lines.push(`${q.id}: ${l.qid} answered: “${clip(said, 300)}”. Make it a decision, then npx wf question resolve ${l.qid} "<D-ID>"`);
   }
   return { lines, noted };

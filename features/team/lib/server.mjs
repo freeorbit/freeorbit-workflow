@@ -223,10 +223,14 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
     const work = origin.pr ? { pr: origin.pr, prState: origin.prState } : null;
     // A page of questions left for later says where they came from, and each one's Q-ID, so the inbox labels and groups it,
     // and a kit finds its own: the words as a digest, and no more than a page's worth, since every poll carries the line.
+    // Where each stands, kept in memory for the page, which shows it; the line counts them.
     const stood = spec.later ? (readJson(join(askDir(p.view, id), LATER_STATE)) ?? {}) : {};
-    const later = spec.later ? { source: { id: spec.later.source.id, title: spec.later.source.title, at: spec.later.source.at }, questions: Object.entries(spec.later.questions).slice(0, LATER_LINE).map(([qid, q]) => ({ qid: q.qid, needs: q.needs, chunk: q.chunk, digest: laterDigest(q.text), ...(stood[qid]?.state ? { state: stood[qid].state } : {}) })) } : null;
+    const count = (state) => Object.values(stood).filter((each) => each?.state === state).length;
+    const later = spec.later ? { source: { id: spec.later.source.id, title: spec.later.source.title, at: spec.later.source.at }, questions: Object.values(spec.later.questions).slice(0, LATER_LINE).map((q) => ({ qid: q.qid, needs: q.needs, chunk: q.chunk, digest: laterDigest(q.text) })), pulled: count("pulled"), resolved: count("resolved") } : null;
     const line = { id, title: spec.title, template: spec.template, questions: spec.questions.length, open, state, asked, sent: answers?.submitted ?? null, asker: spec.asker ?? null, ...(later ? { later } : {}), ...(origin.by ? { askedBy: origin.by } : {}), ...(work ? { origin: work } : {}), last: Math.max(Date.parse(asked), answeredAt), ...(isArchived(p.view, id, asked) ? { archived: true } : {}), ...(live ? { live: { state: live.state, step: live.step, progress: live.progress, at: live.at } } : {}) };
-    pages.set(keyOf(key, id), { spec, asked, line, origin, roles: readJson(join(askDir(p.view, id), "team.json")) ?? [], chunks: readJson(join(askDir(p.view, id), "chunks.json")) ?? [], version: ++version });
+    // Its chunks change only when it is published again; a write to it reads them no more.
+    const had = pages.get(keyOf(key, id));
+    pages.set(keyOf(key, id), { spec, asked, line, origin, roles: readJson(join(askDir(p.view, id), "team.json")) ?? [], chunks: had && had.spec.hash === spec.hash ? had.chunks : (readJson(join(askDir(p.view, id), "chunks.json")) ?? []), laterState: spec.later ? Object.fromEntries(Object.entries(stood).map(([q, each]) => [q, { state: each.state, at: each.at }])) : null, version: ++version });
   }
   for (const key of readdirSync(projectsDir).filter((k) => PROJECT.test(k))) {
     loadProject(key);
@@ -438,13 +442,16 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
           return c.json(res, 200, { ok: true });
         }
         if (what === "later") {
-          // A question left for later brought into the asker's log, or resolved there, as their kit says: the page shows it.
+          // Questions left for later brought into the asker's log, or resolved there, as their kit says, all of a page's at
+          // once: the page shows each.
           const asker = pages.get(keyOf(key, id))?.origin?.first ?? pages.get(keyOf(key, id))?.origin?.by;
           if (!c.who.admin && asker !== c.who.name) return c.json(res, 403, { error: `only ${asker ?? "the person who asked it"} or an admin says where ${id}'s questions stand` });
-          const question = String(body?.question ?? "");
-          if (!spec.later?.questions?.[question] || !LATER_STATES.includes(body?.state)) return c.json(res, 422, { error: `later names one of ${id}'s questions left for later, and pulled or resolved` });
+          const said = Array.isArray(body?.questions) ? body.questions : [];
+          const own = (q) => Boolean(spec.later?.questions) && Object.hasOwn(spec.later.questions, q);
+          if (!said.length || said.length > 300 || !said.every((each) => own(String(each?.question ?? "")) && LATER_STATES.includes(each?.state))) return c.json(res, 422, { error: `later lists ${id}'s questions left for later, each pulled or resolved` });
           const file = join(askDir(p.view, id), LATER_STATE);
-          writeWhole(file, `${JSON.stringify({ ...(readJson(file) ?? {}), [question]: { state: body.state, at: new Date().toISOString(), by: c.who.name } })}\n`);
+          const at = new Date().toISOString();
+          writeWhole(file, `${JSON.stringify({ ...(readJson(file) ?? {}), ...Object.fromEntries(said.map((each) => [String(each.question), { state: each.state, at, by: c.who.name }])) })}\n`);
         } else if (what === "archive") {
           // Out of everyone's inbox and kept, as the inbox's Archive does, from the kit of whoever asked it, or an admin's:
           // a question left for later, once resolved. Never one an agent waits on, which would hide what it waits for.
@@ -526,7 +533,7 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
       const roles = c.who.client ? [] : pages.get(keyOf(key, id))?.roles ?? [];
       const chunks = c.who.client ? [] : pages.get(keyOf(key, id))?.chunks ?? [];
       // Where its questions left for later stand in the asker's log, which each question says.
-      const laterState = found.spec.later ? (readJson(join(askDir(found.project.view, id), LATER_STATE)) ?? {}) : null;
+      const laterState = pages.get(keyOf(key, id))?.laterState ?? null;
       const html = pageHtml({ spec: shown, kinds: found.project.kinds, key, team: roles, chunks, offline: false, previous: null, ...(laterState ? { laterState } : {}), working, collab: { me: { name: c.who.name, role: c.who.client ? "client" : c.who.role, client: c.who.client }, people: peopleFor(c.who, key, found.spec, together, askedBy), ...together }, origin: originFor(key, id, c.who.client) }, c.pageToken(key, id)).replace(SETTINGS_MARK, () => settingsScript({}));
       return c.send(res, 200, req.method === "HEAD" ? "" : html, "text/html; charset=utf-8", PAGE_CSP);
     }],

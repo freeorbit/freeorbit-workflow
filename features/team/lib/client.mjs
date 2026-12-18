@@ -11,7 +11,7 @@ import { tokenFrom } from "../../../shared/envfile.mjs";
 import { loadConfig } from "../../config/lib/config.mjs";
 import { switchedOff } from "../../index.mjs";
 import { laterRoles } from "../../config/lib/roles.mjs";
-import { laterChunks } from "../../ask/lib/page.mjs";
+import { laterChunks } from "../../ask/lib/buildorder.mjs";
 import { prFor } from "./origin.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
 
@@ -154,8 +154,8 @@ export async function archivePage(team, id) {
   }
 }
 
-/** Say where one of a page's questions left for later stands in the asker's log: "pulled" or "resolved". */
-export const sayLater = (team, id, question, state) => call(team, page(team, id, "later"), { method: "POST", body: { question, state } });
+/** Say where a page's questions left for later stand in the asker's log, all at once: each { question, state }, "pulled" or "resolved". */
+export const sayLater = (team, id, questions) => call(team, page(team, id, "later"), { method: "POST", body: { questions } });
 
 /** The page's address there. */
 export const pageAddress = (team, id) => `${team.server}/${team.project}/ask/${id}/`;

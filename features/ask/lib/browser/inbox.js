@@ -30,8 +30,8 @@
   const laterWords = (l) => {
     const chunks = [...new Set(l.questions.map((q) => q.chunk).filter((c) => c && c !== "none"))];
     const needs = [...new Set(l.questions.map((q) => q.needs))];
-    const resolved = l.questions.filter((q) => q.state === "resolved").length;
-    const pulled = l.questions.filter((q) => q.state === "pulled").length;
+    const resolved = l.resolved || 0;
+    const pulled = l.pulled || 0;
     const stand = (pulled ? " · " + pulled + " brought in" : "") + (resolved ? " · " + resolved + " of " + l.questions.length + " resolved" : "");
     return "Left for later on " + l.source.title + (l.source.at ? ", " + l.source.at : "") + " · " + l.questions.map((q) => q.qid).join(", ") + " · for " + needs.join(", ") + " · " + (chunks.length ? "blocks " + chunks.join(", ") : "blocks nothing yet") + stand;
   };

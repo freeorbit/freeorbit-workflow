@@ -54,7 +54,8 @@ test("a question left for later is asked again here as it was asked, and its ans
 
   // Asked again here: one page, the question as it was asked, with where it came from.
   assert.equal(await runAskAgain(["Q-001"], log), 0);
-  const id = laterPageId("route", ["Q-001"], "work/route");
+  // Its own id, never the team server's page of the same questions.
+  const id = laterPageId("route", ["Q-001"], "work/route#here");
   assert.match(said(), new RegExp(`Q-001: ${id}, http`));
   const again = JSON.parse(readFileSync(join(root, `.cache/view/ask/${id}/spec.json`), "utf8"));
   assert.equal(again.local, true, "kept on this machine");

@@ -366,7 +366,7 @@ test("Ask again: a question left for later goes under the chunk picked, or comes
   assert.equal(check({ decide: "later", again: "chunk:CH-40" }).answers.answers.empty.again, "chunk:CH-40");
   assert.equal(check({ decide: "later", again: "date:2027-01-15" }).answers.answers.empty.again, "date:2027-01-15");
   assert.match(check({ decide: "agent", again: "chunk:CH-40" }).problems.join(), /again is only with decide "later"/);
-  for (const bad of ["chunk:../x", "date:2027-02-30", "soon"]) assert.match(check({ decide: "later", again: bad }).problems.join(), /again is chunk:<id>/, bad);
+  for (const bad of ["chunk:../x", "date:2027-02-30", "date:2027-13-01", "soon"]) assert.match(check({ decide: "later", again: bad }).problems.join(), /again is chunk:<id>/, bad);
   assert.match(answersMarkdown(spec, { answers: { empty: { decide: "later", again: "date:2027-01-15" } } }), /later, asked again on 2027-01-15/);
 
   const root = mkdtempSync(join(tmpdir(), "wf-ask-again-"));
@@ -374,6 +374,10 @@ test("Ask again: a question left for later goes under the chunk picked, or comes
   mkdirSync(join(root, "docs/log"), { recursive: true });
   writeFileSync(join(root, config.logs.openQuestions), readFileSync(join(here, "../../docs/test/fixtures/questions/open.md"), "utf8"));
   writeFileSync(join(root, config.logs.questionsResolved), readFileSync(join(here, "../../docs/test/fixtures/questions/resolved.md"), "utf8"));
+  writeFileSync(join(root, config.buildOrder.file), "# Build order\n\n| Chunk | Title | Who | Status |\n| --- | --- | --- | --- |\n| CH-40 | Export | developer | Not started |\n| CH-41 | Search | developer | Done |\n");
+  // A chunk the build order has not got still to do moves nothing: an answer from anyone else keeps a question under its own.
+  const kept = recordAnswers(root, config, { ...spec, id: "kept-page" }, { answers: { empty: { decide: "later", again: "chunk:CH-41" } } }, "2026-12-19");
+  assert.match(kept[0], /CH-41 is not a chunk the build order has still to do, so it stays under CH-12/);
   // A later chunk: the question goes under it, whose merge it then holds.
   const moved = recordAnswers(root, config, spec, { answers: { empty: { decide: "later", again: "chunk:CH-40" } } }, "2026-12-19");
   assert.deepEqual(moved.slice(1), ["empty: asked again when CH-40 starts"]);
@@ -394,7 +398,6 @@ test("Ask again: a question left for later goes under the chunk picked, or comes
   assert.match(warn("2027-01-15")[0], new RegExp(`${id} was to be asked again on 2027-01-15`));
 
   // The page offers the build order's chunks not done.
-  writeFileSync(join(root, config.buildOrder.file), "# Build order\n\n| Chunk | Title | Who | Status |\n| --- | --- | --- | --- |\n| CH-40 | Export | developer | Not started |\n| CH-41 | Search | developer | Done |\n");
   writeFileSync(join(root, "package.json"), "{}");
   const { page } = buildPage(root, join(root, ".cache/view"), { id: "later-chunks", title: "Chunks", questions: [{ id: "a", text: "Which?", type: "text" }] }, KIT_KINDS, {}, { ctx: { config } });
   assert.match(readFileSync(page, "utf8"), /"chunks":\[\{"id":"CH-40","title":"Export"\}\]/);

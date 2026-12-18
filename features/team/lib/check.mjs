@@ -49,7 +49,8 @@ export function erdModel(m) {
     && (m.source == null || (isMap(m.source) && list(m.source.migrations, 20, (d) => text(d, 400)) && list(m.source.proposed, 50, (d) => text(d, 400))));
 }
 
-const picture = (p) => isMap(p) && PICTURE_SRC.test(String(p.src ?? "")) && text(p.label, 200) && text(p.name, 200) && list(p.boxes, 100, (b) => isMap(b) && Array.isArray(b.rect) && b.rect.every(Number.isFinite));
+// `from` is where the kit copies a carried picture from as it builds a page, never part of one.
+const picture = (p) => isMap(p) && !Object.hasOwn(p, "from") && PICTURE_SRC.test(String(p.src ?? "")) && text(p.label, 200) && text(p.name, 200) && list(p.boxes, 100, (b) => isMap(b) && Array.isArray(b.rect) && b.rect.every(Number.isFinite));
 const option = (o) => isMap(o) && QID.test(String(o.id)) && text(o.label, 400) && text(o.why, 2000) && text(o.preview, 4000) && text(o.kind, 40);
 
 // The largest spec.json a real project's kit made was 172 KB (Atlas NX, 2026-12-07); a page past this is no kit's,

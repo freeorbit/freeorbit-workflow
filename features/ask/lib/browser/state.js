@@ -192,6 +192,7 @@ window.wfAskState = (() => {
       if (v.decide != null && q.defer) {
         o.decide = v.decide;
         if (v.decide === "later" && text(v.for)) o.for = v.for;
+        if (v.decide === "later" && text(v.again)) o.again = v.again;
       } else if (q.type === "one" || q.type === "many") {
         const picks = (Array.isArray(v.choice) ? v.choice : v.choice == null ? [] : [v.choice]).filter((id) => ids.includes(id) || (q.other && id === "other"));
         if (picks.length) o.choice = q.type === "many" ? picks : picks[0];

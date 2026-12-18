@@ -5,6 +5,7 @@
 import { addDecision } from "../../docs/lib/logs/decisions.mjs";
 import { addQuestion, askedOn } from "../../docs/lib/logs/questions.mjs";
 import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
+import { laterChunks } from "./buildorder.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -190,7 +191,9 @@ export function answered(value, q) {
 export function againProblem(again) {
   const m = /^(chunk|date):(.+)$/.exec(String(again));
   if (m?.[1] === "chunk" && CHUNK_ID.test(m[2])) return "";
-  if (m?.[1] === "date" && /^\d{4}-\d{2}-\d{2}$/.test(m[2]) && new Date(`${m[2]}T00:00:00Z`).toISOString().slice(0, 10) === m[2]) return "";
+  // A day that is no day, such as month 13, parses to nothing; one past its month's end rolls on to the next.
+  const day = m?.[1] === "date" && /^\d{4}-\d{2}-\d{2}$/.test(m[2]) ? Date.parse(`${m[2]}T00:00:00Z`) : NaN;
+  if (!Number.isNaN(day) && new Date(day).toISOString().slice(0, 10) === m[2]) return "";
   return "again is chunk:<id>, such as chunk:CH-40, or date:<YYYY-MM-DD>";
 }
 
@@ -339,7 +342,12 @@ export function recordAnswers(root, config, spec, record, date, later = [], done
         // Asked again when a chunk starts: it goes under that chunk, whose merge it then holds. On a date: an untied
         // question's trigger; a chunk's question stays under its chunk, and the date goes with its note.
         const own = q.chunk || spec.chunk || "none";
-        const again = String(value.again ?? "");
+        let again = String(value.again ?? "");
+        // Only a chunk the build order lists and has not done: an answer from anyone else moves no question off its own.
+        if (again.startsWith("chunk:") && !laterChunks(root, config).some((c) => c.id === again.slice(6))) {
+          lines.push(`${q.id}: ${again.slice(6)} is not a chunk the build order has still to do, so it stays ${own === "none" ? "untied" : `under ${own}`}`);
+          again = "";
+        }
         const chunk = again.startsWith("chunk:") ? again.slice(6) : own;
         const onDate = again.startsWith("date:") ? again.slice(5) : "";
         const revisit = chunk !== "none" ? "" : onDate ? `on ${onDate}` : `the next ask about ${spec.id}`;

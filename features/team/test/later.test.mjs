@@ -83,8 +83,17 @@ async function setup(t) {
     assert.equal(res.status, 200, res.text);
   };
   const state = async (id) => call(port, `/__team/api/atlas/${id}?spec=1`, { headers: headers({ Authorization: `Bearer ${dev.token}` }) });
-  /** Where each of a page's questions left for later stands, as the inbox line says it. */
-  const stands = async (id) => Object.fromEntries(((await call(port, "/__hub/inbox", { headers: headers({ Authorization: `Bearer ${dev.token}` }) })).json().items.find((i) => i.id === id)?.later?.questions ?? []).map((q) => [q.qid, q.state ?? ""]));
+  /** Where each of a page's questions left for later stands, as its page says it, with the inbox line's counts. */
+  const stands = async (id) => {
+    const html = (await call(port, `/atlas/ask/${id}/`, { headers: headers({ Cookie: ana.cookie }) })).text;
+    const data = JSON.parse(html.match(/<script type="application\/json" id="ask-data">([\s\S]*?)<\/script>/)[1]);
+    const line = (await call(port, "/__hub/inbox", { headers: headers({ Authorization: `Bearer ${dev.token}` }) })).json().items.find((i) => i.id === id)?.later;
+    const each = Object.fromEntries(Object.values(data.spec.later.questions).map((q) => [q.qid, data.laterState?.[q.qid.toLowerCase()]?.state ?? ""]));
+    assert.equal(line.pulled, Object.values(each).filter((s) => s === "pulled").length, "the inbox counts what the page says");
+    assert.equal(line.resolved, Object.values(each).filter((s) => s === "resolved").length);
+    assert.ok(Object.values(data.laterState ?? {}).every((s) => !("by" in s)), "the page says no one's name");
+    return each;
+  };
   /** Whether a page is archived there: out of the inbox, and kept. */
   const archived = async (id) => ((await call(port, "/__hub/inbox?archived=all", { headers: headers({ Authorization: `Bearer ${dev.token}` }) })).json().archived ?? []).some((i) => i.id === id);
   return { port, origin, headers, dev, ana, root, openLog, config: { ...DEFAULTS, ...config }, log, said, answer, state, archived, stands };
@@ -146,8 +155,6 @@ test("two questions left for later on one page go as one page, each as it was as
   assert.match(said(), /No new answers/);
   // The page and the inbox say the answer was brought in.
   assert.deepEqual(await stands(page), { "Q-001": "pulled", "Q-002": "" });
-  const html = (await call(port, `/atlas/ask/${page}/`, { headers: headers({ Cookie: ana.cookie }) })).text;
-  assert.match(html, /"laterState":\{"q-001":\{"state":"pulled"/);
   // Another clone of the branch finds the page on the server, and notes nothing twice.
   rmSync(join(root, ".cache/view/team-questions.json"));
   assert.equal(await runTeamQuestion(["pull"], log), 0);
@@ -202,10 +209,11 @@ test("a question recorded with no token is sent later as it was asked, and one p
   assert.deepEqual((await state(page)).json().spec.questions[0].options.map((o) => o.id), ["park", "street"], "sent as it was asked on its page");
 
   // Passed on to the owner: brought in, and not sent again to the designer.
-  await answer(ana, page, { "q-001": { decide: "later", for: "owner", note: "The owner knows." } });
+  await answer(ana, page, { "q-001": { decide: "later", for: "owner", again: "chunk:CH-40", note: "The owner knows." } });
   assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
   const words = said();
-  assert.match(words, /Q-001: ana left it for later again, for owner\. Change its Needs to owner, then npx wf question publish Q-001/);
+  assert.match(words, /Q-001: ana left it for later again, for owner\. They asked for it again when CH-40 starts: move its row under CH-40\. Change its Needs to owner, then npx wf question publish Q-001/);
+  assert.match(readFileSync(openLog, "utf8"), /left it for later again, for owner, asked again when CH-40 starts \(note: The owner knows\.\)/);
   assert.doesNotMatch(words, /on the team server for/);
   writeFileSync(openLog, readFileSync(openLog, "utf8").replace("| Q-001 | Which path? | designer |", "| Q-001 | Which path? | owner |"));
   assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
@@ -389,7 +397,7 @@ test("a question sent again on a page of its own leaves its first page to the ot
 });
 
 test("a question reworded in the log is noted by doc:check and pull, and publish sends its page again with the new words, marked reworded", async (t) => {
-  const { root, openLog, config, log, said, answer, state, stands, ana, dev } = await setup(t);
+  const { root, openLog, config, log, said, answer, state, stands, ana, dev, port, headers } = await setup(t);
   const { laterWarnings } = await import("../lib/docchecks.mjs");
   writeFileSync(join(root, "p.json"), JSON.stringify(routePage));
   assert.equal(await runAsk(["page", "p.json"], log), 0);
@@ -405,12 +413,11 @@ test("a question reworded in the log is noted by doc:check and pull, and publish
   assert.match(check()[0], /Q-001's words changed since its page went to the team server; npx wf question publish Q-001 sends it again, marked reworded/);
   process.env[TOKEN] = dev.token;
   said();
-  assert.equal(await runTeamQuestion(["pull"], log), 0);
-  const pulled = said();
-  assert.match(pulled, /Q-002: ana answered/, "the answer given comes in first");
-  assert.match(pulled, /Q-001: its words changed since its page went to the team server/);
+  // Sent again with no pull first: the answers its other questions were given come in before the page changes.
   assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
-  assert.match(said(), new RegExp(`Q-001: on the team server with its new words, marked reworded, at .*${page}/`));
+  const sent = said();
+  assert.match(sent, /Q-002: ana answered/, "the answer given comes in first");
+  assert.match(sent, new RegExp(`Q-001: on the team server with its new words, marked reworded, at .*${page}/`));
   const now = (await state(page)).json().spec;
   const q = now.questions.find((each) => each.id === "q-001");
   assert.equal(q.text, "Which path, after dark?");
@@ -422,4 +429,12 @@ test("a question reworded in the log is noted by doc:check and pull, and publish
   assert.deepEqual(await stands(page), { "Q-001": "", "Q-002": "pulled" }, "a reworded question starts again; the others stand as they were");
   assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
   assert.match(said(), /Q-001: already on the team server for designer/);
+  // An answer given to the old words does not come back under the new ones.
+  await answer(ana, page, { "q-001": { choice: "park" } });
+  writeFileSync(openLog, readFileSync(openLog, "utf8").replace("| Q-001 | Which path, after dark? |", "| Q-001 | Which path, in the rain? |"));
+  assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
+  const html = (await call(port, `/atlas/ask/${page}/`, { headers: headers({ Cookie: ana.cookie }) })).text;
+  const data = JSON.parse(html.match(/<script type="application\/json" id="ask-data">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(data.working?.answers?.["q-001"], undefined, "the reworded question starts empty");
+  assert.match(readFileSync(openLog, "utf8"), /Answer \(ana, on the team server, [\d-]+\): park PARK/, "its answer to the old words came in first");
 });
