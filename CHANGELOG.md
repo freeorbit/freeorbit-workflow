@@ -4,6 +4,27 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.5.0: a reworded question is sent again, each question shows where it stands, and Later asks when to ask again
+
+Step 3 of [docs/features/later-questions.md](docs/features/later-questions.md), which closes it. It also brings the questions left for later to a project with no team server: they can be asked again on this machine, each as it was asked.
+
+### Upgrading
+
+1. Pin `v2.5.0` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf docs sync`: `writing-docs.md` names a Revisit day and `wf question ask`.
+3. A project with a team server rebuilds its server's image from this version, for each question's state on its page, and the chunks Later's "Ask again" offers.
+
+### Added
+
+- "Ask again" beside Later, on every ask page, here or on a team server: when a chunk of the build order starts, which files the question under that chunk, whose merge it then holds; or on a day, its `Revisit when: on <day>`. `wf doc:check` notes an untied question whose day has come.
+- `wf question ask <Q-ID> ...` asks open questions again on this machine, on a page of their own: each as it was asked, with its options, their reasons, the recommendation, its pictures, and the note left with it, under where it came from. `wf ask record` on that page notes each answer under its row, once, and `wf question resolve` keeps it in the resolved log.
+- On a team server, each question left for later shows its Q-ID, the chunk it holds, and whether the asker's kit has brought its answer in, or resolved it; the inbox counts them.
+- The local inbox labels a page of questions asked again as the team's does.
+
+### Changed
+
+- A question reworded in the open questions log since its page went to the team server is noted by `wf doc:check` and `wf question pull`, and `wf question publish` sends the page again with the new words, each reworded question saying what it asked before. Its answers already given are brought in first. A reworded question's state starts again.
+
 ## v2.4.0: questions left for later go as one page, each as it was asked, with where they came from
 
 Step 2 of [docs/features/later-questions.md](docs/features/later-questions.md). The questions one `wf ask record` leaves for later on one ask page go to the team server as one page, not one bare text box each, and come back to their own rows.

@@ -11,6 +11,7 @@ import { tokenFrom } from "../../../shared/envfile.mjs";
 import { loadConfig } from "../../config/lib/config.mjs";
 import { switchedOff } from "../../index.mjs";
 import { laterRoles } from "../../config/lib/roles.mjs";
+import { laterChunks } from "../../ask/lib/page.mjs";
 import { prFor } from "./origin.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
 
@@ -92,7 +93,7 @@ export async function publishPage(team, view, spec, { kinds, config, name, root 
   for (const file of files) pictures[`p/${file}`] = readFileSync(join(dir, "p", file)).toString("base64");
   await call(team, `/__team/api/${team.project}`, { method: "PUT", body: { name, kinds } });
   const work = await asked;
-  const { address } = await call(team, page(team, spec.id), { method: "PUT", body: { spec, pictures, team: config ? laterRoles(config) : [], ...(work ? { origin: work } : {}) } });
+  const { address } = await call(team, page(team, spec.id), { method: "PUT", body: { spec, pictures, team: config ? laterRoles(config) : [], chunks: laterChunks(root, config), ...(work ? { origin: work } : {}) } });
   return address;
 }
 
@@ -152,6 +153,9 @@ export async function archivePage(team, id) {
     throw err;
   }
 }
+
+/** Say where one of a page's questions left for later stands in the asker's log: "pulled" or "resolved". */
+export const sayLater = (team, id, question, state) => call(team, page(team, id, "later"), { method: "POST", body: { question, state } });
 
 /** The page's address there. */
 export const pageAddress = (team, id) => `${team.server}/${team.project}/ask/${id}/`;

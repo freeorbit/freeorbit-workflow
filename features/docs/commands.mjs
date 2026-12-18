@@ -118,6 +118,11 @@ export const commands = {
       const root = projectRoot();
       return hook("team", "asks", featuresOn(loadConfig(root), root)).runTeamQuestion(args);
     }
+    if (args[0] === "ask") {
+      // Asked again on this machine, each as it was asked: ask pages are always on, so this needs no feature.
+      const { runAskAgain } = await import("../ask/lib/index.mjs");
+      return runAskAgain(args.slice(1));
+    }
     if (args[0] === "table" && args.length === 1) {
       const { runQuestionTable } = await import("./lib/logs/chunkQuestions.mjs");
       const root = projectRoot();

@@ -14,11 +14,11 @@
 // question each, is found through it alone, as is one the inbox no longer
 // lists. Only a page this person published is theirs to bring answers from.
 
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { basename, join } from "node:path";
 
 import { askDir, readSpec } from "../../ask/lib/store.mjs";
-import { readAnswers } from "../../ask/lib/page.mjs";
+import { buildPage, readAnswers } from "../../ask/lib/page.mjs";
 import { answered } from "../../ask/lib/answers.mjs";
 import { asker } from "../../ask/lib/view/hub.mjs";
 import { loadConfig, projectRoot, readText } from "../../config/lib/config.mjs";
@@ -28,10 +28,11 @@ import { askedOn, noteAnswer, questionNote, questionRows, UNTIED } from "../../d
 import { kindsFor } from "../../../shared/kinds.mjs";
 import { printable } from "../../../shared/words.mjs";
 import { VIEW_DIR } from "../../ask/lib/view/view.mjs";
-import { archivePage, call, sayOrigin, teamFor } from "./client.mjs";
-import { laterDigest } from "./check.mjs";
-import { plainAnswer, publishLater, stateOf } from "./later.mjs";
-import { prsByBranch } from "./origin.mjs";
+import { archivePage, call, publishPage, sayLater, sayOrigin, teamFor } from "./client.mjs";
+import { changedSince } from "./docchecks.mjs";
+import { laterDigest } from "./digest.mjs";
+import { answerWords, publishLater, stateOf } from "./later.mjs";
+import { prFor, prsByBranch } from "./origin.mjs";
 
 const keptFile = (view) => join(view, "team-questions.json");
 
@@ -61,27 +62,6 @@ function inLog(text, qid, said) {
   return false;
 }
 const openText = (root, config) => (existsSync(join(root, config.logs.openQuestions)) ? readText(join(root, config.logs.openQuestions)) : "");
-
-/**
- * What a person said to a question left for later, in words for the log:
- * the answer, with its note, or what they left it to. Someone else wrote
- * it, so it is one printable line.
- */
-export function answerWords(value, q = null) {
-  const note = String(value?.note ?? "").trim();
-  const picked = value && (value.choice != null || value.order || value.number != null || value.rows || value.edits || value.fields);
-  const label = (list, id) => list?.find((each) => each.id === id)?.label ?? id;
-  // A grid, a sort into buckets, or a form says each part, not "below", since the log has no below.
-  const parts =
-    q && value?.fields ? Object.entries(value.fields).map(([id, v]) => `${label(q.fields, id)}: ${Array.isArray(v) ? v.join(", ") : v}`).join("; ")
-    : q && value?.rows ? Object.entries(value.rows).map(([row, opt]) => `${label(q.rows, row)}: ${label(q.options, opt)}`).join("; ")
-    : "";
-  const main =
-    value?.decide === "agent" ? "left it to the agent"
-    : value?.decide === "later" ? `left it for later again${value.for ? `, for ${value.for}` : ""}`
-    : parts || (q && picked ? plainAnswer(q, value) : String(value?.text ?? value?.other ?? "").trim());
-  return printable(main ? (note ? `${main} (note: ${note})` : main) : note).trim();
-}
 
 /**
  * Where on the team server each open question of `rows` is asked: Q-ID to
@@ -165,6 +145,8 @@ async function pullFrom(ctx, qid, place, states, log) {
   }
   noteAnswer(root, config, qid, `Answer (${by}, on the team server, ${localToday()}): ${said}`);
   keep(view, pulled);
+  // The page says it was brought in; a server that cannot say it yet is no reason to stop.
+  if (place.grouped && s.spec?.later?.questions?.[place.question]) await sayLater(team, place.page, place.question, "pulled").catch(() => {});
   const role = value.decide === "later" && value.for ? printable(value.for) : "";
   if (value.decide === "later" && role) log(`${qid}: ${by} left it for later again, for ${role}. Change its Needs to ${role}, then npx wf question publish ${qid} sends it again.`);
   else if (value.decide === "later") log(`${qid}: ${by} left it for later again. It stays open for ${place.needs ?? "its role"}; answer it in chat, or change its Needs and npx wf question publish ${qid} sends it to them.`);
@@ -172,10 +154,61 @@ async function pullFrom(ctx, qid, place, states, log) {
   return { state: s, value, brought: true };
 }
 
+/**
+ * Send a page of questions left for later again, with the log's words for
+ * those reworded since: each says it was reworded, and what it asked before,
+ * as a review marks a comment outdated. Its answers already given are
+ * brought in first, by the caller. Its pictures are this clone's copies when
+ * it published the page as it is there; else it goes without them, which is
+ * said. Gives { address, reworded }, or null when none was reworded.
+ */
+async function resendReworded(ctx, page, s, rows, log) {
+  const { root, view, config, team } = ctx;
+  const local = readSpec(view, page);
+  const base = local?.hash === s.hash ? local : s.spec;
+  const later = structuredClone(base.later);
+  const reworded = [];
+  for (const q of base.questions) {
+    const l = later.questions[q.id];
+    const row = l && rows.get(l.qid);
+    if (row && row.question !== l.text) reworded.push({ q, l, row });
+  }
+  if (!reworded.length) return null;
+  // Building the page again clears its own pictures first, so this clone's copies are read from beside it.
+  const own = base === local && existsSync(join(askDir(view, page), "p"));
+  const aside = join(view, "ask", `${page}.before`);
+  if (own) {
+    rmSync(aside, { recursive: true, force: true });
+    cpSync(join(askDir(view, page), "p"), aside, { recursive: true });
+  }
+  try {
+    const date = localToday();
+    const copy = (pic) => ({ ...pic, from: join(aside, basename(pic.src)) });
+    const carried = Object.fromEntries(base.questions.map((q) => [q.id, { ...q, pictures: own ? (q.pictures ?? []).map(copy) : [], compare: own && q.compare ? q.compare.map(copy) : null }]));
+    for (const { q, l, row } of reworded) {
+      carried[q.id].text = clip(row.question, 2000);
+      carried[q.id].detail = clip(`Reworded ${date}; it asked: “${l.text}”.${q.detail ? ` ${q.detail}` : ""}`, 1000);
+      l.text = row.question;
+    }
+    if (!own && base.questions.some((q) => q.pictures?.length || q.compare)) log(`${page}: sent again without its pictures, as this clone did not publish the page as it is there.`);
+    const raw = { id: base.id, title: base.title, template: base.template, intro: base.intro, ...(base.for ? { for: base.for } : {}), ...(base.from ? { from: base.from } : {}), ...(base.chunk ? { chunk: base.chunk } : {}), questions: base.questions.map((q) => ({ id: q.id, text: "A question carried whole.", type: "text" })) };
+    const who = asker(root);
+    const kinds = kindsFor(config);
+    const { spec } = buildPage(root, view, raw, kinds, {}, { asker: who, ctx: { config }, carried, later, sections: base.sections });
+    const address = await publishPage(team, view, spec, { kinds, config, name: config.project?.name || team.project, root, origin: await prFor(root, who.branch) });
+    const kept = readKept(view);
+    for (const l of Object.values(later.questions)) kept[l.qid] = { ...kept[l.qid], page, question: l.qid.toLowerCase(), hash: spec.hash, needs: l.needs, digest: laterDigest(l.text), published: true, pulled: null };
+    keep(view, kept);
+    return { address, reworded: reworded.map(({ l }) => l.qid) };
+  } finally {
+    rmSync(aside, { recursive: true, force: true });
+  }
+}
+
 /** Keep each question of a page sent, as published from here: its page, its hash, and who it needs. */
 function keepSent(view, page) {
   const kept = readKept(view);
-  for (const it of page.items) kept[it.qid] = { page: page.id, question: it.qid.toLowerCase(), hash: page.hash, needs: it.needs, published: true, pulled: null };
+  for (const it of page.items) kept[it.qid] = { page: page.id, question: it.qid.toLowerCase(), hash: page.hash, needs: it.needs, digest: laterDigest(it.text), published: true, pulled: null };
   keep(view, kept);
 }
 
@@ -291,6 +324,7 @@ export async function closeQuestion(root, config, qid, log = console.log) {
     const value = s.answers?.answers?.[question];
     const said = entry?.pulled || !value ? "" : answerWords(value, q);
     if (said) log(`${qid}: its page had an answer not yet brought in, from ${printable(s.answers?.by?.[question] ?? "someone")}: “${clip(said, 300)}”.`);
+    if (later?.questions?.[question]) await sayLater(team, page, question, "resolved").catch(() => {});
     // Its other questions still open, apart from those sent again on a page of their own since.
     const now = readKept(view);
     const still = later ? Object.values(later.questions).map((each) => each.qid).filter((id) => id !== qid && rows.has(id) && (!now[id] || now[id].page === page)) : [];
@@ -345,6 +379,8 @@ export async function runTeamQuestion([sub, ...args], log = console.log) {
       if (got.state === null) log(`${qid}: npx wf question publish ${qid} sends it again.`);
     }
     if (!brought) log("No new answers to this branch's open questions on the team server.");
+    // Reworded in the log since they were sent: the page still asks the old words until it goes again.
+    for (const each of changedSince(root, openText(root, config))) log(`${each.id}: its ${each.words ? "words" : "Needs"} changed since its page went to the team server; npx wf question publish ${each.id} sends it again.`);
     return 0;
   }
   if (sub === "publish" && args.length && args.every((a) => /^Q-\d+$/.test(a))) {
@@ -353,6 +389,7 @@ export async function runTeamQuestion([sub, ...args], log = console.log) {
     const states = new Map();
     await readPlaces(team, new Map([...places].filter(([qid]) => args.includes(qid))), states);
     const pending = [];
+    const resend = new Map();
     let code = 0;
     for (const qid of args) {
       const row = rows.get(qid);
@@ -372,10 +409,25 @@ export async function runTeamQuestion([sub, ...args], log = console.log) {
       // Passed on to another role: sent once the row says so, not again to the role that passed it on.
       if (got.brought && got.value?.decide === "later" && got.value.for && got.value.for !== row.needs) continue;
       if (got.state && !got.state.archived && place.grouped && (place.needs ?? row.needs) === row.needs) {
+        // Reworded in the log since: its page goes again with the new words, once for all of its questions.
+        const sentWords = got.state.spec?.later?.questions?.[place.question]?.text;
+        if (sentWords != null && sentWords !== row.question) {
+          if (!resend.has(place.page)) resend.set(place.page, got.state);
+          continue;
+        }
         log(`${qid}: already on the team server for ${row.needs}, at ${team.server}/${team.project}/ask/${place.page}/`);
         continue;
       }
       pending.push({ qid, row, place, state: got.state });
+    }
+    for (const [page, s] of resend) {
+      try {
+        const done = await resendReworded(ctx, page, s, rows, log);
+        if (done) for (const qid of done.reworded) log(`${qid}: on the team server with its new words, marked reworded, at ${done.address}`);
+      } catch (err) {
+        code = 1;
+        log(`${page}: not sent again: ${err.message}.`);
+      }
     }
     for (const done of await sendQuestions(ctx, pending, states, log)) {
       const ids = done.items.map((it) => it.qid).join(", ");

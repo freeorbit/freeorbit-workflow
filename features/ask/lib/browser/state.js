@@ -115,12 +115,16 @@ window.wfAskState = (() => {
   function clearDecide(v) {
     delete v.decide;
     delete v.for;
+    delete v.again;
   }
   /** Leave a question to the agent ("agent") or for later ("later"): its answer goes, its note stays. */
   function setDecide(v, id) {
     clearAnswer(v);
     v.decide = id;
-    if (id !== "later") delete v.for;
+    if (id !== "later") {
+      delete v.for;
+      delete v.again;
+    }
   }
   /** The same, or take it back when it is already that. */
   function toggleDecide(v, id) {

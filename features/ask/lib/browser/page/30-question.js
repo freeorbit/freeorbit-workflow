@@ -2,6 +2,21 @@
 // file order inside a single function, so they share its names; a part is
 // not a script on its own. The parts are listed at pageScript
 // in features/ask/lib/page.mjs.
+  // --- a question left for later ---------------------------------------------
+  // On a page of questions left for later, each says its row in the open questions log, the chunk it holds, and
+  // whether the asker's kit has brought its answer in, or resolved it, since.
+  function laterChips(q) {
+    const l = spec.later?.questions?.[q.id];
+    if (!l) return [];
+    const st = data.laterState?.[q.id];
+    const said = st ? (st.state === "resolved" ? "Resolved" : "Brought in") : null;
+    return [
+      h("span", { class: "chip", title: "Its row in the open questions log" }, l.qid),
+      h("span", { class: "chip", title: "The merge it holds until it is answered" }, l.chunk && l.chunk !== "none" ? `blocks ${l.chunk}` : "blocks nothing yet"),
+      said ? h("span", { class: `chip later-${st.state}`, title: `${said} by the asker's kit, ${String(st.at).slice(0, 10)}` }, said) : null,
+    ];
+  }
+
   // --- one question ----------------------------------------------------------
   // A question is its head, then a body built by the part for its type, the
   // quiet row, and pins; syncQuestion draws it from the answers.
@@ -18,7 +33,7 @@
     ui.foldLine = h("div", { class: "fold-line" }, h("div", null, ui.folded));
     ui.foldBody = h("div", { class: "fold-body" }, h("div", null, body));
     sec.append(
-      h("div", { class: "q-head" }, ui.selBox, h("h2", { id: `t-${q.id}` }, h("span", { class: "n" }, `${number}.`), q.text), q.showIf ? h("span", { class: "chip follow", title: "Shown because of an earlier answer" }, `Follows ${qs.findIndex((x) => x.id === q.showIf.question) + 1}`) : null, changeChip(q), q.role ? h("span", { class: "chip" }, q.role) : null),
+      h("div", { class: "q-head" }, ui.selBox, h("h2", { id: `t-${q.id}` }, h("span", { class: "n" }, `${number}.`), q.text), q.showIf ? h("span", { class: "chip follow", title: "Shown because of an earlier answer" }, `Follows ${qs.findIndex((x) => x.id === q.showIf.question) + 1}`) : null, changeChip(q), q.role ? h("span", { class: "chip" }, q.role) : null, ...laterChips(q)),
       ui.foldLine, ui.foldBody);
     if (q.detail) body.append(h("p", { class: "q-sub" }, q.detail));
     if (q.look) body.append(h("p", { class: "look" }, h("b", null, "Where to look: "), q.look));
@@ -201,6 +216,39 @@
         sel.value = v?.for ?? own;
       };
       meta.append(ui.laterFor);
+    }
+    // Ask again: when a chunk of the build order starts, or on a date; by default when its own chunk starts, or with the
+    // next ask about this page.
+    if (q.defer) {
+      const ownChunk = q.chunk || spec.chunk || "";
+      const chunks = (data.chunks ?? []).filter((c) => c.id !== ownChunk);
+      // "On a date" with no day picked yet stays picked, so the day can be chosen.
+      let picking = false;
+      const set = (value) => { snapshot(); const v = entry(q.id); if (value) v.again = value; else delete v.again; changed(q.id); };
+      const dateBox = h("input", { type: "date", class: "pick", "aria-label": `Ask again on what day: ${q.text}`, hidden: true, onchange: (e) => set(e.target.value ? `date:${e.target.value}` : "") });
+      const againSel = h("select", { class: "pick later-again", "aria-label": `Ask again when: ${q.text}`, onchange: (e) => {
+        picking = e.target.value === "date";
+        dateBox.hidden = !picking;
+        set(e.target.value === "date" ? (dateBox.value ? `date:${dateBox.value}` : "") : e.target.value);
+        if (e.target.value === "date") dateBox.focus();
+      } },
+        h("option", { value: "" }, ownChunk ? `when ${ownChunk} starts` : "with the next ask about this page"),
+        chunks.map((c) => h("option", { value: `chunk:${c.id}` }, `when ${c.id} starts${c.title ? `: ${c.title}` : ""}`)),
+        h("option", { value: "date" }, "on a date"));
+      ui.laterAgain = h("label", { class: "later-for later-again-box", hidden: true }, h("span", { class: "muted small" }, "Ask again"), againSel, dateBox);
+      meta.append(ui.laterAgain);
+      const drawFor = ui.drawLater;
+      ui.drawLater = () => {
+        drawFor?.();
+        const v = A[q.id];
+        ui.laterAgain.hidden = v?.decide !== "later";
+        const again = v?.again ?? "";
+        const onDate = again.startsWith("date:");
+        againSel.value = onDate || (picking && !again) ? "date" : again;
+        if (againSel.value !== "date") picking = false;
+        dateBox.hidden = againSel.value !== "date";
+        if (onDate) dateBox.value = again.slice(5);
+      };
     }
     ui.noteBtn = h("button", { class: "ghost", type: "button", onclick: () => ui.focusNote() }, "+ Note", h("kbd", { class: "hint" }, "N"));
     if (meta.childNodes.length) meta.append(h("span", { class: "sep" }));

@@ -5,6 +5,7 @@
 //
 //   ask/<id>/spec.json     the page, checked as the kit makes one
 //   ask/<id>/team.json     the project's roles and people, for Later
+//   ask/<id>/chunks.json   the build order's chunks not done, for Later's Ask again
 //   ask/<id>/origin.json   who published it, and its pull request
 //   ask/<id>/p/<n>.<ext>   its pictures
 //
@@ -63,6 +64,9 @@ export function publishPage(project, id, body, { who, before, collab }) {
   for (const [name, data] of Object.entries(pictures)) writeFileSync(join(next, name), Buffer.from(data, "base64"), { mode: 0o600 });
   writeWhole(join(next, "spec.json"), `${JSON.stringify(spec, null, 2)}\n`);
   writeWhole(join(next, "team.json"), `${JSON.stringify(roles)}\n`);
+  // The chunks "Ask again" offers, as the kit read them from its build order: ids and titles only.
+  const chunks = (Array.isArray(body.chunks) ? body.chunks : []).filter((k) => k && /^[A-Za-z0-9][A-Za-z0-9-]{0,39}$/.test(String(k.id))).slice(0, 100).map((k) => ({ id: String(k.id), title: String(k.title ?? "").slice(0, 120) }));
+  writeWhole(join(next, "chunks.json"), `${JSON.stringify(chunks)}\n`);
   // Who asked it is the member whose token published it, never what the spec says; the pull request's state stays until their kit says a new one.
   const had = readJson(join(dir, "origin.json")) ?? {};
   // A pull request said before is kept only for the same person's page from the same branch: another's, or another branch's, has none until their kit says one.
@@ -71,10 +75,16 @@ export function publishPage(project, id, body, { who, before, collab }) {
   // Who first asked it stays, whoever publishes it again: they, or an admin, may remove it (SECURITY.md).
   writeWhole(join(next, "origin.json"), `${JSON.stringify({ by: who.name, first: had.first ?? had.by ?? who.name, at: new Date().toISOString(), ...work })}\n`);
   // What the page said between builds stays with the same page; a changed one drops what was about the page before (as features/ask/lib/page.mjs does).
-  if (existsSync(dir)) for (const file of readdirSync(dir).filter((f) => f.endsWith(".json") && !["spec.json", "team.json", "origin.json"].includes(f))) {
+  if (existsSync(dir)) for (const file of readdirSync(dir).filter((f) => f.endsWith(".json") && !["spec.json", "team.json", "chunks.json", "origin.json"].includes(f))) {
     if (before?.hash === spec.hash || !DROPPED_ON_CHANGE.includes(file)) renameSync(join(dir, file), join(next, file));
   }
   if (before?.hash !== spec.hash) {
+    // Where a question left for later stood is about the words it asked: a question reworded since starts again.
+    const stood = readJson(join(next, "later-state.json"));
+    if (stood) {
+      const kept = Object.fromEntries(Object.entries(stood).filter(([q]) => spec.later?.questions?.[q] && before?.later?.questions?.[q]?.text === spec.later.questions[q].text));
+      writeWhole(join(next, "later-state.json"), `${JSON.stringify(kept)}\n`);
+    }
     // The answers being made come along to the changed page, where it still asks for them, so no one picks them again.
     // The agent's replies under the questions still asked stay, for the same people only, and a person's reply to one stays with them.
     const replies = keptReplies(readJson(join(dir, "replies.json")), before, spec);

@@ -360,6 +360,46 @@ test("a question left for later may name who it is for, and only then", () => {
   assert.match(answersMarkdown(spec, { answers: { empty: { decide: "later", for: "client" } } }), /later, for client/);
 });
 
+test("Ask again: a question left for later goes under the chunk picked, or comes back on a day, and doc:check says when the day has come", async () => {
+  const { spec } = normalize(example("decision"));
+  const check = (value) => checkAnswers(spec, { id: spec.id, hash: spec.hash, answers: { empty: value } }, KIT_KINDS);
+  assert.equal(check({ decide: "later", again: "chunk:CH-40" }).answers.answers.empty.again, "chunk:CH-40");
+  assert.equal(check({ decide: "later", again: "date:2027-01-15" }).answers.answers.empty.again, "date:2027-01-15");
+  assert.match(check({ decide: "agent", again: "chunk:CH-40" }).problems.join(), /again is only with decide "later"/);
+  for (const bad of ["chunk:../x", "date:2027-02-30", "soon"]) assert.match(check({ decide: "later", again: bad }).problems.join(), /again is chunk:<id>/, bad);
+  assert.match(answersMarkdown(spec, { answers: { empty: { decide: "later", again: "date:2027-01-15" } } }), /later, asked again on 2027-01-15/);
+
+  const root = mkdtempSync(join(tmpdir(), "wf-ask-again-"));
+  const config = merge(DEFAULTS, {});
+  mkdirSync(join(root, "docs/log"), { recursive: true });
+  writeFileSync(join(root, config.logs.openQuestions), readFileSync(join(here, "../../docs/test/fixtures/questions/open.md"), "utf8"));
+  writeFileSync(join(root, config.logs.questionsResolved), readFileSync(join(here, "../../docs/test/fixtures/questions/resolved.md"), "utf8"));
+  // A later chunk: the question goes under it, whose merge it then holds.
+  const moved = recordAnswers(root, config, spec, { answers: { empty: { decide: "later", again: "chunk:CH-40" } } }, "2026-12-19");
+  assert.deepEqual(moved.slice(1), ["empty: asked again when CH-40 starts"]);
+  const [, first] = moved[0].match(/(Q-\d{3})/);
+  const open = () => readFileSync(join(root, config.logs.openQuestions), "utf8");
+  assert.match(open(), new RegExp(`## CH-40\\n\\n[^#]*\\| ${first} \\|`));
+  // A day, for a chunk's question: it stays under its chunk, and the day goes with its note.
+  recordAnswers(root, config, { ...spec, id: "dated" }, { answers: { empty: { decide: "later", again: "date:2027-01-15", note: "After the launch" } } }, "2026-12-19");
+  assert.match(open(), /Note: After the launch Ask again on 2027-01-15\./);
+  // A day, for an untied question: its trigger, which doc:check notes once the day has come.
+  const untied = { ...spec, id: "untied", chunk: "", questions: spec.questions.map((q) => ({ ...q, chunk: "" })) };
+  const [line] = recordAnswers(root, config, untied, { answers: { empty: { decide: "later", again: "date:2027-01-15" } } }, "2026-12-19");
+  const [, id] = line.match(/(Q-\d{3})/);
+  assert.match(open(), new RegExp(`- \\*\\*${id}\\.\\*\\* Revisit when: on 2027-01-15`));
+  const { questionWarnings } = await import("../../docs/lib/logs/questions.mjs");
+  const warn = (today) => questionWarnings({ config, tracked: [config.logs.openQuestions], files: () => open() }, today);
+  assert.deepEqual(warn("2027-01-14"), []);
+  assert.match(warn("2027-01-15")[0], new RegExp(`${id} was to be asked again on 2027-01-15`));
+
+  // The page offers the build order's chunks not done.
+  writeFileSync(join(root, config.buildOrder.file), "# Build order\n\n| Chunk | Title | Who | Status |\n| --- | --- | --- | --- |\n| CH-40 | Export | developer | Not started |\n| CH-41 | Search | developer | Done |\n");
+  writeFileSync(join(root, "package.json"), "{}");
+  const { page } = buildPage(root, join(root, ".cache/view"), { id: "later-chunks", title: "Chunks", questions: [{ id: "a", text: "Which?", type: "text" }] }, KIT_KINDS, {}, { ctx: { config } });
+  assert.match(readFileSync(page, "utf8"), /"chunks":\[\{"id":"CH-40","title":"Export"\}\]/);
+});
+
 test("wait returns once answers to the page as it is now are sent, and export makes one offline file", async () => {
   const raw = example("rank");
   const { root, view } = project(raw);

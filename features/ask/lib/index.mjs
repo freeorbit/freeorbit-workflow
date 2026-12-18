@@ -31,6 +31,7 @@ import { desktopNotifier } from "./view/desktop.mjs";
 import { kindsFor } from "../../../shared/kinds.mjs";
 import { VIEW_DIR, VIEW_PORT, viewAddress } from "./view/view.mjs";
 import { answersMarkdown, askState, checkAnswers, recordAnswers } from "./answers.mjs";
+import { askAgainPages, recordLater } from "./later.mjs";
 import { addReply, everyAsk, historyMarkdown, keepRound, readLive, readReplies, rounds, updateLive, writeLive } from "./live.mjs";
 import { buildPage, checkPage, exportHtml, readAnswers } from "./page.mjs";
 import { fieldParts, fieldsOf } from "./fields.mjs";
@@ -484,8 +485,6 @@ async function record(c, [id], log) {
     log(`No answers to the page ${id} as it is now.`);
     return 1;
   }
-  const later = [];
-  // The questions this page, as it is, has left for later already, so a second record leaves none twice, resolved since or not.
   const marks = join(askDir(c.view, id), "recorded.json");
   let kept = {};
   try {
@@ -493,6 +492,21 @@ async function record(c, [id], log) {
   } catch {
     kept = {};
   }
+  // A page of open questions asked again: each answer goes under its own row, once. One on a team server comes in
+  // with npx wf question pull, which knows who gave it.
+  if (spec.later) {
+    if (!spec.local) {
+      log(`${id} is on the team server: npx wf question pull brings its answers in, each under its own row.`);
+      return 1;
+    }
+    const { lines, noted } = recordLater(c.root, c.config, spec, answers, localToday(), new Map(Object.entries(kept[spec.hash] ?? {})));
+    if (noted.length) writeWhole(marks, `${JSON.stringify({ ...kept, [spec.hash]: { ...kept[spec.hash], ...Object.fromEntries(noted.map((q) => [q, spec.later.questions[q].qid])) } })}\n`);
+    for (const line of lines) log(line);
+    if (!lines.length) log("Nothing to record: no question on the page is answered yet.");
+    return 0;
+  }
+  const later = [];
+  // The questions this page, as it is, has left for later already, so a second record leaves none twice, resolved since or not.
   const lines = recordAnswers(c.root, c.config, spec, answers, localToday(), later, new Map(Object.entries(kept[spec.hash] ?? {})));
   if (later.length) writeWhole(marks, `${JSON.stringify({ ...kept, [spec.hash]: { ...kept[spec.hash], ...Object.fromEntries(later.map((it) => [it.question.id, it.qid])) } })}\n`);
   for (const line of lines) log(line);
@@ -659,6 +673,27 @@ export async function runAsk([sub, ...args], log = console.log) {
     return 2;
   }
   return run(context(), args, log);
+}
+
+/**
+ * `wf question ask <Q-ID> ...`: ask open questions again on this machine,
+ * each as it was asked, on a page of their own; `wf ask record` on it notes
+ * each answer under its row. Resolves to the exit code.
+ */
+export async function runAskAgain(qids, log = console.log) {
+  if (!qids.length || !qids.every((q) => /^Q-\d{3,}$/.test(q))) {
+    log("Usage: wf question ask <Q-ID> [<Q-ID> ...]");
+    return 2;
+  }
+  const c = context();
+  const pages = askAgainPages(c, qids, { date: localToday(), who: asker(c.root), key: register(c.root) });
+  await startHub(c.root, { register: false });
+  for (const { page, spec, items, missing } of pages) {
+    if (missing) log(`${items.map((it) => it.qid).join(", ")}: the ask page ${missing} is not on this machine, so ${items.length === 1 ? "it is" : "they are"} asked in the log's words.`);
+    log(`${items.map((it) => it.qid).join(", ")}: ${spec.id}, ${viewAddress(c.root, page)}`);
+    log(`Next: npx wf ask open ${spec.id}, then npx wf ask wait ${spec.id}, then npx wf ask record ${spec.id}.`);
+  }
+  return 0;
 }
 
 /** `wf view ...`; serve resolves only when the server stops. */
