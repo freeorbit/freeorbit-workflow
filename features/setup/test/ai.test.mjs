@@ -312,8 +312,11 @@ test("a scan on the review's old scanner folder is renamed by movedScan, named b
   const root = await configured(t, { review: { scans: { perf: [old], every: [{ name: "lint", run: "pnpm lint" }] } } });
   const checked = await reconcile(root, { tools: ["claude"] });
   assert.ok(checked.problems.some((line) => /review\.scans runs the kit's scanners from their old folder.*perf\.perf-scan.*npx wf ai:sync/.test(line)), checked.problems.join("\n"));
+  const before = await readFile(path.join(root, ".workflow", "config.json"), "utf8");
   await reconcile(root, { write: true, tools: ["claude"] });
-  const scans = JSON.parse(await readFile(path.join(root, ".workflow", "config.json"), "utf8")).review.scans;
+  const after = await readFile(path.join(root, ".workflow", "config.json"), "utf8");
+  assert.equal(after, before.replace("/plugins/review/scripts/", "/features/review/scripts/"), "only the command's text changes; the file keeps its own layout");
+  const scans = JSON.parse(after).review.scans;
   assert.equal(scans.perf[0].run, '"$PYTHON" -I "$KIT/features/review/scripts/perf-scan.py" $SCAN $FILES');
   assert.deepEqual(scans.every, [{ name: "lint", run: "pnpm lint" }], "a scan of the project's own is as it was");
   assert.ok(!(await reconcile(root, { tools: ["claude"] })).problems.some((line) => /old (scanner )?folder/.test(line)), "once moved, nothing to report");
@@ -323,4 +326,37 @@ test("a scan on the review's old scanner folder is renamed by movedScan, named b
     const { problems } = await reconcile(odd, { write, tools: ["claude"] });
     assert.ok(problems.some((line) => /deps\.outdated.*by hand/.test(line)), problems.join("\n"));
   }
+});
+
+test("ai:sync keeps the config's own layout: the plugin move puts its switches first, and the scan move edits only each command", async (t) => {
+  const { root, kit } = await fixture(t, {});
+  await mkdir(path.join(root, ".workflow"), { recursive: true });
+  await mkdir(path.join(root, ".claude"), { recursive: true });
+  const configPath = path.join(root, ".workflow/config.json");
+  const run = '"$KIT/plugins/review/scripts/perf-scan.py" $SCAN';
+  const before = `{\n  "project": "demo",\n  "review": { "dataEngines": ["sqlite"], "scans": { "perf": [{ "name": "perf-scan", "run": ${JSON.stringify(run)} }] } }\n}\n`;
+  await writeFile(configPath, before);
+  await writeFile(path.join(root, ".claude/settings.json"), JSON.stringify({ enabledPlugins: { "core@freeorbit-workflow": true, "review@freeorbit-workflow": true } }));
+  await reconcile(root, { write: true, kitRoot: kit, tools: ["claude"] });
+  const after = await readFile(configPath, "utf8");
+  const { features } = JSON.parse(after);
+  assert.ok(Object.values(features).every((value) => value === "off") && Object.keys(features).length, JSON.stringify(features));
+  assert.equal(after, before.replace("{\n", `{\n  "features": ${JSON.stringify(features)},\n`).replace("/plugins/review/scripts/", "/features/review/scripts/"));
+
+  // The same command text elsewhere, as another key's value or the end of a longer string, is never changed: the file
+  // is written whole instead, with the scan moved. A BOM the project's file starts with stays.
+  const rows = [
+    ["another key's value", { docs: { loose: [run] } }, (config) => config.docs.loose[0] === run],
+    ["the end of a longer string", { docs: { loose: [`see ${run}`] } }, (config) => config.docs.loose[0] === `see ${run}`],
+  ];
+  for (const [what, extra, kept] of rows) {
+    await writeFile(configPath, JSON.stringify({ project: "demo", ...extra, review: { scans: { perf: [{ name: "perf-scan", run }] } } }));
+    await reconcile(root, { write: true, kitRoot: kit, tools: ["claude"] });
+    const config = JSON.parse(await readFile(configPath, "utf8"));
+    assert.ok(kept(config), `${what}: ${JSON.stringify(config)}`);
+    assert.equal(config.review.scans.perf[0].run, run.replace("/plugins/", "/features/"), what);
+  }
+  await writeFile(configPath, `﻿${JSON.stringify({ project: "demo", review: { scans: { perf: [{ name: "perf-scan", run }] } } })}`);
+  await reconcile(root, { write: true, kitRoot: kit, tools: ["claude"] });
+  assert.ok((await readFile(configPath, "utf8")).startsWith("﻿{"), "the BOM stays");
 });
