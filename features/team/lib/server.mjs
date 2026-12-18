@@ -33,6 +33,7 @@
 // page's inbox line, made again only when a route writes that page. A poll
 // then reads no file, which matters on a network share.
 
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -44,7 +45,7 @@ import { pageHtml } from "../../ask/lib/page.mjs";
 import { answersPath, archivePath, askDir, ID, isArchived, readSpec, removeAskAsync } from "../../ask/lib/store.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
 import { ANSWERED_DAYS, PAGE_CSP, serve } from "../../ask/lib/view/serve.mjs";
-import { SETTINGS_MARK, settingsScript } from "../../ask/lib/view/settings.mjs";
+import { readSettings, SETTINGS_MARK, settingsScript, writeSettings } from "../../ask/lib/view/settings.mjs";
 import { SEEN_MS } from "../../ask/lib/view/waiting.mjs";
 import { cleanKinds, drawableBlocks, specProblem } from "./check.mjs";
 import { laterDigest } from "./digest.mjs";
@@ -54,7 +55,7 @@ const LATER_LINE = 60;
 /** Where a page's questions left for later stand in the asker's log, beside the page: brought in, or resolved. */
 const LATER_STATE = "later-state.json";
 const LATER_STATES = ["pulled", "resolved"];
-import { inProject, maySee, openTeam, PROJECT, TEAM_LIMITS, waitsOn } from "./store.mjs";
+import { inProject, maySee, NAME, openTeam, PROJECT, TEAM_LIMITS, waitsOn } from "./store.mjs";
 import { openCollab } from "./collab.mjs";
 import { originProblem } from "./origin.mjs";
 import { PICTURES, publishPage } from "./publish.mjs";
@@ -146,9 +147,37 @@ export const SIGN_IN_PAGE = page("Sign in", `<h1>Sign in</h1><form id=f><label f
     location.reload();
   };`);
 
+/**
+ * Each member's own settings, one file each in the team's folder, read once
+ * and kept in memory, as the server keeps the rest: the look, what they
+ * show, their inbox's filters, and what they are told of. Nothing for a
+ * caller with no name.
+ */
+export function memberSettings(folder) {
+  const cache = new Map();
+  // Named for the person in lower case with a digest of their exact name, so two names that differ by case never share a
+  // file on a disk that does not tell case apart, and a name such as CON is never a device's.
+  const file = (name) => join(folder, `${name.toLowerCase()}-${createHash("sha256").update(name).digest("hex").slice(0, 8)}.json`);
+  const known = (name) => typeof name === "string" && NAME.test(name);
+  return {
+    read(name) {
+      if (!known(name)) return {};
+      if (!cache.has(name)) cache.set(name, readSettings(file(name)));
+      return cache.get(name);
+    },
+    write(name, changed) {
+      if (!known(name)) return changed;
+      const next = writeSettings(changed, file(name), this.read(name));
+      cache.set(name, next);
+      return next;
+    },
+  };
+}
+
 /** A person's account: who they are, a new kit token, and signing this browser out. */
 const accountPage = (who) => page("Account", `<h1>${who.name.replace(/[^A-Za-z0-9._-]/g, "")}</h1><p>${who.client ? "client" : who.role.replace(/[^a-z-]/g, "")}</p>
 ${who.client ? "" : `<form id=tok><label for=pw>A new kit token: your password</label><input id=pw type=password data-pw autocomplete=current-password required>${SHOW}<button>Make a new kit token</button></form><pre id=kit hidden></pre>`}<p id=say></p>
+<p>Your settings, the look, what you show, your inbox's filters, and what you are told of, are in the ⋯ menu of any page or your inbox, and follow you to any browser.</p>
 <button id=out>Sign out of this browser</button> <button id=all>Sign out of every browser</button> <a href="/">Your asks</a>`, `
   const tok = document.getElementById("tok");
   if (tok) tok.onsubmit = async (e) => {
@@ -170,6 +199,7 @@ ${who.client ? "" : `<form id=tok><label for=pw>A new kit token: your password</
 export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminToken = "", secureCookie = true, log = console.log }) {
   if (!/^https?:\/\/[^/]+$/.test(String(origin ?? ""))) throw new Error("the team server needs its public address, such as https://asks.example.com, as its origin");
   const team = openTeam(dir, { adminToken });
+  const mySettings = memberSettings(join(dir, "team", "settings"));
   const cookie = cookieName(secureCookie);
   const projectsDir = join(dir, "projects");
   mkdirSync(projectsDir, { recursive: true, mode: 0o700 });
@@ -534,7 +564,7 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
       const chunks = c.who.client ? [] : pages.get(keyOf(key, id))?.chunks ?? [];
       // Where its questions left for later stand in the asker's log, which each question says.
       const laterState = pages.get(keyOf(key, id))?.laterState ?? null;
-      const html = pageHtml({ spec: shown, kinds: found.project.kinds, key, team: roles, chunks, offline: false, previous: null, ...(laterState ? { laterState } : {}), working, collab: { me: { name: c.who.name, role: c.who.client ? "client" : c.who.role, client: c.who.client }, people: peopleFor(c.who, key, found.spec, together, askedBy), ...together }, origin: originFor(key, id, c.who.client) }, c.pageToken(key, id)).replace(SETTINGS_MARK, () => settingsScript({}));
+      const html = pageHtml({ spec: shown, kinds: found.project.kinds, key, team: roles, chunks, offline: false, previous: null, ...(laterState ? { laterState } : {}), working, collab: { me: { name: c.who.name, role: c.who.client ? "client" : c.who.role, client: c.who.client }, people: peopleFor(c.who, key, found.spec, together, askedBy), ...together }, origin: originFor(key, id, c.who.client) }, c.pageToken(key, id)).replace(SETTINGS_MARK, () => settingsScript(mySettings.read(c.who.name), { person: true }));
       return c.send(res, 200, req.method === "HEAD" ? "" : html, "text/html; charset=utf-8", PAGE_CSP);
     }],
   ];
@@ -651,6 +681,8 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
     inboxOf,
     limit: (c) => !c.who || allowed(`w:${c.who.name}`, RATE.writes),
     onChange: (project, id) => refresh(project.key, id),
+    // Each person's own settings, kept for them on this server, so they follow them to any browser.
+    settings: { read: (c) => mySettings.read(c?.who?.name), write: (changed, c) => mySettings.write(c?.who?.name, changed), person: true },
     mayArchive: (c) => Boolean(c.who && !c.who.client),
     // Each archive and restore goes to the team's log, as SECURITY.md says.
     onArchive: (c, project, id, archived) => team.log(archived ? "archive" : "restore", c.who?.name ?? "", { project: project.key, page: id }),

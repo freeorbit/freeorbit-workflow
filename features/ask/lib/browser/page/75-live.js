@@ -12,6 +12,9 @@
   if (served) {
     notifier.configure({ key, id: spec.id, token });
     notifier.init();
+    // A team server that keeps nothing of this person's yet: this browser's settings, from before it kept them, are
+    // brought up only when the person says they are theirs, as a shared browser may hold another person's.
+    if (window.wfAskShared.mine.bringable().length) toast("This browser has settings from before the team server kept them for you.", "They are mine: keep them", () => { window.wfAskShared.mine.bring(); location.reload(); });
   }
   let status = data.live ?? null;
   let replies = data.replies ?? {};

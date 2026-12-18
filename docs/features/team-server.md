@@ -143,8 +143,11 @@ The first version carries everything (decided 2026-11-23), built in this order o
 4. Open questions published by `record`, `wf question inbox`, and `wf question pull`.
 5. The `Dockerfile`, and a deploy guide: the container, the volume, the secret, and the build step a project adds to its own infrastructure code.
 
+## Each person's settings
+
+Since v2.6.0 the server keeps each member's own settings, one file each in `team/settings/`: the look, what they show, their inbox's filters, and what they are told of, so they follow the person to any browser. [personal-settings.md](personal-settings.md) has what a person may switch.
+
 ## Not in this version
 
 - **Email.** The server sends none. A person sees new asks in their inbox and its tab's count; the admin sends a client their link. A mail service could tell the client of a new ask later.
-- **Settings across browsers.** On a team server, the look and the inbox's filters stay in each browser.
 - **A desktop notification when an agent waits.** That comes from the local hub, on the agent's own machine; a teammate sees "Agent waiting" on the page and in the inbox.

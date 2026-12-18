@@ -27,7 +27,9 @@
   const pages = spec.layout === "pages";
   const table = spec.layout === "table";
   // What this page leaves out: block kinds are dropped when it is built; these are features it draws without.
-  const off = new Set(spec.off ?? []);
+  const pageOff = new Set(spec.off ?? []);
+  // What the person switched off for themself joins it; what the page or the project switched off stays off whatever they set.
+  const off = new Set([...pageOff, ...window.wfAskShared.mine.off()]);
   document.documentElement.dataset.off = [...off].join(" ");
   // A page without pins draws no comment mode on any picture.
   if (off.has("pins")) for (const q of qs) q.pins = false;
@@ -191,7 +193,7 @@
   const header = h("header", { class: "top" },
     h("div", { class: "row" },
       railBtn,
-      h("div", { class: "titles" }, h("h1", { title: spec.title }, spec.title), who || served ? h("div", { class: "who" }, who ? `Asked from ${who}` : "", served ? [who ? " · " : "", h("a", { href: "/" }, "All asks")] : null) : null),
+      h("div", { class: "titles" }, h("h1", { title: spec.title }, spec.title), who || served ? h("div", { class: "who" }, who ? h("span", { class: "origin-line" }, `Asked from ${who}`) : "", served ? [who ? h("span", { class: "origin-line" }, " · ") : "", h("a", { href: "/" }, "All asks")] : null) : null),
       sentEl, savedEl, asksBox, progressPill, menuBtn),
     h("div", { class: "bar", "aria-hidden": "true" }, progressBar));
   const rail = h("nav", { class: "rail outline", id: "rail", "aria-label": "Questions" });
@@ -302,6 +304,7 @@
       pages ? h("div", { class: "h" }, "Review") : null,
       pages ? h("label", { class: "field switch" }, "Next frame after a verdict", h("input", { type: "checkbox", checked: look.advance, onchange: (e) => L.set({ advance: e.target.checked }) })) : null,
       notifyField(),
+      ...ownFields(),
       h("div", { class: "h" }, "More"),
       together ? h("button", { class: "item", type: "button", onclick: () => { closePop(); showActivity(); } }, h("span", { class: "t" }, "What happened")) : null,
       historyOn ? h("button", { class: "item", type: "button", onclick: () => { closePop(); showHistory(); } }, h("span", { class: "t" }, "Earlier answers")) : null,
@@ -309,7 +312,36 @@
       h("button", { class: "item", type: "button", onclick: () => { closePop(); copyAnswers(); } }, h("span", { class: "t" }, "Copy answers")),
       h("button", { class: "item", type: "button", onclick: () => { closePop(); downloadAnswers(); } }, h("span", { class: "t" }, "Save answers file")),
       h("button", { class: "item", type: "button", onclick: () => { closePop(); print(); } }, h("span", { class: "t" }, "Print")),
-      h("button", { class: "item", type: "button", title: "The look, the list of questions, folding, zoom, compare view, inbox filters, and notifications, back to how they start", onclick: () => { closePop(); resetSettings(); } }, h("span", { class: "t" }, "Reset settings")));
+      h("button", { class: "item", type: "button", title: "The look, what you show, the list of questions, folding, zoom, compare view, inbox filters, and notifications, back to how they start", onclick: () => { closePop(); resetSettings(); } }, h("span", { class: "t" }, "Reset settings")));
+  }
+
+  /**
+   * What this person shows of the page, and what they are told of: their own
+   * switches, kept with the look, which change no page. One the page or the
+   * project turned off stays off, and says so. Labels go at once; a tool
+   * comes and goes when the page loads again.
+   */
+  function ownFields() {
+    const M = window.wfAskShared.mine;
+    const now = M.off();
+    // Those that are about a team server, or a page of questions left for later, only where they are.
+    const applies = (name) => (["origin", "presence", "answeredby"].includes(name) ? Boolean(together) : name === "laterchips" ? Boolean(spec.later) : true);
+    const reload = h("div", { class: "field muted small", hidden: true }, "A tool comes or goes when the page loads again. ", h("button", { class: "link", type: "button", onclick: () => location.reload() }, "Reload"));
+    const box = (name, words) => {
+      const locked = pageOff.has(name);
+      return h("label", { class: "field switch", title: locked ? "Off for this page" : "" }, words, h("input", { type: "checkbox", checked: !locked && !now.has(name), disabled: locked, onchange: (e) => {
+        M.set(name, e.target.checked);
+        if (e.target.checked) off.delete(name);
+        else off.add(name);
+        document.documentElement.dataset.off = [...off].join(" ");
+        // A label or a key goes at once; a tool is drawn when the page loads.
+        if (M.list.some(([n, g]) => n === name && g === "tools")) reload.hidden = false;
+      } }));
+    };
+    const of = (group) => M.list.filter(([name, g]) => g === group && applies(name)).map(([name, , words]) => box(name, words));
+    // What it tells: only on a team server, where asks wait on others, and others send and name.
+    const tell = together && window.wfAskShared.notifier.on() ? [h("div", { class: "h" }, "Tell me of"), ...of("notify")] : [];
+    return [h("div", { class: "h" }, "Show"), ...of("tools"), ...of("labels"), reload, ...tell];
   }
 
   /**
@@ -318,16 +350,24 @@
    * brings them back.
    */
   function resetSettings() {
-    const before = { look: { ...look }, inbox: local.get("wf-ask:inbox"), notify: local.get("wf-ask:notify") };
-    const fresh = () => { foldMode = look.fold; setZoom(look.zoom); qs.forEach((q) => { const u = uis.get(q.id); if (u) { u.unfold = false; u.sync(); } }); toolbarRefresh(); settingsRefresh(); };
+    const before = { look: { ...look }, inbox: local.get("wf-ask:inbox"), notify: local.get("wf-ask:notify"), own: local.get("wf-ask:own") };
+    // What the person shows is laid on the page's own off again, so a reset label or key comes back at once.
+    const ownAgain = () => {
+      off.clear();
+      for (const name of [...pageOff, ...window.wfAskShared.mine.off()]) off.add(name);
+      document.documentElement.dataset.off = [...off].join(" ");
+    };
+    const fresh = () => { ownAgain(); foldMode = look.fold; setZoom(look.zoom); qs.forEach((q) => { const u = uis.get(q.id); if (u) { u.unfold = false; u.sync(); } }); toolbarRefresh(); settingsRefresh(); };
     L.reset();
     local.drop("wf-ask:inbox");
+    local.drop("wf-ask:own");
     window.wfAskShared.notifier.disable();
     fresh();
     toast("Every setting is back to how it starts.", "Undo", () => {
       L.set(before.look);
       if (before.inbox) local.set("wf-ask:inbox", before.inbox);
       if (before.notify != null) local.set("wf-ask:notify", before.notify);
+      if (before.own) local.set("wf-ask:own", before.own);
       fresh();
     });
   }

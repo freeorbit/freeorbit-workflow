@@ -6,7 +6,7 @@
 (() => {
   "use strict";
   const THEMES = JSON.parse(document.getElementById("themes").textContent);
-  const { ago, askerLabel, store, notifier } = window.wfAskShared;
+  const { ago, askerLabel, store, notifier, mine } = window.wfAskShared;
   window.wfLook.init(THEMES, true);
   const token = document.querySelector('meta[name="wf-token"]')?.content ?? "";
   notifier.configure({ key: "__hub", id: "inbox", token });
@@ -99,6 +99,8 @@
     return [...group(ordered.filter((i) => !settled(i))), ...group(ordered.filter(settled))];
   }
   function draw() {
+    // What this person switched off, read once a draw.
+    const hidden = mine.off();
     const projects = [...new Map(items.map((i) => [i.key, (i.asker && i.asker.project) || i.project])).entries()];
     const sessions = [...new Map(items.filter(sessionOf).map((i) => [sessionOf(i), sessionName(i)])).entries()];
     const toggle = el("label", "switch");
@@ -124,6 +126,18 @@
       notify.title = notifier.desktop ? "A notification on this computer when an agent asks" : "A browser notification when an agent asks";
       notify.append(on, " Notify me");
     }
+    // This person's own lines, and on a team server what it tells them of: kept with the look, for them alone.
+    const own = (name, words) => {
+      const label = el("label", "switch");
+      const input = el("input");
+      input.type = "checkbox";
+      input.checked = !mine.off().has(name);
+      input.onchange = () => { mine.set(name, input.checked); draw(); };
+      label.append(input, " " + words);
+      return label;
+    };
+    const lines = [own("details", "Details"), ...(items.some((i) => i.later) ? [own("laterline", "Left for later line")] : [])];
+    const tells = team() && notifier.on() ? mine.list.filter(([, g]) => g === "notify").map(([name, , words]) => own(name, words)) : [];
     const askers = [...new Set(items.map((i) => i.askedBy).filter(Boolean))].sort().map((n) => [n, n]);
     const teamFilters = team() ? [select("Asked by", [["__me", "Me"], ...askers], state.asker, (v) => { state.asker = v; }), groupSelect()] : [];
     // Every answered ask in the filters chosen, out of the inbox at once, with one Undo.
@@ -135,7 +149,7 @@
       archiveAll.title = "Archive every answered ask in these filters; Undo brings them back";
       archiveAll.onclick = () => archiveAnswered();
     }
-    filters.replaceChildren(select("Project", projects, state.project, (v) => { state.project = v; }), select("Session", sessions, state.session, (v) => { state.session = v; }), ...teamFilters, toggle, shelf, ...(notify ? [notify] : []), ...(archiveAll ? [archiveAll] : []));
+    filters.replaceChildren(select("Project", projects, state.project, (v) => { state.project = v; }), select("Session", sessions, state.session, (v) => { state.session = v; }), ...teamFilters, toggle, shelf, ...lines, ...(notify ? [notify] : []), ...tells, ...(archiveAll ? [archiveAll] : []));
     const view = shown();
     const waiting = items.filter((i) => i.state === "waiting" || i.state === "partial").length;
     const blocked = items.some((i) => i.waitingSince);
@@ -165,8 +179,9 @@
       // On a team server, an ask that waits on the person signed in says so.
       if (i.forYou && i.state !== "answered") a.classList.add("for-you");
       const asked = i.askedBy ? "Asked by " + (i.mine ? "you" : i.askedBy) + " · " + ((i.asker && (i.asker.worktree || i.asker.branch)) || i.project) : sessionName(i);
-      a.append(row, el("div", "meta2", asked + pr + " · " + i.template + " · " + said + live + blocked + (i.forYou && i.state !== "answered" ? " · for you" : "")));
-      if (i.later) a.append(el("div", "meta2 later", laterWords(i.later)));
+      a.append(row);
+      if (!hidden.has("details")) a.append(el("div", "meta2", asked + pr + " · " + i.template + " · " + said + live + blocked + (i.forYou && i.state !== "answered" ? " · for you" : "")));
+      if (i.later && !hidden.has("laterline")) a.append(el("div", "meta2 later", laterWords(i.later)));
       // The archive button sits beside the link, not in it, so a click on it never opens the page.
       const wrap = el("div", "item-wrap");
       wrap.dataset.href = i.href;

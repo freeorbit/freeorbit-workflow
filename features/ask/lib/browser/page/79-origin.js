@@ -41,10 +41,11 @@
     if (origin?.pr && repo) parts.push(h("a", { class: `pr-chip ${origin.prState}`, href: `${repo}/pull/${encodeURIComponent(origin.pr)}`, target: "_blank", rel: "noopener noreferrer", title: origin.checked ? `As their kit saw it ${ago(origin.checked)}` : "" }, `PR #${origin.pr} ${PR_WORDS[origin.prState] ?? ""}`.trim()));
     if (a.commit) parts.push(repo ? h("a", { class: "num", href: `${repo}/commit/${encodeURIComponent(a.commit)}`, target: "_blank", rel: "noopener noreferrer", title: "The commit it was asked at" }, a.commit) : h("span", { class: "num" }, a.commit));
     const line = parts.flatMap((p, i) => (i ? [" · ", p] : [p])).flat();
-    const all = [...line, ...(served ? [line.length ? " · " : "", h("a", { href: "/" }, "All asks")] : [])];
+    // The origin in a part of its own, which a person may switch off, keeping the link to every ask.
+    const all = [h("span", { class: "origin-line" }, ...line), ...(served ? [line.length ? h("span", { class: "origin-line" }, " · ") : "", h("a", { href: "/" }, "All asks")] : [])];
     whoEl.replaceChildren(...all);
     // The line is cut to the header's width; all of it shows on hover.
-    whoEl.title = whoEl.textContent;
+    whoEl.title = off.has("origin") ? "" : whoEl.textContent;
   }
 
   // The work it came from has merged or closed: the page says so, as the asker's kit last saw it.

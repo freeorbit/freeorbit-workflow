@@ -4,6 +4,27 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.6.0: each person keeps their own settings, and switches off what they do not need
+
+[docs/features/personal-settings.md](docs/features/personal-settings.md), as its Decisions settled it. A person's settings change only what they see and are told, never a page, its questions, or its answers.
+
+### Upgrading
+
+1. Pin `v2.6.0` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf docs sync`: `ai-tools.md` names a person's own config.
+3. A project with a team server rebuilds its server's image from this version, which keeps each member's settings. Each member's settings were in their browser until now: the first page they open offers to keep them, and until they say so their look, inbox filters, and notifications start as new. Notifications are off until then.
+
+### Added
+
+- **Show**, in the ⋯ menu of every ask page: each person switches off, for themself, what only changes their view.
+  - Page tools: bulk select, the list of questions, the command palette, earlier answers, New and Changed marks, the tab's count, and the agent-waiting pill.
+  - Labels: keyboard hints, one-key shortcuts, each question's role, Follows marks, and a later page's Q-ID and state chips; on a team server, the asked-by line, who else is on the page, and who answered each question.
+  - A page or project's `off` still wins, and says so; a person can only switch off.
+- **Tell me of**, on a team server: asks that wait on someone else, questions left for later, your own ask sent by someone else, and being named, each on or off.
+- The inbox's details line and its Left for later line can be switched off.
+- On a team server, each member's settings are kept for them, one file each, so the look, what they show, their inbox's filters, and what they are told of follow them to any browser. A page reads them from the server's copy alone, never another person's left in a shared browser. A save is held to the person's write limit, and to 16 KB in all. The account page says where they are.
+- A person's own kit config, `~/.config/freeorbit-workflow/config.json` (or `$XDG_CONFIG_HOME`, or `$WF_USER_CONFIG`), sets `ask.notify`, `ask.remind`, and `ask.open` where the project leaves them out. Any other key there fails, and a bad value is said against that file, so a project behaves the same whoever runs it. `wf config` names each setting that came from it.
+
 ## v2.5.0: a reworded question is sent again, each question shows where it stands, and Later asks when to ask again
 
 Step 3 of [docs/features/later-questions.md](docs/features/later-questions.md), which closes it. It also brings the questions left for later to a project with no team server: they can be asked again on this machine, each as it was asked.

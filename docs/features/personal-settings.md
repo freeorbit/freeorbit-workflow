@@ -1,20 +1,17 @@
 # Each person's own settings
 
-Each person on an ask page or the team server keeps their own settings: how pages look and read, what their inbox shows, and what they are told. A person's settings change only their own view and what they are told. They never change the page, its questions, or its answers. Research, 2026-12-19; nothing here is built yet.
+Each person on an ask page or the team server keeps their own settings: how pages look and read, what their inbox shows, and what they are told. A person's settings change only their own view and what they are told. They never change the page, its questions, or its answers. Research, 2026-12-19; built in v2.6.0, as the Decisions below settled it.
 
-## What there is today
+## What there is
 
-- **Three kept settings**, in `features/ask/lib/view/settings.mjs`:
-  - `wf-ask:look`: theme, accent, light or dark, text size, density, separation, motion, fold, zoom, compare, and the question list;
-  - `wf-ask:inbox`: filters and grouping;
-  - `wf-ask:notify`: on or off.
+Since v2.6.0:
 
-  The ⋯ menu sets them, and "Reset settings" puts them back.
+- **Kept settings**, in `features/ask/lib/view/settings.mjs`: `wf-ask:look`, `wf-ask:notify`, `wf-ask:inbox`, and `wf-ask:own`, what the person switched off, at most 16 KB in all. The ⋯ menu sets them, and "Reset settings" puts them back.
 - **On the local hub**, they are one file for the machine's user, `ask-settings.json` in the state folder.
-- **On the team server**, they stay in each browser. The server passes no `settings` to `serve()`, so `POST /__hub/settings` is taken and thrown away (`features/team/lib/server.mjs`). `docs/features/team-server.md` lists this under "Not in this version".
-- **What only a page or the project can switch.** A page's `off` list and the project's `ask.off` turn off features such as bulk, outline, palette, motion, notify, the tab count, and the waiting pill. A person can't turn any of these off for themself.
-- **What doesn't exist.** There is nothing per person for read or unread, snooze, mute, or Done. Archive is for everyone. The page has no language setting, and its keyboard shortcuts are fixed.
-- **The kit's own settings are the project's.** `ask.notify`, `ask.remind`, and `ask.open` are in `.workflow/config.json`, though each is a matter of taste.
+- **On a team server**, one file each member, `team/settings/<name in lower case>-<digest>.json`, read once and kept in memory; a save is held to the person's write limit. A page reads them from the server's copy alone, never another person's left in a shared browser.
+- **A person's switches**, the list in the Decisions below, only ever switch off: a page's `off` and the project's `ask.off` still win, and the menu says so.
+- **The kit's per-person config**, `~/.config/freeorbit-workflow/config.json`, sets `ask.notify`, `ask.remind`, and `ask.open` where the project leaves them out; `wf config` names those that came from it.
+- **Not built**: per-person read, snooze, and Done in the inbox; a `personal` mark on `FEATURES`, as the list in `shared.js` does its work; the hub's port in the per-person config.
 
 ## How others do it
 
@@ -92,8 +89,16 @@ Every switch below changes only that person's view or what they are told:
 3. **Per-person read, snooze, and Done** in the inbox.
 4. **The kit's own settings per person**, last, because it touches config loading.
 
-## Decisions for the kit owner
+## Decisions
 
-1. Is "hide the recommendation until I pick" a personal switch?
-2. Can a person switch off what the project left on, such as the waiting pill or the command palette (recommended: yes for view-only features), or is that the project's choice alone?
-3. Should there be a user layer of the kit's config now, or only settings on the team server?
+Decided 2026-12-19:
+
+1. **Hide the recommendation until I pick:** left out.
+2. **A person switches off what the project left on:** yes, for what only changes their view or what they are told, and for labels. A page or project's `off` still wins, and a person can only switch off. The list built:
+   - **Page tools:** bulk select, the list of questions, the command palette, earlier answers, New and Changed marks, the tab's count, the agent-waiting pill; notifications and motion as before.
+   - **Labels and extras:** keyboard hints, one-key shortcuts, each question's role, Follows marks, a later page's Q-ID and state chips, and on a team server the asked-by line, who else is on the page, and who answered each question.
+   - **Inbox:** each ask's details line, and the Left for later line; the filters and grouping now follow the person.
+   - **Notifications:** asks that wait on someone else, questions left for later, their own ask sent by someone else, and being named.
+   - Not switchable, being the page's content or what it offers: options and their reasons, the recommendation, details, pictures and their regions, pins, and compare, follow-ups, owners, live status, replies and More asked, and Discuss, Assign, and Link.
+3. **A per-user kit config:** yes, for `ask.notify`, `ask.remind`, and `ask.open`.
+4. **Per-person read, snooze, and Done:** a later step.

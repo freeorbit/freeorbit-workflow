@@ -200,7 +200,7 @@ test("the server keeps the ask pages' settings in a file, puts them in each page
     // Each page served, and the inbox, carry them, ready before any script reads its storage.
     const page = await (await fetch(`${base}/${key}/ask/${spec.id}/`)).text();
     const served = (html) => JSON.parse(html.match(/<script type="application\/json" id="wf-settings">(.*?)<\/script>/)[1]);
-    assert.deepEqual(served(page), { keys: ["wf-ask:look", "wf-ask:notify", "wf-ask:inbox"], settings: { "wf-ask:look": look, "wf-ask:notify": true } }, "with the keys the server keeps, so the page holds one list");
+    assert.deepEqual(served(page), { keys: ["wf-ask:look", "wf-ask:notify", "wf-ask:inbox", "wf-ask:own"], settings: { "wf-ask:look": look, "wf-ask:notify": true } }, "with the keys the server keeps, so the page holds one list");
     assert.deepEqual(served(await (await fetch(`${base}/`)).text()).settings["wf-ask:look"], look);
     // From the inbox, with the hub's token: only what changed is sent, so the look another tab set stays; null drops a key.
     assert.equal((await post({ key: "__hub", id: "inbox", settings: { "wf-ask:inbox": { project: "a" }, "wf-ask:notify": null } }, pageToken("__hub", "inbox"))).status, 200);

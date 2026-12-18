@@ -325,7 +325,7 @@
       threads = { ...threads, [d.question]: [...(threads[d.question] ?? []), d.entry] };
       noted({ at: d.entry.at, who: d.entry.by, what: "thread", question: d.question });
       uis.get(d.question)?.drawTalk?.();
-      if (d.entry.by !== me.name && names(d.entry.text).has(me.name)) { toast(`${d.entry.by} named you on ${qName(d.question)}.`); notifier.tell(`${spec.title}: ${d.entry.by} named you`, d.entry.text, `${here}#${encodeURIComponent(d.question)}`); }
+      if (d.entry.by !== me.name && names(d.entry.text).has(me.name)) { toast(`${d.entry.by} named you on ${qName(d.question)}.`); if (!window.wfAskShared.mine.off().has("notify-named")) notifier.tell(`${spec.title}: ${d.entry.by} named you`, d.entry.text, `${here}#${encodeURIComponent(d.question)}`); }
     });
     on("assign", (d) => { assign = d.assign; qs.forEach((q) => uis.get(q.id)?.drawAssign?.()); drawReady(); });
     on("done", (d) => { doneBy = d.done; drawReady(); });
@@ -335,7 +335,7 @@
       // Whoever asked it is told when someone else sends it.
       if (data.origin?.by === me.name && d.sent.by !== me.name) {
         toast(`${d.sent.by} sent your ask to the agent.`);
-        notifier.tell(`${spec.title}: sent by ${d.sent.by}`, "Your agent has the answers.", `${here}|sent|${d.sent.at}`);
+        if (!window.wfAskShared.mine.off().has("notify-sent")) notifier.tell(`${spec.title}: sent by ${d.sent.by}`, "Your agent has the answers.", `${here}|sent|${d.sent.at}`);
         notifier.seen(`${here}|sent|${d.sent.at}`);
       }
     });

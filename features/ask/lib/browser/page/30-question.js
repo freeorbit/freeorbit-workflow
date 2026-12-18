@@ -11,9 +11,9 @@
     const st = data.laterState?.[q.id];
     const said = st ? (st.state === "resolved" ? "Resolved" : "Brought in") : null;
     return [
-      h("span", { class: "chip", title: "Its row in the open questions log" }, l.qid),
-      h("span", { class: "chip", title: "The merge it holds until it is answered" }, l.chunk && l.chunk !== "none" ? `blocks ${l.chunk}` : "blocks nothing yet"),
-      said ? h("span", { class: `chip later-${st.state}`, title: `${said} by the asker's kit, ${String(st.at).slice(0, 10)}` }, said) : null,
+      h("span", { class: "chip later-chip", title: "Its row in the open questions log" }, l.qid),
+      h("span", { class: "chip later-chip", title: "The merge it holds until it is answered" }, l.chunk && l.chunk !== "none" ? `blocks ${l.chunk}` : "blocks nothing yet"),
+      said ? h("span", { class: `chip later-chip later-${st.state}`, title: `${said} by the asker's kit, ${String(st.at).slice(0, 10)}` }, said) : null,
     ];
   }
 
@@ -33,7 +33,7 @@
     ui.foldLine = h("div", { class: "fold-line" }, h("div", null, ui.folded));
     ui.foldBody = h("div", { class: "fold-body" }, h("div", null, body));
     sec.append(
-      h("div", { class: "q-head" }, ui.selBox, h("h2", { id: `t-${q.id}` }, h("span", { class: "n" }, `${number}.`), q.text), q.showIf ? h("span", { class: "chip follow", title: "Shown because of an earlier answer" }, `Follows ${qs.findIndex((x) => x.id === q.showIf.question) + 1}`) : null, changeChip(q), q.role ? h("span", { class: "chip" }, q.role) : null, ...laterChips(q)),
+      h("div", { class: "q-head" }, ui.selBox, h("h2", { id: `t-${q.id}` }, h("span", { class: "n" }, `${number}.`), q.text), q.showIf ? h("span", { class: "chip follow", title: "Shown because of an earlier answer" }, `Follows ${qs.findIndex((x) => x.id === q.showIf.question) + 1}`) : null, changeChip(q), q.role ? h("span", { class: "chip role-chip" }, q.role) : null, ...laterChips(q)),
       ui.foldLine, ui.foldBody);
     if (q.detail) body.append(h("p", { class: "q-sub" }, q.detail));
     if (q.look) body.append(h("p", { class: "look" }, h("b", null, "Where to look: "), q.look));

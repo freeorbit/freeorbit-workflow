@@ -32,6 +32,13 @@ export const commands = {
       return 0;
     }
     console.log(JSON.stringify(config, null, 2));
+    // Each setting that came from the person's own config: one the project leaves out, which they set.
+    const { PERSONAL, projectGiven, userConfig, userConfigPath } = await import("./lib/config.mjs");
+    const at = (obj, path) => path.split(".").reduce((value, part) => (value && typeof value === "object" ? value[part] : undefined), obj);
+    const own = userConfig();
+    const project = projectGiven(projectRoot());
+    const theirs = PERSONAL.filter((path) => at(own, path) !== undefined && at(project, path) === undefined);
+    if (theirs.length) console.log(`\nFrom your own config, ${userConfigPath()}: ${theirs.map((path) => `${path} ${JSON.stringify(at(own, path))}`).join(", ")}.`);
     console.log(`\nWhat each setting does, its default, and why: ${config.docs.workflow}/config.md, and on hover in an editor from .workflow/config.schema.json.`);
     return 0;
   },

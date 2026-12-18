@@ -112,6 +112,8 @@
     if (mod && (e.key === "z" || e.key === "Z") && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     // The expanded pictures are a dialog too, and the keys work there: a verdict, the arrows, comment, zoom, and F to close.
     if (typing || mod || e.altKey || document.querySelector("dialog[open]:not(.viewer-room)")) return;
+    // One-key shortcuts switched off: a stray key does nothing; Esc, Tab, and the keys with Ctrl still work.
+    if (off.has("keys")) return;
     document.body.classList.add("keys");
     if (receiptShown) { if (e.key === "Enter") { const n = nextAsk(); if (n) location.assign(n.href); } return; }
     if (panel && e.key === "Enter") { e.preventDefault(); panel.querySelector(".btn.primary").click(); return; }

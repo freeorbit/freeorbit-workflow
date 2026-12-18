@@ -14,7 +14,7 @@ import { jsonForScript } from "../../../../shared/html.mjs";
 import { parseJson } from "../../../config/lib/config.mjs";
 
 /** The browser storage keys the server keeps; anything else a page stores stays in that browser. */
-export const SETTINGS_KEYS = ["wf-ask:look", "wf-ask:notify", "wf-ask:inbox"];
+export const SETTINGS_KEYS = ["wf-ask:look", "wf-ask:notify", "wf-ask:inbox", "wf-ask:own"];
 /** How large the kept settings may be, as JSON: a look is a few hundred bytes. */
 export const SETTINGS_MAX = 16 * 1024;
 /** What the server swaps for the settings in a page's HTML; an export keeps it, and its page reads none. */
@@ -32,7 +32,8 @@ export function cleanSettings(raw) {
   const unknown = Object.keys(raw).filter((key) => !SETTINGS_KEYS.includes(key));
   if (unknown.length) return { error: `not a kept setting: ${unknown.join(", ")}` };
   const settings = Object.fromEntries(SETTINGS_KEYS.filter((key) => raw[key] !== undefined).map((key) => [key, raw[key]]));
-  if (JSON.stringify(settings).length > SETTINGS_MAX) return { error: `settings are at most ${SETTINGS_MAX / 1024} KB` };
+  // Bytes, as the file is read back by its size.
+  if (Buffer.byteLength(JSON.stringify(settings)) > SETTINGS_MAX) return { error: `settings are at most ${SETTINGS_MAX / 1024} KB` };
   return { settings };
 }
 
@@ -56,14 +57,20 @@ export function readSettings(file) {
 export function writeSettings(changed, file, kept = readSettings(file)) {
   const next = { ...kept, ...changed };
   for (const [key, value] of Object.entries(next)) if (value === null) delete next[key];
+  // What is kept, all of it, stays within what is read back, so no save makes the settings vanish at the next start.
+  const text = `${JSON.stringify(next)}\n`;
+  if (Buffer.byteLength(text) > SETTINGS_MAX) throw Object.assign(new Error(`settings are at most ${SETTINGS_MAX / 1024} KB in all`), { status: 422 });
   mkdirSync(join(file, ".."), { recursive: true, mode: 0o700 });
-  writeWhole(file, `${JSON.stringify(next, null, 2)}\n`);
+  writeWhole(file, text);
   return next;
 }
 
 /**
  * What a served page reads before its scripts: the keys the server keeps, so
- * the page and the server hold one list, and the settings. As JSON a
+ * the page and the server hold one list, and the settings. `person` says
+ * they are the signed-in person's alone, as a team server keeps them, so
+ * the page reads no other copy of them, such as another person's left in
+ * a shared browser. As JSON a
  * `<script type="application/json">` can hold: no `<` to end it early.
  */
-export const settingsScript = (settings) => jsonForScript({ keys: SETTINGS_KEYS, settings });
+export const settingsScript = (settings, { person = false } = {}) => jsonForScript({ keys: SETTINGS_KEYS, settings, ...(person ? { person: true } : {}) });

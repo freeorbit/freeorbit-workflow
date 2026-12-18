@@ -219,6 +219,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `85-more.css`
 - `88-collab.css`
 - `89-origin.css`
+- `95-own.css`
 
 ## features/ask/lib/choose/
 
@@ -668,7 +669,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/team/test/
 
-- Tests: `check.test.mjs`, `collab-browser.test.mjs`, `collab.test.mjs`, `kit.test.mjs`, `later.test.mjs`, `origin.test.mjs`, `server.test.mjs`
+- Tests: `check.test.mjs`, `collab-browser.test.mjs`, `collab.test.mjs`, `kit.test.mjs`, `later.test.mjs`, `origin.test.mjs`, `server.test.mjs`, `settings.test.mjs`
 
 ## features/testdata/
 

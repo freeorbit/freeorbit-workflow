@@ -4,7 +4,8 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, join } from "node:path";
 
 import { DEFAULTS } from "./defaults.mjs";
 import { git, readJsonFile } from "../../../shared/process.mjs";
@@ -100,6 +101,9 @@ export function valueProblems(config, given = config) {
   for (const [name, globs] of Object.entries(config.review?.languages ?? {})) {
     if (!Array.isArray(globs) || !globs.length || globs.some((glob) => typeof glob !== "string" || !glob)) problems.push(`review.languages.${name} is a list of globs, such as ["**/*.rs"], not ${JSON.stringify(globs)}`);
   }
+  // How a person is told an agent waits: on or off, and after how many whole minutes again.
+  if (typeof config.ask?.notify !== "boolean") problems.push(`ask.notify is true or false, not ${JSON.stringify(config.ask?.notify)}`);
+  if (!Number.isInteger(config.ask?.remind) || config.ask.remind < 0) problems.push(`ask.remind is a whole number of minutes, 0 or more, not ${JSON.stringify(config.ask?.remind)}`);
   const engines = config.review?.dataEngines;
   if (!Array.isArray(engines) || engines.some((name) => typeof name !== "string" || !name)) problems.push(`review.dataEngines is a list of names, such as ["postgres"], not ${JSON.stringify(engines)}`);
   problems.push(...githubProblems(config.github ?? {}));
@@ -201,13 +205,52 @@ export function logGlobs(config) {
   return { union, history, written };
 }
 
-/** The project's config over the defaults. Throws on a key the kit does not know. */
-export function loadConfig(root) {
+/** The settings a person may set for themself, in their own config: how they are told an agent waits, and how pages open. */
+export const PERSONAL = ["ask.notify", "ask.remind", "ask.open"];
+
+/** A person's own config: $WF_USER_CONFIG, else freeorbit-workflow/config.json in $XDG_CONFIG_HOME, else in ~/.config. */
+// A relative $XDG_CONFIG_HOME is ignored, as the XDG spec says, so a folder a cloned repository holds is never read as it.
+export const userConfigPath = (env = process.env) => env.WF_USER_CONFIG || join(isAbsolute(env.XDG_CONFIG_HOME ?? "") ? env.XDG_CONFIG_HOME : join(homedir(), ".config"), "freeorbit-workflow", "config.json");
+
+/** Each setting's dotted path in a config, down to its values: a list or a value is one setting. */
+const leaves = (value, at = "") =>
+  value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value).flatMap(([key, v]) => leaves(v, at ? `${at}.${key}` : key)) : [at];
+
+/**
+ * A person's own settings, from their own config, or {} with none. Only the
+ * keys in PERSONAL: any other is the project's, so a project behaves the
+ * same whoever runs it, and one here fails, as an unknown key does.
+ */
+export function userConfig(env = process.env) {
+  const path = userConfigPath(env);
+  if (!existsSync(path)) return {};
+  const given = readJsonFile(path, path);
+  if (!given || typeof given !== "object" || Array.isArray(given)) throw new Error(`${path}: a person's own config is a JSON object, such as {"ask": {"open": "system"}}`);
+  // $schema, as the project's file may carry, says only how an editor checks it.
+  const { $schema: _, ...own } = given;
+  const others = [...new Set([...unknownKeys(own), ...leaves(own).filter((key) => key && !PERSONAL.includes(key))])];
+  if (others.length) throw new Error(`${path}: ${others.join(", ")} ${others.length === 1 ? "is" : "are"} not a person's to set; it takes only ${PERSONAL.join(", ")}, and the rest is the project's, in ${CONFIG_PATH}`);
+  // Each value checked as the project's are, and said against this file.
+  const problems = valueProblems(merge(DEFAULTS, own), own);
+  if (problems.length) throw new Error(`${path}: ${problems.join("; ")}`);
+  return own;
+}
+
+/** The project's own config file as written, {} with none: what it gives, before the defaults. */
+export const projectGiven = (root) => (existsSync(join(root, CONFIG_PATH)) ? readJsonFile(join(root, CONFIG_PATH), CONFIG_PATH) : {});
+
+/**
+ * The project's config over a person's own settings, over the defaults: a
+ * setting the project gives wins, one it leaves out is the person's. Throws
+ * on a key the kit does not know.
+ */
+export function loadConfig(root, env = process.env) {
   const path = join(root, CONFIG_PATH);
   const given = existsSync(path) ? readJsonFile(path, CONFIG_PATH) : {};
   const unknown = unknownKeys(given);
   if (unknown.length) throw new Error(`${CONFIG_PATH}: unknown key ${unknown.join(", ")}`);
-  const config = merge(DEFAULTS, given);
+  const own = userConfig(env);
+  const config = merge(merge(DEFAULTS, own), given);
   // A list of the logs the project does not set follows where its logs are, so a moved log keeps its merge and its checks.
   const globs = logGlobs(config);
   // merge keeps a default's own object where the project sets none, so docs is copied before it is written to.
