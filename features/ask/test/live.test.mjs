@@ -293,6 +293,30 @@ test("a question left for later is told only to whom it waits on, in its own wor
   assert.deepEqual(told, [["p: oq-q-002", "A question left for later waits on you."], ["p: oq-route-abc123", "2 questions left for later wait on you."], ["p: pick", "An agent is waiting on this ask."]], "another role's question, or the asker's own copy on this machine, is not news; any other ask still is");
 });
 
+test("what a person switched off they are not told of: asks on someone else, questions left for later, and their own ask sent", async () => {
+  const told = [];
+  const stored = new Map([["wf-ask:own", JSON.stringify({ off: ["notify-others", "notify-later", "notify-sent", "not-a-switch"] })]]);
+  const sandbox = {
+    window: {},
+    document: { hidden: true, hasFocus: () => false },
+    localStorage: { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v), removeItem: (k) => stored.delete(k) },
+    location: { assign() {} },
+  };
+  sandbox.Notification = class { constructor(title) { told.push(title); } static permission = "granted"; static async requestPermission() { return "granted"; } };
+  runInNewContext(readFileSync(join(here, "../lib/browser/shared.js"), "utf8"), sandbox);
+  const { notifier, mine } = sandbox.window.wfAskShared;
+  assert.deepEqual([...mine.off()].sort(), ["notify-later", "notify-others", "notify-sent"], "only the switches a person may set");
+  await notifier.enable();
+  const ask = (id, more = {}) => ({ id, href: `/k/ask/${id}/`, asked: "2026-11-14T00:00:00Z", state: "waiting", title: id, project: "p", ...more });
+  notifier.check([]);
+  notifier.check([ask("theirs", { forYou: false }), ask("mine", { forYou: true }), ask("oq-q-001", { forYou: true }), { ...ask("sent", { mine: true, sentBy: "ana", askedBy: "bo", sentAt: "2026-11-15T00:00:00Z" }), state: "answered" }]);
+  assert.deepEqual(told, ["p: mine"]);
+  // Shown again, it is told again.
+  mine.set("notify-later", true);
+  notifier.check([ask("oq-q-002", { forYou: true })]);
+  assert.deepEqual(told, ["p: mine", "p: oq-q-002"]);
+});
+
 test("where the server has desktop notifications, the page asks it to show one, with the page's token, in place of the browser's", async () => {
   const posted = [];
   const stored = new Map();

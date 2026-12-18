@@ -4,6 +4,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { DEFAULTS } from "./defaults.mjs";
@@ -201,19 +202,48 @@ export function logGlobs(config) {
   return { union, history, written };
 }
 
-/** The project's config over the defaults. Throws on a key the kit does not know. */
-export function loadConfig(root) {
+/** The settings a person may set for themself, in their own config: how they are told an agent waits, and how pages open. */
+export const PERSONAL = ["ask.notify", "ask.remind", "ask.open"];
+
+/** A person's own config: $WF_USER_CONFIG, else freeorbit-workflow/config.json in $XDG_CONFIG_HOME, else in ~/.config. */
+export const userConfigPath = (env = process.env) => env.WF_USER_CONFIG || join(env.XDG_CONFIG_HOME || join(homedir(), ".config"), "freeorbit-workflow", "config.json");
+
+/** Each setting's dotted path in a config, down to its values: a list or a value is one setting. */
+const leaves = (value, at = "") =>
+  value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value).flatMap(([key, v]) => leaves(v, at ? `${at}.${key}` : key)) : [at];
+
+/**
+ * A person's own settings, from their own config, or {} with none. Only the
+ * keys in PERSONAL: any other is the project's, so a project behaves the
+ * same whoever runs it, and one here fails, as an unknown key does.
+ */
+export function userConfig(env = process.env) {
+  const path = userConfigPath(env);
+  if (!existsSync(path)) return {};
+  const given = readJsonFile(path, path);
+  const others = leaves(given).filter((key) => key && !PERSONAL.includes(key));
+  if (others.length) throw new Error(`${path}: ${others.join(", ")} ${others.length === 1 ? "is" : "are"} the project's to set, in ${CONFIG_PATH}; a person's own config takes only ${PERSONAL.join(", ")}`);
+  return given;
+}
+
+/**
+ * The project's config over a person's own settings, over the defaults: a
+ * setting the project gives wins, one it leaves out is the person's. Throws
+ * on a key the kit does not know.
+ */
+export function loadConfig(root, env = process.env) {
   const path = join(root, CONFIG_PATH);
   const given = existsSync(path) ? readJsonFile(path, CONFIG_PATH) : {};
   const unknown = unknownKeys(given);
   if (unknown.length) throw new Error(`${CONFIG_PATH}: unknown key ${unknown.join(", ")}`);
-  const config = merge(DEFAULTS, given);
+  const own = userConfig(env);
+  const config = merge(merge(DEFAULTS, own), given);
   // A list of the logs the project does not set follows where its logs are, so a moved log keeps its merge and its checks.
   const globs = logGlobs(config);
   // merge keeps a default's own object where the project sets none, so docs is copied before it is written to.
   config.docs = { ...config.docs };
   for (const key of ["union", "history", "written"]) if (given.docs?.[key] === undefined) config.docs[key] = globs[key];
-  const problems = valueProblems(config, given);
+  const problems = valueProblems(config, merge(own, given));
   if (problems.length) throw new Error(`${CONFIG_PATH}: ${problems.join("; ")}`);
   return config;
 }

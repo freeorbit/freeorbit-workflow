@@ -32,6 +32,10 @@ export const commands = {
       return 0;
     }
     console.log(JSON.stringify(config, null, 2));
+    // Where a person's own settings came from, those the project leaves to them.
+    const { PERSONAL, userConfig, userConfigPath } = await import("./lib/config.mjs");
+    const own = Object.keys(userConfig()).length ? PERSONAL : [];
+    if (own.length) console.log(`\nYour own settings, for what the project leaves out of ${PERSONAL.join(", ")}: ${userConfigPath()}.`);
     console.log(`\nWhat each setting does, its default, and why: ${config.docs.workflow}/config.md, and on hover in an editor from .workflow/config.schema.json.`);
     return 0;
   },

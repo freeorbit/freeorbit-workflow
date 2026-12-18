@@ -1,0 +1,8 @@
+/* What a person switched off for themself, as html[data-off] lists it: labels and extras that only change their view. */
+html[data-off~="hints"] kbd.hint { display: none !important; }
+html[data-off~="rolechip"] .chip.role-chip { display: none !important; }
+html[data-off~="followchip"] .chip.follow { display: none !important; }
+html[data-off~="laterchips"] .chip.later-chip { display: none !important; }
+html[data-off~="origin"] header .who { display: none !important; }
+html[data-off~="presence"] .avatars, html[data-off~="presence"] .here-chips { display: none !important; }
+html[data-off~="answeredby"] .who-chip { display: none !important; }

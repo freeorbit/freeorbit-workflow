@@ -1,6 +1,6 @@
 # Each person's own settings
 
-Each person on an ask page or the team server keeps their own settings: how pages look and read, what their inbox shows, and what they are told. A person's settings change only their own view and what they are told. They never change the page, its questions, or its answers. Research, 2026-12-19; nothing here is built yet.
+Each person on an ask page or the team server keeps their own settings: how pages look and read, what their inbox shows, and what they are told. A person's settings change only their own view and what they are told. They never change the page, its questions, or its answers. Research, 2026-12-19; built in v2.6.0, as the Decisions below settled it.
 
 ## What there is today
 
@@ -92,8 +92,16 @@ Every switch below changes only that person's view or what they are told:
 3. **Per-person read, snooze, and Done** in the inbox.
 4. **The kit's own settings per person**, last, because it touches config loading.
 
-## Decisions for the kit owner
+## Decisions
 
-1. Is "hide the recommendation until I pick" a personal switch?
-2. Can a person switch off what the project left on, such as the waiting pill or the command palette (recommended: yes for view-only features), or is that the project's choice alone?
-3. Should there be a user layer of the kit's config now, or only settings on the team server?
+Decided 2026-12-19:
+
+1. **Hide the recommendation until I pick:** left out.
+2. **A person switches off what the project left on:** yes, for what only changes their view or what they are told, and for labels. A page or project's `off` still wins, and a person can only switch off. The list built:
+   - **Page tools:** bulk select, the list of questions, the command palette, earlier answers, New and Changed marks, the tab's count, the agent-waiting pill; notifications and motion as before.
+   - **Labels and extras:** keyboard hints, one-key shortcuts, each question's role, Follows marks, a later page's Q-ID and state chips, and on a team server the asked-by line, who else is on the page, and who answered each question.
+   - **Inbox:** each ask's details line, and the Left for later line; the filters and grouping now follow the person.
+   - **Notifications:** asks that wait on someone else, questions left for later, their own ask sent by someone else, and being named.
+   - Not switchable, being the page's content or what it offers: options and their reasons, the recommendation, details, pictures and their regions, pins, and compare, follow-ups, owners, live status, replies and More asked, and Discuss, Assign, and Link.
+3. **A per-user kit config:** yes, for `ask.notify`, `ask.remind`, and `ask.open`.
+4. **Per-person read, snooze, and Done:** a later step.

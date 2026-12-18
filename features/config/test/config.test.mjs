@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { globRegex, loadConfig, logGlobs, matcher, merge, project, unknownKeys, valueProblems } from "../lib/config.mjs";
+import { globRegex, loadConfig, logGlobs, matcher, merge, PERSONAL, project, unknownKeys, userConfigPath, valueProblems } from "../lib/config.mjs";
 import { DEFAULTS, REASONS } from "../lib/defaults.mjs";
 
 test("a project's settings lay over the defaults, objects by key and lists whole", () => {
@@ -121,4 +121,26 @@ test("an existing repository's settings are checked when the config loads: patte
   assert.deepEqual(problems({ hooks: { chain: "../elsewhere" } }), ['hooks.chain is "pre-commit", "lefthook", or a folder inside the project, not "../elsewhere"']);
   assert.deepEqual(problems({ hooks: { chain: "\\hooks" } }), ['hooks.chain is "pre-commit", "lefthook", or a folder inside the project, not "\\\\hooks"']);
   assert.deepEqual(problems({ hooks: { chain: 3 } }), ["hooks.chain is text, not 3"]);
+});
+
+test("a person's own config sets what the project leaves out of how they are told and how pages open, and nothing else", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-user-config-"));
+  mkdirSync(join(root, ".workflow"));
+  const own = join(root, "me.json");
+  const env = { WF_USER_CONFIG: own };
+  assert.deepEqual(PERSONAL, ["ask.notify", "ask.remind", "ask.open"]);
+  assert.equal(userConfigPath({ XDG_CONFIG_HOME: "/x" }), join("/x", "freeorbit-workflow", "config.json"));
+  // None there: the defaults.
+  writeFileSync(join(root, ".workflow/config.json"), JSON.stringify({ ask: { remind: 5 } }));
+  assert.equal(loadConfig(root, env).ask.notify, true);
+  // The person's own, under what the project gives: the project's remind wins, their notify and open are theirs.
+  writeFileSync(own, JSON.stringify({ ask: { notify: false, remind: 30, open: "print" } }));
+  const config = loadConfig(root, env);
+  assert.deepEqual([config.ask.notify, config.ask.remind, config.ask.open], [false, 5, "print"]);
+  // Anything else is the project's to set.
+  writeFileSync(own, JSON.stringify({ ask: { off: ["bulk"] }, docs: { cellWords: 99 } }));
+  assert.throws(() => loadConfig(root, env), /ask\.off, docs\.cellWords are the project's to set, in \.workflow\/config\.json/);
+  // And a value of theirs is checked as the project's is.
+  writeFileSync(own, JSON.stringify({ ask: { open: "somewhere" } }));
+  assert.throws(() => loadConfig(root, env), /ask\.open is/);
 });

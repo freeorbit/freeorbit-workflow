@@ -14,7 +14,7 @@ import { jsonForScript } from "../../../../shared/html.mjs";
 import { parseJson } from "../../../config/lib/config.mjs";
 
 /** The browser storage keys the server keeps; anything else a page stores stays in that browser. */
-export const SETTINGS_KEYS = ["wf-ask:look", "wf-ask:notify", "wf-ask:inbox"];
+export const SETTINGS_KEYS = ["wf-ask:look", "wf-ask:notify", "wf-ask:inbox", "wf-ask:own"];
 /** How large the kept settings may be, as JSON: a look is a few hundred bytes. */
 export const SETTINGS_MAX = 16 * 1024;
 /** What the server swaps for the settings in a page's HTML; an export keeps it, and its page reads none. */

@@ -66,6 +66,7 @@ Other skills do not need command wrappers.
 Claude Code runs the same plugins, skills, and hooks wherever it runs: in a terminal, in Claude's desktop app, or in an agent IDE such as Orca, which runs the `claude` CLI in its own terminals and worktrees.
 
 - **Ask pages** open with `npx wf ask open <id>`, where the person looks: the desktop app's browser pane, a tab of Orca's browser for the worktree, or the system's browser. `ask.open` forces one, or `print` opens none, not even the pane: the agent gives the person the address.
+  - A person sets `ask.open`, `ask.notify`, and `ask.remind` for themself, where the project leaves them out, in `~/.config/freeorbit-workflow/config.json`.
 - **Waiting.** In Orca, an agent waiting on an ask page also puts the unread dot on its workspace.
 - **Branches.** A branch the harness named, such as `claude/…` or an Orca workspace's, is renamed to `<scope>/<slug>` before its first push; the push hook says so.
 

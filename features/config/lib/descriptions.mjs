@@ -120,10 +120,10 @@ export const DESCRIPTIONS = {
   "review.scans.perf": "Scans that measure cost for the performance pass, such as performance lints or bundle sizes; run only when the pass runs.",
 
   ask: "Ask pages: what every page leaves out by default, and how the person is told an agent waits on one.",
-  "ask.notify": "Whether wf ask wait shows a desktop notification when an agent starts waiting on an ask page, through the ask-pages server; on by default where the machine has a notifier.",
-  "ask.open": "Where wf ask open opens an ask page: auto picks by the harness (Orca's browser, Claude's desktop pane, or the system's browser), or one of them always, or print to open nothing, not even Claude's browser pane, and give the person the address.",
+  "ask.notify": "Whether wf ask wait shows a desktop notification when an agent starts waiting on an ask page, through the ask-pages server; on by default where the machine has a notifier. A person may set it for themself in ~/.config/freeorbit-workflow/config.json, where the project leaves it out.",
+  "ask.open": "Where wf ask open opens an ask page: auto picks by the harness (Orca's browser, Claude's desktop pane, or the system's browser), or one of them always, or print to open nothing, not even Claude's browser pane, and give the person the address. A person may set it for themself in ~/.config/freeorbit-workflow/config.json, where the project leaves it out.",
   "ask.keep": "Days an ask page that is answered, archived, or a finished status page is kept after anything last touched it; wf ask prune removes it then, and wf disk one not on a team server, never one an agent waits on.",
-  "ask.remind": "Minutes after which a page an agent still waits on is told once more; 0 for never.",
+  "ask.remind": "Minutes after which a page an agent still waits on is told once more; 0 for never. A person may set it for themself in ~/.config/freeorbit-workflow/config.json, where the project leaves it out.",
   "ask.off": 'Block kinds, question types, and page features every ask page leaves out, such as "table", "form", "bulk", "followups", "notify", or "motion". A page brings one back with its own "on".',
 
   design: "The design frames: where they live, how they are made, and the sizes they are checked at.",

@@ -73,6 +73,51 @@ window.wfAskShared = (() => {
       try { localStorage.removeItem(k); } catch { /* nothing kept */ }
     },
   };
+  /**
+   * What a person switched off for themself: page tools and labels, kinds of
+   * notification, and inbox lines. Each changes only what they see and are
+   * told, never the page; a page or a project that turned one off keeps it
+   * off, and a person can only turn off, never back on. Kept with the look,
+   * by the server for this person.
+   */
+  const MINE = [
+    ["bulk", "tools", "Bulk select"],
+    ["outline", "tools", "The list of questions"],
+    ["palette", "tools", "The command palette, Ctrl K"],
+    ["history", "tools", "Earlier answers"],
+    ["changes", "tools", "New and Changed marks"],
+    ["tabcount", "tools", "The count in the tab's title"],
+    ["waiting", "tools", "The agent-waiting pill"],
+    ["hints", "labels", "Keyboard hints on buttons"],
+    ["keys", "labels", "One-key shortcuts"],
+    ["rolechip", "labels", "Each question's role"],
+    ["followchip", "labels", "Follows marks"],
+    ["laterchips", "labels", "Q-ID, blocks, and brought-in marks"],
+    ["origin", "labels", "Asked by, branch, and pull request"],
+    ["presence", "labels", "Who else is on the page"],
+    ["answeredby", "labels", "Who answered each question, and when"],
+    ["notify-others", "notify", "Asks that wait on someone else"],
+    ["notify-later", "notify", "Questions left for later"],
+    ["notify-sent", "notify", "My ask, sent by someone else"],
+    ["notify-named", "notify", "When someone names me"],
+    ["laterline", "inbox", "The Left for later line"],
+    ["details", "inbox", "Each ask's details line"],
+  ];
+  const mine = {
+    list: MINE,
+    /** The names this person switched off, only those a person may. */
+    off() {
+      const v = store.get("wf-ask:own", null);
+      return new Set((Array.isArray(v?.off) ? v.off : []).filter((n) => MINE.some(([m]) => m === n)));
+    },
+    /** Show a thing again, or switch it off. */
+    set(name, shown) {
+      const now = this.off();
+      if (shown) now.delete(name);
+      else now.add(name);
+      store.set("wf-ask:own", { off: [...now] });
+    },
+  };
   // The server's copy is laid into this browser's storage, so a page opened without it later still has the look.
   for (const [k, v] of kept) try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* the server's copy is read instead */ }
   /**
@@ -148,11 +193,14 @@ window.wfAskShared = (() => {
     },
     check(items, here = "") {
       if (!this.on()) return;
+      const skip = mine.off();
       const known = store.get("wf-ask:notified", null);
       const seen = new Set(known ?? []);
       // A question left for later is told only to whom the team server says it waits on: on this machine, its page is the asker's own copy.
       const later = (i) => String(i.id ?? "").startsWith("oq-");
       const fresh = items.filter((i) => (i.state === "waiting" || i.state === "partial") && (!later(i) || i.forYou === true) && !seen.has(`${i.href}|${i.asked}`));
+      // What the person told it not to tell: asks on someone else, questions left for later, and their own sent by another.
+      const tellOf = (i) => !(skip.has("notify-others") && i.forYou === false) && !(skip.has("notify-later") && later(i));
       // On a team server, your own ask that someone else sent is told once.
       // A send from before the page was last asked is old news.
       const sent = items.filter((i) => i.mine && i.sentBy && i.sentBy !== i.askedBy && i.sentAt && i.sentAt >= i.asked && !seen.has(`${i.href}|sent|${i.sentAt}`));
@@ -160,8 +208,8 @@ window.wfAskShared = (() => {
       for (const i of sent) seen.add(`${i.href}|sent|${i.sentAt}`);
       store.set("wf-ask:notified", [...seen].slice(-300));
       if (!known) return;
-      for (const i of fresh) if (i.href !== here) this.show(`${i.asker?.project || i.project}: ${i.title}`, later(i) ? (i.later && i.later.questions.length > 1 ? i.later.questions.length + " questions left for later wait on you." : "A question left for later waits on you.") : "An agent is waiting on this ask.", `${i.href}|${i.asked}`, i.href);
-      for (const i of sent) if (i.href !== here) this.show(`${i.asker?.project || i.project}: ${i.title}`, `${i.sentBy} sent your ask; your agent has the answers.`, `${i.href}|sent|${i.sentAt}`, i.href);
+      for (const i of fresh) if (i.href !== here && tellOf(i)) this.show(`${i.asker?.project || i.project}: ${i.title}`, later(i) ? (i.later && i.later.questions.length > 1 ? i.later.questions.length + " questions left for later wait on you." : "A question left for later waits on you.") : "An agent is waiting on this ask.", `${i.href}|${i.asked}`, i.href);
+      for (const i of sent) if (i.href !== here && !skip.has("notify-sent")) this.show(`${i.asker?.project || i.project}: ${i.title}`, `${i.sentBy} sent your ask; your agent has the answers.`, `${i.href}|sent|${i.sentAt}`, i.href);
     },
   };
   /**
@@ -176,5 +224,5 @@ window.wfAskShared = (() => {
     document.addEventListener("visibilitychange", () => { if (!document.hidden) { clearTimeout(timer); tick(); } });
     next();
   }
-  return { clock, ago, askerLabel, store, csvCell, notifier, every };
+  return { clock, ago, askerLabel, store, csvCell, notifier, every, mine };
 })();
