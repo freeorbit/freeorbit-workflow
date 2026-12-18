@@ -511,13 +511,18 @@ async function record(c, [id], log) {
   if (!team && !unsent && spec.local && c.config.teamServer?.url) for (const { qid, needs } of later) log(`${qid}: kept on this machine with its page; send it to the team server for ${needs} with npx wf question publish ${qid}.`);
   if (team) {
     // The questions left for later on this page go together, the team's on one page and a client's on another.
+    let pages;
     try {
-      for (const page of await teamClient(c).publishRecorded({ root: c.root, view: c.view, config: c.config, kinds: c.kinds, team }, { spec, answers, later })) {
-        log(`${page.items.map((it) => it.qid).join(", ")}: on the team server for ${[...new Set(page.items.map((it) => it.needs))].join(", ")}, at ${page.address}`);
-      }
+      pages = await teamClient(c).publishRecorded({ root: c.root, view: c.view, config: c.config, kinds: c.kinds, team }, { spec, answers, later });
     } catch (err) {
-      unsent = later.length;
-      log(`${later.map((it) => it.qid).join(", ")}: not on the team server yet: ${err.message}. Send ${later.length === 1 ? "it" : "them"} with npx wf question publish ${later.map((it) => it.qid).join(" ")}.`);
+      pages = [{ items: later, error: err.message }];
+    }
+    for (const page of pages) {
+      const ids = page.items.map((it) => it.qid);
+      if (page.error) {
+        unsent += ids.length;
+        log(`${ids.join(", ")}: not on the team server yet: ${page.error}. Send ${ids.length === 1 ? "it" : "them"} with npx wf question publish ${ids.join(" ")}.`);
+      } else log(`${ids.join(", ")}: on the team server for ${[...new Set(page.items.map((it) => it.needs))].join(", ")}, at ${page.address}`);
     }
   }
   if (!lines.length) log("Nothing to record: no question was left for later, and none names a decisions file in record.");

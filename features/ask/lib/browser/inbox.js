@@ -25,7 +25,7 @@
   const PR = { open: "open", draft: "draft", merged: "merged", closed: "closed" };
   const whoseAgent = (name) => (name ? name + "'s agent" : "agent");
   // How the list is grouped: by session alone, or on a team server by who asked, or by branch.
-  const GROUPS = { session: (i) => [sessionOf(i), sessionName(i) || "Unnamed session"], asker: (i) => [i.askedBy || "", i.askedBy ? "Asked by " + i.askedBy : "Asked by no one named"], branch: (i) => [(i.asker && i.asker.branch) || "", (i.asker && i.asker.branch) || "No branch"], source: (i) => (i.later ? [i.later.source.id, "Left for later on " + i.later.source.title] : [(i.asker && i.asker.branch) || "", "Asked on " + ((i.asker && i.asker.branch) || "no branch")]) };
+  const GROUPS = { session: (i) => [sessionOf(i), sessionName(i) || "Unnamed session"], asker: (i) => [i.askedBy || "", i.askedBy ? "Asked by " + i.askedBy : "Asked by no one named"], branch: (i) => [(i.asker && i.asker.branch) || "", (i.asker && i.asker.branch) || "No branch"], source: (i) => (i.later ? ["page:" + i.later.source.id, "Left for later on " + i.later.source.title] : ["branch:" + ((i.asker && i.asker.branch) || ""), "Asked on " + ((i.asker && i.asker.branch) || "no branch")]) };
   // A page of questions left for later: where they came from, their chunks and who they need, and what they hold.
   const laterWords = (l) => {
     const chunks = [...new Set(l.questions.map((q) => q.chunk).filter((c) => c && c !== "none"))];

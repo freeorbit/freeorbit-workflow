@@ -131,16 +131,20 @@ export function buildPage(root, viewDir, raw, kinds, custom = {}, { asker = null
   const copied = new Map();
   const digests = [];
   for (const pic of pictures(spec)) {
-    if (!copied.has(pic.image)) {
-      const file = pictureFile(root, pic.image);
+    // A carried question's picture is the copy its source page made (`from`, set by the kit, never a spec), so it shows
+    // what was asked, whatever the project holds now; any other is read from the project.
+    const key = pic.from ?? pic.image;
+    if (!copied.has(key)) {
+      const file = pic.from && existsSync(pic.from) ? pic.from : pictureFile(root, pic.image);
       const name = `p/${copied.size + 1}${extname(file).toLowerCase()}`;
       const bytes = readFileSync(file);
       copyFileSync(file, join(dir, name));
       digests.push(createHash("sha256").update(bytes).digest("hex"));
-      copied.set(pic.image, { src: name, size: imageSize(bytes) });
+      copied.set(key, { src: name, size: imageSize(bytes) });
     }
-    const { src, size } = copied.get(pic.image);
+    const { src, size } = copied.get(key);
     pic.src = src;
+    delete pic.from;
     if (size) [pic.w, pic.h] = size;
   }
   // The hash covers the pictures too, so a new shot of the same screen is a new page.

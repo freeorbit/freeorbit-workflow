@@ -46,7 +46,10 @@ import { writeWhole } from "../../../shared/files.mjs";
 import { ANSWERED_DAYS, PAGE_CSP, serve } from "../../ask/lib/view/serve.mjs";
 import { SETTINGS_MARK, settingsScript } from "../../ask/lib/view/settings.mjs";
 import { SEEN_MS } from "../../ask/lib/view/waiting.mjs";
-import { cleanKinds, drawableBlocks, specProblem } from "./check.mjs";
+import { cleanKinds, drawableBlocks, laterDigest, specProblem } from "./check.mjs";
+
+/** The most questions left for later an inbox line names: a page's worth, so one page never weighs on every poll. */
+const LATER_LINE = 60;
 import { inProject, maySee, openTeam, PROJECT, TEAM_LIMITS, waitsOn } from "./store.mjs";
 import { openCollab } from "./collab.mjs";
 import { originProblem } from "./origin.mjs";
@@ -214,8 +217,9 @@ export function teamServe({ dir, origin, port = 8080, host = "0.0.0.0", adminTok
     const origin = readJson(join(askDir(p.view, id), "origin.json")) ?? {};
     // The inbox has the state alone; when it was looked at goes on the page, so a look that finds the same state draws no inbox again.
     const work = origin.pr ? { pr: origin.pr, prState: origin.prState } : null;
-    // A page of questions left for later says where they came from, and each one's Q-ID, so the inbox labels and groups it, and a kit finds it.
-    const later = spec.later ? { source: { id: spec.later.source.id, title: spec.later.source.title, at: spec.later.source.at }, questions: Object.values(spec.later.questions).map((q) => ({ qid: q.qid, needs: q.needs, chunk: q.chunk, text: q.text })) } : null;
+    // A page of questions left for later says where they came from, and each one's Q-ID, so the inbox labels and groups it,
+    // and a kit finds its own: the words as a digest, and no more than a page's worth, since every poll carries the line.
+    const later = spec.later ? { source: { id: spec.later.source.id, title: spec.later.source.title, at: spec.later.source.at }, questions: Object.values(spec.later.questions).slice(0, LATER_LINE).map((q) => ({ qid: q.qid, needs: q.needs, chunk: q.chunk, digest: laterDigest(q.text) })) } : null;
     const line = { id, title: spec.title, template: spec.template, questions: spec.questions.length, open, state, asked, sent: answers?.submitted ?? null, asker: spec.asker ?? null, ...(later ? { later } : {}), ...(origin.by ? { askedBy: origin.by } : {}), ...(work ? { origin: work } : {}), last: Math.max(Date.parse(asked), answeredAt), ...(isArchived(p.view, id, asked) ? { archived: true } : {}), ...(live ? { live: { state: live.state, step: live.step, progress: live.progress, at: live.at } } : {}) };
     pages.set(keyOf(key, id), { spec, asked, line, origin, roles: readJson(join(askDir(p.view, id), "team.json")) ?? [], version: ++version });
   }

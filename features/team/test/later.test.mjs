@@ -225,6 +225,17 @@ test("a page from before v2.4.0, one question each, is still pulled, and sent ag
   assert.equal(await runTeamQuestion(["pull"], log), 0);
   assert.match(said(), /Q-001: ana answered: “The street\.”/);
   assert.match(readFileSync(openLog, "utf8"), /Answer \(ana, on the team server, [\d-]+\): The street\./);
+  // Its hash kept here no longer the page's: published again since, from elsewhere, so it is not this question's.
+  const keptPath = join(view, "team-questions.json");
+  const keptNow = readFileSync(keptPath, "utf8");
+  writeFileSync(keptPath, JSON.stringify({ "Q-001": { page: "oq-q-001", role: "designer", pulled: null, hash: "0".repeat(12) } }));
+  assert.equal(await runTeamQuestion(["pull"], log), 0);
+  assert.match(said(), /Q-001: oq-q-001 on the team server was published again since, from elsewhere/);
+  // No hash kept at all, as a kit before v2.3.0 left it: resolve leaves its page.
+  writeFileSync(keptPath, JSON.stringify({ "Q-001": { page: "oq-q-001", role: "designer", pulled: null } }));
+  await closeQuestion(root, { ...config }, "Q-001", log);
+  assert.match(said(), /Q-001: its page oq-q-001 was published by an older kit, which kept no hash of it/);
+  writeFileSync(keptPath, keptNow);
   // Sent again, it goes as the new shape, and the old page leaves.
   assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
   assert.match(said(), new RegExp(`Q-001: on the team server for designer, at .*${laterPageId("route", ["Q-001"], "work/route")}/`));
@@ -243,12 +254,101 @@ test("a client's questions go on a page of their own, which shows no answer of t
   const team = laterPage({ source: { spec: source, answers, onServer: true }, items: [item("Q-001", "designer", source.questions[0])], branch: "work/route", team: { server: "https://asks.example.com", project: "atlas" }, date: "2026-12-19" });
   assert.match(JSON.stringify(team.raw.sections), /Two miles\./);
   assert.match(JSON.stringify(team.raw.sections), /Open the page they came from/);
-  const client = laterPage({ source: { spec: source, answers, onServer: true }, items: [item("Q-002", "client", source.questions[1])], branch: "work/route", team: { server: "https://asks.example.com", project: "atlas" }, date: "2026-12-19" });
-  assert.doesNotMatch(JSON.stringify(client.raw.sections), /Two miles\.|Open the page/, "a client sees neither the team's answers nor its page");
+  assert.match(JSON.stringify(team.raw.sections), /Which way the walk goes/, "the team sees the source page's intro");
+  // A follow-up says the question it followed and its answer, to the team; a client's page says neither, nor the team's page, intro, or branch.
+  const follow = { ...source.questions[1], showIf: { question: "length", is: null } };
+  const both = { answers: { length: { text: "Two miles." } } };
+  const teamFollow = laterPage({ source: { spec: source, answers: both, onServer: true }, items: [item("Q-003", "designer", follow)], branch: "work/route", team: null, date: "2026-12-19" });
+  assert.match(teamFollow.carried["q-003"].detail, /Asked after “How long is the walk\?”, answered “Two miles\.”/);
+  const client = laterPage({ source: { spec: source, answers: both, onServer: true }, items: [item("Q-002", "client", follow)], branch: "work/route", team: { server: "https://asks.example.com", project: "atlas" }, date: "2026-12-19" });
+  const shown = JSON.stringify(client);
+  assert.doesNotMatch(shown, /Two miles\.|Open the page|Which way the walk goes|Route for the safe walk|work\/route|"route"/, "a client sees neither the team's answers, nor its page, intro, title, or branch");
   assert.notEqual(team.raw.id, client.raw.id);
   // Built, the page passes the server's check; a later the kit did not make does not.
   const built = buildPage(root, view, team.raw, kindsFor(DEFAULTS), {}, { carried: team.carried, later: team.later }).spec;
   assert.equal(specProblem(built, built.id), "");
   assert.match(laterProblem({ ...built.later, questions: { "q-999": { qid: "Q-999", needs: "owner", chunk: "none", text: "?" } } }, built.questions), /q-999: a question left for later names/);
   assert.match(laterProblem({ source: { id: "../x" }, questions: {} }, built.questions), /the source page's id/);
+});
+
+test("a carried question's pictures are those its page was asked with, whatever the project holds now, and none come from the server", async () => {
+  const { laterPage } = await import("../lib/later.mjs");
+  const root = mkdtempSync(join(tmpdir(), "wf-later-pics-"));
+  writeFileSync(join(root, "package.json"), "{}");
+  mkdirSync(join(root, "shots"));
+  const PNG = (n) => Buffer.from(`iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==`, "base64").map((b, i) => (i === 40 ? n : b));
+  writeFileSync(join(root, "shots/a.png"), PNG(1));
+  const view = join(root, ".cache/view");
+  const raw = { id: "shot", title: "The shot", questions: [{ id: "keep", text: "Keep this screen?", type: "one", options: [why("yes"), why("no")], recommended: "yes", why: "It works.", pictures: [{ image: "shots/a.png", label: "Now" }] }] };
+  const source = buildPage(root, view, raw, kindsFor(DEFAULTS), {}, {}).spec;
+  // The project's screen is shot again before the question is sent.
+  writeFileSync(join(root, "shots/a.png"), PNG(2));
+  const item = { qid: "Q-001", needs: "designer", chunk: "none", text: "Keep this screen?", note: "", question: source.questions[0] };
+  const page = laterPage({ source: { spec: source, answers: null, onServer: false, dir: join(view, "ask/shot") }, items: [item], branch: "b", team: null, date: "2026-12-19" });
+  const built = buildPage(root, view, page.raw, kindsFor(DEFAULTS), {}, { carried: page.carried, later: page.later }).spec;
+  const pic = built.questions[0].pictures[0];
+  assert.deepEqual(readFileSync(join(view, "ask", built.id, pic.src)), PNG(1), "the picture it was asked with");
+  assert.equal(pic.from, undefined, "where it was copied from is not part of the page");
+  const fromServer = laterPage({ source: null, items: [{ ...item, fromServer: true }], branch: "b", team: null, date: "2026-12-19" });
+  assert.deepEqual(fromServer.carried["q-001"].pictures, [], "a path another machine names is never read");
+});
+
+test("an answer is said whole, a grid's or a form's by each part, and one not finished is not brought in", async () => {
+  const { answerWords } = await import("../lib/questions.mjs");
+  const { answered } = await import("../../ask/lib/answers.mjs");
+  const grid = { id: "g", type: "grid", options: [{ id: "keep", label: "Keep" }, { id: "drop", label: "Drop" }], rows: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }] };
+  assert.equal(answerWords({ rows: { a: "keep", b: "drop" } }, grid), "Alpha: Keep; Beta: Drop");
+  assert.equal(answered({ rows: { a: "keep" } }, grid), false, "half a grid waits for the rest");
+  assert.equal(answerWords({ fields: { name: "Ana", tags: ["x", "y"] } }, { id: "f", type: "form", fields: [{ id: "name", label: "Name" }, { id: "tags", label: "Tags" }] }), "Name: Ana; Tags: x, y");
+  assert.equal(answerWords({ text: "Yes\u001b[2J", note: "ok" }), "Yes\uFFFD[2J (note: ok)", "someone else's words are one printable line");
+});
+
+test("only a person's own page answers their Q-ID: another member's page naming it is not brought in", async (t) => {
+  const { root, openLog, log, said, answer, ana, dev, origin } = await setup(t);
+  const { laterPage } = await import("../lib/later.mjs");
+  writeFileSync(join(root, "p.json"), JSON.stringify(routePage));
+  assert.equal(await runAsk(["page", "p.json"], log), 0);
+  const spec = JSON.parse(readFileSync(join(root, ".cache/view/ask/route/spec.json"), "utf8"));
+  writeFileSync(join(root, "back.json"), JSON.stringify({ id: "route", hash: spec.hash, answers: { path: { decide: "later", for: "designer" } } }));
+  assert.equal(await runAsk(["import", "back.json"], log), 0);
+  assert.equal(await runAsk(["record", "route"], log), 0);
+  // Ana publishes a page of her own that names Q-001 with its words and the branch, and answers it.
+  const config = loadConfig(root);
+  const view = join(root, ".cache/view");
+  const forged = laterPage({ source: null, items: [{ qid: "Q-001", needs: "designer", chunk: "CH-35", text: "Which path?", note: "", question: null }], branch: "elsewhere", team: null, date: "2026-12-19" });
+  const built = buildPage(root, view, { ...forged.raw, id: "oq-forged-abc123" }, kindsFor(config), {}, { asker: { project: "p", branch: "work/route" }, later: forged.later }).spec;
+  await publishPage({ server: origin, project: "atlas", token: ana.token }, view, built, { kinds: kindsFor(config), config: null, name: "atlas" });
+  await answer(ana, "oq-forged-abc123", { "q-001": { text: "Ana's word for it." } });
+  process.env[TOKEN] = dev.token;
+  said();
+  assert.equal(await runTeamQuestion(["pull"], log), 0);
+  assert.match(said(), /No new answers/);
+  assert.doesNotMatch(readFileSync(openLog, "utf8"), /Ana's word/);
+});
+
+test("a question sent again on a page of its own leaves its first page to the others: each page goes with its last open question", async (t) => {
+  const { root, config, log, said, answer, state, ana, dev, openLog } = await setup(t);
+  writeFileSync(join(root, "p.json"), JSON.stringify(routePage));
+  assert.equal(await runAsk(["page", "p.json"], log), 0);
+  const spec = JSON.parse(readFileSync(join(root, ".cache/view/ask/route/spec.json"), "utf8"));
+  writeFileSync(join(root, "back.json"), JSON.stringify({ id: "route", hash: spec.hash, answers: { path: { decide: "later", for: "designer" }, map: { decide: "later", for: "designer" } } }));
+  assert.equal(await runAsk(["import", "back.json"], log), 0);
+  assert.equal(await runAsk(["record", "route"], log), 0);
+  const first = laterPageId("route", ["Q-001", "Q-002"], "work/route");
+  await answer(ana, first, { "q-001": { decide: "later", for: "owner" } });
+  process.env[TOKEN] = dev.token;
+  assert.equal(await runTeamQuestion(["pull"], log), 0);
+  writeFileSync(openLog, readFileSync(openLog, "utf8").replace("| Q-001 | Which path? | designer |", "| Q-001 | Which path? | owner |"));
+  said();
+  assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
+  const second = laterPageId("route", ["Q-001"], "work/route");
+  assert.match(said(), new RegExp(`Q-001: on the team server for owner, at .*${second}/`));
+  resolveQuestion(root, config, "Q-002", "none: decided in chat", "2026-12-19");
+  await closeQuestion(root, config, "Q-002", log);
+  assert.match(said(), /Q-002: its page left the team server/);
+  assert.equal((await state(first)).status, 404);
+  assert.equal((await state(second)).status, 200, "Q-001's own page stays while it is open");
+  resolveQuestion(root, config, "Q-001", "none: decided in chat", "2026-12-19");
+  await closeQuestion(root, config, "Q-001", log);
+  assert.equal((await state(second)).status, 404);
 });

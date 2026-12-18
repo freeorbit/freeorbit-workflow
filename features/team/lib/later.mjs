@@ -8,6 +8,7 @@
 // the open questions log, so the inbox labels and groups it, and any clone of the branch finds it (questions.mjs).
 
 import { createHash } from "node:crypto";
+import { join } from "node:path";
 
 import { answerLine, answered } from "../../ask/lib/answers.mjs";
 import { buildPage } from "../../ask/lib/page.mjs";
@@ -36,52 +37,83 @@ export function laterPageId(sourceId, qids, branch) {
   return `${`oq-${sourceId}`.slice(0, 57).replace(/-+$/, "")}-${hex}`;
 }
 
-/** A question as it goes on the page: its own id, the role it needs, and the note and the question it followed in its detail. */
-function carriedQuestion(q, id, needs, note, after) {
-  // A question carried from a page of questions left for later says its note already.
-  const detail = [q.detail, note && !String(q.detail).includes(`Left for later: ${note}`) && `Left for later: ${note}`, after].filter(Boolean).join(" ");
-  return { ...q, id, role: needs, showIf: null, record: "", owners: [], defer: true, detail: clip(detail, 1000) };
+/** The words a question carried from the server says of the question it followed, which a client's page leaves out. */
+const AFTER = / ?Asked after “[^”]*”, answered [^“”]*?\.(?= |$)/g;
+
+/**
+ * A question as it goes on the page: its own id, the role it needs, and the
+ * note and the question it followed in its detail. Its pictures are the
+ * copies its source page made when it was asked (`from`, which buildPage
+ * reads and drops), so the page shows what was asked whatever the project
+ * holds now; a question read back from the server brings none, since its
+ * paths are another machine's word. A data model its details named is the
+ * source page's, which this page has not, so those details go.
+ */
+function carriedQuestion(q, { id, needs, note, after, forTeam, pictureDir }) {
+  const own = forTeam ? String(q.detail ?? "") : String(q.detail ?? "").replace(AFTER, "");
+  const detail = [own, note && !own.includes(`Left for later: ${note}`) && `Left for later: ${note}`, forTeam && after].filter(Boolean).join(" ");
+  const copy = (pic) => ({ ...pic, from: join(pictureDir, pic.src) });
+  return {
+    ...q,
+    id,
+    role: needs,
+    showIf: null,
+    record: "",
+    owners: [],
+    defer: true,
+    detail: clip(detail, 1000),
+    pictures: pictureDir ? (q.pictures ?? []).map(copy) : [],
+    compare: pictureDir && q.compare ? q.compare.map(copy) : null,
+    more: (q.more ?? []).filter((b) => !(b.type === "erd" && b.page)),
+  };
 }
 
 /**
  * The page for one group of questions left for later: the raw spec, the
  * questions carried whole, and its `later`. `source` is { spec, answers,
- * onServer } for the page they came from, or null when only the log's rows
- * are known; each item is { qid, needs, chunk, text, note, question }, its
- * question the source's, checked there, or null to ask the log's words.
+ * onServer, dir } for the page they came from, its answers only when they
+ * are to it as it is, and `dir` where its pictures were copied; or null when
+ * only the log's rows are known. Each item is { qid, needs, chunk, text,
+ * note, question, fromServer }: its question the source's, checked there,
+ * the server's copy, or null to ask the log's words. A client's page names
+ * neither the team's page nor what was said on it.
  */
 export function laterPage({ source, items, branch, team, date }) {
   const spec = source?.spec ?? null;
   const answers = source?.answers?.answers ?? {};
-  const sourceId = spec?.id ?? "open-questions";
-  const title = spec?.title ?? "the open questions log";
-  const id = laterPageId(sourceId, items.map((it) => it.qid), branch);
   const needs = [...new Set(items.map((it) => it.needs))];
-  // A client sees the page only to answer it: never the team's answers beside it, or the team's page.
+  // A client sees the page only to answer it: never the team's page, its intro, or the team's answers.
   const forTeam = !needs.includes("client");
+  const sourceId = forTeam ? (spec?.id ?? "open-questions") : "client";
+  const title = forTeam ? (spec?.title ?? "the open questions log") : "questions for the client";
+  const id = laterPageId(sourceId, items.map((it) => it.qid), branch);
   const carried = {};
   const questions = items.map((it) => {
     const qid = it.qid.toLowerCase();
     if (!it.question) return { id: qid, text: clip(it.text, 160), type: "text", role: it.needs, ...(it.note ? { detail: clip(`Left for later: ${it.note}`, 300) } : {}) };
-    const parent = it.question.showIf ? spec?.questions.find((q) => q.id === it.question.showIf.question) : null;
+    const parent = it.question.showIf && spec ? spec.questions.find((q) => q.id === it.question.showIf.question) : null;
     const after = parent ? `Asked after “${clip(parent.text, 160)}”, answered ${answers[parent.id] ? plainAnswer(parent, answers[parent.id]) : "nothing yet"}.` : "";
-    carried[qid] = carriedQuestion(it.question, qid, it.needs, it.note, after);
+    carried[qid] = carriedQuestion(it.question, { id: qid, needs: it.needs, note: it.note, after, forTeam, pictureDir: it.fromServer ? null : (source?.dir ?? null) });
     // Its place on the page, which the question carried whole takes.
     return { id: qid, text: "A question carried whole.", type: "text", role: it.needs };
   });
   const left = new Set(items.map((it) => it.question?.id).filter(Boolean));
   const beside = forTeam && spec ? spec.questions.filter((q) => !left.has(q.id) && answers[q.id] && answers[q.id].decide !== "later" && answered(answers[q.id], q)).slice(0, SIBLINGS) : [];
-  const blocks = [
-    ...(spec?.intro ? [{ type: "text", text: clip(spec.intro, 3000) }] : []),
-    ...(beside.length ? [{ type: "table", title: "Answered beside them", columns: ["Question", "Answer"], rows: beside.map((q) => [clip(q.text, 300), clip(plainAnswer(q, answers[q.id]), 300)]) }] : []),
-    ...(forTeam && source?.onServer && team ? [{ type: "text", text: `[Open the page they came from](${pageAddress(team, spec.id)})` }] : []),
-  ];
+  const blocks = forTeam
+    ? [
+        ...(spec?.intro ? [{ type: "text", text: clip(spec.intro, 3000) }] : []),
+        ...(beside.length ? [{ type: "table", title: "Answered beside them", columns: ["Question", "Answer"], rows: beside.map((q) => [clip(q.text, 300), clip(plainAnswer(q, answers[q.id]), 300)]) }] : []),
+        ...(source?.onServer && team && spec ? [{ type: "text", text: `[Open the page they came from](${pageAddress(team, spec.id)})` }] : []),
+      ]
+    : [];
   const n = items.length;
   const raw = {
     id,
-    title: clip(`Left for later: ${title}`, 100),
+    title: clip(forTeam ? `Left for later: ${title}` : "Questions left for later, for you", 100),
     template: "decision",
-    intro: `${n === 1 ? "A question" : `${n} questions`} left for later on the ask page “${clip(title, 120)}”, for ${needs.join(", ")}. Answer each on its own; each answer reaches whoever asked, before their work merges.`,
+    intro: forTeam
+      ? `${n === 1 ? "A question" : `${n} questions`} left for later on the ask page “${clip(title, 120)}”, for ${needs.join(", ")}. Answer each on its own; each answer reaches whoever asked, before their work merges.`
+      : `${n === 1 ? "A question" : `${n} questions`} left for later, for you. Answer each on its own.`,
     for: needs,
     ...(spec?.from ? { from: spec.from } : {}),
     ...(spec?.chunk ? { chunk: spec.chunk } : {}),
@@ -89,7 +121,7 @@ export function laterPage({ source, items, branch, team, date }) {
     questions,
   };
   const later = {
-    source: { id: sourceId, title: clip(title, 400), at: date, branch },
+    source: { id: sourceId, title: clip(title, 400), at: date },
     questions: Object.fromEntries(items.map((it) => [it.qid.toLowerCase(), { qid: it.qid, needs: it.needs, chunk: it.chunk || "none", text: it.text }])),
   };
   return { raw, carried, later };
@@ -99,21 +131,27 @@ export function laterPage({ source, items, branch, team, date }) {
  * Publish the questions left for later on one source page as their pages:
  * the team's on one, a client's on another, so a client sees no team
  * answer. A page already there as it is now is left alone. `memo` keeps who
- * asks and the pull request across one run. Gives, for each page, { id,
- * address, unchanged, hash, items }.
+ * asks, the pull request, and the pages' states read already across one
+ * run. Gives, for each page, { id, address, unchanged, hash, items }, or
+ * { items, error } for one that could not be sent.
  */
 export async function publishLater({ root, view, config, kinds, team }, { source, items, date }, memo = {}) {
   memo.asker ??= asker(root);
+  memo.states ??= new Map();
   const groups = [items.filter((it) => it.needs !== "client"), items.filter((it) => it.needs === "client")].filter((g) => g.length);
   const out = [];
   for (const group of groups) {
-    const { raw, carried, later } = laterPage({ source, items: group, branch: memo.asker.branch, team, date });
-    const { spec } = buildPage(root, view, raw, kinds, {}, { asker: memo.asker, ctx: { config }, carried, later });
-    const there = await stateOf(team, spec.id);
-    const unchanged = there?.hash === spec.hash;
-    if (!unchanged && memo.origin === undefined) memo.origin = await prFor(root, memo.asker.branch);
-    const address = unchanged ? pageAddress(team, spec.id) : await publishPage(team, view, spec, { kinds, config, name: config.project?.name || team.project, root, origin: memo.origin });
-    out.push({ id: spec.id, address, unchanged, hash: spec.hash, items: group });
+    try {
+      const { raw, carried, later } = laterPage({ source, items: group, branch: memo.asker.branch, team, date });
+      const { spec } = buildPage(root, view, raw, kinds, {}, { asker: memo.asker, ctx: { config }, carried, later });
+      const there = memo.states.has(spec.id) ? memo.states.get(spec.id) : await stateOf(team, spec.id);
+      const unchanged = there?.hash === spec.hash;
+      if (!unchanged && memo.origin === undefined) memo.origin = await prFor(root, memo.asker.branch);
+      const address = unchanged ? pageAddress(team, spec.id) : await publishPage(team, view, spec, { kinds, config, name: config.project?.name || team.project, root, origin: memo.origin });
+      out.push({ id: spec.id, address, unchanged, hash: spec.hash, items: group });
+    } catch (err) {
+      out.push({ items: group, error: err.message });
+    }
   }
   return out;
 }
