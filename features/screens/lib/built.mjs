@@ -8,10 +8,10 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { builtPath, screenshotRows } from "../../features/board/lib/frames.mjs";
-import { keptPicture, LIMITS, samePicture } from "../../features/design/lib/same-picture.mjs";
-import { parseScreens } from "./list.mjs";
-import { switchedOff } from "../features.mjs";
+import { builtPath, screenshotRows } from "../../board/lib/frames.mjs";
+import { keptPicture, LIMITS, samePicture } from "../../design/lib/same-picture.mjs";
+import { parseScreens } from "../../../lib/docs/screens.mjs";
+import { switchedOff } from "../../../lib/features.mjs";
 
 /** Whether wf screens --accept keeps built pictures: the project has a board that shows them. */
 export const keepsBuilt = (config) => Boolean(config.board?.boardId && config.board?.show?.screenshots && !switchedOff(config, "board"));

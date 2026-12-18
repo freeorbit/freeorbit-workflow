@@ -4,6 +4,20 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.0.5: screens moves into features/screens/
+
+Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its seventh move. The screen check's code, the `screen-review` skill, the `screen-reader` agent, its `wf choose screens` page, and their tests now sit in `features/screens/`; `wf screens`, the skill, the agent, and the screenGate gate are the same.
+
+### Upgrading
+
+1. Pin `v2.0.5` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf ai:sync`. OpenCode's skill paths and Codex's agent and skill stubs name `screen-review`'s and `screen-reader`'s old folders under `plugins/design/`; until it runs they point at files that are gone. `npx wf doctor` reports it.
+
+### Changed
+
+- The screen check's code moves into `features/screens/`, with its registry entry in `feature.json`.
+- The screen list's reader, which design, the board, and the chunk page use too, moves into the always-on docs code.
+
 ## v2.0.4: design moves into features/design/
 
 Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), its sixth move. The design frames' code, the `design-frames` skill, and their tests now sit in `features/design/`; `wf design`, the skill, and the kinds of mark an annotated picture draws are the same.

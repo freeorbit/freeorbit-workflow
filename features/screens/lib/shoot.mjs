@@ -8,9 +8,9 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 
-import { KIT_ROOT } from "../setup/ai.mjs";
-import { allScreens, parseReach } from "./list.mjs";
-import { exitCause, sameCause } from "../app/cause.mjs";
+import { KIT_ROOT } from "../../../lib/setup/ai.mjs";
+import { allScreens, parseReach } from "../../../lib/docs/screens.mjs";
+import { exitCause, sameCause } from "../../../lib/app/cause.mjs";
 
 // The kit's own command line, run by its path with the kit's own Node, so no shell or npx sits between, and no node.exe in the project runs in its place on Windows.
 const WF = join(KIT_ROOT, "bin", "wf.mjs");

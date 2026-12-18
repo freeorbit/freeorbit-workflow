@@ -11,7 +11,6 @@ import { DEFAULTS } from "../../../lib/config/defaults.mjs";
 import { runBoard } from "../lib/index.mjs";
 import { fileNames, readPicture, wantedFrames } from "../lib/frames.mjs";
 import { boardProblems } from "../lib/settings.mjs";
-import { keepBuilt, keepsBuilt } from "../../../lib/screens/built.mjs";
 import { updatesFor } from "./fixtures/monday-keeps.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -232,25 +231,3 @@ test("with board.show.screenshots off there is no column check and no upload; ro
   assert.deepEqual(boardProblems(config({ screenshots: { rows: "framed" } })), []);
 });
 
-test("--accept copies each screen shot this run to design.built, and removes a screen no longer listed", () => {
-  const root = mkdtempSync(join(tmpdir(), "wf-built-"));
-  const latest = join(root, ".cache/screens/latest");
-  mkdirSync(latest, { recursive: true });
-  mkdirSync(join(root, "docs/app/design"), { recursive: true });
-  mkdirSync(join(root, "docs/design/built/app"), { recursive: true });
-  writeFileSync(join(root, "docs/app/design/screens.md"), SCREENS);
-  for (const name of ["sign-in", "home", "deep-link"]) writeFileSync(join(latest, `${name}-wide-default.png`), `now-${name}`);
-  writeFileSync(join(root, "docs/design/built/app/home.png"), "old-home");
-  writeFileSync(join(root, "docs/design/built/app/gone.png"), "old-gone");
-  const cfg = config();
-  assert.equal(keepsBuilt(cfg), true);
-  assert.equal(keepsBuilt(config({ boardId: "" })), false, "no board, nothing kept");
-  // home was not shot this run, and deep-link only narrow, so neither is copied.
-  const kept = keepBuilt(root, cfg, { "sign-in": { "wide-default": "h1" }, "deep-link": { "narrow-stress": "h2" } }, latest);
-  assert.deepEqual(kept, { copied: ["docs/design/built/app/sign-in.png"], removed: ["docs/design/built/app/gone.png"] });
-  assert.equal(readFileSync(join(root, "docs/design/built/app/sign-in.png"), "utf8"), "now-sign-in");
-  assert.equal(readFileSync(join(root, "docs/design/built/app/home.png"), "utf8"), "old-home");
-  writeFileSync(join(root, "docs/design/built/app/deep-link.png"), "old-deep");
-  const framed = keepBuilt(root, config({ screenshots: { rows: "framed" } }), {}, latest);
-  assert.deepEqual(framed.removed, ["docs/design/built/app/deep-link.png"], "framed keeps no Screen row's picture");
-});

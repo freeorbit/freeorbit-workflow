@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { onHistory, pruneSnapshots, shotCommit, SNAPSHOT_DAYS, SNAPSHOT_FILE_MAX, SNAPSHOT_REFS } from "../lib/screens/state.mjs";
+import { onHistory, pruneSnapshots, shotCommit, SNAPSHOT_DAYS, SNAPSHOT_FILE_MAX, SNAPSHOT_REFS } from "../lib/state.mjs";
 
 const ID = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
 

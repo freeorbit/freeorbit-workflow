@@ -10,12 +10,12 @@
 // say which screens a change reaches.
 
 
-import { kwinFound } from "../screens/shoot.mjs";
-import { reviewCoversHead } from "../review.mjs";
-import { narrows } from "../screens/due.mjs";
-import { scopeFacts } from "../screens/scope.mjs";
-import { checkedSample, sampleFile } from "../screens/sample.mjs";
-import { minutesFor, paceWords } from "../screens/times.mjs";
+import { kwinFound } from "./lib/shoot.mjs";
+import { reviewCoversHead } from "../../lib/review.mjs";
+import { narrows } from "./lib/due.mjs";
+import { scopeFacts } from "./lib/scope.mjs";
+import { checkedSample, sampleFile } from "./lib/sample.mjs";
+import { minutesFor, paceWords } from "./lib/times.mjs";
 import { plural } from "../../shared/words.mjs";
 
 /**
@@ -54,6 +54,13 @@ function listAdvice({ light, deep, deepOnly, waiting, shared }) {
   if (waiting) return { run: "light", why: `A light run reads the screens a change reaches in one place. It leaves ${waits} for a deep run.` };
   return { run: "light", why: "A light run reads the screens a change reaches in one place, and takes them off the deep list too." };
 }
+
+/** This feature's `wf choose` point, which ask's choose command finds by the feature's id. */
+export const point = {
+  use: "The chunk-end screen review: light, targeted, deep, or defer, and with --sample @<file> the agent's short list, with where the apps show, the areas, and the pictures.",
+  spec: (root, config, args) => screensSpec(root, config, args),
+  takes: "--sample @<file>",
+};
 
 /** The screen review's launch spec, from the project at `root`; `args` may name the agent's sample, --sample @<file>. */
 export async function screensSpec(root, config, args = []) {

@@ -1,0 +1,7 @@
+{
+  "id": "screens",
+  "summary": "The screen check: wf screens, the screen-review skill, the blind screen-reader, and the screenGate gate.",
+  "requires": ["design", "app"],
+  "auto": { "setting": "screens.scope" },
+  "parts": { "commands": ["screens"], "skills": ["screen-review"], "agents": ["screen-reader"], "docs": [], "gates": ["screenGate"], "config": ["screens"] }
+}

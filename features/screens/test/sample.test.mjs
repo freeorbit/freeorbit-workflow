@@ -9,15 +9,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { normalize } from "../lib/ask/spec.mjs";
-import { choose } from "../lib/choose/index.mjs";
-import { screensSpec } from "../lib/choose/screens.mjs";
-import { merge, valueProblems } from "../lib/config/config.mjs";
-import { DEFAULTS } from "../lib/config/defaults.mjs";
-import { runContext } from "../lib/screens/context.mjs";
-import { screens, unacceptedReview } from "../lib/screens/run.mjs";
-import { checkedSample, readSample, sampleFile, sampleProblems, sampleWords } from "../lib/screens/sample.mjs";
-import { recordDir, statePath, writeState } from "../lib/screens/state.mjs";
+import { normalize } from "../../../lib/ask/spec.mjs";
+import { choose } from "../../../lib/choose/index.mjs";
+import { screensSpec } from "../choose.mjs";
+import { merge, valueProblems } from "../../../lib/config/config.mjs";
+import { DEFAULTS } from "../../../lib/config/defaults.mjs";
+import { runContext } from "../lib/context.mjs";
+import { screens, unacceptedReview } from "../lib/run.mjs";
+import { checkedSample, readSample, sampleFile, sampleProblems, sampleWords } from "../lib/sample.mjs";
+import { recordDir, statePath, writeState } from "../lib/state.mjs";
 
 test("a sample file is one screen a line under lines that say why, in a plain path inside the project", () => {
   const top = realpathSync(mkdtempSync(join(tmpdir(), "wf-sample-file-")));
