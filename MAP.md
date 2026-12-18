@@ -704,10 +704,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Tests: `lanes.test.mjs`, `signoffs-cli.test.mjs`, `signoffs.test.mjs`, `tracks.test.mjs`
 
-## lib/ask/browser/style/
-
-- `README.md`: Ask pages moved to `features/ask/` in v2.1.0.
-
 ## scripts/
 
 - `bump.mjs`: `npm run bump <version> [title]`: the kit's version, written into every file that holds it: package.json, package-lock.json, the marketplace, and each plugin's plugin.json, which a test holds equal.
