@@ -1,4 +1,4 @@
-// The one list of screens to check, read from every screens.md. A screen is
+// The one list of screens to check, read from every screens.md, and where a screen's built picture is kept. A screen is
 // a design frame, or a test scenario with no frame of its own. Each row's
 // Reach names the scenario, then app-testing run steps, joined by " › ":
 //
@@ -171,3 +171,9 @@ export function coverage(screens, scenarios, chunks = null, root = "") {
   }
   return problems;
 }
+
+/** The screen-list rows whose built screen an item shows, by board.screenshots.rows. */
+export const screenshotRows = (config) => (row) => row.stories.length && (config.board.screenshots.rows === "all" || row.framed);
+
+/** Where wf screens --accept keeps a screen's built picture: <design.built>/<area>/<screen>.png. */
+export const builtPath = (config, areaId, name) => `${config.design.built.replace(/\/$/, "")}/${areaId}/${name}.png`;

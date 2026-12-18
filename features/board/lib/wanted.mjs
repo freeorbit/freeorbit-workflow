@@ -5,7 +5,8 @@
 import { escapeHtml } from "../../../shared/html.mjs";
 import { projectStories } from "../../docs/lib/stories.mjs";
 import { statusOf, storiesDone, storyRows } from "./status.mjs";
-import { chunkPrs, repoUrl, storyPr } from "./prs.mjs";
+import { repoUrl } from "../../git/lib/remote.mjs";
+import { chunkPrs, storyPr } from "./prs.mjs";
 import { HEADING, MARK, pinnedNote } from "./voice.mjs";
 import { laneOf } from "../../docs/lib/lanes.mjs";
 import { CLIENT, questionRows } from "../../docs/lib/logs/questions.mjs";

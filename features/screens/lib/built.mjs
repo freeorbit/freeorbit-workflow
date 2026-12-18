@@ -8,7 +8,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { builtPath, screenshotRows } from "../../board/lib/frames.mjs";
+import { builtPath, screenshotRows } from "../../docs/lib/screens.mjs";
 import { keptPicture, LIMITS, samePicture } from "../../design/lib/same-picture.mjs";
 import { parseScreens } from "../../docs/lib/screens.mjs";
 import { switchedOff } from "../../index.mjs";

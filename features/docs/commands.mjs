@@ -50,7 +50,7 @@ export const commands = {
     if (stray) return stray;
     const { syncDocs } = await import("./lib/sync/sync.mjs");
     if (sub === "languages") {
-      const { detectLanguages } = await import("../review/lib/languages.mjs");
+      const { detectLanguages } = await import("./lib/languages.mjs");
       const { config, tracked, files } = project();
       const found = detectLanguages(tracked, files);
       console.log(`review.languages, from this project's files:\n${JSON.stringify(found, null, 2)}`);

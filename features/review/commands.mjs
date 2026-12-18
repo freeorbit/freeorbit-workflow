@@ -6,7 +6,7 @@ import { loadConfig, projectRoot } from "../config/lib/config.mjs";
 export const commands = {
   async scan(args) {
     const { didNotRun, performanceLine, scan } = await import("./lib/review.mjs");
-    const { languageLine } = await import("./lib/languages.mjs");
+    const { languageLine } = await import("../docs/lib/languages.mjs");
     const [mode, since] = args;
     const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
     const performance = value("--performance");

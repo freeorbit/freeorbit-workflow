@@ -7,9 +7,9 @@ import { test } from "node:test";
 
 import { loadConfig, merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { KIT_DOCS, shipped } from "../../docs/lib/sync/sync.mjs";
+import { KIT_DOCS, shipped } from "../lib/sync/sync.mjs";
 import { detectLanguages, languageLine, languagesIn } from "../lib/languages.mjs";
-import { scan } from "../lib/review.mjs";
+import { scan } from "../../review/lib/review.mjs";
 
 const LANGUAGES = {
   rust: ["**/*.rs"],
