@@ -7,12 +7,32 @@
 
 // It imports no kit code, so the config can read its IDs and switch words. Each feature keeps its entry in
 // features/<id>/feature.json, read from the folder; an always-on part, such as ask, has none: its parts are listed in
-// ALWAYS_ON.
+// ALWAYS_ON. An always-on part calls a feature only through the feature's hook files, which hook() loads when called.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 /** The order the features are listed and switched in. */
 const ORDER = ["review", "testdata", "design", "screens", "app", "e2e", "release", "team", "board"];
+
+const load = createRequire(import.meta.url);
+
+/**
+ * A feature's hook file, features/<id>/<name>.mjs, loaded, or null when the feature has none: how an always-on part,
+ * such as doc:check with docchecks.mjs, calls a feature without importing it. Whether the feature is on is the
+ * caller's to ask, where it calls.
+ */
+export function hook(id, name) {
+  const file = new URL(`./${id}/${name}.mjs`, import.meta.url);
+  return existsSync(file) ? load(fileURLToPath(file)) : null;
+}
+
+/** The hook file `name` of each feature in `on`, a Set of IDs, that has one, in the registry's order, each with its id. */
+export const hooks = (name, on) => ORDER.filter((id) => on.has(id)).flatMap((id) => {
+  const found = hook(id, name);
+  return found ? [{ id, ...found }] : [];
+});
 
 /**
  * Each switchable feature's entry, from its features/<id>/feature.json. `auto.plugins` are the 1.x plugins that turned it

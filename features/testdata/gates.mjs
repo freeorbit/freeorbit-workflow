@@ -1,0 +1,29 @@
+// The track gate test data adds: every acceptance line the chunk end holds is proven. The tracks find this file
+// through the registry's hook(), while testdata is on.
+
+import { LOW_NOTE } from "./lib/trace.mjs";
+
+const ok = (note = "") => ({ status: "OK", note });
+const fail = (note) => ({ status: "FAIL", note });
+const skip = (note) => ({ status: "SKIP", note });
+const passes = (result) => result.status === 0;
+
+/** Each gate, by its name in a track's list: its label and its check of the tracks' context. */
+export const gates = {
+  checksProven: ["every acceptance line the chunk end holds (the high-risk ones, or all by testdata.chunkScope), and each product or safety rule, is proven, walked, left to a later chunk, or disputed", (ctx) => {
+    const mode = ctx.config.testdata?.chunkChecks ?? "fail";
+    if (mode === "off") return skip("testdata.chunkChecks is off");
+    if (!ctx.chunk) return skip("no chunk named");
+    if (!ctx.config.areas.some((area) => area.docs && ctx.read(`${area.docs}/test-data/README.md`))) return skip("no test-data spec in this project");
+    const run = ctx.wf(["testdata", "trace", "--chunk", ctx.chunk]);
+    // Low-risk lines no test cites pass, with their count carried into wf done for the sign-off page.
+    const at = String(run.stdout ?? "").indexOf(LOW_NOTE);
+    const low = at < 0 ? 0 : Number.parseInt(String(run.stdout).slice(at + LOW_NOTE.length), 10) || 0;
+    const lowNote = low ? `${low} low-risk ${low === 1 ? "line has" : "lines have"} no test, not gated` : "";
+    if (passes(run)) return ok(lowNote);
+    // 1 is the answer, lines or rules proven by nothing; anything else means the trace could not say, which never passes.
+    if (run.status !== 1) return fail(`\`wf testdata trace --chunk ${ctx.chunk}\` could not run: ${String(run.stdout || run.stderr || `exit ${run.status}`).trim().split("\n")[0]}`);
+    if (mode === "warn") return ok(`testdata.chunkChecks is warn: \`wf testdata trace --chunk ${ctx.chunk}\` lists acceptance lines or rules proven by nothing${lowNote ? `; ${lowNote}` : ""}`);
+    return fail(`\`wf testdata trace --chunk ${ctx.chunk}\` lists acceptance lines or rules proven by nothing: a test that cites each, a proof-table row with walk or a later chunk, or a dispute row`);
+  }],
+};

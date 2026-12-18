@@ -11,7 +11,7 @@
 
 
 import { kwinFound } from "./lib/shoot.mjs";
-import { reviewCoversHead } from "../review/lib/review.mjs";
+import { reviewCoversHead } from "./lib/reviewed.mjs";
 import { narrows } from "./lib/due.mjs";
 import { scopeFacts } from "./lib/scope.mjs";
 import { checkedSample, sampleFile } from "./lib/sample.mjs";

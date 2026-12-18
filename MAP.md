@@ -311,6 +311,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## features/board/
 
 - `commands.mjs`: The wf commands the board feature adds: `wf board <setup | plan | sync | feedback | drafts | reply>`, the client's board on monday.com.
+- `docchecks.mjs`: What the board adds to doc:check: its settings, while a board is set, as the board-sync workflow and its shell step would carry them.
 - `feature.json`
 - `guard.json`
 
@@ -380,14 +381,15 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/design/
 
+- `asks.mjs`: What design adds to ask pages: each frame's picture, by the frame's name, for the chunk page's panel.
 - `commands.mjs`: The wf commands the design feature adds: `wf design <render | check | storyboard | annotate>`, design frames, their pictures, and question sheets.
+- `docchecks.mjs`: The design feature's own doc:check and doc:facts lines, for every project with screen lists: each frame has its row in its area's screen list and each row its frame, a frame sits in its section's fol…
 - `feature.json`
 
 ## features/design/lib/
 
 - `annotate.mjs`: `wf design annotate`: label pictures for a visual question to a person, mark where to look, and join them into one sheet.
 - `check.mjs`: `wf design check`: open design frames at each window size in `design.check.sizes` and list what runs past the window or is cut off inside its box.
-- `docchecks.mjs`: The design feature's own doc:check and doc:facts lines, for every project with screen lists: each frame has its row in its area's screen list and each row its frame, a frame sits in its section's fol…
 - `frames.mjs`: Where each design frame and its picture live.
 - `index.mjs`: `wf design <render | check | annotate | storyboard>`: the design module's commands, each reading the folders and sizes in `design` in the config.
 - `render.mjs`: `wf design render`: each HTML frame to its PNG review copy, through headless Chromium's debugging protocol.
@@ -533,7 +535,9 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `choose.mjs`: The code review's choice page: light, deep, full, or defer, from the ledger's state and the changes since, with the performance and verify passes as options.
 - `commands.mjs`: The wf commands the review feature adds: `wf scan`, the scans a code review reads, and `wf ledger`, its findings ledger.
+- `doctor.mjs`: What review adds to wf doctor: whether the review ledger is in its folder.
 - `feature.json`
+- `gates.mjs`: The track gates review adds, and the one question the screen review asks of it: whether the code review covers HEAD.
 - `guard.json`
 
 ## features/review/agents/
@@ -590,6 +594,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `context.mjs`: What every step of `wf screens` starts from: one run's context, the project's screens, the accepted pictures, and the areas a run is narrowed to, with which runs are review runs and why a screen is r…
 - `due.mjs`: Which screens are due and why: from what changed since each picture's mark, or because no accept took the screen, whatever changed.
 - `lock.mjs`: The lock on the screen review's record, which every worktree of a repository shares: how long it is waited for and what is said.
+- `reviewed.mjs`: Whether the code review covers HEAD, which a chunk-end screen review waits for: review's own answer while review is on, through its gates.mjs; with review off there is no review to wait for.
 - `run.mjs`: `wf screens`: the one screen check.
 - `sample.mjs`: A sample: a short list of screens from the deep list, picked by the agent to look at something soon, and written to a file a person can read.
 - `scope.mjs`: Which screens are due on this checkout: the project's screens.scope module asked at each mark, the record read as marks, the lists, and `wf screens scope`, which prints them.
@@ -603,7 +608,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/screens/test/
 
-- Tests: `due.test.mjs`, `pictures.test.mjs`, `sample.test.mjs`, `screens.test.mjs`, `snapshot.test.mjs`
+- Tests: `due.test.mjs`, `pictures.test.mjs`, `reviewed.test.mjs`, `sample.test.mjs`, `screens.test.mjs`, `snapshot.test.mjs`
 
 ## features/setup/
 
@@ -640,6 +645,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/team/
 
+- `asks.mjs`: What the team server adds to ask pages and the questions log: publishing a page, its replies, its live state, and a question, and waiting on the server.
 - `commands.mjs`: The wf commands the team feature adds: `wf team <serve | invite | revoke | members>`, the team server and an admin's invites on it.
 - `feature.json`
 
@@ -667,7 +673,9 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## features/testdata/
 
 - `commands.mjs`: The wf commands the testdata feature adds: `wf testdata <step> <area> ...`, the project's test-data steps.
+- `docchecks.mjs`: What test data adds to doc:check: each area's test-data folder's problems, which fail it, and its warnings, which it prints.
 - `feature.json`
+- `gates.mjs`: The track gate test data adds: every acceptance line the chunk end holds is proven.
 - `guard.json`
 
 ## features/testdata/agents/

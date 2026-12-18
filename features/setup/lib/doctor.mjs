@@ -20,7 +20,7 @@ import { roleProblems } from "../../config/lib/roles.mjs";
 import { viewEntry } from "../../ask/lib/view/view.mjs";
 import { retiredRuns } from "../../config/lib/config.mjs";
 import { report, toolFinder, toolRows, onPath, pathExtensions } from "./tools.mjs";
-import { ledgerMoveLine, ledgerToMove } from "../../review/lib/review.mjs";
+import { hook } from "../../index.mjs";
 import { checkWorkflowState } from "../../git/lib/github.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 
@@ -127,7 +127,8 @@ export function doctorSteps(root, project, io = {}) {
       return fail(`screens.headless, screens.jobsMax, and screens.display do nothing since v0.87.0; write "screens": { "runs": ${JSON.stringify(moved)} } in their place`);
     }],
     ["the review ledger is in its folder", () => {
-      const line = ledgerMoveLine(ledgerToMove(root, config), config);
+      if (!featuresOn(config, root).has("review")) return skip("review is off; npx wf features says why");
+      const line = hook("review", "doctor").ledgerLine(root, config);
       return line ? fail(line) : ok();
     }],
     ["the ask-pages server takes ask pages' answers", () => {

@@ -45,12 +45,13 @@ import { projectReaders, sourcesFor } from "./sources.mjs";
 import { modelCheck } from "./model-check.mjs";
 import { markdownProblems } from "./markdown.mjs";
 import { addMore, askLines, markTold, moreBlocks, PAGE, pendingAsks, untoldAsks, withMore } from "./more.mjs";
-import { publishQuestion } from "../../team/lib/questions.mjs";
-import { pageAddress, publishPage, removePage, sendLive, sendMore, sendReply, teamFor, Unreachable } from "../../team/lib/client.mjs";
-import { teamOf, waitTeam } from "../../team/lib/wait.mjs";
 import { checkTemplate, TEMPLATES } from "./templates.mjs";
 import { flagValue, sleep } from "../../../shared/process.mjs";
 import { markUnread, openPage } from "./view/harness.mjs";
+import { hook } from "../../index.mjs";
+
+/** The team server's client, through team's asks.mjs: it gives no server while team is off. */
+const teamClient = hook("team", "asks");
 
 export const EXAMPLES = join(KIT_ROOT, "features", "ask", "skills", "ask-page", "examples");
 export const PROJECT_TEMPLATES = ".workflow/ask-templates";
@@ -202,7 +203,7 @@ async function page(c, args, log) {
   }
   // A team server takes the page, unless it stays here (--local, or the spec's local); its token is checked before anything is built.
   // A local that is not true is the spec's own problem, which the build says.
-  const team = raw?.local != null ? null : teamOf(c, raw);
+  const team = raw?.local != null ? null : teamClient.teamOf(c, raw);
   const who = asker(c.root);
   // Another session's page that is not yet answered is never replaced without --replace.
   const before = readSpec(c.view, raw?.id);
@@ -222,7 +223,7 @@ async function page(c, args, log) {
   for (const line of advice) log(`${line}.`);
   if (team) {
     // With a team server, the page is answered there alone, so its answers have one writer: no local address.
-    log(`Team: ${await publishPage(team, c.view, spec, { kinds: c.kinds, config: c.config, name: c.config.project?.name || team.project, root: c.root })}`);
+    log(`Team: ${await teamClient.publishPage(team, c.view, spec, { kinds: c.kinds, config: c.config, name: c.config.project?.name || team.project, root: c.root })}`);
     log(spec.questions.length ? `Next: npx wf ask open ${spec.id}, then npx wf ask wait ${spec.id} in the background.` : `Next: npx wf ask open ${spec.id}, then update it with npx wf ask live ${spec.id} --step "…" --progress 1/3.`);
     return 0;
   }
@@ -266,7 +267,7 @@ function live(c, args, log) {
     blocks: blocksArg == null ? undefined : JSON.parse(blocksArg === "-" ? readFileSync(0, "utf8") : readFileSync(blocksArg, "utf8")),
   };
   if (change.blocks && !Array.isArray(change.blocks)) change.blocks = change.blocks.blocks;
-  const team = teamOf(c, spec);
+  const team = teamClient.teamOf(c, spec);
   const parts = projectParts(c.root);
   const { live: next, problems } = updateLive(readLive(c.view, id), change, { off: new Set(spec.off ?? []), parts: parts.parts, source: sourcesFor(c.root, c.config), ...projectReaders(c.root) });
   if (problems.length) {
@@ -274,7 +275,7 @@ function live(c, args, log) {
     return 1;
   }
   writeLive(c.view, id, next);
-  if (team) return sendLive(team, id, next).then(() => { log(`${id}: ${next.state}${next.step ? `, ${next.step}` : ""}${next.progress ? ` (${next.progress[0]} of ${next.progress[1]})` : ""}, on the team server`); return 0; });
+  if (team) return teamClient.sendLive(team, id, next).then(() => { log(`${id}: ${next.state}${next.step ? `, ${next.step}` : ""}${next.progress ? ` (${next.progress[0]} of ${next.progress[1]})` : ""}, on the team server`); return 0; });
   log(`${id}: ${next.state}${next.step ? `, ${next.step}` : ""}${next.progress ? ` (${next.progress[0]} of ${next.progress[1]})` : ""}`);
   return 0;
 }
@@ -283,8 +284,8 @@ function live(c, args, log) {
 function reply(c, [id, question, ...words], log) {
   const spec = specOrFail(c.view, id);
   if (spec.off?.includes("replies")) throw new Error(`replies are turned off on the page ${id}`);
-  const team = teamOf(c, spec);
-  if (team) return sendReply(team, id, question, words.join(" ")).then(({ count }) => { log(`${id}: replied under ${question} on the team server (${count} ${count === 1 ? "reply" : "replies"}). The page waits for a send again; run npx wf ask wait ${id}.`); return 0; });
+  const team = teamClient.teamOf(c, spec);
+  if (team) return teamClient.sendReply(team, id, question, words.join(" ")).then(({ count }) => { log(`${id}: replied under ${question} on the team server (${count} ${count === 1 ? "reply" : "replies"}). The page waits for a send again; run npx wf ask wait ${id}.`); return 0; });
   const n = addReply(c.view, spec, question, words.join(" "));
   log(`${id}: replied under ${question} (${n} ${n === 1 ? "reply" : "replies"}). The page waits for a send again; run npx wf ask wait ${id}.`);
   return 0;
@@ -336,9 +337,9 @@ async function more(c, args, log) {
     for (const problem of checked.problems) log(problem);
     return 1;
   }
-  const team = teamOf(c, spec);
+  const team = teamClient.teamOf(c, spec);
   const answering = team ? [] : pendingAsks(c.view, spec).filter((a) => a.question === question).map((a) => `“${a.text.replace(/\s+/g, " ")}”`);
-  if (team) await sendMore(team, id, question, checked.blocks, options);
+  if (team) await teamClient.sendMore(team, id, question, checked.blocks, options);
   else addMore(c.view, spec, question, { blocks: checked.blocks, options });
   const n = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
   const shows = [checked.blocks.length ? n(checked.blocks.length, "block") : "", options.length ? n(options.length, "added option") : ""].filter(Boolean).join(" and ");
@@ -375,8 +376,8 @@ async function wait(c, args, log) {
   const id = args[0];
   let spec = specOrFail(c.view, id);
   const timeout = Number(flag(args, "--timeout") ?? 0) * 1000;
-  const team = teamOf(c, spec);
-  if (team) return waitTeam(c, team, spec, timeout, log, asksSaid);
+  const team = teamClient.teamOf(c, spec);
+  if (team) return teamClient.waitTeam(c, team, spec, timeout, log, asksSaid);
   const rebuilt = specFollower(c.view, id);
   const start = Date.now();
   let checked = 0;
@@ -479,7 +480,7 @@ async function record(c, [id], log) {
     log(`No answers to the page ${id} as it is now.`);
     return 1;
   }
-  const team = teamOf(c, spec);
+  const team = teamClient.teamOf(c, spec);
   const later = [];
   const lines = recordAnswers(c.root, c.config, spec, answers, localToday(), later);
   for (const line of lines) log(line);
@@ -491,7 +492,7 @@ async function record(c, [id], log) {
   if (team) {
     for (const { qid, question, needs, note } of later) {
       try {
-        const address = await publishQuestion({ root: c.root, view: c.view, config: c.config, kinds: c.kinds, team }, { qid, role: needs, question, note, from: spec.title });
+        const address = await teamClient.publishQuestion({ root: c.root, view: c.view, config: c.config, kinds: c.kinds, team }, { qid, role: needs, question, note, from: spec.title });
         log(`${qid}: on the team server for ${needs}, at ${address}`);
       } catch (err) {
         unsent++;
@@ -522,8 +523,8 @@ function exportPage(c, args, log) {
 /** `wf ask open <id>`: open the page where the person looks, by ask.open and the harness. */
 function open(c, [id], log) {
   const spec = specOrFail(c.view, id);
-  const team = teamOf(c, spec);
-  const url = team ? pageAddress(team, id) : viewAddress(c.root, join(askDir(c.view, id), "index.html"));
+  const team = teamClient.teamOf(c, spec);
+  const url = team ? teamClient.pageAddress(team, id) : viewAddress(c.root, join(askDir(c.view, id), "index.html"));
   const { lines } = openPage(url, c.config.ask.open);
   for (const line of lines) log(line);
   return 0;
@@ -557,8 +558,8 @@ async function remove(c, args, log) {
     log(`${id}: ${open}. Remove it anyway with --force.`);
     return 1;
   }
-  const team = spec ? teamOf(c, spec) : null;
-  if (team) await removePage(team, id, { hash: spec.hash, force: args.includes("--force") });
+  const team = spec ? teamClient.teamOf(c, spec) : null;
+  if (team) await teamClient.removePage(team, id, { hash: spec.hash, force: args.includes("--force") });
   removeAsk(c.view, id);
   log(`Removed ${id}${team ? ", here and on the team server" : ""}: its page, answers, and kept rounds. What wf ask record wrote to the logs stays.`);
   return 0;
@@ -581,7 +582,7 @@ async function prune(c, args, log) {
   let noTeam = "";
   if (!dryRun && go.some((g) => there(g.spec))) {
     try {
-      team = teamFor(c.config, process.env, c.root);
+      team = teamClient.teamFor(c.config, process.env, c.root);
     } catch (err) {
       noTeam = err.message;
       log(`The pages on the team server stay: ${noTeam}.`);
@@ -591,7 +592,7 @@ async function prune(c, args, log) {
   const removeThere = async (id, hash) => {
     for (let tries = 0; ; tries += 1) {
       try {
-        return await removePage(team, id, { hash });
+        return await teamClient.removePage(team, id, { hash });
       } catch (err) {
         if (tries >= 2 || !/too many changes this minute/.test(err.message)) throw err;
         log("The team server's limit of changes a minute is reached: waiting a minute.");
@@ -612,7 +613,7 @@ async function prune(c, args, log) {
       failed += 1;
       log(`kept ${id}: ${err.message}`);
       // A server that does not answer will not for the next page either: the rest on it stay, and those only here still go.
-      if (err instanceof Unreachable) team = null;
+      if (err instanceof teamClient.Unreachable) team = null;
     }
   }
   const gone = go.length - failed;

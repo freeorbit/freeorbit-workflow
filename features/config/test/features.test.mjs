@@ -210,3 +210,17 @@ test("the doctor's ask-pages server check runs, now ask pages are always on", ()
   assert.doesNotMatch(step.note ?? "", /ask is off/);
   rmSync(root, { recursive: true, force: true });
 });
+
+test("a feature's hook file is loaded by its name, only for the features asked for, in the registry's order", async () => {
+  const { hook, hooks } = await import("../../index.mjs");
+  assert.equal(typeof hook("review", "gates").gates.reviewed[1], "function");
+  assert.equal(hook("review", "no-such-hook"), null, "a feature with no such file has no hook");
+  assert.deepEqual(hooks("docchecks", new Set(["board", "testdata", "design", "app"])).map((feature) => feature.id), ["testdata", "design", "board"]);
+  assert.deepEqual(hooks("docchecks", new Set()), [], "a feature that is off is not asked");
+  // Each hook file is one a part named in the registry's comments calls, and each loads with nothing awaited at its top.
+  const known = new Set(["commands", "choose", "docchecks", "gates", "doctor", "asks"]);
+  for (const id of FEATURE_IDS) for (const file of readdirSync(join(KIT, "features", id)).filter((name) => name.endsWith(".mjs"))) {
+    assert.ok(known.has(file.slice(0, -4)), `features/${id}/${file} is a hook file no part calls`);
+    if (!["commands.mjs", "choose.mjs"].includes(file)) assert.ok(hook(id, file.slice(0, -4)), `features/${id}/${file} loads`);
+  }
+});

@@ -5,7 +5,8 @@
 // and docs still waiting to be tightened.
 
 import { matcher } from "../../config/lib/config.mjs";
-import { screensStatus } from "../../design/lib/docchecks.mjs";
+import { featuresOn } from "../../config/lib/switches.mjs";
+import { hooks } from "../../index.mjs";
 import { loadExtensions } from "./extensions.mjs";
 import { questionCounts, untiedRows } from "./logs/questions.mjs";
 import {
@@ -40,7 +41,8 @@ export async function status(context) {
   out.push(`  Next not started: ${next?.chunk ?? "none"}`);
   const done = chunkRows(read(donePath));
   out.push(`  Last done: ${done.at(-1)?.chunk ?? "none"} (${done.length} done)`);
-  out.push(...screensStatus(context));
+  // Each feature that is on adds its own lines, through its docchecks.mjs.
+  for (const feature of hooks("docchecks", featuresOn(config, context.root))) out.push(...(feature.status?.(context) ?? []));
   for (const extension of await loadExtensions(context)) out.push(...(extension.status?.(context) ?? []));
   const builtRows = read(donePath).split("\n").filter((line) => line.startsWith("| "));
   const check = efficiencyDue(read(config.logs.efficiency), builtRows, config.efficiency.checkEvery);

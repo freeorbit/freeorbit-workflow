@@ -8,12 +8,12 @@
 import { existsSync } from "node:fs";
 import { join, posix } from "node:path";
 
-import { parseScreens, reachCounts, reachLine } from "../../docs/lib/screens.mjs";
-import { sectionFolder } from "./frames.mjs";
-import { frames as framesIn, screenLists, storyboard, storyboardPath } from "./storyboard.mjs";
+import { parseScreens, reachCounts, reachLine } from "../docs/lib/screens.mjs";
+import { sectionFolder } from "./lib/frames.mjs";
+import { frames as framesIn, screenLists, storyboard, storyboardPath } from "./lib/storyboard.mjs";
 
 /** Frames with no row, rows with no frame, a frame outside its section's folder, a missing picture, and a stale storyboard. */
-export function frameProblems({ root, config, tracked, files }) {
+function frameProblems({ root, config, tracked, files }) {
   const problems = [];
   const pictures = config.design.source === "png";
   const ending = pictures ? ".png" : ".html";
@@ -54,7 +54,10 @@ export function frameProblems({ root, config, tracked, files }) {
 }
 
 /** The Screens line: how many frames a run reaches. Unreached frames are a debt each open chunk owns. */
-export function screensStatus({ config, tracked, files }) {
+function screensStatus({ config, tracked, files }) {
   const screens = screenLists(config, tracked).flatMap(([, path]) => parseScreens(files(path), path));
   return screens.length ? [`  Screens: ${reachLine(reachCounts(screens))}`] : [];
 }
+
+/** doc:check's and doc:facts' lines, by the names the docchecks hook point calls. */
+export { frameProblems as problems, screensStatus as status };

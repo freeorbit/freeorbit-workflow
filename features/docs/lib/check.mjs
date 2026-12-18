@@ -14,15 +14,13 @@ import { matcher } from "../../config/lib/config.mjs";
 import { loadExtensions } from "./extensions.mjs";
 import { decisionProblems } from "./logs/decisions.mjs";
 import { questionProblems } from "./logs/questions.mjs";
-import { boardProblems, workItemProblems } from "../../board/lib/settings.mjs";
-import { readPlanDocs } from "./plan.mjs";
+import { readPlanDocs, workItemProblems } from "./plan.mjs";
 import { docProblems, ownText, syncedFiles } from "./sync/sync.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
+import { hooks } from "../../index.mjs";
 import { roleProblems, rolesBlock, withBlock } from "../../config/lib/roles.mjs";
-import { frameProblems } from "../../design/lib/docchecks.mjs";
 import { chunkId, laneOf, laneProblems } from "./lanes.mjs";
 import { refPattern } from "../../git/lib/refs.mjs";
-import { testdataProblems, testdataWarnings } from "../../testdata/lib/checks.mjs";
 import { anchors, areaRows, chunkHeader, chunkRows, futureDates, links, longBlocks, longCells, storyIds, strayRows } from "./shape.mjs";
 
 /** The story ID prefixes, from the areas. */
@@ -408,7 +406,6 @@ export async function problems(context, today = latestToday()) {
     })(),
     ...checkIndex(context, docs, history),
     ...checkStories(context, docs, history),
-    ...when("design", () => frameProblems(context)),
     ...extensions.flatMap((extension) => extension.checks?.(context) ?? []),
     ...checkChunks(context, has),
     ...checkAreas(context, has),
@@ -419,20 +416,20 @@ export async function problems(context, today = latestToday()) {
     ...checkBlocks(context, history),
     ...checkDates(context, docs, today),
     ...checkRoles(context, has),
-    ...when("board", () => (context.config.board?.boardId ? boardProblems(context.config).map((problem) => `.workflow/config.json: ${problem}`) : [])),
-    // Each listed plan doc's shape, board or no board; its config's problems are boardProblems' while a board is set.
+    // Each listed plan doc's shape, board or no board; its config's problems are board's own while a board is set.
     ...(context.config.board?.boardId && on.has("board") ? [] : workItemProblems(context.config).map((problem) => `.workflow/config.json: ${problem}`)),
     ...readPlanDocs(context).problems,
     ...docProblems(context.config, (file) => (has(file) ? context.files(file) : null), undefined, on),
     ...decisionProblems(context, history),
     ...questionProblems(context),
-    ...when("testdata", () => testdataProblems(context)),
+    // Each feature that is on adds its own, through its docchecks.mjs.
+    ...hooks("docchecks", on).flatMap((feature) => feature.problems?.(context) ?? []),
   ];
 }
 
 /** What doc:check notes without failing: sizes and names to judge, such as a test-data file past one screen. */
 export function warnings(context) {
   const present = new Set(context.tracked);
-  const testdata = featuresOn(context.config, context.root).has("testdata") ? testdataWarnings(context) : [];
-  return [...testdata, ...dataModels(context, (path) => present.has(path), { shape: true }).warnings];
+  const added = hooks("docchecks", featuresOn(context.config, context.root)).flatMap((feature) => feature.warnings?.(context) ?? []);
+  return [...added, ...dataModels(context, (path) => present.has(path), { shape: true }).warnings];
 }
