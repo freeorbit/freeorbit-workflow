@@ -36,6 +36,10 @@ test("each CI job runs every test file and Python suite npm test runs", () => {
   const workflow = readFileSync(new URL("../.github/workflows/check.yml", import.meta.url), "utf8");
   const globs = [...script.matchAll(/"[^"]+\.test\.mjs"/g)].map((m) => m[0]).join(" ");
   const runs = [...workflow.matchAll(/node --test (?:--\S+ )*(.+?) \|\|/g)].map((m) => m[1]);
+  // Each run's temp folders go in one folder test/temp.mjs makes and removes, so a run leaves nothing in the system's temp.
+  const scripts = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts;
+  for (const name of ["test", "test:windows"]) assert.match(scripts[name], /^node --test --test-global-setup=test\/temp\.mjs /, `npm run ${name}`);
+  assert.equal(workflow.split("--test-global-setup=test/temp.mjs").length - 1, 3, "each CI job's tests");
   assert.deepEqual(runs, [globs, globs, globs], "the check, macos, and windows jobs");
   const suites = [...script.matchAll(/python3 -I (\S+_test\.py)/g)].map((m) => m[1]);
   assert.ok(suites.length >= 3, "npm test runs the Python suites");

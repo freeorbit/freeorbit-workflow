@@ -163,7 +163,8 @@ export function starter(d) {
     const sizeAt = args.indexOf("--size");
     const size = sizeAt >= 0 ? viewport(s.app, args[sizeAt + 1]) : s.size;
     const env = {};
-    for (const key of ["WAYLAND_DISPLAY", "DISPLAY", "XDG_RUNTIME_DIR"]) if (process.env[key]) env[key] = process.env[key];
+    // The display, and the temp folder, so the app's files go where this environment keeps temp files, not always /tmp.
+    for (const key of ["WAYLAND_DISPLAY", "DISPLAY", "XDG_RUNTIME_DIR", "TMPDIR", "TEMP", "TMP"]) if (process.env[key]) env[key] = process.env[key];
     const headless = headlessFor(s.app, args);
     // A signed-in Windows session always has a desktop to show a window on.
     if (!headless && platform !== "win32" && !env.DISPLAY && !env.WAYLAND_DISPLAY) throw new Error("this start is headed (app.web.headless off, or --headed), but there is no DISPLAY or WAYLAND_DISPLAY");
@@ -240,7 +241,8 @@ export function starter(d) {
     }
     if (dataHome) env.XDG_DATA_HOME = s.instance ? s.seenData : dataHome;
     Object.assign(env, ready.env ?? {});
-    for (const key of ["WAYLAND_DISPLAY", "DISPLAY", "XDG_RUNTIME_DIR"]) if (process.env[key]) env[key] = process.env[key];
+    // The display, and the temp folder, so the app's files go where this environment keeps temp files, not always /tmp.
+    for (const key of ["WAYLAND_DISPLAY", "DISPLAY", "XDG_RUNTIME_DIR", "TMPDIR", "TEMP", "TMP"]) if (process.env[key]) env[key] = process.env[key];
     if (!env.DISPLAY && !env.WAYLAND_DISPLAY) {
       throw new Error("no DISPLAY or WAYLAND_DISPLAY in the environment; open a desktop session first");
     }

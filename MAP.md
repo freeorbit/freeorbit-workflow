@@ -781,7 +781,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `bump.test.mjs`, `guard-timing.test.mjs`, `layout.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `scripts.test.mjs`, `shell.test.mjs`, `text-and-paths.test.mjs`, `windows.test.mjs`
+- Tests: `bump.test.mjs`, `guard-timing.test.mjs`, `layout.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `scripts.test.mjs`, `shell.test.mjs`, `temp.mjs`, `text-and-paths.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 
