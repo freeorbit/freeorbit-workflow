@@ -153,11 +153,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/app/test/
 
-- Tests: `app.test.mjs`, `console-browser.test.mjs`, `disk.test.mjs`, `driver.test.mjs`, `holder.test.mjs`, `keys.test.mjs`, `reachable.test.mjs`, `real-input-browser.test.mjs`, `runner.test.mjs`, `settle.test.mjs`, `stitch.test.mjs`, `try.test.mjs`
+- Tests: `app.test.mjs`, `console-browser.test.mjs`, `disk.test.mjs`, `driver.test.mjs`, `holder-blocked.test.mjs`, `holder-gone.test.mjs`, `holder-wait.test.mjs`, `keys.test.mjs`, `reachable.test.mjs`, `real-input-browser.test.mjs`, `runner.test.mjs`, `settle.test.mjs`, `stitch.test.mjs`, `try.test.mjs`
 
 ## features/app/test/fixtures/
 
-- Fixtures: `web-app.mjs`
+- Fixtures: `holder.mjs`, `web-app.mjs`
 
 ## features/ask/
 
@@ -302,7 +302,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/ask/test/
 
-- Tests: `ask.test.mjs`, `choose.test.mjs`, `erd-life.test.mjs`, `erd.test.mjs`, `grouping.test.mjs`, `harness.test.mjs`, `limits.test.mjs`, `live.test.mjs`, `markdown.test.mjs`, `more.test.mjs`, `motion.test.mjs`, `page-browser.test.mjs`, `parts.test.mjs`, `prune.test.mjs`, `view-serve.test.mjs`, `wait-rebuild.test.mjs`, `waiting.test.mjs`
+- Tests: `ask.test.mjs`, `choose.test.mjs`, `erd-life.test.mjs`, `erd.test.mjs`, `grouping.test.mjs`, `harness.test.mjs`, `limits.test.mjs`, `live.test.mjs`, `markdown.test.mjs`, `more.test.mjs`, `motion.test.mjs`, `page-browser.test.mjs`, `page-more-browser.test.mjs`, `parts.test.mjs`, `prune.test.mjs`, `view-serve.test.mjs`, `wait-rebuild.test.mjs`, `waiting.test.mjs`
+
+## features/ask/test/fixtures/
+
+- Fixtures: `page-browser.mjs`
 
 ## features/board/
 
