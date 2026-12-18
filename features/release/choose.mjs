@@ -21,10 +21,10 @@ export function releaseAdvice(rows) {
   return { run: "patch", why: "No line is open. A patch line is for fixes; pick minor for new features, or anything that breaks below 1.0." };
 }
 
-/** The release's launch spec, from the project at `root`. */
 /** This feature's `wf choose` point, which ask's choose command finds by the feature's id. */
 export const point = { use: "A release: the version, from the tags, and how this kind goes out.", spec: (root, config) => releaseSpec(root, config) };
 
+/** The release's launch spec, from the project at `root`. */
 export function releaseSpec(root, config) {
   const release = config.release;
   const tags = releaseTags(root, config);

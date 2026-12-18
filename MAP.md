@@ -103,6 +103,23 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `tools.md`: Every program the workflow and this project need outside their own lockfiles, why each is here, and what happens without it.
 - `writing-docs.md`: How to write the project's docs so later steps can rely on them.
 
+## features/e2e/
+
+- `choose.mjs`: The end-to-end test's choice page: which area to walk, with each area's journeys counted from its test-data spec.
+- `feature.json`
+
+## features/e2e/agents/
+
+- `e2e-tester.md`: Blind end-to-end tester for the app or one area.
+
+## features/e2e/skills/e2e-test/
+
+- `SKILL.md`: Tests the app or one area end to end, as a person would: a blind tester agent walks each test-data journey through the running app on its synthetic scenario, checks every story's acceptance lines on…
+
+## features/e2e/test/
+
+- Tests: `choose.test.mjs`
+
 ## features/release/
 
 - `choose.mjs`: The release's choice page: which version, from the tags, as `wf release next` lists them, with how this kind goes out.
@@ -119,7 +136,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/release/test/
 
-- Tests: `release.test.mjs`
+- Tests: `choose.test.mjs`, `release.test.mjs`
 
 ## lib/
 
@@ -249,7 +266,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## lib/choose/
 
 - `chunk.mjs`: Chunk start's choice page: which chunk to start or carry on, or a quick fix outside any chunk, from the build order, the done list, and the open questions.
-- `e2e.mjs`: The end-to-end test's choice page: which area to walk, with each area's journeys counted from its test-data spec.
 - `index.mjs`: `wf choose <point>`: a launch page's spec for one of the kit's choice points, written from the project's state, for `wf ask page -`.
 - `review.mjs`: The code review's choice page: light, deep, full, or defer, from the ledger's state and the changes since, with the performance and verify passes as options.
 - `screens.mjs`: The chunk-end screen review's choice page: light, targeted, deep, or defer, from the project's screens.scope lists and the record's state, with where the apps show, the areas, and the pictures a proj…
@@ -481,14 +497,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## plugins/design/skills/screen-review/
 
 - `SKILL.md`: The one screen check.
-
-## plugins/e2e/agents/
-
-- `e2e-tester.md`: Blind end-to-end tester for the app or one area.
-
-## plugins/e2e/skills/e2e-test/
-
-- `SKILL.md`: Tests the app or one area end to end, as a person would: a blind tester agent walks each test-data journey through the running app on its synthetic scenario, checks every story's acceptance lines on…
 
 ## plugins/review/agents/
 

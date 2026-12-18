@@ -2,7 +2,7 @@
 // journeys counted from its test-data spec. The answer is the `wf testdata
 // journeys` listing the e2e-test skill starts from.
 
-import { project } from "../config/config.mjs";
+import { project } from "../../lib/config/config.mjs";
 import { plural } from "../../shared/words.mjs";
 
 // A journey's heading, as the test-data checks read it: ### DS-<prefix>-<n> or, in a spec not yet renamed, ### D<n>.
@@ -16,6 +16,9 @@ export function journeyCount(ctx, area) {
     .filter((path) => path.startsWith(dir) && path.endsWith(".md") && !ctx.links.has(path))
     .reduce((n, path) => n + (ctx.files(path).match(JOURNEY)?.length ?? 0), 0);
 }
+
+/** This feature's `wf choose` point, which ask's choose command finds by the feature's id. */
+export const point = { use: "An end-to-end test: the area to walk, with its journeys counted.", spec: (root, config) => e2eSpec(root, config) };
 
 /** The end-to-end test's launch spec, from the project at `root`. */
 export function e2eSpec(root, config) {
