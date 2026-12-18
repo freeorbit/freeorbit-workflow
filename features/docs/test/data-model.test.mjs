@@ -6,7 +6,7 @@ import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { DATA_MODEL_SINCE, problems, warnings } from "../lib/check.mjs";
 
-const TEMPLATE = readFileSync(new URL("../../../templates/data-model.md", import.meta.url), "utf8");
+const TEMPLATE = readFileSync(new URL("../templates/data-model.md", import.meta.url), "utf8");
 
 /** A project whose app area finished Step 3 on `done`, with these files. */
 function context(done, texts = {}) {
@@ -22,7 +22,7 @@ function context(done, texts = {}) {
 const about = (lines) => lines.filter((line) => line.includes("data model"));
 
 test("an area past Step 3 since v1.9.0 needs its data model, and the template does not count", async () => {
-  assert.deepEqual(about(await problems(context(`Done ${DATA_MODEL_SINCE}`), "2026-12-01")), ["docs/app/data-model.md: app is past Step 3 and has no data model; draft it from the kit's templates/data-model.md, or say in one line that it stores nothing"]);
+  assert.deepEqual(about(await problems(context(`Done ${DATA_MODEL_SINCE}`), "2026-12-01")), ["docs/app/data-model.md: app is past Step 3 and has no data model; draft it from the kit's features/docs/templates/data-model.md, or say in one line that it stores nothing"]);
   assert.deepEqual(about(await problems(context("Done 2026-12-01", { "docs/app/data-model.md": TEMPLATE }), "2026-12-01")), ["docs/app/data-model.md: app is past Step 3, and its data model is still the kit's empty template"]);
   assert.deepEqual(about(await problems(context("Done 2026-12-01", { "docs/app/data-model.md": "# App: data model\n\nThis area stores nothing: it only shows the register's data.\n" }), "2026-12-01")), [], "one line saying it stores nothing is enough");
 });

@@ -86,7 +86,7 @@ Flows live in `user-flows.md` for that area, as mermaid flowcharts. Name nodes i
 
 ## Plan docs
 
-An area may have a plan doc for the work that is not a story: research, rounds of questions with a domain expert, a trial, the architecture. It may have several, one for each piece of such work, such as a move to another host. Start one from the kit's `templates/plan.md`.
+An area may have a plan doc for the work that is not a story: research, rounds of questions with a domain expert, a trial, the architecture. It may have several, one for each piece of such work, such as a move to another host. Start one from the kit's `features/docs/templates/plan.md`.
 
 - **Only work that is not a story.** A step leaves behind knowledge, a decision, or a tool. What a person can check by using the product is a story, built in the order the build order gives, and never repeated as a step.
 - **It ends where the build order takes over.** A phase that would be "build these stories" is left out; a step that unblocks a story names it under Unblocks.

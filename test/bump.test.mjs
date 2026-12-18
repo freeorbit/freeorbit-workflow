@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { bump, compareVersions, parseVersion, versionFiles, withHeading } from "../scripts/bump.mjs";
+import { bump, compareVersions, parseVersion, versionFiles, withHeading } from "../dev/bump.mjs";
 
 const KIT = fileURLToPath(new URL("../", import.meta.url));
 const read = (root, file) => readFileSync(join(root, file), "utf8");
@@ -116,7 +116,7 @@ test("versions are ordered as semver orders them, pre-releases before their rele
 });
 
 test("the command line says how to use it, and exits 1 with the reason on a refusal", () => {
-  const script = join(KIT, "scripts", "bump.mjs");
+  const script = join(KIT, "dev", "bump.mjs");
   const usage = spawnSync(process.execPath, [script], { encoding: "utf8" });
   assert.equal(usage.status, 2);
   assert.match(usage.stdout, /Usage: npm run bump <version>/);

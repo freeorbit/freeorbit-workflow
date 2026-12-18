@@ -3,8 +3,8 @@
 // for the main session's call, a guarded agent's Read, a guarded agent's Grep over a folder, and a large Write, each against
 // Node's own start. docs/design/hot-paths.md holds the budgets these numbers are judged against.
 //
-//   node scripts/guard-timing.mjs              40 runs of each, interleaved, as a markdown table
-//   node scripts/guard-timing.mjs --runs 200   more runs, for steadier tails
+//   node dev/guard-timing.mjs              40 runs of each, interleaved, as a markdown table
+//   node dev/guard-timing.mjs --runs 200   more runs, for steadier tails
 //
 // It works in a throwaway project with a made-up config and a few hundred files, so git ls-files has a folder to list.
 

@@ -55,7 +55,7 @@ The smallest piece, and every later release uses it. In pull request #228.
 - **What.** `npm run bump <version>` writes `version` in `package.json`, `.claude-plugin/marketplace.json`, and every `plugin.json`, and adds `## v<version>` at the top of CHANGELOG.md when it is not there.
   - It refuses a version that is not semver, or not after the current one, and prints each file it changed.
   - The test that holds the versions equal stays; it now also runs the script on a copy.
-- **Where.** `scripts/bump.mjs` now, `dev/bump.mjs` after step 6. The README's Develop section and CONTRIBUTING name it.
+- **Where.** `dev/bump.mjs`, `scripts/bump.mjs` until step 6. The README's Develop section and CONTRIBUTING name it.
 - **Release.** None: it changes nothing a project sees.
 
 ## 1. The registry
@@ -124,13 +124,13 @@ The `wf` plugin, still on today's folders: `plugin.json` lists each `plugins/<na
 
 One feature per pull request, leaves first, each on a quiet `main`, with no open branch touching that feature.
 
-- **The move script.** `node scripts/move.mjs <from> <to> ... --write` runs `git mv` and rewrites every import that names a moved path, and lists each other mention, such as a path joined from parts, for a person to fix. By hand after it: the feature's skills folder and agents in `.claude-plugin/plugin.json`, which a test holds to the folders.
+- **The move script.** `node dev/move.mjs <from> <to> ... --write` runs `git mv` and rewrites every import that names a moved path, and lists each other mention, such as a path joined from parts, for a person to fix. By hand after it: the feature's skills folder and agents in `.claude-plugin/plugin.json`, which a test holds to the folders.
 - **Each move adds** `feature.json`, its entry taken out of the registry's inline list (then `lib/features.mjs`), and its hook-point files as it needs them: `commands.mjs`, `choose.mjs`, then `gates.mjs`, `docchecks.mjs`, `doctor.mjs`, `asks.mjs`, `guard.json`.
 - **Found from the folder.** `features/index.mjs` reads each `features/*/feature.json`, `bin/wf.mjs` takes in each `commands.mjs`, and `wf choose` each `choose.mjs` by the feature's id, so a move edits none of them.
 
 | Order | Feature | Notes |
 | --- | --- | --- |
-| 1 | release | done: `feature.json`, `commands.mjs`, `choose.mjs`, `lib/`, `skills/`, `test/`; the move script is `scripts/move.mjs`, from step 4 |
+| 1 | release | done: `feature.json`, `commands.mjs`, `choose.mjs`, `lib/`, `skills/`, `test/`; the move script is `scripts/move.mjs`, from step 4, now `dev/move.mjs` |
 | 2 | e2e | done: `feature.json`, `choose.mjs`, `skills/`, `agents/`; its contract with the review ledger is noted for the contracts work |
 | 3 | team | done: `feature.json`, `commands.mjs`, `lib/`, `templates/team-server/`, `test/`; the image is built from `features/team/templates/team-server/Dockerfile` |
 | 4 | board | done: `feature.json`, `commands.mjs`, `lib/`, `skills/board-feedback/`, `agents/feedback-reader.md`, `test/` with its fixtures; feedback-reader's guard policy moves with step 11, as e2e-tester's does |
@@ -146,7 +146,7 @@ One feature per pull request, leaves first, each on a quiet `main`, with no open
 
 ## 6. Close
 
-In progress: the imports that crossed from one feature into another it does not require are 15, from 19, once the `.env` token reader went to `shared/`, `repoUrl` to git, the built pictures' paths to docs' screen list, and language detection to docs.
+In progress. Done: no import crosses from one feature into another it does not require, and `test/layout.test.mjs` fails one that does: the `.env` token reader went to `shared/`, `repoUrl` to git, the built pictures' paths to docs' screen list, and language detection to docs; every other call goes through a feature's hook file (`docchecks.mjs`, `gates.mjs`, `doctor.mjs`, `asks.mjs`), which the registry's `hook()` gives only while the feature is on. `scripts/` is `dev/`, and the two top-level templates are docs' own. Left: the synced docs to `sync/`, the docs, and the release.
 
 - **Rules fail.** The import rule and the owner rule turn from warnings into failures.
 - **Last moves.** Synced docs to `sync/`, `scripts/` to `dev/`; `templates/` goes, as `lib/` and `plugins/` did in step 5.

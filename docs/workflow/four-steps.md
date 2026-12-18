@@ -27,7 +27,7 @@ Where code lives, how the parts talk, and the tech stack. Open questions from St
 - Step 3 ends by adding the area's chunks to [build-order.md]({{path:buildOrder.file}}), following [Making or updating an area's order](build-order.md#making-or-updating-an-areas-order).
 - It lists each outside thing the stories need, such as a server, a model, a sign-in, a file picker, or another computer, and the chunk whose stand-in lets a scenario reach those screens.
 
-Each area also designs its data in Step 3, before any chunk builds it, in its own `data-model.md` from the kit's `templates/data-model.md`, beside `architecture.md`.
+Each area also designs its data in Step 3, before any chunk builds it, in its own `data-model.md` from the kit's `features/docs/templates/data-model.md`, beside `architecture.md`.
 
 - **What it holds.** Where the data lives, the entities and how they relate, each table's fields, keys, and constraints, the index each hot path's query needs, which fields are sensitive, how long rows are kept and what a delete takes with it, and how migrations run.
 - **A design, not the SQL.** The area's first build chunk writes the schema and its migrations from it, and the code review checks them against it, by CS-DATA in [code-standards.md](code-standards.md). <!-- wf:feature review -->

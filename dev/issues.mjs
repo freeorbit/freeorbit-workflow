@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // This repository's own issue process, for the `issues` skill in .claude/skills.
-// Not shipped with the kit: package.json's files leave scripts/ out.
+// Not shipped with the kit: package.json's files leave dev/ out.
 //
-//   node scripts/issues.mjs triage [<n> ...]        read the issues waiting for triage, or those named, and print checked drafts
-//   node scripts/issues.mjs brief <n>               the checked brief and steps of a triaged issue
-//   node scripts/issues.mjs waiting                 issues triaged and waiting: to reproduce, to decide, and answered after needs-info
-//   node scripts/issues.mjs stale                   needs-info issues quiet for 30 days
-//   node scripts/issues.mjs fixed <tag>             issues closed by pull requests merged into <tag> since the tag before it
-//   node scripts/issues.mjs apply <plan> [--write]  labels, type, a templated comment, a close or reopen, and splits; a dry run without --write
-//   node scripts/issues.mjs drafts <file>           check drafts written by hand, when the reader cannot run
+//   node dev/issues.mjs triage [<n> ...]        read the issues waiting for triage, or those named, and print checked drafts
+//   node dev/issues.mjs brief <n>               the checked brief and steps of a triaged issue
+//   node dev/issues.mjs waiting                 issues triaged and waiting: to reproduce, to decide, and answered after needs-info
+//   node dev/issues.mjs stale                   needs-info issues quiet for 30 days
+//   node dev/issues.mjs fixed <tag>             issues closed by pull requests merged into <tag> since the tag before it
+//   node dev/issues.mjs apply <plan> [--write]  labels, type, a templated comment, a close or reopen, and splits; a dry run without --write
+//   node dev/issues.mjs drafts <file>           check drafts written by hand, when the reader cannot run
 //
 // An issue's words are someone else's, and the session that runs the skill
 // holds Bash and edits, so it never sees them (SEC-MODEL). The reader runs
@@ -26,7 +26,7 @@ import { fileURLToPath } from "node:url";
 export const REPO = "freeorbit/freeorbit-workflow";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CACHE = join(ROOT, ".cache", "issues");
-const READER = join(ROOT, "scripts", "issue-reader.md");
+const READER = join(ROOT, "dev", "issue-reader.md");
 const DAY = 24 * 60 * 60 * 1000;
 /** Issues one run drafts, oldest first, and comments kept per issue, the newest: the reader reads the whole file at once. */
 const BATCH = 10;
@@ -374,7 +374,7 @@ function main([command, ...args]) {
     try {
       draft = JSON.parse(readFileSync(join(CACHE, "checked", `${n}.json`), "utf8"));
     } catch {
-      console.error(`#${n} has no checked brief here: run node scripts/issues.mjs triage ${n}`);
+      console.error(`#${n} has no checked brief here: run node dev/issues.mjs triage ${n}`);
       return 1;
     }
     console.log(`${draftLine(draft)}\n\nBrief: ${draft.brief}${draft.steps.length ? `\n\nSteps:\n${draft.steps.map((step, i) => `${i + 1}. ${step}`).join("\n")}` : ""}`);
@@ -423,7 +423,7 @@ function main([command, ...args]) {
     console.log(drafts.map(draftLine).join("\n"));
     return 0;
   }
-  console.log("Usage: node scripts/issues.mjs <triage [n ...] | brief <n> | waiting | stale | fixed <tag> | apply <plan> [--write] | drafts <file>>");
+  console.log("Usage: node dev/issues.mjs <triage [n ...] | brief <n> | waiting | stale | fixed <tag> | apply <plan> [--write] | drafts <file>>");
   return 2;
 }
 

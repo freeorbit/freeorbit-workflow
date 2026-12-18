@@ -4,8 +4,8 @@
 // tracks, a question sheet, the web driver against a small page, and wf try. CI runs
 // it on Linux, macOS, and Windows, so a green run means a team member's machine works.
 //
-//   node scripts/smoke.mjs             every step, each reported; fails if any breaks
-//   WF_SMOKE_RUNNER=process node scripts/smoke.mjs   the web driver without systemd, as on macOS
+//   node dev/smoke.mjs             every step, each reported; fails if any breaks
+//   WF_SMOKE_RUNNER=process node dev/smoke.mjs   the web driver without systemd, as on macOS
 //
 // It uses only synthetic names and example.com addresses, in a throwaway folder.
 

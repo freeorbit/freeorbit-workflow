@@ -6,12 +6,12 @@
   "type": "module",
   "private": true,
   "bin": { "wf": "bin/wf.mjs" },
-  "files": ["bin", "docs", "shared", "features", "templates", ".claude-plugin", "LICENSE", "README.md", "CHANGELOG.md", "SECURITY.md"],
+  "files": ["bin", "docs", "shared", "features", ".claude-plugin", "LICENSE", "README.md", "CHANGELOG.md", "SECURITY.md"],
   "engines": { "node": ">=24" },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\" \"shared/test/*.test.mjs\" \"features/*/test/*.test.mjs\" && python3 -I features/review/scripts/ledger_test.py && python3 -I features/review/scripts/scan_test.py && python3 -I features/review/scripts/perf_scan_test.py",
     "test:windows": "node --test \"test/*.test.mjs\" \"shared/test/*.test.mjs\" \"features/*/test/*.test.mjs\"",
-    "map": "node scripts/map.mjs",
-    "bump": "node scripts/bump.mjs"
+    "map": "node dev/map.mjs",
+    "bump": "node dev/bump.mjs"
   }
 }

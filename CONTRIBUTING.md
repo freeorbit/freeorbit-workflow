@@ -26,7 +26,7 @@ The kit needs Node 24 or later and Python 3, and has no packages to install. The
 
 ```sh
 npm test                       # the Node and Python tests
-node scripts/smoke.mjs         # a new project's first hour, end to end: the CLI and the hooks
+node dev/smoke.mjs             # a new project's first hour, end to end: the CLI and the hooks
 claude plugin validate .       # the marketplace and the wf plugin
 npm run map                    # MAP.md, after adding, moving, or removing a file, or changing its first line
 ```

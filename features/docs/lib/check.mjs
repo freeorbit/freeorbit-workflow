@@ -203,7 +203,7 @@ function dataModels({ config, files, tracked = [] }, has, { shape = false } = {}
     }
     if (!pastStep3(row, stepWords)) continue;
     const why = !has(path)
-      ? `${path}: ${row.area} is past Step 3 and has no data model; draft it from the kit's templates/data-model.md, or say in one line that it stores nothing`
+      ? `${path}: ${row.area} is past Step 3 and has no data model; draft it from the kit's features/docs/templates/data-model.md, or say in one line that it stores nothing`
       : stillTemplate(files(path), "data-model") ? `${path}: ${row.area} is past Step 3, and its data model is still the kit's empty template` : null;
     if (!why) continue;
     const date = row.steps.Architecture.match(/\d{4}-\d{2}-\d{2}/)?.[0];
@@ -289,7 +289,7 @@ export function modelShape(path, text, { part = false, parts = 0 } = {}) {
     if (first === null && /^## \S/.test(line)) first = line.slice(3).trim();
     if (/^### \S/.test(line) && !/^### Single rows\s*$/.test(line)) tables += 1;
   }
-  if (!part && first !== null && first !== "At a glance") out.push(`${path}: its first section is "${first}", not "At a glance"; start with one, as the kit's templates/data-model.md does, so the model reads at a glance`);
+  if (!part && first !== null && first !== "At a glance") out.push(`${path}: its first section is "${first}", not "At a glance"; start with one, as the kit's features/docs/templates/data-model.md does, so the model reads at a glance`);
   if (tables > MODEL_TABLES && !parts) out.push(`${path}: ${tables} tables in one file, over ${MODEL_TABLES}; keep each part in its own file, data-model/<part>.md, and list them in Parts`);
   return out;
 }

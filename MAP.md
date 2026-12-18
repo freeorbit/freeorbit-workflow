@@ -49,6 +49,17 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `wf.mjs`: The kit's command line.
 
+## dev/
+
+- `bump.mjs`: `npm run bump <version> [title]`: the kit's version, written into every file that holds it: package.json, package-lock.json, the marketplace, and each plugin's plugin.json, which a test holds equal.
+- `guard-timing.mjs`: Times the blind agents' guard hook on this computer, as Claude Code runs it: a new Node process per tool call, for the main session's call, a guarded agent's Read, a guarded agent's Grep over a folde…
+- `hooks-timing.mjs`: Times the git hooks' path on this computer, as git runs it: a new Node process for `wf hooks pre-commit` on every commit and `wf hooks pre-push` on every push, each against Node's own start.
+- `issue-reader.md`: You read the issues people opened on the freeorbit-workflow repository, and draft how each should be triaged.
+- `issues.mjs`: This repository's own issue process, for the `issues` skill in .claude/skills.
+- `map.mjs`: `npm run map`: writes MAP.md, every tracked file of the kit by folder, each with what it is for, so a person or an agent finds the right file without opening many.
+- `move.mjs`: `node dev/move.mjs <from> <to> [<from> <to> ...] [--write]`: moves kit files or folders with git mv, and rewrites every relative import, dynamic import, and `new URL("…", import.meta.url)` that point…
+- `smoke.mjs`: A new project's first hour on this computer, end to end, with the kit from this checkout: init, the docs check and the doctor, the branch hooks, the tracks, a question sheet, the web driver against a…
+
 ## docs/data-engines/
 
 - `mongodb.md`: The project's database is MongoDB, a document store.
@@ -444,6 +455,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `SKILL.md`: Prints the doc entries that start with an ID, a date, or a heading: a section, a table row with its header, or a bullet with its lines.
 
+## features/docs/templates/
+
+- `data-model.md`: What this area keeps, how it is shaped, and what removes it.
+- `plan.md`: The work for this area that is not a story, in order, with where each step stands.
+
 ## features/docs/test/
 
 - Tests: `cells.test.mjs`, `check.test.mjs`, `chunk-questions.test.mjs`, `cli.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `docs-screens.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `questions.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `stories.test.mjs`, `sync.test.mjs`, `union.test.mjs`
@@ -721,17 +737,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Tests: `lanes.test.mjs`, `signoffs-cli.test.mjs`, `signoffs.test.mjs`, `tracks.test.mjs`
 
-## scripts/
-
-- `bump.mjs`: `npm run bump <version> [title]`: the kit's version, written into every file that holds it: package.json, package-lock.json, the marketplace, and each plugin's plugin.json, which a test holds equal.
-- `guard-timing.mjs`: Times the blind agents' guard hook on this computer, as Claude Code runs it: a new Node process per tool call, for the main session's call, a guarded agent's Read, a guarded agent's Grep over a folde…
-- `hooks-timing.mjs`: Times the git hooks' path on this computer, as git runs it: a new Node process for `wf hooks pre-commit` on every commit and `wf hooks pre-push` on every push, each against Node's own start.
-- `issue-reader.md`: You read the issues people opened on the freeorbit-workflow repository, and draft how each should be triaged.
-- `issues.mjs`: This repository's own issue process, for the `issues` skill in .claude/skills.
-- `map.mjs`: `npm run map`: writes MAP.md, every tracked file of the kit by folder, each with what it is for, so a person or an agent finds the right file without opening many.
-- `move.mjs`: `node scripts/move.mjs <from> <to> [<from> <to> ...] [--write]`: moves kit files or folders with git mv, and rewrites every relative import, dynamic import, and `new URL("…", import.meta.url)` that p…
-- `smoke.mjs`: A new project's first hour on this computer, end to end, with the kit from this checkout: init, the docs check and the doctor, the branch hooks, the tracks, a question sheet, the web driver against a…
-
 ## shared/
 
 - `annotate-kinds.json`: The kinds of box an annotated picture draws, each with its colour and word.
@@ -761,11 +766,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## shared/test/fixtures/
 
 - Fixtures: `worktree.mjs`
-
-## templates/
-
-- `data-model.md`: What this area keeps, how it is shaped, and what removes it.
-- `plan.md`: The work for this area that is not a story, in order, with where each step stands.
 
 ## test/
 
