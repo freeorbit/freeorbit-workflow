@@ -62,7 +62,7 @@ The rules below hold for any database. The conventions of the one a project uses
   - A migration can be undone, or says it cannot.
   - Seed and sample data are not in migrations; a lookup table's rows are not seed data.
   - A schema dump the project keeps, such as `structure.sql`, changes in the same commit.
-- **The model.** CS-DATA, in [code-standards.md](code-standards.md), holds the schema to the area's `data-model.md`, and the model reads at a glance, as the kit's `templates/data-model.md` shows.
+- **The model.** CS-DATA, in [code-standards.md](code-standards.md), holds the schema to the area's `data-model.md`, and the model reads at a glance, as the kit's `features/docs/templates/data-model.md` shows.
 
 ## The database's own
 

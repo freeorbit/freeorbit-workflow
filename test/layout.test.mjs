@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { buildMap, codePurpose, docPurpose, MAP_FILE, needsHeader, trackedFiles } from "../scripts/map.mjs";
-import { isImportLine, kitPath, leftoverPatterns, moved, moveProblems, rewrite } from "../scripts/move.mjs";
+import { buildMap, codePurpose, docPurpose, MAP_FILE, needsHeader, trackedFiles } from "../dev/map.mjs";
+import { isImportLine, kitPath, leftoverPatterns, moved, moveProblems, rewrite } from "../dev/move.mjs";
 
 const KIT = fileURLToPath(new URL("../", import.meta.url));
 const read = (file) => readFileSync(join(KIT, file), "utf8");
@@ -84,7 +84,7 @@ test("the guard imports only Node's own modules, and the feature registry nothin
 test("every code file the kit runs is in a folder the package ships", () => {
   // A file outside package.json's files works from this checkout but is missing from the published package.
   const shipped = JSON.parse(read("package.json")).files;
-  const devOnly = /^(test|scripts|\.github|\.claude)\/|\/test\//;
+  const devOnly = /^(test|dev|\.github|\.claude)\/|\/test\//;
   const left = files.filter((file) => /\.m?js$/.test(file) && !devOnly.test(file) && !shipped.some((entry) => file.startsWith(`${entry}/`)));
   assert.deepEqual(left, []);
 });
@@ -95,7 +95,7 @@ const ownerOf = (file) => {
   return file.startsWith("bin/") ? "always" : null;
 };
 
-test("features import only shared code, the always-on parts, and the features they require (a warning until step 6)", async (t) => {
+test("features import only shared code, the always-on parts, and the features they require", async () => {
   const { FEATURES } = await import("../features/index.mjs");
   const requires = Object.fromEntries(FEATURES.map((feature) => [feature.id, feature.requires]));
   const crossings = files
@@ -107,10 +107,8 @@ test("features import only shared code, the always-on parts, and the features th
       return from !== to && to !== "always" && !(requires[from] ?? []).includes(to);
     })
     .map(([file, target]) => `${file} (${ownerOf(file)}) imports ${target} (${ownerOf(target)})`);
-  // Each line is a crossing step 5 carries along, and step 6 turns this into a failure.
-  for (const line of crossings) t.diagnostic(line);
-  t.diagnostic(`${crossings.length} imports cross from one feature into another it does not require`);
-  assert.ok(Array.isArray(crossings));
+  // A feature another does not require is called through its hook file, by the registry's hook(), not imported.
+  assert.deepEqual(crossings, []);
 });
 
 test("a feature's commands.mjs loads its code only when its command runs", () => {

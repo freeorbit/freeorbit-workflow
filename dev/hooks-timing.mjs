@@ -3,8 +3,8 @@
 // commit and `wf hooks pre-push` on every push, each against Node's own start. docs/design/hot-paths.md holds the budget
 // these numbers are judged against.
 //
-//   node scripts/hooks-timing.mjs              40 runs of each, interleaved, as a markdown table
-//   node scripts/hooks-timing.mjs --runs 200   more runs, for steadier tails
+//   node dev/hooks-timing.mjs              40 runs of each, interleaved, as a markdown table
+//   node dev/hooks-timing.mjs --runs 200   more runs, for steadier tails
 //
 // It works in a throwaway repository on a branch the hooks allow, with a made-up config.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `node scripts/move.mjs <from> <to> [<from> <to> ...] [--write]`: moves kit files
+// `node dev/move.mjs <from> <to> [<from> <to> ...] [--write]`: moves kit files
 // or folders with git mv, and rewrites every relative import, dynamic import,
 // and `new URL("…", import.meta.url)` that points at one, in every tracked
 // JavaScript file. A path built another way, such as join(KIT_ROOT, "lib", …),
@@ -79,7 +79,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const write = args.includes("--write");
   const paths = args.filter((arg) => arg !== "--write").map(kitPath);
   if (!paths.length || paths.length % 2) {
-    console.log("Usage: node scripts/move.mjs <from> <to> [<from> <to> ...] [--write]");
+    console.log("Usage: node dev/move.mjs <from> <to> [<from> <to> ...] [--write]");
     process.exit(2);
   }
   const moves = [];

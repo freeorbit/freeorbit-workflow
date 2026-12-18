@@ -1,8 +1,8 @@
-// scripts/issues.mjs, this repository's own issue process (the issues skill in .claude/skills).
+// dev/issues.mjs, this repository's own issue process (the issues skill in .claude/skills).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { applyPlan, arrayIn, draftProblems, fetchIssues, fixedIssues, numbersOf, planCalls, planProblems, REPO, staleIssues, TEMPLATES, triage, waitingIssues } from "../scripts/issues.mjs";
+import { applyPlan, arrayIn, draftProblems, fetchIssues, fixedIssues, numbersOf, planCalls, planProblems, REPO, staleIssues, TEMPLATES, triage, waitingIssues } from "../dev/issues.mjs";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse("2026-12-17T00:00:00Z");

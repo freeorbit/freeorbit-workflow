@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { test } from "node:test";
 
-import { measure, project, reads } from "../scripts/guard-timing.mjs";
+import { measure, project, reads } from "../dev/guard-timing.mjs";
 
 /**
  * A loose hold on the guard hook's guarded branch, against Node's own start on the same computer, so a slow CI runner

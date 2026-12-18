@@ -196,7 +196,7 @@ Weeks of work can come before any story of an area can be built: profiling docum
 
 ### The plan doc
 
-A Markdown file, defined in the workflow's [writing-docs.md](../workflow/writing-docs.md#plan-docs), with a template in `templates/plan.md`. It holds only work that is not a story, and ends where the build order takes over.
+A Markdown file, defined in the workflow's [writing-docs.md](../workflow/writing-docs.md#plan-docs), with a template in `features/docs/templates/plan.md`. It holds only work that is not a story, and ends where the build order takes over.
 
 - **One or several per area.** An area lists its one plan by path, or several by a short key each, such as `aws` and `obs`, when each piece of work that is not a story has a plan of its own (Rumblings' safe area, 2026-12-14). The client sees each plan as its own block of work, not one long list of phases.
 - **Its title.** A plan listed by key, or one whose group's title names `{plan}`, starts with a `# <Title>: plan` heading, which names its group on the board. Only the first line counts, after any comment, so a `#` line in a comment or a code block never does. It is the team's own words, so it may name chunks and decisions: plans are read by technical people too (the owner's call, 2026-12-14). It holds no angle bracket, is at most 80 characters, and is not another plan's in the same area.
@@ -347,7 +347,7 @@ For a project on the kit, once its stories are ready for the client.
 
 To show an area's work items too, once its stories are on the board:
 
-1. Copy the kit's `templates/plan.md` into the area's folder, or bring its plan doc to that shape, and give each step an ID.
+1. Copy the kit's `features/docs/templates/plan.md` into the area's folder, or bring its plan doc to that shape, and give each step an ID.
 2. List it in `board.workItems.plans`, and run `npx wf doc:check` until it passes. For a second plan in the same area, list the area's plans by key, each with a `# <Title>: plan` heading.
 3. To have Owner tell the person a step waits on, add them to `board.workItems.people` with their monday user id.
 4. Run `npx --no wf board setup --create`, then `npx --no wf board plan`, and check what it would write. Items made by hand for the same work are not touched; delete them on the board.

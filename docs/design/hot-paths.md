@@ -8,14 +8,14 @@ What a person waits for, and the most it may take. Each budget is the median abo
 
 | What | Budget | How it is measured |
 | --- | --- | --- |
-| The guard hook, an unguarded call | 10 ms above Node's start, for an input under 100 KB. It reads no file and starts no process. | `node scripts/guard-timing.mjs --runs 200`. `features/guard/test/unguarded.test.mjs` holds the no-file rule on every CI platform. |
+| The guard hook, an unguarded call | 10 ms above Node's start, for an input under 100 KB. It reads no file and starts no process. | `node dev/guard-timing.mjs --runs 200`. `features/guard/test/unguarded.test.mjs` holds the no-file rule on every CI platform. |
 | The guard hook, a guarded call | 20 ms above Node's start | The same script. `test/guard-timing.test.mjs` holds a loose bound on Linux, macOS, and Windows CI, against Node's start there. |
 | The guard hook, a guarded Grep over a folder | 25 ms above Node's start, and 10 ms more per 1,000 files under the folder | The same script, with 300 files. The per-file part was timed once, at 3,000 and 20,000 files. |
-| The git hooks, `wf hooks pre-commit` and `pre-push` | 25 ms above Node's start, with no `hooks.chain` runner | `node scripts/hooks-timing.mjs --runs 200`. |
+| The git hooks, `wf hooks pre-commit` and `pre-push` | 25 ms above Node's start, with no `hooks.chain` runner | `node dev/hooks-timing.mjs --runs 200`. |
 
 ### The last measurement
 
-`node scripts/guard-timing.mjs --runs 200`, 200 runs of each case, interleaved, on the reference computer.
+`node dev/guard-timing.mjs --runs 200`, 200 runs of each case, interleaved, on the reference computer.
 
 | Case | Median ms | p95 ms | Median above Node's start | p95 above Node's start |
 | --- | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ What a person waits for, and the most it may take. Each budget is the median abo
 A Grep over 3,000 files took 31 ms above Node's start, and over 20,000 files 108 ms: about 5 ms per 1,000 files listed.
 
 
-`node scripts/hooks-timing.mjs --runs 200`, on the same computer, when config moved into `features/config/`, the last of step 5's moves. When git moved into `features/git/`, the same runs were 18.7 and 16.9 ms above Node's start: the tracks, setup, docs, and config moves added about 2 ms between them, so pre-commit has about 4 ms left.
+`node dev/hooks-timing.mjs --runs 200`, on the same computer, when config moved into `features/config/`, the last of step 5's moves. When git moved into `features/git/`, the same runs were 18.7 and 16.9 ms above Node's start: the tracks, setup, docs, and config moves added about 2 ms between them, so pre-commit has about 4 ms left.
 
 | Case | Median ms | p95 ms | Median above Node's start |
 | --- | --- | --- | --- |
