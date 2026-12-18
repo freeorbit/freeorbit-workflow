@@ -221,19 +221,102 @@ test("a question left for later goes to the team server; its role answers it the
     const html = await call(port, "/atlas/ask/oq-q-001/", { headers: headers({ Cookie: ana.cookie }) });
     const pageToken = html.text.match(/name="wf-token" content="([^"]+)"/)[1];
     const oq = JSON.parse(readFileSync(join(root, ".cache/view/ask/oq-q-001/spec.json"), "utf8"));
-    assert.equal((await call(port, "/__ask/atlas/answers/oq-q-001", { method: "POST", headers: headers({ Cookie: ana.cookie, "X-WF-Token": pageToken }), body: { id: "oq-q-001", hash: oq.hash, answers: { answer: { text: "Tabs, as in the frame." } } } })).status, 200);
-    // The asker pulls the answer into the log on their branch.
+    // The page keeps the note and who asked ahead of the options, and says the branch it came from.
+    assert.match(oq.questions[0].detail, /^Note: Ask Ana From layout\. Asked with: A \(a, as it says\.\); B/);
+    assert.ok(oq.asker?.commit !== undefined, "the page says the work it came from");
+    assert.equal((await call(port, "/__ask/atlas/answers/oq-q-001", { method: "POST", headers: headers({ Cookie: ana.cookie, "X-WF-Token": pageToken }), body: { id: "oq-q-001", hash: oq.hash, answers: { answer: { text: "Tabs", note: "as in the frame." } } } })).status, 200);
+    // The asker pulls the answer into the log on their branch, its note with it.
     process.env.WF_TEAM_Q_TEST = dev.token;
     out.length = 0;
     assert.equal(await runTeamQuestion(["pull"], log), 0);
-    assert.match(out.join("\n"), /Q-001: ana answered: “Tabs, as in the frame\.”/);
-    assert.match(readFileSync(join(root, DEFAULTS.logs.openQuestions), "utf8"), /- \*\*Q-001\.\*\* Revisit when: the next ask about layout\n {2}- Note: Ask Ana\n {2}- Answer \(ana, on the team server, \d{4}-\d{2}-\d{2}\): Tabs, as in the frame\./);
+    assert.match(out.join("\n"), /Q-001: ana answered: “Tabs \(note: as in the frame\.\)”/);
+    assert.match(readFileSync(join(root, DEFAULTS.logs.openQuestions), "utf8"), /- \*\*Q-001\.\*\* Revisit when: the next ask about layout\n {2}- Note: Ask Ana\n {2}- Answer \(ana, on the team server, \d{4}-\d{2}-\d{2}\): Tabs \(note: as in the frame\.\)/);
     out.length = 0;
     assert.equal(await runTeamQuestion(["pull"], log), 0);
     assert.match(out.join("\n"), /No new answers/, "an answer is brought in once");
+    // Published again as it is, the page is left alone: its answer stays, and no one is told of it again.
+    out.length = 0;
+    assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
+    assert.match(out.join("\n"), /Q-001: already on the team server as it is, for designer/);
+    assert.equal((await call(port, "/__team/api/atlas/oq-q-001", { headers: headers({ Authorization: `Bearer ${dev.token}` }) })).json().state, "answered");
+    // Resolved, its page leaves the team server, so it waits in no one's inbox.
+    const { closeQuestion } = await import("../lib/questions.mjs");
+    out.length = 0;
+    await closeQuestion(root, JSON.parse(readFileSync(join(root, ".workflow/config.json"), "utf8")), "Q-001", log);
+    assert.match(out.join("\n"), /Q-001: its page left the team server/);
+    assert.equal((await call(port, "/__team/api/atlas/oq-q-001", { headers: headers({ Authorization: `Bearer ${dev.token}` }) })).status, 404);
+    assert.equal(JSON.parse(readFileSync(join(root, ".cache/view/team-questions.json"), "utf8"))["Q-001"], undefined);
   } finally {
     process.chdir(cwd);
     delete process.env.WF_TEAM_Q_TEST;
+    await s.close();
+  }
+});
+
+test("a question left for later is recorded with no token, and publish brings an answer in before it sends the reworded question", async () => {
+  const { DEFAULTS } = await import("../../config/lib/defaults.mjs");
+  const { emptyOpen, emptyResolved } = await import("../../docs/lib/logs/questions.mjs");
+  const { runTeamQuestion } = await import("../lib/questions.mjs");
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const s = await teamServe({ dir: mkdtempSync(join(tmpdir(), "wf-team-q2-")), origin, port, host: "127.0.0.1", adminToken: ADMIN, secureCookie: false, log: () => {} });
+  const headers = (extra) => ({ Host: `127.0.0.1:${port}`, Origin: origin, ...extra });
+  const enroll = async (what) => {
+    const { link } = (await call(port, "/__team/invite", { method: "POST", headers: headers({ Authorization: `Bearer ${ADMIN}` }), body: what })).json();
+    const res = await call(port, "/__team/join", { method: "POST", headers: headers(), body: { code: link.split("#")[1], password: "correct horse battery" } });
+    return { cookie: res.headers["set-cookie"][0].split(";")[0], token: res.json().token };
+  };
+  const dev = await enroll({ name: "dev", role: "developer", projects: ["atlas"] });
+  const ana = await enroll({ name: "ana", role: "designer", projects: ["atlas"] });
+  const root = mkdtempSync(join(tmpdir(), "wf-team-q2-proj-"));
+  mkdirSync(join(root, ".workflow"));
+  mkdirSync(join(root, "docs/log"), { recursive: true });
+  const openLog = join(root, DEFAULTS.logs.openQuestions);
+  writeFileSync(openLog, emptyOpen({ decisions: "decisions", resolved: "questions-resolved.md" }));
+  writeFileSync(join(root, DEFAULTS.logs.questionsResolved), emptyResolved({ decisions: "decisions", open: "open-questions.md" }));
+  writeFileSync(join(root, ".workflow/config.json"), JSON.stringify({ teamServer: { url: origin, project: "atlas", tokenEnv: "WF_TEAM_Q2_TEST" } }));
+  writeFileSync(join(root, "package.json"), "{}");
+  spawnSync("git", ["init", "-q"], { cwd: root });
+  const cwd = process.cwd();
+  process.chdir(root);
+  try {
+    const out = [];
+    const log = (line) => out.push(line);
+    // Built and answered, then recorded with no token: the row is written, and the command says how to send it.
+    process.env.WF_TEAM_Q2_TEST = dev.token;
+    writeFileSync(join(root, "p.json"), JSON.stringify(page("nav")));
+    assert.equal(await runAsk(["page", "p.json"], log), 0);
+    const spec = JSON.parse(readFileSync(join(root, ".cache/view/ask/nav/spec.json"), "utf8"));
+    writeFileSync(join(root, "back.json"), JSON.stringify({ id: "nav", hash: spec.hash, answers: { q1: { decide: "later", for: "designer" } } }));
+    assert.equal(await runAsk(["import", "back.json"], log), 0);
+    delete process.env.WF_TEAM_Q2_TEST;
+    out.length = 0;
+    assert.equal(await runAsk(["record", "nav"], log), 1);
+    assert.match(out.join("\n"), /q1: open question Q-001, for designer/);
+    assert.match(out.join("\n"), /Q-001: not on the team server yet: WF_TEAM_Q2_TEST is not set.*npx wf question publish Q-001/);
+    assert.match(readFileSync(openLog, "utf8"), /\| Q-001 \| Pick\? \| designer \|/);
+    // Sent later, from the log's words alone, since no page of it was published from here.
+    process.env.WF_TEAM_Q2_TEST = dev.token;
+    out.length = 0;
+    assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
+    assert.match(out.join("\n"), /Q-001: no page of it was published from here, so it goes with the log's words alone/);
+    assert.match(out.join("\n"), /Q-001: on the team server for designer/);
+    // The designer answers; then the asker rewords the row and sends it again: the answer is brought in first, not lost.
+    const html = await call(port, "/atlas/ask/oq-q-001/", { headers: headers({ Cookie: ana.cookie }) });
+    const pageToken = html.text.match(/name="wf-token" content="([^"]+)"/)[1];
+    const oq = JSON.parse(readFileSync(join(root, ".cache/view/ask/oq-q-001/spec.json"), "utf8"));
+    assert.equal((await call(port, "/__ask/atlas/answers/oq-q-001", { method: "POST", headers: headers({ Cookie: ana.cookie, "X-WF-Token": pageToken }), body: { id: "oq-q-001", hash: oq.hash, answers: { answer: { decide: "later", for: "owner", note: "The owner knows." } } } })).status, 200);
+    writeFileSync(openLog, readFileSync(openLog, "utf8").replace("| Q-001 | Pick? |", "| Q-001 | Pick a nav? |"));
+    out.length = 0;
+    assert.equal(await runTeamQuestion(["publish", "Q-001"], log), 0);
+    assert.match(out.join("\n"), /Q-001: ana left it for later again, for owner\. Change its Needs to owner, then npx wf question publish Q-001/);
+    assert.match(out.join("\n"), /Q-001: on the team server for designer/);
+    assert.match(readFileSync(openLog, "utf8"), /- Answer \(ana, on the team server, \d{4}-\d{2}-\d{2}\): left it for later again, for owner \(note: The owner knows\.\)/);
+    const kept = JSON.parse(readFileSync(join(root, ".cache/view/team-questions.json"), "utf8"));
+    assert.equal(kept["Q-001"].pulled, null, "the changed page is asked again, so its answer comes in again");
+  } finally {
+    process.chdir(cwd);
+    delete process.env.WF_TEAM_Q2_TEST;
     await s.close();
   }
 });

@@ -35,7 +35,7 @@
 //   wf disk [--dry-run] [GB]            clean only leftovers: each run, or only below GB free
 //   wf github <sync | check | ruleset | labels [--write]>   the .github files from the github config, the ruleset to apply, and the labels
 //   wf board <setup [--create] | plan | sync | feedback [--json | --brief] | drafts <file> | reply <id> <Q-ID ...|--noted|--answered <Q-ID>>>   the client's monday.com board
-//   wf signoffs [--bypass "<reason>"]   the questions this branch still waits on, or an admin's bypass of them
+//   wf signoffs [--chunk <id>] [--bypass "<reason>"]   the questions this branch's chunk still waits on, or an admin's bypass of them
 //   wf decision add <file> "<decision>" "<why>" | supersede <ID> [<ID> ...] <by ID>   the decisions log
 //   wf question add <chunk | none> "<question>" <needs> "<from>" [story IDs ...] [--revisit "<when>"] | resolve <Q-ID> "<decision>" | table   the open questions log, and the branch's questions for its pull request; with a team server, inbox | pull | publish <Q-ID>
 //   wf release <next | check | set | verify | <step>> ...   the project's release commands

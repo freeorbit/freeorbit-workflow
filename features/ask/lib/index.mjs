@@ -484,19 +484,26 @@ async function record(c, [id], log) {
     log(`No answers to the page ${id} as it is now.`);
     return 1;
   }
-  const team = teamOf(c, spec);
   const later = [];
   const lines = recordAnswers(c.root, c.config, spec, answers, localToday(), later);
   for (const line of lines) log(line);
   // With a team server, each question left for later goes there too, for its role to answer before this branch merges.
-  // One that does not get there is said, and npx wf question publish sends it later; the row stays in the log either way.
+  // One that does not get there is said, and npx wf question publish sends it later; the row stays in the log either way,
+  // so the server is asked for only after the log is written: a missing token never loses a row.
   let unsent = 0;
+  let team = null;
+  try {
+    team = later.length ? teamOf(c, spec) : null;
+  } catch (err) {
+    unsent = later.length;
+    for (const { qid } of later) log(`${qid}: not on the team server yet: ${err.message}. Send it with npx wf question publish ${qid}.`);
+  }
   // A page kept here sends nothing, its open questions too; they are the project's, so each says how to send it.
-  if (!team && spec.local && c.config.teamServer?.url) for (const { qid, needs } of later) log(`${qid}: kept on this machine with its page; send it to the team server for ${needs} with npx wf question publish ${qid}.`);
+  if (!team && !unsent && spec.local && c.config.teamServer?.url) for (const { qid, needs } of later) log(`${qid}: kept on this machine with its page; send it to the team server for ${needs} with npx wf question publish ${qid}.`);
   if (team) {
     for (const { qid, question, needs, note } of later) {
       try {
-        const address = await teamClient(c).publishQuestion({ root: c.root, view: c.view, config: c.config, kinds: c.kinds, team }, { qid, role: needs, question, note, from: spec.title });
+        const { address } = await teamClient(c).publishQuestion({ root: c.root, view: c.view, config: c.config, kinds: c.kinds, team }, { qid, role: needs, question, note, from: spec.title });
         log(`${qid}: on the team server for ${needs}, at ${address}`);
       } catch (err) {
         unsent++;

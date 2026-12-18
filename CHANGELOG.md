@@ -4,6 +4,30 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.3.0: questions left for later keep their note and answers, and hold only their own chunk's merge
+
+Step 1 of [docs/features/later-questions.md](docs/features/later-questions.md), from a report by a project on a team server: fixes on the way a question left for later goes to the team server and back, and `wf signoffs` held to the rule its docs state. The design's next steps, a page that keeps the question whole and groups the questions deferred together, are not built yet. [docs/features/personal-settings.md](docs/features/personal-settings.md) is the research for each person's own settings on the team server.
+
+### Upgrading
+
+1. Pin `v2.3.0` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf docs sync`: `branches.md` and `writing-docs.md` say which chunk's questions hold a merge.
+3. A project with a team server rebuilds its server's image from this version, so the inbox tells a person of a question left for later only when it waits on them.
+4. A project with `buildOrder.ref` set needs nothing more. One without it keeps today's sign-offs, where every chunk's questions hold the merge, unless it passes `--chunk <id>`; `wf done chunk <id>` passes it.
+
+### Changed
+
+- `wf signoffs` holds a merge only on the questions under the branch's chunk, as `branches.md` says: the chunk named with `--chunk`, which `wf done chunk` passes, or the one whose Ref the pull request's title or the branch carries. Other chunks' questions are listed, and hold nothing. With no chunk found, every chunk's count, as before, and it says why. A bypass names only the branch's chunk's questions.
+
+### Fixed
+
+- `wf ask record` writes the rows of the questions left for later before it asks for the team server, so a missing token no longer loses them; each says to send it with `npx wf question publish`.
+- The page of a question left for later puts the note and who asked before the options it was asked with, so a long list of options no longer cuts the note off, and says the branch and pull request it came from.
+- `wf question publish <Q-ID>` brings in an answer already given before it sends the page again, keeps the options and note the page was published with, and leaves a page that has not changed alone, so its answer stays and no one is told of it again.
+- `wf question pull` keeps an answer's note beside its text, and a "Later" again keeps the role it names, with what to do next.
+- `wf question resolve` takes the question's page off the team server, saying first an answer there not brought in, so a resolved question no longer waits in an inbox.
+- The inbox tells a person of a question left for later only when it waits on them, and says "A question left for later waits on you." in place of "An agent is waiting on this ask."
+
 ## v2.2.1: ai:sync keeps the config's layout when it upgrades a 1.x project
 
 `npx wf ai:sync` makes two changes to a 1.x project's `.workflow/config.json`: it adds a switch for each feature its old plugins had off, and it moves `review.scans`' commands from the kit's old scanner folder, `plugins/review/scripts/`, to `features/review/scripts/`. Each wrote the whole file again, so a short list such as `"dataEngines": ["sqlite"]` was spread over lines. Now the switches go in as the file's first key, on a line of their own, and each moved command's text is changed where it stands, so the file keeps the project's own layout. Where an edit in place would change anything else, such as the same command text under another key, or the config has switches already, the file is written whole, as before. Found by running v2.2.0's upgrade on a copy of a 1.x project.

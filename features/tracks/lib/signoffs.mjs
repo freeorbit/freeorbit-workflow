@@ -1,8 +1,12 @@
 // `wf signoffs`: the questions this branch still waits on, so no merge is
-// proposed past one (W-12). In the open questions log, each row under a
-// chunk's heading waits on the role in its Needs cell until it is resolved and
-// moved out; a row under "Not tied to a chunk yet" blocks no chunk, so no
-// merge. In the pull request's body, a question is a line
+// proposed past one (W-12). In the open questions log, each row under the
+// branch's chunk's heading waits on the role in its Needs cell until it is
+// resolved and moved out. A row under another chunk waits on that chunk's
+// merge, so it is listed and holds none here; a row under "Not tied to a chunk
+// yet" blocks no chunk, so no merge. The branch's chunk is the one named with
+// --chunk, as `wf done chunk <id>` does, or the one whose Ref the pull
+// request's title or the branch carries; with none known, every chunk's rows
+// count, and the output says why. In the pull request's body, a question is a line
 // `- [ ] needs <role>: <question>`, ticked `- [x]` once it is answered. In a
 // solo project the driver holds every role, so nothing is ever waiting.
 //
@@ -21,7 +25,9 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { words } from "../../docs/lib/table.mjs";
+import { laneOf } from "../../docs/lib/lanes.mjs";
 import { blockingRows } from "../../docs/lib/logs/questions.mjs";
+import { chosenChunk } from "./tracks.mjs";
 import { lf, readText } from "../../config/lib/config.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 
@@ -33,16 +39,34 @@ const BYPASS = /^\s*[-*]\s+\[[xX]\]\s+bypassed by @([A-Za-z0-9-]+) on (\d{4}-\d{
 /** gh run in the project, as { status, stdout, error }. */
 export const runGh = (root) => (args) => spawnProgram("gh", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 
-/** The open `needs` lines and chunk question rows in a text, each with its role, question, and Q-ID when it is a row. */
-export function openNeeds(text, source) {
+/** The chunk a question log heading names, such as CH-03 for "CH-03: Risk register". */
+const headingChunk = (heading) => String(heading).split(":")[0].trim();
+
+/** Whether a row under chunk `a` waits on branch chunk `b`: the same chunk, or a lane of it, either way. */
+const sameChunk = (a, b) => a.toLowerCase() === b.toLowerCase() || [laneOf(a)?.base, laneOf(b)?.base].some((base, i) => base && base.toLowerCase() === [b, a][i].toLowerCase());
+
+/** The chunk question rows in a text, each with its role, question, Q-ID, and chunk. */
+const chunkRows = (text, source) => blockingRows(text).map((row) => ({ id: row.id, role: row.role, question: `${row.id} ${row.question} (${row.heading})`, chunk: headingChunk(row.heading), source }));
+
+/**
+ * The open `needs` lines and chunk question rows in a text, each with its
+ * role, question, and Q-ID when it is a row: with `chunk`, only the rows
+ * under that chunk; with none, every chunk's.
+ */
+export function openNeeds(text, source, chunk = null) {
   // A body edited on github.com comes back with \r\n, which would hide every needs line.
   const lines = lf(String(text ?? ""))
     .split("\n")
     .map((line) => line.match(NEEDS))
     .filter((match) => match && match[1] === " ")
     .map((match) => ({ id: null, role: match[2], question: match[3].trim(), source }));
-  const rows = blockingRows(text).map((row) => ({ id: row.id, role: row.role, question: `${row.id} ${row.question} (${row.heading})`, source }));
+  const rows = chunkRows(text, source).filter((row) => !chunk || sameChunk(row.chunk, chunk));
   return [...lines, ...rows];
+}
+
+/** The chunk question rows under another chunk than `chunk`: they wait on that chunk's merge, not this branch's. */
+export function otherChunks(text, source, chunk) {
+  return chunk ? chunkRows(text, source).filter((row) => !sameChunk(row.chunk, chunk)) : [];
 }
 
 /** The bypass lines in a pull request's body, each { handle, date, reason, ids }. */
@@ -80,8 +104,13 @@ const holderNames = (config, role) =>
  */
 export function signoffs(config, texts, io = {}) {
   if (config.team === "solo") return { lines: ["Solo: the one person holds every role, so nothing waits on a sign-off."], code: 0 };
-  const open = texts.flatMap(([source, text]) => openNeeds(text, source));
-  if (open.length === 0) return { lines: ["No open sign-offs."], code: 0 };
+  const chunk = io.chunk ?? null;
+  const open = texts.flatMap(([source, text]) => openNeeds(text, source, chunk));
+  // The other chunks' questions are said, so no one takes them for answered, and hold no merge here.
+  const later = texts.flatMap(([source, text]) => otherChunks(text, source, chunk)).map((row) => `${row.source}: waits on ${row.chunk}, not ${chunk}: needs ${row.role}: ${row.question}`);
+  // With the branch's chunk unknown, every chunk's question holds the merge, and the reason is said once there is one.
+  const unknown = !chunk && io.why && open.some((need) => need.id) ? [`Every chunk's questions count: ${io.why}.`] : [];
+  if (open.length === 0) return { lines: [...later, "No open sign-offs."], code: 0 };
   const body = texts.find(([source]) => source === PR_BODY)?.[1] ?? "";
   const bypasses = bypassLines(body);
   const out = [];
@@ -107,8 +136,8 @@ export function signoffs(config, texts, io = {}) {
     if (by) out.push(`BYPASSED by @${by.handle} on ${by.date} (${by.reason}): ${line.replace(/^[^:]+: /, "")}`);
     else blocking.push(line);
   }
-  if (!blocking.length) return { lines: [...out, `No open sign-offs; ${covered.size} bypassed.`], code: 0 };
-  return { lines: [...blocking, ...out, `${blocking.length} open: no merge until each is answered, and resolved or ticked.`], code: 1 };
+  if (!blocking.length) return { lines: [...later, ...out, `No open sign-offs; ${covered.size} bypassed.`], code: 0 };
+  return { lines: [...unknown, ...blocking, ...out, ...later, `${blocking.length} open: no merge until each is answered, and resolved or ticked.`], code: 1 };
 }
 
 /**
@@ -116,12 +145,12 @@ export function signoffs(config, texts, io = {}) {
  * body for every open chunk question, after checking the signed-in gh user is
  * one of the people and a repository admin. Throws with the reason when not.
  */
-export function bypassLine(config, texts, reason, date, gh) {
+export function bypassLine(config, texts, reason, date, gh, chunk = null) {
   const count = words(reason);
   if (!count) throw new Error("a bypass needs a reason");
   if (count > config.docs.cellWords) throw new Error(`the reason has ${count} words; keep it to ${config.docs.cellWords}`);
   if (/[()\n]/.test(reason)) throw new Error("the reason has no brackets or line breaks");
-  const ids = [...new Set(texts.flatMap(([source, text]) => openNeeds(text, source)).map((need) => need.id).filter(Boolean))];
+  const ids = [...new Set(texts.flatMap(([source, text]) => openNeeds(text, source, chunk)).map((need) => need.id).filter(Boolean))];
   if (!ids.length) throw new Error("no open chunk question to bypass; a `- [ ] needs` line in the body is ticked, not bypassed");
   const who = gh(["api", "user", "-q", ".login"]);
   if (who.error || who.status !== 0 || !who.stdout.trim()) throw new Error("gh is not installed or not signed in, so no admin can be confirmed");
@@ -132,35 +161,67 @@ export function bypassLine(config, texts, reason, date, gh) {
 }
 
 /**
- * `wf signoffs [--bypass "<reason>"]`: read the open questions log and the
- * branch's pull request body, add an admin's bypass line to the body when
- * asked, then print what still waits. Returns the exit code.
+ * The branch's chunk for its sign-offs: { chunk } from --chunk or the Ref in
+ * the pull request's title or the branch, or { chunk: null, why } when none
+ * is known.
  */
-export function runSignoffs(root, config, args, today) {
+export function branchChunk(root, config, named, title, io = {}) {
+  if (named) return { chunk: named };
+  let found;
+  try {
+    found = chosenChunk(root, config, "chunk", undefined, { prTitle: () => title ?? "", ...io });
+  } catch (err) {
+    return { chunk: null, why: err.message };
+  }
+  if (found.chunk) return { chunk: found.chunk };
+  return { chunk: null, why: found.problem ?? (config.buildOrder?.ref ? "neither the pull request's title nor the branch carries a chunk's Ref; name it with --chunk <id>" : "buildOrder.ref is not set, so no branch names its chunk; name it with --chunk <id>") };
+}
+
+/**
+ * `wf signoffs [--chunk <id>] [--bypass "<reason>"]`: read the open
+ * questions log and the branch's pull request body, add an admin's bypass
+ * line to the body when asked, then print what still waits on the branch's
+ * chunk. Returns the exit code.
+ */
+export function runSignoffs(root, config, argv, today) {
+  const at = argv.indexOf("--chunk");
+  if (at !== -1 && !argv[at + 1]) {
+    console.log('Usage: wf signoffs [--chunk <id>] [--bypass "<reason>"]');
+    return 2;
+  }
+  const named = at === -1 ? null : argv[at + 1];
+  const args = at === -1 ? argv : argv.filter((_, i) => i !== at && i !== at + 1);
   const texts = [];
   const log = join(root, config.logs.openQuestions);
   // No open questions log yet is no question.
   if (existsSync(log)) texts.push([config.logs.openQuestions, readText(log)]);
-  // The branch's pull request body, when there is one and gh can read it.
+  // The branch's pull request, its body and its title, when there is one and gh can read it.
   const gh = runGh(root);
-  const read = gh(["pr", "view", "--json", "body", "-q", ".body"]);
+  const read = gh(["pr", "view", "--json", "body,title"]);
   // No pull request for this branch, or no gh, is no body.
-  const body = read.status === 0 ? read.stdout : null;
+  let pr = null;
+  try {
+    pr = read.status === 0 ? JSON.parse(read.stdout) : null;
+  } catch {
+    pr = null;
+  }
+  const body = pr ? String(pr.body ?? "") : null;
   if (body !== null) texts.push([PR_BODY, body]);
+  const { chunk, why } = branchChunk(root, config, named, pr?.title);
   if (args[0] === "--bypass") {
     if (args.length !== 2) {
-      console.log('Usage: wf signoffs --bypass "<reason>"   (a repository admin only)');
+      console.log('Usage: wf signoffs [--chunk <id>] --bypass "<reason>"   (a repository admin only)');
       return 2;
     }
     if (body === null) throw new Error("no pull request for this branch, or no gh; open the pull request first");
-    const line = bypassLine(config, texts, args[1], today, gh);
+    const line = bypassLine(config, texts, args[1], today, gh, chunk);
     const fresh = `${body.replace(/\s+$/, "")}\n\n${line}\n`;
     const edit = spawnProgram("gh", ["pr", "edit", "--body-file", "-"], { cwd: root, input: fresh, encoding: "utf8" });
     if (edit.status !== 0) throw new Error(`gh pr edit failed: ${(edit.stderr || edit.error?.message || "").trim()}`);
     console.log(`Added to the pull request's body: ${line}`);
     texts.splice(texts.findIndex(([source]) => source === PR_BODY), 1, [PR_BODY, fresh]);
   }
-  const { lines, code } = signoffs(config, texts, { gh });
+  const { lines, code } = signoffs(config, texts, { gh, chunk, why });
   for (const line of lines) console.log(line);
   return code;
 }

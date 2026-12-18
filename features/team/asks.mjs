@@ -3,5 +3,5 @@
 // gives no server while team is off, so every page then stays on this computer.
 
 export { pageAddress, publishPage, removePage, sendLive, sendMore, sendReply, teamFor, Unreachable } from "./lib/client.mjs";
-export { publishQuestion, runTeamQuestion } from "./lib/questions.mjs";
+export { closeQuestion, publishQuestion, runTeamQuestion } from "./lib/questions.mjs";
 export { teamOf, waitTeam } from "./lib/wait.mjs";

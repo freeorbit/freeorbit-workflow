@@ -273,6 +273,25 @@ test("a new waiting ask is told once, across tabs, and the ones waiting when it 
   assert.equal(told.length, 2);
 });
 
+test("a question left for later is told only to whom it waits on, in its own words", async () => {
+  const told = [];
+  const stored = new Map();
+  const sandbox = {
+    window: {},
+    document: { hidden: true, hasFocus: () => false },
+    localStorage: { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v), removeItem: (k) => stored.delete(k) },
+    location: { assign() {} },
+  };
+  sandbox.Notification = class { constructor(title, opts) { told.push([title, opts.body]); } static permission = "granted"; static async requestPermission() { return "granted"; } };
+  runInNewContext(readFileSync(join(here, "../lib/browser/shared.js"), "utf8"), sandbox);
+  const { notifier } = sandbox.window.wfAskShared;
+  await notifier.enable();
+  const ask = (id, more = {}) => ({ id, href: `/k/ask/${id}/`, asked: "2026-11-14T00:00:00Z", state: "waiting", title: id, project: "p", ...more });
+  notifier.check([]);
+  notifier.check([ask("oq-q-001", { forYou: false }), ask("oq-q-002", { forYou: true }), ask("pick", { forYou: false })]);
+  assert.deepEqual(told, [["p: oq-q-002", "A question left for later waits on you."], ["p: pick", "An agent is waiting on this ask."]], "another role's question is not news; any other ask still is");
+});
+
 test("where the server has desktop notifications, the page asks it to show one, with the page's token, in place of the browser's", async () => {
   const posted = [];
   const stored = new Map();
