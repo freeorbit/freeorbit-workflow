@@ -1,6 +1,8 @@
-// A lock's holder killed, suspended, or ended without letting go, and how its lock is taken over or kept.
+// A lock's holder killed, suspended, ended without letting go, or with a token that cannot be read, and how its lock is
+// taken over or kept.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import fs, { mkdirSync, utimesSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -58,14 +60,23 @@ test("a holder that ends without letting go ends at once, and its lock goes stal
   (await acquireLock(lock, { ...TIMES, waitMs: 5000 }))();
 });
 
-test("a release stops the beat, and leaves the next holder's lock to its own", { timeout: 20_000 }, async () => {
+test("a token that cannot be read is not called dead", { timeout: 20_000 }, async () => {
   const lock = place();
-  (await acquireLock(lock, TIMES))();
-  await sleep(250);
-  assert.ok(!existsSync(lock));
   mkdirSync(lock);
-  const old = new Date(Date.now() - 60_000);
-  utimesSync(lock, old, old);
-  await sleep(250);
-  assert.ok(Date.now() - statSync(lock).mtimeMs > 50_000, "a released holder touches nothing");
+  const token = join(lock, "held-0123456789abcdef");
+  writeFileSync(token, String(process.pid));
+  const old = new Date(Date.now() - 300_000);
+  utimesSync(token, old, old);
+  const { deadHolder } = await import("../lib/holder.mjs");
+  const real = fs.openSync;
+  fs.openSync = () => {
+    throw Object.assign(new Error("too many open files"), { code: "EMFILE" });
+  };
+  syncBuiltinESMExports();
+  try {
+    assert.equal(deadHolder(700, 100)(300_000, { path: token, mtimeMs: old.getTime() }), false);
+  } finally {
+    fs.openSync = real;
+    syncBuiltinESMExports();
+  }
 });

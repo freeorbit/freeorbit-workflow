@@ -1,8 +1,7 @@
 // Waiting on a lock's holders, and the beat that keeps a held lock fresh: its start, its flags, and its release.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import fs, { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
-import { syncBuiltinESMExports } from "node:module";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -87,27 +86,6 @@ test("the wait is for each holder, so a queue that moves is waited out", { timeo
   (await waiting)();
 });
 
-test("a token that cannot be read is not called dead", { timeout: 20_000 }, async () => {
-  const lock = place();
-  mkdirSync(lock);
-  const token = join(lock, "held-0123456789abcdef");
-  writeFileSync(token, String(process.pid));
-  const old = new Date(Date.now() - 300_000);
-  utimesSync(token, old, old);
-  const { deadHolder } = await import("../lib/holder.mjs");
-  const real = fs.openSync;
-  fs.openSync = () => {
-    throw Object.assign(new Error("too many open files"), { code: "EMFILE" });
-  };
-  syncBuiltinESMExports();
-  try {
-    assert.equal(deadHolder(700, 100)(300_000, { path: token, mtimeMs: old.getTime() }), false);
-  } finally {
-    fs.openSync = real;
-    syncBuiltinESMExports();
-  }
-});
-
 test("a release says so when its lock was removed while it worked", { timeout: 20_000 }, async (t) => {
   const lock = place();
   const release = await acquireLock(lock, TIMES);
@@ -116,4 +94,16 @@ test("a release says so when its lock was removed while it worked", { timeout: 2
   release();
   release();
   assert.equal(said.mock.callCount(), 1);
+});
+
+test("a release stops the beat, and leaves the next holder's lock to its own", { timeout: 20_000 }, async () => {
+  const lock = place();
+  (await acquireLock(lock, TIMES))();
+  await sleep(250);
+  assert.ok(!existsSync(lock));
+  mkdirSync(lock);
+  const old = new Date(Date.now() - 60_000);
+  utimesSync(lock, old, old);
+  await sleep(250);
+  assert.ok(Date.now() - statSync(lock).mtimeMs > 50_000, "a released holder touches nothing");
 });

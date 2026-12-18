@@ -10,7 +10,26 @@ import { test } from "node:test";
 import { buildPage } from "../lib/page.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { answersPath } from "../lib/store.mjs";
-import { example, shared, openPage, js, until, reload, press, click, chosen, choices, agentWaits, type } from "./fixtures/page-browser.mjs";
+import { markWaiting } from "../lib/view/waiting.mjs";
+import { example, theBrowser, openPage, js, until, press, click, chosen, choices, type } from "./fixtures/page-browser.mjs";
+
+/**
+ * Reload the page, and wait for the new one: a condition waited on right after
+ * location.reload() can still be true on the old page, which a slow runner
+ * then reads half torn down (macOS CI, 2026-12-17).
+ */
+async function reload() {
+  await js(`(window.__beforeReload = true, location.reload(), null)`);
+  const end = Date.now() + 5000;
+  while (Date.now() < end) {
+    // A read during the navigation itself can fail; it is tried again until the new page answers.
+    if (await js(`!window.__beforeReload && document.readyState === "complete"`).catch(() => false)) return;
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  assert.fail("timed out waiting for the page to load again");
+}
+
+const agentWaits = ({ view, spec }) => markWaiting(view, spec.id);
 
 test("Ask for more asks the agent in place; its reply shows under the question, code and all, with the draft kept", async () => {
   // An agent waits on the page, so the page reads the reply soon after it is written.
@@ -254,7 +273,7 @@ test("Archive answered takes every answered ask out of the inbox at once, and Un
       }
     },
   });
-  await shared().open(`${await js("location.origin")}/`, 1280, 900);
+  await theBrowser().open(`${await js("location.origin")}/`, 1280, 900);
   await until(`document.querySelectorAll(".item-row").length === 3`, "the inbox");
   assert.equal(await js(`document.querySelector(".archive-all").textContent`), "Archive answered (2)");
   await click(".archive-all");

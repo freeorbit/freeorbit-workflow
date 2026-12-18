@@ -12,8 +12,48 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
+import { merge } from "../../config/lib/config.mjs";
 import { markWaiting } from "../lib/view/waiting.mjs";
-import { example, openPage, js, until, press, click, chosen, current, shown, choices, rect, style, pageScrollsSideways, manyRows, TEAM, laterPage, forPick, type } from "./fixtures/page-browser.mjs";
+import { example, openPage, js, until, press, click, chosen, choices, type } from "./fixtures/page-browser.mjs";
+
+/** The question the page has as the current one. */
+const current = () => js(`document.querySelector(".q.cur, tr.cur")?.dataset.id ?? null`);
+
+/** Whether a question is on the page for the person to see. */
+const shown = (id) => js(`(() => { const el = document.getElementById("q-${id}"); return Boolean(el) && !el.hidden && el.closest("[hidden]") === null && el.getClientRects().length > 0; })()`);
+
+/** A box's place on the screen. */
+const rect = (selector) => js(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height }; })()`);
+
+/** One computed style property of the first element matching `selector`. */
+const style = (selector, prop, pseudo = null) => js(`getComputedStyle(document.querySelector(${JSON.stringify(selector)}), ${JSON.stringify(pseudo)}).getPropertyValue(${JSON.stringify(prop)})`);
+
+/** Whether the page itself scrolls sideways. */
+const pageScrollsSideways = () => js("document.documentElement.scrollWidth > document.documentElement.clientWidth");
+
+/** A test-data page with many rows, one with a long rule, each recommending Fine. */
+const manyRows = (n) => {
+  const raw = example("testdata");
+  raw.tables[0].rows = Array.from({ length: n }, (_, i) => ({ id: `R-${i + 1}`, cells: [i === 0 ? "A rule long enough to need more than one line in its column, ".repeat(4) : `Rule ${i + 1}`, "limit", "none"], recommended: "ok" }));
+  return raw;
+};
+
+/** A team of two, so Later lists who each role is. */
+const TEAM = merge(DEFAULTS, { team: "small", people: [{ name: "Ken", roles: ["owner", "developer", "reviewer"] }, { name: "Sam", roles: ["designer"] }] });
+
+const laterPage = () => ({
+  id: "later-demo",
+  title: "Empty states",
+  template: "decision",
+  questions: [
+    { id: "copy", text: "What does the list say with no accounts?", role: "designer", options: [{ id: "short", label: "No accounts yet", why: "Plain" }, { id: "cta", label: "Add your first", why: "Leads on" }], recommended: "cta", why: "It says what to do." },
+    { id: "icon", text: "Show an icon?", role: "developer:frontend", options: [{ id: "yes", label: "Yes", why: "Friendlier" }, { id: "no", label: "No", why: "Calmer" }], recommended: "no", why: "The text is enough." },
+    { id: "name", text: "What do we call the empty state?", type: "text" },
+  ],
+});
+
+const forPick = (id) => `document.querySelector("#q-${id} .later-for")`;
 
 test("R takes the current question's recommendation, and only its", async () => {
   await openPage(choices());
