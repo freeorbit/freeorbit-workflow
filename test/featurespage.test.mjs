@@ -91,7 +91,7 @@ test("wf features --ask prints the page, and --from applies its answers, refusin
   assert.deepEqual(JSON.parse(readFileSync(join(root, ".workflow", "config.json"), "utf8")).features, { design: "off", release: "off" });
   // What only the new switch can do: ai:sync denies design's skill, and the docs drop design's lines.
   const deny = JSON.parse(readFileSync(join(root, ".claude", "settings.json"), "utf8")).permissions.deny;
-  assert.ok(deny.includes("Skill(design:design-frames)"), deny.join("\n"));
+  assert.ok(deny.includes("Skill(wf:design-frames)"), deny.join("\n"));
   assert.doesNotMatch(readFileSync(join(root, "AGENTS.md"), "utf8"), /npx wf design annotate/);
   // Run again, it changes nothing in the config, and syncs anyway, so a sync a failure stopped can be finished.
   const again = wf("features", "--from", "features", "--write");

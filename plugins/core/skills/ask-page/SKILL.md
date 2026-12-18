@@ -22,7 +22,7 @@ An ask page is one HTML page built from a JSON spec. The person answers on the p
    - `npx wf ask fields <part>` prints one template's, question type's, or block's fields and limits.
    - `npx wf ask page <spec> --check` checks a spec and builds nothing, so the open page stays.
 2. **Pictures.** A question about a frame, a screen, or an image shows it, with boxes around what to look at. Never crop or join pictures by hand.
-   - With the design plugin, make them with `npx wf design annotate <spec> --ask`; the `design-frames` skill has its spec. It writes each picture on its own and `<out>.ask.json`: paste its pairs into a question's `compare` or the `compare` template's `pairs`, and its pictures into `pictures`.
+   - With design on, make them with `npx wf design annotate <spec> --ask`; the `design-frames` skill has its spec. It writes each picture on its own and `<out>.ask.json`: paste its pairs into a question's `compare` or the `compare` template's `pairs`, and its pictures into `pictures`.
    - A shot from `wf screens` or `wf app` goes through it too, as an `image` with `rect` boxes. A frame against the app is one compare pair, never one joined sheet.
 3. Build the page: `npx wf ask page .cache/view/<id>.json`. It checks the spec, copies the pictures, starts the shared server if none runs, and prints the address.
    - Read every `Grouping:`, `Pictures:`, and `Template:` line it prints. Fix the spec and build again, or say in the chat why not.

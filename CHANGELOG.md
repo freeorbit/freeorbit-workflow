@@ -4,6 +4,29 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.0.0: one plugin, wf
+
+Step 3 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md). The 8 Claude Code plugins are one, `wf`, at the repository's root. What a project uses is its feature switches, which `npx wf ai:sync` writes from the plugins it had on, so nothing it used goes away.
+
+### Breaking
+
+- **Every skill is `/wf:<skill>`**, such as `/wf:commit` for `/core:commit` and `/wf:release` for `/release:release`. A doc, a habit, or a project skill that names the old prefix needs the new one.
+- **`enabledPlugins` names `wf@freeorbit-workflow`**, in place of `core@`, `review@`, `testdata@`, `design@`, `stack-tauri-rust@`, `stack-web@`, `e2e@`, and `release@freeorbit-workflow`. A feature's switch, not its plugin, now says what is on: `auto` is on, but for the board, the team server, and the screen check, which follow their setting.
+- **The skill deny rules** that `wf ai:sync` writes for an off feature are `Skill(wf:<skill>)`; it takes out its own `Skill(<plugin>:<skill>)` rules from v1.62.0.
+- **`wf init`'s `plugins` answer** names the parts to keep on, as before, but installs the one plugin and writes a switch, off, for each part not picked.
+
+### Upgrading
+
+1. Pin `v2.0.0` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf ai:sync`. It turns off, in `features`, each feature whose old plugin the project did not have on, then replaces the old `enabledPlugins` keys with `wf@freeorbit-workflow`, and writes the deny rules. `npx wf features` shows the result.
+3. In Claude Code: `claude plugin marketplace add "freeorbit/freeorbit-workflow#v2.0.0" --scope project`, then `claude plugin install wf@freeorbit-workflow --scope project`, and restart. The old plugins can be uninstalled.
+4. Run `npx wf docs sync` and `npx wf doctor`, and commit `.workflow/config.json`, `.claude/settings.json`, `.workflow/denied-skills.json`, and the synced docs.
+
+### Changed
+
+- The CLI stays at `bin/wf.mjs`, so every project's `.claude/launch.json` keeps working. With the root as the plugin, Claude Code puts `bin/` on its Bash PATH, which adds only `wf.mjs`, never a second `wf`.
+- The issue forms ask which feature an issue is about, in place of which plugin.
+
 ## v1.63.0: wf features --ask switches the features on a page
 
 Step 2 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md). Nothing changes until someone uses it.

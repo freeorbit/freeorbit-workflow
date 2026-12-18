@@ -18,7 +18,7 @@ On this machine, decide what you can from the repo, these rules, and the chat. W
 <!-- /wf:feature !ask -->
 - **Show what a visual question is about.** A question about a frame, a screen, or an image comes with its picture, with numbered boxes around what to look at. So does a picture sent for review, such as a new or redrawn frame. Never send a bare screenshot or a crop made by hand.
 <!-- wf:feature design -->
-  - **Make every picture with `npx wf design annotate <spec>`**, with the design plugin; its spec is in the kit's `design-frames` skill.
+  - **Make every picture with `npx wf design annotate <spec>`**; its spec is in the kit's `design-frames` skill.
     - Each picture gets its letter and frame name, and boxes: blue to look, red for a bug, amber for drift, green for fine, purple for new or changed.
     - When nothing fits, add a kind under `design.kinds` in [.workflow/config.json](.workflow/config.json), never changing an existing one.
   - **With a browser pane, ask on an ask page.** `npx wf design annotate <spec> --ask` gives each picture with its boxes as data, and a frame and the app as one compare pair, never the joined sheet. Then follow the `ask-page` skill's steps, which open the page or give its address. <!-- wf:feature ask -->

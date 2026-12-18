@@ -19,16 +19,19 @@ body:
   - type: dropdown
     id: plugin
     attributes:
-      label: Plugin
+      label: Feature
       options:
-        - core
+        - always on (tracks, gates, guard, docs, setup)
         - review
-        - design
-        - e2e
         - testdata
+        - design
+        - screens
+        - app
+        - e2e
         - release
-        - stack-tauri-rust
-        - stack-web
+        - ask
+        - team
+        - board
         - A new one
         - Not sure
   - type: textarea

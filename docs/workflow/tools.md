@@ -12,7 +12,7 @@ Need is `required` for building and checking, `review` for the code review, or `
 
 ### The kit's
 
-What the workflow kit's own commands call. A plugin the project does not use needs none of its tools.
+What the workflow kit's own commands call. A feature the project has off needs none of its tools.
 
 | Tool | What it is for | Need | Runs on | Without it |
 | --- | --- | --- | --- | --- |
@@ -20,8 +20,8 @@ What the workflow kit's own commands call. A plugin the project does not use nee
 | `git` | The repo. `wf doc:check` reads its file list, and the hooks and reviews read its history. On Windows, Git for Windows, whose `sh` runs the project's commands and the hooks. | required | all | The docs check stops. |
 | `python3` | Python 3.10 or later: the review ledger and its scans, and their tests. On Windows it is the `py` launcher. | required | all | `wf ledger` and `wf scan` stop. <!-- wf:feature review --> |
 | `gh` | Pull requests, squash merges, `wf github`, and `wf signoffs` reading a pull request and confirming an admin's bypass. | optional | all | Open and merge pull requests on the website. |
-| `chromium` | The design plugin and the web driver: draws frames to PNG, checks them, and runs the web app. Chrome counts, in macOS's Applications too, and on Windows Chrome or Edge. | required | all | No frame renders; set `design.browser` to a browser's program. <!-- wf:feature design|app --> |
-| `magick` | ImageMagick 7: the design plugin's question sheets, and the screen review's contact sheets and crops. On Windows its `magick.exe`, on the PATH or under Program Files. | optional | all | No sheet is made; read the pictures one at a time. <!-- wf:feature design|screens --> |
+| `chromium` | Design frames and the web driver: draws frames to PNG, checks them, and runs the web app. Chrome counts, in macOS's Applications too, and on Windows Chrome or Edge. | required | all | No frame renders; set `design.browser` to a browser's program. <!-- wf:feature design|app --> |
+| `magick` | ImageMagick 7: design's question sheets, and the screen review's contact sheets and crops. On Windows its `magick.exe`, on the PATH or under Program Files. | optional | all | No sheet is made; read the pictures one at a time. <!-- wf:feature design|screens --> |
 | `systemd-run` | `wf app`: starts the servers and the app as user units, under a memory cap. | optional | linux | `wf app` runs them as process groups instead, or on Windows process trees, with the time limit and no memory cap, as on macOS. <!-- wf:feature app --> |
 | `kwin_wayland` | A screen run set to `virtual` (`screens.runs`): each app on its own virtual display. | optional | linux | One app at a time, on the user's screen. A web app's run is headless and needs none. <!-- wf:feature screens --> |
 | `sqlite3` | `wf app db` on a SQLite database in the throwaway data. | optional | all | Read the database with another tool. <!-- wf:feature app --> |

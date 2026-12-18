@@ -1,8 +1,8 @@
 # freeorbit-workflow
 
-The Freeorbit agent workflow as installable Claude Code plugins, the scripts they run, and the same skills for OpenCode. The plan and the audit behind it are `docs/research/workflow-kit.md` and `docs/research/workflow-audit.md` in Freeorbit.
+The Freeorbit agent workflow as one installable Claude Code plugin, `wf`, the scripts it runs, and the same skills for OpenCode. The plan and the audit behind it are `docs/research/workflow-kit.md` and `docs/research/workflow-audit.md` in Freeorbit.
 
-For how the plugins, the `wf` command, the docs, GitHub, the app, and the client board fit together, start with [docs/workflow/overview.md](docs/workflow/overview.md).
+For how the plugin, the `wf` command, the docs, GitHub, the app, and the client board fit together, start with [docs/workflow/overview.md](docs/workflow/overview.md).
 
 ## Install in a project
 
@@ -16,14 +16,7 @@ For how the plugins, the `wf` command, the docs, GitHub, the app, and the client
 
    ```sh
    claude plugin marketplace add freeorbit/freeorbit-workflow --scope project
-   claude plugin install core@freeorbit-workflow --scope project
-   claude plugin install review@freeorbit-workflow --scope project   # optional modules
-   claude plugin install testdata@freeorbit-workflow --scope project
-   claude plugin install design@freeorbit-workflow --scope project
-   claude plugin install stack-tauri-rust@freeorbit-workflow --scope project   # a Tauri and Rust app
-   claude plugin install stack-web@freeorbit-workflow --scope project          # a web app: its servers and a headless Chromium
-   claude plugin install e2e@freeorbit-workflow --scope project                # needs an app driver and testdata
-   claude plugin install release@freeorbit-workflow --scope project
+   claude plugin install wf@freeorbit-workflow --scope project
    ```
 
 3. Start a committed `opencode.json` for OpenCode:
@@ -32,17 +25,17 @@ For how the plugins, the `wf` command, the docs, GitHub, the app, and the client
    { "$schema": "https://opencode.ai/config.json" }
    ```
 
-   Then run `npx wf ai:sync`, which adds each kit plugin's skills path and writes the OpenCode agents and commands.
+   Then run `npx wf ai:sync`, which adds the kit's skills paths and writes the OpenCode agents and commands. Turn off what the project does not use with `features` in the config, or on a page with `npx wf features --ask | npx wf ask page -`.
 
 4. Write `.workflow/config.json`: at least `project` and `people`, with `"team": "solo"` for one person. List the project's `areas` (each with its story prefix) and `scopes` (commit and branch prefixes). Run `npx wf docs sync`: it writes `AGENTS.md` with the Who decides block, and the workflow docs. Put `<!-- wf:index words -->`, `workflow`, and `logs` marker pairs in the docs index for its kit tables. Copy `templates/threat-model.md` to the file `review.threatModel` names when the first area reaches Step 3. `npx wf docs sync` writes `docs/workflow/config.md`, every setting with what it does, its default, and why, and `.workflow/config.schema.json`, which the config names as `$schema` so an editor shows the same on hover.
 
 5. Turn on the branch hooks: add `"prepare": "wf hooks install"` to the package's scripts, so each install runs it, and run `npx wf hooks install` once. `wf init` does both for a new project.
 
-6. `npx wf ai:sync` also writes deny rules for secret files into the committed `.claude/settings.json` and into each OpenCode agent, from the one list in the core plugin's guard (`SECRET_GLOBS`: `.env`, `.env.*`, keys, certificates, keystores, SSH keys, `.npmrc`, `.netrc`, `.git-credentials`, `.pgpass`, `credentials.json`, and Terraform's state and plan files), so no session or agent opens them with Read, Grep, or Glob (audit W-11). A main session's shell is not covered; SECURITY.md says what is. `npx wf ai:check` fails when one is missing.
+6. `npx wf ai:sync` also writes deny rules for secret files into the committed `.claude/settings.json` and into each OpenCode agent, from the one list in the kit's guard (`SECRET_GLOBS`: `.env`, `.env.*`, keys, certificates, keystores, SSH keys, `.npmrc`, `.netrc`, `.git-credentials`, `.pgpass`, `credentials.json`, and Terraform's state and plan files), so no session or agent opens them with Read, Grep, or Glob (audit W-11). A main session's shell is not covered; SECURITY.md says what is. `npx wf ai:check` fails when one is missing.
 
 ## Guards
 
-The core plugin's PreToolUse hook keeps the blind agents (`e2e-tester`, `test-data-designer`, `screen-reader`, `code-reviewer`, `feedback-reader`) to what their prompts allow: what each may read and search, the tester's few commands, the feedback reader's one file and no other tool, and the reviewer's advisory hosts for its fetches and searches (`review.webDomains`) and the product plan it never reads. A crash in the hook blocks the call: it exits 2, which blocks on any Claude Code build, and `onFailure: block` covers a hook that never starts. Each blind agent also starts without the project's CLAUDE.md. `hooks.blindness: false` turns it off. A guard needs a logged failure or an accepted audit item behind it (W-18).
+The plugin's PreToolUse hook keeps the blind agents (`e2e-tester`, `test-data-designer`, `screen-reader`, `code-reviewer`, `feedback-reader`) to what their prompts allow: what each may read and search, the tester's few commands, the feedback reader's one file and no other tool, and the reviewer's advisory hosts for its fetches and searches (`review.webDomains`) and the product plan it never reads. A crash in the hook blocks the call: it exits 2, which blocks on any Claude Code build, and `onFailure: block` covers a hook that never starts. Each blind agent also starts without the project's CLAUDE.md. `hooks.blindness: false` turns it off. A guard needs a logged failure or an accepted audit item behind it (W-18).
 
 `node scripts/smoke.mjs` runs a new project's first hour end to end with this checkout: init, the checks, the hooks, a question sheet, and the web driver. CI runs it on Linux and macOS.
 
@@ -54,7 +47,7 @@ The core plugin's PreToolUse hook keeps the blind agents (`e2e-tester`, `test-da
 | `wf doc:facts [status \| growth]` | Where the work stands, and what the docs cost to load |
 | `wf doc:check` | Links, the index (where a folder's README row stands for the files it links), story IDs and Risk lines, chunk tables, block length, dates after today, the kinds, and the project's extensions. It warns, without failing, for a test-data file past a page, a flow area past its size or small enough for one file, an ID without its area prefix, and a rule category on no list |
 | `wf choose <review \| screens \| chunk \| release \| e2e>` | A choice page's spec for one decision, from the project's own state, to pipe into `wf ask page -`: the review's depth, the screen run, the chunk to start, the release, or the area to walk |
-| `wf features [check <id> \| --ask [id] \| --from <id> [--write]]` | Each feature, on or off, and why, from `features` in the config: `auto` follows the plugins enabled, or the feature's own setting. `--ask` prints a page of the switches for `wf ask page -`, and `--from` applies its answers, with `--write`. `check` exits 0 when one is on, 1 with the reason when off, for a skill's first step, and 2 when it cannot say: an unknown feature, or a config or settings file it cannot read |
+| `wf features [check <id> \| --ask [id] \| --from <id> [--write]]` | Each feature, on or off, and why, from `features` in the config: `auto` is on, or for the board, the team server, and the screen check, follows their setting. `--ask` prints a page of the switches for `wf ask page -`, and `--from` applies its answers, with `--write`. `check` exits 0 when one is on, 1 with the reason when off, for a skill's first step, and 2 when it cannot say: an unknown feature, or a config or settings file it cannot read |
 | `wf config [key]` | The project's settings over the defaults, as JSON, or one by its dotted path, such as `commits.subject`; what each does and why is in `docs/workflow/config.md` and the schema's hover |
 | `wf ai:sync`, `wf ai:check` | OpenCode agents and slash commands generated from the project's and the kit's, the skill paths in `opencode.json`, and Codex's skill stubs in `.agents/skills/` |
 | `wf scan full \| diff <since> [--light] [--performance on\|off] [--verify \| --no-verify]` | The review's scans, from `review.scans` in the config, into `.cache/review-scan`, with the scope list and the diff |
@@ -78,7 +71,7 @@ The core plugin's PreToolUse hook keeps the blind agents (`e2e-tester`, `test-da
 | `wf check [--all \| --slow] [--fresh] [--group <name>] [--list-groups] [--stream]` | The project's checks from `check.steps`, one line each with test counts; a slow step runs only with `--all` or `--slow`, a step with `paths` only when the branch changes a matching file (whatever changed with `--all`), and each output is saved under `check.logs`. `--group` runs one group, as one parallel job of the check workflow does, and `--list-groups` names each with its last time; in CI, each step's output shows as it runs. `--fresh` runs a step that passed before with the same inputs, which is otherwise not run again. The design is in `docs/design/check-groups.md` |
 | `wf hooks <install \| pre-commit \| pre-push>` | Writes two shims to `.workflow/hooks/` and points `core.hooksPath` at them; they refuse a commit or push to a protected branch (`branches.protected`) and a push of a branch not named `<scope>/<slug>`, or as `branches.pattern` says, then run the runner `hooks.chain` names |
 | `wf init <answers.json> \| --survey [--json]` | `--survey` reads what a repository already does, read only. Otherwise it sets up a new project from the `workflow-init` skill's answers: the config, the logs, each area's first docs, the docs index, the package scripts, and the Claude Code settings, then the docs, agent settings, hooks, and the `.github` files the config turns on. It keeps every file that exists |
-| `wf doctor` | Whether a project's set-up is whole: the config, the kit's pin and install, the plugins, the docs, the agent settings, the tools, the hooks, and GitHub |
+| `wf doctor` | Whether a project's set-up is whole: the config, the kit's pin and install, the plugin, the docs, the agent settings, the tools, the hooks, and GitHub |
 | `wf question add <chunk \| none> "<question>" <needs> "<from>" [story IDs ...] [--revisit "<when>"]`, `wf question resolve <Q-ID> "<decision>"`, `wf question table`, `wf question inbox \| pull \| publish <Q-ID>` | The open questions log, one table per chunk: the next Q-ID across both logs, and moving an answered row to the resolved log with the date and the decisions it led to. `table` prints the questions this branch asked or answered, with each answer and its decision IDs, for a chunk's pull request body. doc:check holds the shape, the IDs, the roles, and that nothing ticked stays open. `--revisit` gives an untied question its trigger, which `wf doc:facts status` lists. With a team server, `inbox` lists the asks waiting on you there, and `pull` notes the answers to this branch's questions under each, and `publish` puts one question on the team server for its role |
 | `wf board feedback [--json \| --brief]`, `wf board drafts <file>`, `wf board reply <id> <Q-ID ...> \| --noted \| --answered <Q-ID> [-- <id> ...]` | The client's comments on the board with no bot reply yet, read only, and the bot's replies to them in one batch: the open questions each was logged as, or noted. `--brief` writes the comments for the blind `feedback-reader` agent and prints none of their words; `drafts` checks the agent's drafts against their shapes. The `board-feedback` skill turns them into open questions after a yes in chat. The bot signs as `board.bot.name`, Orbit by default |
 | `wf board <setup [--create] \| plan \| sync>` | The stories on the client's monday.com board, one way, from `board` in the config and the token in `board.tokenEnv`: setup checks the columns, labels, and Kanban view, including an Owner column assigned by hand that sync never touches; plan lists each change; sync writes only what differs, with each story's acceptance lines in a pinned comment and its pull request from git history, and never deletes. CI runs sync on each merge, with the token in a GitHub Environment limited to `board.branch`. The design, and the steps to turn it on, are in `docs/design/board-sync.md` |
@@ -115,9 +108,9 @@ How to report a bug, propose a change, and sign your commits is in [CONTRIBUTING
 
 ```sh
 npm test                                   # unit tests
-claude plugin validate .                   # marketplace and plugins
+claude plugin validate .                   # the marketplace and the wf plugin
 ```
 
-Skill evals in `plugins/*/evals/` are off for now: no step or CI runs them. They run only by hand, `claude plugin eval plugins/core --runs 1`, at a few cents a case.
+Skill evals in `plugins/*/evals/` are off for now: no step or CI runs them. They run only by hand, `claude plugin eval . --eval-dir plugins/core/evals --runs 1`, at a few cents a case.
 
-A release runs `npm run bump <version> "<title>"`, which writes `version` into `package.json`, `package-lock.json`, `.claude-plugin/marketplace.json`, and every plugin's `plugin.json`, and adds the version's heading at the top of [CHANGELOG.md](CHANGELOG.md). It refuses a version that is not major.minor.patch, with an optional -pre-release, or not after the current one. Write the entry under the heading; the maintainer tags `v<version>` after the merge, and a test holds the versions equal. Projects move to it by changing the tag they pin.
+A release runs `npm run bump <version> "<title>"`, which writes `version` into `package.json`, `package-lock.json`, `.claude-plugin/marketplace.json`, and `.claude-plugin/plugin.json`, and adds the version's heading at the top of [CHANGELOG.md](CHANGELOG.md). It refuses a version that is not major.minor.patch, with an optional -pre-release, or not after the current one. Write the entry under the heading; the maintainer tags `v<version>` after the merge, and a test holds the versions equal. Projects move to it by changing the tag they pin.

@@ -10,7 +10,7 @@ The project is built in four steps, and each area goes through them on its own. 
 
 Who the user is, what they are trying to finish, and the path they take. Written as stories with acceptance criteria and as mermaid flows. No screens yet, and no tech stack.
 
-- With the testdata plugin, the blind designer's story check reads the new stories and returns a few ranked questions about their gaps and contradictions. The story's owner ends each high-risk acceptance line with `Risk: high (<why>)`. <!-- wf:feature testdata -->
+- With testdata on, the blind designer's story check reads the new stories and returns a few ranked questions about their gaps and contradictions. The story's owner ends each high-risk acceptance line with `Risk: high (<why>)`. <!-- wf:feature testdata -->
 - An area whose rules come from source documents, such as a domain product's, starts with Step 0, source analysis, as [project-kinds.md](project-kinds.md) says. <!-- wf:feature testdata -->
 
 ### Step 2. Design frames
@@ -107,8 +107,8 @@ A chunk split into lanes runs chunk start and end once per lane, as in [build-or
 - Check the stories against the frames, below.
 - Put any story added or changed since the last chunk start into the [build order](build-order.md#making-or-updating-an-areas-order): an existing chunk or a new row. Move this chunk's row to In progress.
 - If the chunk builds on an outside service, make one real call first and read that service's rules for clients. A stand-in proves only what it was told. The chunk that first uses an outside thing also builds its stand-in, so a scenario can reach the screens behind it. A test-only stub is not enough.
-- With the testdata plugin, run `npx wf testdata stale <area> --chunks <this>,<next>`, and refresh each story it lists with the `design-test-data` skill. <!-- wf:feature testdata -->
-- With the design plugin's screen review, run `npx wf screens --gate <this> --start`, as `wf ready chunk` does. It fails a frame of this chunk's stories with no Reach, or `none` naming no chunk. A frame waiting on this chunk is reached in it; one waiting on a later chunk needs the designer's yes below. <!-- wf:feature screens -->
+- With testdata on, run `npx wf testdata stale <area> --chunks <this>,<next>`, and refresh each story it lists with the `design-test-data` skill. <!-- wf:feature testdata -->
+- With the screen check on, run `npx wf screens --gate <this> --start`, as `wf ready chunk` does. It fails a frame of this chunk's stories with no Reach, or `none` naming no chunk. A frame waiting on this chunk is reached in it; one waiting on a later chunk needs the designer's yes below. <!-- wf:feature screens -->
 - Read the status's `Revisit` lines. Each untied question whose trigger may now hold goes to its role in the questions below, and one that holds moves under this chunk's heading. Give a trigger to each question under `No revisit trigger`, or ask its role for one.
 
 <!-- wf:local chunk-start -->
@@ -123,11 +123,11 @@ A chunk split into lanes runs chunk start and end once per lane, as in [build-or
 
 Before the commit proposal, in this order. The parts below say how.
 
-1. With the design plugin, when UI files or frames changed: `npx wf screens --gate <chunk>` passes. <!-- wf:feature screens -->
+1. When UI files or frames changed: `npx wf screens --gate <chunk>` passes. <!-- wf:feature screens -->
 2. Run the project's full check, `tracks.fullCheck`.
 3. Run the `code-review-ledger` skill in diff mode, and fix the findings the reviewer accepts. <!-- wf:feature review -->
 4. When UI files or frames changed: run the `screen-review` skill, after any accepted review findings are fixed and never beside the review. <!-- wf:feature screens -->
-5. With the testdata plugin: `npx wf testdata trace --chunk <chunk>` lists no held line or rule proven by nothing. <!-- wf:feature testdata -->
+5. `npx wf testdata trace --chunk <chunk>` lists no held line or rule proven by nothing. <!-- wf:feature testdata -->
 6. Move the chunk's row, and give the owner each `walk` line to sign off, as below.
 7. Run `npx wf done chunk <chunk>`. Fix each FAIL and answer each ASK. It runs the full check again as the gate, but not a step with `paths` that passed above with the same inputs. It also checks that the migrations build each data model the chunk's datamodel pages approved (`npx wf ask model-check --chunk <chunk>`).
 8. Commit with the `commit` skill, then propose the pull request with the `pull-request` skill.
@@ -145,7 +145,7 @@ The `code-review-ledger` skill runs in diff mode.
 <!-- wf:feature testdata -->
 ### Acceptance lines proven
 
-With the testdata plugin, `npx wf testdata trace --chunk <chunk>` sorts the acceptance lines of the chunk's stories, and their accepted rules. `wf done chunk` waits until no high-risk line, and no product or safety rule, is proven by nothing (`testdata.chunkChecks`).
+`npx wf testdata trace --chunk <chunk>` sorts the acceptance lines of the chunk's stories, and their accepted rules. `wf done chunk` waits until no high-risk line, and no product or safety rule, is proven by nothing (`testdata.chunkChecks`).
 
 - **High-risk lines are held.** A line tagged `Risk: high`, or any line of a story tagged high as a whole, needs one of the proofs below.
 - **Low-risk lines are counted.** One no test cites is not guaranteed a test: the trace gives their count, and `--all` lists them. `testdata.chunkScope: "all"` holds every line instead.
@@ -165,7 +165,7 @@ A line's By is its row in the area's proof table, `| Line | By |`, as [test-data
 <!-- wf:feature screens -->
 ### Screens
 
-With the design plugin's screen review, a chunk that changed UI files or frames also checks its screens:
+A chunk that changed UI files or frames also checks its screens:
 
 - Before the code review, `npx wf screens --gate <chunk>` passes: every frame showing the chunk's stories is reached, or waits on a later chunk the designer agreed to. A frame shared by two chunks is reached by the first to end, or handed to the later one.
 - Once the code review's accepted findings are fixed, run the `screen-review` skill, never at the same time as the code review, since a fix can change a screen.

@@ -30,7 +30,6 @@ jobs:
       - run: node scripts/smoke.mjs
       - run: npm install --global @anthropic-ai/claude-code@2.1.316
       - run: claude plugin validate .
-      - run: claude plugin validate plugins/core
 
   # A team member on a Mac: the tests and the smoke run, with Chrome from /Applications.
   macos:

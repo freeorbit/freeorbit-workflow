@@ -201,19 +201,26 @@ test("ai:sync neither writes nor removes through a link that leads out of the pr
   assert.deepEqual(await readdir(outside), []);
 });
 
-test("OpenCode gets only the kit plugins Claude Code turns on, and a plugin turned off is dropped", async (t) => {
+test("a project on the 1.x plugins is moved to the one wf plugin, keeping off what they left off", async (t) => {
   const { root, kit } = await fixture(t, { kitSkills: { handoff: manual } });
   const { mkdir, writeFile } = await import("node:fs/promises");
   await mkdir(path.join(kit, "plugins/web/skills/web-app-testing"), { recursive: true });
   await writeFile(path.join(kit, "plugins/web/skills/web-app-testing/SKILL.md"), "---\nname: web-app-testing\ndescription: Drives a web app.\n---\n");
-  await reconcile(root, { write: true, kitRoot: kit });
-  assert.deepEqual(JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills, ["../kit/plugins/core/skills", "../kit/plugins/web/skills"]);
-  const settings = JSON.parse(await readFile(path.join(root, ".claude/settings.json"), "utf8"));
-  settings.enabledPlugins = { "core@freeorbit-workflow": true, "other@elsewhere": true };
+  await mkdir(path.join(root, ".workflow"), { recursive: true });
+  await writeFile(path.join(root, ".workflow/config.json"), JSON.stringify({ project: "demo", features: { release: "on" } }));
+  await mkdir(path.join(root, ".claude"), { recursive: true });
+  const settings = { enabledPlugins: { "core@freeorbit-workflow": true, "review@freeorbit-workflow": true, "e2e@freeorbit-workflow": false, "other@elsewhere": true } };
   await writeFile(path.join(root, ".claude/settings.json"), JSON.stringify(settings));
-  assert.deepEqual((await reconcile(root, { kitRoot: kit })).problems, ["opencode.json: skills lists ../kit/plugins/web/skills, a kit plugin the project does not turn on"]);
+  // A check names the move; only a write makes it.
+  assert.ok((await reconcile(root, { kitRoot: kit })).problems.includes(".claude/settings.json: enabledPlugins names the 1.x kit plugins (core@freeorbit-workflow, review@freeorbit-workflow, e2e@freeorbit-workflow); npx wf ai:sync moves it to wf@freeorbit-workflow"));
   await reconcile(root, { write: true, kitRoot: kit });
-  assert.deepEqual(JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills, ["../kit/plugins/core/skills"]);
+  const moved = JSON.parse(await readFile(path.join(root, ".claude/settings.json"), "utf8")).enabledPlugins;
+  assert.deepEqual(moved, { "other@elsewhere": true, "wf@freeorbit-workflow": true }, "the old keys give way to wf; another marketplace's stays");
+  // What the old plugins left off is off by switch now; what they had on, or the project set, stays as it was.
+  const features = JSON.parse(await readFile(path.join(root, ".workflow/config.json"), "utf8")).features;
+  assert.deepEqual(features, { release: "on", testdata: "off", design: "off", app: "off", e2e: "off" });
+  assert.deepEqual(JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills, ["../kit/plugins/core/skills", "../kit/plugins/web/skills"]);
+  assert.deepEqual((await reconcile(root, { kitRoot: kit })).problems, [], "moved once, nothing left to do");
 });
 
 test("with no kit plugin named every plugin syncs, a bad settings file stops sync, and a project skill path and a disabled plugin's agent are handled", async (t) => {
@@ -229,10 +236,11 @@ test("with no kit plugin named every plugin syncs, a bad settings file stops syn
   await reconcile(root, { write: true, kitRoot: kit });
   assert.ok(existsSync(path.join(root, ".opencode/agents/web-agent.md")));
   assert.deepEqual(JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills, ["skills/ours", "../kit/plugins/core/skills", "../kit/plugins/web/skills"]);
-  await writeFile(path.join(root, ".claude/settings.json"), '{"enabledPlugins": {"core@freeorbit-workflow": true}}');
+  // The one wf plugin switched off takes every kit agent and skill path with it; the project's own stay.
+  await writeFile(path.join(root, ".claude/settings.json"), '{"enabledPlugins": {"wf@freeorbit-workflow": false}}');
   await reconcile(root, { write: true, kitRoot: kit });
   assert.equal(existsSync(path.join(root, ".opencode/agents/web-agent.md")), false);
-  assert.deepEqual(JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills, ["skills/ours", "../kit/plugins/core/skills"]);
+  assert.deepEqual(JSON.parse(await readFile(path.join(root, "opencode.json"), "utf8")).skills, ["skills/ours"]);
   await writeFile(path.join(root, ".claude/settings.json"), "{ not json");
   await assert.rejects(reconcile(root, { kitRoot: kit }), /settings.json is not valid JSON/);
 });

@@ -20,7 +20,7 @@ Unit tests check the code, and `screen-review` checks how each screen looks. Thi
 
 The tester is the `e2e-tester` agent. It reads no code, so it tests what the stories promise, not what the code meant. Only this skill writes the ledger and the run log.
 
-It needs the app driver (`wf app`, from the `stack-tauri-rust` plugin or another stack's), the project's test-data commands (`testdata.commands`: `journeys` and `e2e-files`), and the review ledger (`logs.ledger`), which `npx wf ledger` writes whether or not the review plugin is installed. `npx wf config` prints them all.
+It needs the app driver (`wf app`, with `app` on), the project's test-data commands (`testdata.commands`: `journeys` and `e2e-files`), and the review ledger (`logs.ledger`), which `npx wf ledger` writes whether or not the review plugin is installed. `npx wf config` prints them all.
 
 ## 1. Scope
 

@@ -45,7 +45,7 @@ test("a bump writes the version into every file that holds it, and the changelog
   const marketplace = JSON.parse(read(root, ".claude-plugin/marketplace.json"));
   for (const entry of marketplace.plugins) {
     assert.equal(entry.version, version, `${entry.name} in the marketplace`);
-    assert.equal(JSON.parse(read(root, `${entry.source.slice(2)}/.claude-plugin/plugin.json`)).version, version, `${entry.name}'s plugin.json`);
+    assert.equal(JSON.parse(read(root, join(entry.source, ".claude-plugin", "plugin.json"))).version, version, `${entry.name}'s plugin.json`);
   }
   const lock = JSON.parse(read(root, "package-lock.json"));
   assert.equal(lock.version, version);
@@ -67,7 +67,7 @@ test("a version that is not semver, or not after the current one, is refused and
 });
 
 test("a file left at another version stops the bump before anything is written", () => {
-  const plugin = `${JSON.parse(read(KIT, ".claude-plugin/marketplace.json")).plugins[0].source.slice(2)}/.claude-plugin/plugin.json`;
+  const plugin = join(JSON.parse(read(KIT, ".claude-plugin/marketplace.json")).plugins[0].source, ".claude-plugin", "plugin.json").split("\\").join("/");
   const rows = [
     ["the lockfile's root package", "package-lock.json", (json) => (json.packages[""].version = "0.67.1")],
     ["a plugin's own manifest", plugin, (json) => (json.version = "0.1.0")],
