@@ -9,8 +9,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { handWritten } from "../docs/docsync.mjs";
-import { gitProgram } from "../../shared/shell.mjs";
+import { handWritten } from "../../../lib/docs/docsync.mjs";
+import { gitProgram } from "../../../shared/shell.mjs";
 
 const SLUG = "[a-z0-9]+(?:-[a-z0-9]+)*";
 const DIGITS = /^\d{6,}$/;

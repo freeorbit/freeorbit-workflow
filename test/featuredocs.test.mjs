@@ -175,7 +175,7 @@ test("a project with every feature on plans the docs it planned before the marke
 });
 
 test("the doctor does not want review's rubrics while review is off", async () => {
-  const { doctorSteps } = await import("../lib/setup/doctor.mjs");
+  const { doctorSteps } = await import("../features/setup/lib/doctor.mjs");
   const root = temp("wf-featuredocs-doctor-");
   const step = (features) => doctorSteps(root, { config: merge(DEFAULTS, { features }) }).find(([label]) => label === "the code review's rubrics are there")[1]();
   assert.deepEqual(step({ review: "off" }), { status: "SKIP", note: "review is off; npx wf features says why" });

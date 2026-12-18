@@ -5,8 +5,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 
-import { browserFor, magickProgram } from "../config/platform.mjs";
-import { hooksLine, hooksPathOf } from "../../features/git/lib/hooks.mjs";
+import { browserFor, magickProgram } from "../../../lib/config/platform.mjs";
+import { hooksLine, hooksPathOf } from "../../git/lib/hooks.mjs";
 
 const ROW = /^\| `([\w.+-]+)` \| (.+?) \| (required|review|optional) \| (all|unix|linux) \|/gm;
 

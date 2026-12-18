@@ -8,14 +8,13 @@
 import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-import { realWithin } from "../../shared/files.mjs";
-import { SECRET_GLOBS } from "../../features/guard/guard.mjs";
-import { lf, loadConfig, parseJson } from "../config/config.mjs";
-import { featureOf, featureStates, FEATURES, MARKETPLACE, OLD_PLUGINS, PLUGIN } from "../features.mjs";
-
-export const KIT_ROOT = fileURLToPath(new URL("../../", import.meta.url));
+import { realWithin } from "../../../shared/files.mjs";
+import { SECRET_GLOBS } from "../../guard/guard.mjs";
+import { lf, loadConfig, parseJson } from "../../../lib/config/config.mjs";
+import { KIT_ROOT } from "../../../shared/kit.mjs";
+import { featureOf, featureStates, FEATURES, MARKETPLACE, OLD_PLUGINS, PLUGIN } from "../../../lib/features.mjs";
+import { enabledPlugins } from "../../../lib/switches.mjs";
 
 /**
  * The review's scanners moved from the kit's plugins/review/scripts/ to features/review/scripts/ in v2.0.7, and a
@@ -150,25 +149,6 @@ async function kitPlugins(kitRoot) {
   // The parts still in plugins/, and each feature moved into features/<id>/, which holds its skills and agents there.
   const under = async (top) => (await folders(path.join(kitRoot, top))).map((name) => [name, path.join(kitRoot, top, name)]);
   return [...(await under("plugins")), ...(await under("features"))];
-}
-
-/**
- * The kit plugins the project turns on in .claude/settings.json, or null when it names none, which means all. One it
- * names but turns off is not on, so wf@freeorbit-workflow set to false turns every kit skill off, and none comes back.
- */
-export function enabledPlugins(root) {
-  const file = path.join(root, ".claude", "settings.json");
-  if (!existsSync(file)) return null;
-  let settings;
-  try {
-    settings = parseJson(readFileSync(file, "utf8"));
-  } catch (error) {
-    // A typo must not quietly turn every plugin on.
-    throw new Error(`.claude/settings.json is not valid JSON (${error.message})`);
-  }
-  const kit = Object.entries(settings.enabledPlugins ?? {}).filter(([key]) => key.endsWith(`@${MARKETPLACE}`));
-  if (!kit.length) return null;
-  return kit.filter(([, on]) => on).map(([key]) => key.slice(0, -`@${MARKETPLACE}`.length));
 }
 
 /** The kit as the project reaches it: its node_modules link when that is this kit, so a path survives an upgrade. */

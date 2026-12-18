@@ -10,7 +10,7 @@ import { ALWAYS_ON, checkFeature, FEATURE_IDS, FEATURES, featureOf, featureState
 import { merge, unknownKeys, valueProblems } from "../lib/config/config.mjs";
 import { DEFAULTS } from "../lib/config/defaults.mjs";
 import { KIT_DOCS, kitDocs, shipped as shippedDocs } from "../lib/docs/docsync.mjs";
-import { doctorSteps } from "../lib/setup/doctor.mjs";
+import { doctorSteps } from "../features/setup/lib/doctor.mjs";
 import { CHECKS } from "../features/tracks/lib/tracks.mjs";
 import { teamFor } from "../features/team/lib/client.mjs";
 import { keepsBuilt } from "../features/screens/lib/built.mjs";

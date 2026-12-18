@@ -4,6 +4,20 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.1.6: setup moves into features/setup/
+
+Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), row 12's last always-on part. `wf init`, `wf doctor`, `wf tools`, `wf ai:sync`, `wf ai:check`, and the workflow-init and workflow-doctor skills now sit in `features/setup/`; each works as before.
+
+### Upgrading
+
+1. Pin `v2.1.6` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf ai:sync`. Until it runs, OpenCode lacks `/workflow-init` and `/workflow-doctor`, since its skills list does not name `features/setup/skills` yet, and Codex's stubs for the two point at files that are gone. `npx wf ai:check` and `npx wf doctor` report it.
+
+### Changed
+
+- Setup's code moves into `features/setup/`, and the kit's own folder is found from `shared/kit.mjs`.
+- The doc-find skill's evals are gone: no step or check ran them.
+
 ## v2.1.5: one check for a path written in the config
 
 The places that judge a path written as text, with no folder to resolve it against, now ask one function, `relativeInside` in `shared/files.mjs`, beside v2.1.4's `within` and `below`. One config serves every platform, so a path is judged alike on each: it is inside only when it is relative, starts with neither `/` nor `\` nor a drive, any one character and a colon such as `C:`, and has no `..` part, nor a part Windows may open as `..`, such as `...`, `.. `, or `..:s`. Before, each place wrote its own test, and some let a drive or a leading `\` through. Nothing refused before is let in; a name that starts with two dots, such as `..notes.md`, was and stays inside.

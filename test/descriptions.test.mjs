@@ -62,7 +62,7 @@ function invalid(schema, value, path = "") {
 test("the kit's defaults and real configs pass the schema, and an empty default is always an open map", async () => {
   const schema = configSchema();
   assert.deepEqual(invalid(schema, DEFAULTS), []);
-  const { configFrom } = await import("../lib/setup/init.mjs");
+  const { configFrom } = await import("../features/setup/lib/init.mjs");
   const atlas = configFrom({
     project: "Atlas NX", team: "team",
     people: [{ name: "Ana", handle: "ana", email: "ana@example.com", roles: ["owner", "designer", "developer", "reviewer"] }],

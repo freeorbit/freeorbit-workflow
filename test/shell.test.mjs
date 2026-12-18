@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 
 import { gitProgram as guardGit } from "../features/guard/guard.mjs";
 import { gitProgram, gitSh, onWindowsPath, program, python, shell, spawnProgram } from "../shared/shell.mjs";
-import { pathExtensions, report, toolFinder } from "../lib/setup/tools.mjs";
 import { codeFolders } from "./fixtures/kit.mjs";
 
 test("the shell is sh on Linux and macOS, and Git for Windows' own on Windows, found from git's exec path", () => {
@@ -69,15 +68,4 @@ test("no kit code runs git or gh by its bare name, which Windows would look for 
   // Tests make their own fixture repos, wherever they sit: test/, shared/test/, or features/<id>/test/.
   const runsBare = (f) => Object.entries(bare).some(([ending, pattern]) => f.endsWith(ending) && !f.endsWith("_test.py") && !/(^|\/)test\//.test(f) && pattern.test(readFileSync(new URL(`../${f}`, import.meta.url), "utf8")));
   assert.deepEqual(files.filter(runsBare), [], "Node finds them through program, and Python git through scanlib's git, from WF_GIT");
-});
-
-test("on Windows a tool is found by its PATHEXT ending, python3 by the py launcher, and a unix-only tool is not asked for", () => {
-  assert.deepEqual(pathExtensions("linux", {}), [""]);
-  assert.deepEqual(pathExtensions("win32", { PATHEXT: ".EXE;.CMD" }), ["", ".EXE", ".CMD"]);
-  const found = toolFinder({}, (name) => name === "py", "win32");
-  assert.equal(found("python3"), true);
-  assert.equal(toolFinder({}, () => false, "linux")("python3"), false);
-  const rows = [{ name: "chromium", use: "Frames.", need: "required", runsOn: "unix" }, { name: "git", use: "The repo.", need: "required", runsOn: "all" }];
-  assert.deepEqual(report(rows, () => false, "win32").lines, ["missing required: git. The repo."]);
-  assert.equal(report(rows, () => false, "darwin").lines.length, 2);
 });

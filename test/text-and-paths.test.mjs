@@ -18,7 +18,7 @@ import { problems } from "../lib/docs/check.mjs";
 import { findEntries } from "../lib/docs/shape.mjs";
 import { openNeeds } from "../features/tracks/lib/signoffs.mjs";
 import { readJsonFile } from "../shared/process.mjs";
-import { parseSkill, reconcile } from "../lib/setup/ai.mjs";
+import { parseSkill, reconcile } from "../features/setup/lib/ai.mjs";
 import { syncGithub } from "../features/git/lib/github.mjs";
 
 const crlf = (text) => text.replace(/\n/g, "\r\n");

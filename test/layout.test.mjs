@@ -31,7 +31,8 @@ test("shared/ imports only Node's own modules, other shared files, and the self-
     .filter((file) => file.startsWith("shared/") && /\.m?js$/.test(file))
     // Named, bare, and dynamic imports, and a path built from the file's own place.
     .flatMap((file) => [...read(file).matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+|new URL\(\s*)["']([^"']+)["']/gm)].map((match) => [file, match[1]]))
-    .filter(([file, spec]) => !allowed(join(KIT, file), spec))
+    // shared/kit.mjs names the kit's root folder, its parent, as a path: no import of anything there.
+    .filter(([file, spec]) => !allowed(join(KIT, file), spec) && !(file === "shared/kit.mjs" && spec === "../"))
     .map(([file, spec]) => `${file} imports ${spec}`);
   assert.deepEqual(bad, []);
 });

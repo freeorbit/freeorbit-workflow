@@ -49,18 +49,11 @@
 //   wf team <serve | invite | revoke | members>   the team server, and an admin's invites on it
 //   wf screens <--light | --targeted | --deep | --sample @<file> | <screen> ... | scope | --brief | --accept | ...>   the screen check
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 
 import { loadConfig, project, projectRoot } from "../lib/config/config.mjs";
 import { strayArgs } from "../shared/process.mjs";
-
-/** What ai:sync and ai:check say of OpenCode's and Codex's files: their counts, or that the project does not use them. */
-function openCodeLine(config, counts, changed) {
-  const codex = config.ai.tools.includes("codex") ? ` Codex has a stub for each of ${counts.stubs} kit skills.` : "";
-  if (!config.ai.tools.includes("opencode")) return `OpenCode is not in ai.tools, so no OpenCode files are kept; the Claude Code settings are in step.${codex}`;
-  return `OpenCode is in step (${counts.agents} agents, ${counts.commands} commands${changed === undefined ? "" : `, ${changed} updated`}).${codex}`;
-}
 
 const commands = {
   async "doc:find"([query, ...paths]) {
@@ -111,31 +104,6 @@ const commands = {
     const lines = writeRoles(root, config);
     for (const line of lines) (line.error ? console.error : console.log)(line.text);
     return lines.some((line) => line.error) ? 1 : 0;
-  },
-
-  async "ai:sync"(args) {
-    const stray = strayArgs(args, () => false, "wf ai:sync");
-    if (stray) return stray;
-    const { reconcile } = await import("../lib/setup/ai.mjs");
-    const root = projectRoot();
-    const { problems, changed, counts } = await reconcile(root, { write: true });
-    for (const problem of problems) console.error(problem);
-    console.log(openCodeLine(loadConfig(root), counts, changed));
-    return problems.length ? 1 : 0;
-  },
-
-  async "ai:check"(args) {
-    const stray = strayArgs(args, () => false, "wf ai:check");
-    if (stray) return stray;
-    const { reconcile } = await import("../lib/setup/ai.mjs");
-    const { problems, counts } = await reconcile(projectRoot());
-    for (const problem of problems) console.error(problem);
-    if (problems.length) {
-      console.error("Run wf ai:sync.");
-      return 1;
-    }
-    console.log(openCodeLine(loadConfig(projectRoot()), counts));
-    return 0;
   },
 
   async docs([sub, ...rest]) {
@@ -217,56 +185,6 @@ const commands = {
     const { runQuestion } = await import("../lib/logs/questions.mjs");
     const root = projectRoot();
     return runQuestion(root, loadConfig(root), args, localToday());
-  },
-
-  async init([file, ...rest]) {
-    if (file === "--survey") {
-      const { survey, surveyLines } = await import("../lib/setup/survey.mjs");
-      const found = survey(projectRoot());
-      console.log(rest.includes("--json") ? JSON.stringify(found, null, 2) : surveyLines(found).join("\n"));
-      return 0;
-    }
-    const { KIT_ROOT, reconcile } = await import("../lib/setup/ai.mjs");
-    const { localToday } = await import("../lib/docs/check.mjs");
-    const { syncGithub } = await import("../features/git/lib/github.mjs");
-    const { install } = await import("../features/git/lib/hooks.mjs");
-    const { answerProblems, writeStarter } = await import("../lib/setup/init.mjs");
-    const { syncDocs } = await import("../lib/docs/docsync.mjs");
-    if (!file) {
-      console.log("Usage: wf init <answers.json>, which the workflow-init skill writes; or wf init --survey [--json], what an existing repository already does.");
-      return 2;
-    }
-    const root = process.cwd();
-    const { readJsonFile } = await import("../shared/process.mjs");
-    const answers = readJsonFile(file);
-    const found = answerProblems(answers);
-    if (found.length) {
-      for (const problem of found) console.error(problem);
-      return 1;
-    }
-    const templates = Object.fromEntries(["threat-model", "hot-paths"].map((name) => [name, readFileSync(join(KIT_ROOT, "features", "review", "templates", `${name}.md`), "utf8")]));
-    for (const [path, what] of writeStarter(root, answers, { templates })) console.log(`${path}: ${what}`);
-    const config = loadConfig(root);
-    for (const path of syncDocs(root, config, undefined, { note: (line) => console.log(line) })) console.log(`${path}: written`);
-    const { problems } = await reconcile(root, { write: true, tools: config.ai.tools });
-    for (const problem of problems) console.error(problem);
-    for (const line of install(root)) console.log(line);
-    const github = syncGithub(root, config, { write: true });
-    for (const problem of github.problems) console.error(problem);
-    if (github.changed) console.log(`.github: ${github.changed} written`);
-    console.log("Next: install the packages, then add the kit's marketplace and its wf plugin in Claude Code, restart it, and run npx wf doctor.");
-    return problems.length || github.problems.length ? 1 : 0;
-  },
-
-  async doctor() {
-    const { runDoctor } = await import("../lib/setup/doctor.mjs");
-    return runDoctor(projectRoot(), project());
-  },
-
-  async tools() {
-    const { runTools } = await import("../lib/setup/tools.mjs");
-    const root = projectRoot();
-    return runTools(root, loadConfig(root));
   },
 
   async config([key]) {

@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 
-import { KIT_ROOT } from "../../../lib/setup/ai.mjs";
+import { KIT_ROOT } from "../../../shared/kit.mjs";
 import { allScreens, parseReach } from "../../../lib/docs/screens.mjs";
 import { exitCause, sameCause } from "../../app/lib/cause.mjs";
 

@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { symlink } from "node:fs/promises";
 
-import { movedScan, parseAgent, parseSkill, reconcile, renderAgent } from "../lib/setup/ai.mjs";
+import { movedScan, parseAgent, parseSkill, reconcile, renderAgent } from "../lib/ai.mjs";
 
 const source = `---
 name: sample-agent
@@ -273,7 +273,7 @@ test("with no kit plugin named every plugin syncs, a bad settings file stops syn
 });
 
 test("a skill that takes arguments passes them to its OpenCode command", async () => {
-  const { parseSkill, renderCommand } = await import("../lib/setup/ai.mjs");
+  const { parseSkill, renderCommand } = await import("../lib/ai.mjs");
   const skill = parseSkill("---\nname: make-files\ndescription: Makes files. Use when someone invokes /make-files.\nargument-hint: \"<area> [--all]\"\n---\n\nBody.\n");
   assert.equal(skill.argumentHint, "<area> [--all]");
   assert.match(renderCommand("make-files", skill.description, skill.argumentHint), /The arguments \(<area> \[--all\]\): \$ARGUMENTS\n$/);
