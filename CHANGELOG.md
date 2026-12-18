@@ -4,6 +4,19 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.1.3: a project's extensions are held inside it
+
+`doc:check` and `doc:facts` import each module a project lists under `extensions`. They now import one only from inside the project, as the kit's other reads are.
+
+### Upgrading
+
+1. Pin `v2.1.3` in `package.json` and `.claude/settings.json`, and run the package install.
+2. If an entry in `extensions` is an absolute path, write it as a path from the project root, such as `tools/checks.mjs`. If one climbs out of the project with `..`, or through a link that leads out, move the module under the project's root. Until then `doc:check` and `doc:facts` stop and name it.
+
+### Security
+
+- An `extensions` entry is imported only from inside the project; one that climbs out, is absolute, or is a link leading out is refused, never run.
+
 ## v2.1.2: git moves into features/git/
 
 Step 5 of [docs/design/restructure-plan.md](docs/design/restructure-plan.md), row 12's first always-on part. The git hooks, the GitHub files, the branch and ref names, and the commit, pull-request, handoff, and handoff-resume skills now sit in `features/git/`; `wf hooks`, `wf github`, and the skills are the same.
