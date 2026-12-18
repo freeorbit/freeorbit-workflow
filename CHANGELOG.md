@@ -4,7 +4,7 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
-## v2.2.1: ai:sync moves the scan paths and nothing else in the config
+## v2.2.1: ai:sync keeps the config's layout when it upgrades a 1.x project
 
 `npx wf ai:sync` makes two changes to a 1.x project's `.workflow/config.json`: it adds a switch for each feature its old plugins had off, and it moves `review.scans`' commands from the kit's old scanner folder, `plugins/review/scripts/`, to `features/review/scripts/`. Each wrote the whole file again, so a short list such as `"dataEngines": ["sqlite"]` was spread over lines. Now the switches go in as the file's first key, on a line of their own, and each moved command's text is changed where it stands, so the file keeps the project's own layout. Where an edit in place would change anything else, such as the same command text under another key, or the config has switches already, the file is written whole, as before. Found by running v2.2.0's upgrade on a copy of a 1.x project.
 
