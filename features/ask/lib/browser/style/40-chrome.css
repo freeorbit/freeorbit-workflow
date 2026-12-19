@@ -25,13 +25,13 @@ footer.commit { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; back
 .toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast button { height: 28px; border: 0; border-radius: var(--r-ctl); padding: 0 10px; background: color-mix(in srgb, hsl(var(--bg-100)) 18%, transparent); color: inherit; font-weight: 600; cursor: pointer; }
 
-/* Popovers, dialogs, the palette */
+/* Popovers, dialogs, the palette; the palette's rows are a popover's */
 .pop { position: fixed; z-index: 40; min-width: 300px; max-width: min(380px, calc(100vw - 24px)); max-height: 70vh; overflow: auto; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r-pop); box-shadow: var(--float); padding: 6px; }
 .pop .h { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 8px 8px 4px; }
-.pop .item { display: flex; gap: 10px; align-items: center; width: 100%; padding: 7px 8px; border: 0; background: transparent; border-radius: var(--r-ctl); text-align: left; cursor: pointer; font-size: 13px; color: var(--text); text-decoration: none; }
-.pop .item:hover, .pop .item.on { background: var(--hover); }
-.pop .item .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pop .item .s { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.pop .item, .palette .item { display: flex; gap: 10px; align-items: center; width: 100%; padding: 7px 8px; border: 0; background: transparent; border-radius: var(--r-ctl); text-align: left; cursor: pointer; font-size: 13px; color: var(--text); text-decoration: none; }
+.pop .item:hover, .pop .item.on, .palette .item:hover, .palette .item.on { background: var(--hover); }
+.pop .item .t, .palette .item .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pop .item .s, .palette .item .s { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .pop .field { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 8px; font-size: 13px; }
 .pop .field.col { flex-direction: column; align-items: stretch; gap: 8px; }
 .swatches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
