@@ -473,7 +473,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `github-text.mjs`: What every file wf github sync writes shares: the mark that tells the kit's files from the project's own, and how a value goes into YAML safely.
 - `github.mjs`: `wf github sync | check | ruleset | labels`: the project's GitHub files, from the `github` key in its config (audit W-12).
 - `hooks.mjs`: The git hooks that hold branches.md: nothing is committed or pushed to a protected branch (the base, or a release line), and a pushed branch is named <scope>/<slug>, with its scope from `scopes` or a…
-- `refs.mjs`: A project's own names: its branch pattern, and the ref an outside tracker gives each piece of work.
+- `refs.mjs`: A project's own names: its branch pattern, and how a commit subject starts.
 - `remote.mjs`: The repository's web address, for a link to its pull requests and commits: from CI's own variables, else the origin remote, with any token in its URL left out.
 
 ## features/git/skills/commit/

@@ -129,9 +129,7 @@ export function starterFiles(config, plugins) {
   for (const area of areas) {
     files.set(areaFile(area), lines(`# ${area.id} build order`, "", `The ${area.id} area's chunk notes: what a chunk row in the [build order](${rel(areaFile(area), order)}) holds that its row has no room for. A done chunk keeps a one-line note.`, "", "## Chunk notes", "", "None yet."));
   }
-  // A project whose chunks carry a tracker's ref keeps it in a Ref column after Who.
-  const ref = buildOrder.ref ? ["Ref"] : [];
-  const doneColumns = ["Chunk", "Title", "Who", ...ref, "Stories", "Area", "What it builds", "Likely new libraries", "Status", "Detail", "For the client"];
+  const doneColumns = ["Chunk", "Title", "Who", "Stories", "Area", "What it builds", "Likely new libraries", "Status", "Detail", "For the client"];
   files.set(buildOrder.done, lines("# Finished chunks", "", "Every finished chunk, with what it delivered, newest last. Ids name a chunk and are not always the build sequence.", "", `| ${doneColumns.join(" | ")} |`, `|${" --- |".repeat(doneColumns.length)}`));
   files.set(logs.openQuestions, emptyOpen({ decisions: rel(logs.openQuestions, logs.decisions), resolved: rel(logs.openQuestions, logs.questionsResolved) }));
   files.set(logs.questionsResolved, emptyResolved({ decisions: rel(logs.questionsResolved, logs.decisions), open: rel(logs.questionsResolved, logs.openQuestions) }));

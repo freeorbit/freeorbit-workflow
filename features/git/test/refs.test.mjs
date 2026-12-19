@@ -3,14 +3,16 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { refOf } from "../lib/refs.mjs";
+import { branchParts, refProblems } from "../lib/refs.mjs";
 
-test("a ref is read from a branch with no ref group, a part or a pair of parts at a time, and never when buildOrder.ref is empty", () => {
-  const config = merge(DEFAULTS, { buildOrder: { ref: "RUM-\\d+|\\d{9,12}" } });
-  assert.equal(refOf({ branch: "tom/RUM-699-board-sync" }, config), "RUM-699");
-  assert.equal(refOf({ branch: "sumneet/2929080561-home" }, config), "2929080561");
-  assert.equal(refOf({ branch: "app/home-page" }, config), null);
-  assert.equal(refOf({ title: "RUM-12: x", branch: "tom/RUM-699-y" }, config), "RUM-12");
-  assert.equal(refOf({ title: "docs: x", branch: "tom/RUM-699-y" }, config), "RUM-699");
-  assert.equal(refOf({ branch: "tom/RUM-699-y" }, merge(DEFAULTS, {})), null);
+test("a branch's parts come from the project's pattern, or <scope>/<slug>", () => {
+  assert.deepEqual(branchParts("app/home-page", merge(DEFAULTS, {})), { scope: "app", slug: "home-page" });
+  assert.equal(branchParts("app/home/page", merge(DEFAULTS, {})), null);
+  const own = merge(DEFAULTS, { branches: { pattern: "(?<user>[a-z]+)/(?<ref>RUM-\\d+)-(?<slug>[a-z-]+)" } });
+  assert.deepEqual({ ...branchParts("tom/RUM-699-board-sync", own) }, { user: "tom", ref: "RUM-699", slug: "board-sync" });
+});
+
+test("a commit subject leads with {scope} once; a tracker's ref no longer leads one", () => {
+  assert.deepEqual(refProblems(merge(DEFAULTS, {})), []);
+  assert.match(refProblems(merge(DEFAULTS, { commits: { subject: "{ref}: " } })).join(), /commits\.subject names \{scope\} once/);
 });

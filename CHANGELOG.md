@@ -4,6 +4,25 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.7.0: a branch's merge waits only on the questions it raised and its chunk's, and buildOrder.ref is gone
+
+`wf signoffs` held a branch on every chunk's open questions unless it knew the branch's chunk, which it could find only through `buildOrder.ref`, a setting no project used. A kit upgrade's pull request was held on questions about an unrelated chunk. Now a branch waits only on the questions it raised and those of its chunk, and `buildOrder.ref` is removed.
+
+### Upgrading
+
+1. Pin `v2.7.0` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf docs sync`: `branches.md`, `build-order.md`, `ids.md`, `overview.md`, and `writing-docs.md` change.
+3. If `.workflow/config.json` sets `buildOrder.ref`, take it out: it is now an unknown key, so every `wf` command that reads the config stops until it goes. A `commits.subject` of `"{ref}: "` goes too; the subject names `{scope}`. A Ref column in the build order stays as a column the kit no longer reads.
+
+### Changed
+
+- `wf signoffs` holds a merge on the `needs` lines in the pull request's body, on the questions the branch raised, as open rows the base branch (`design.base`) did not have where they parted, and on the questions under the chunk named with `--chunk`, which `wf done chunk` passes. Other chunks' questions are listed, a line a chunk, and hold nothing here. With no base branch to compare and no chunk named, every chunk's count, as before, and it says why.
+- `wf ready chunk` and `wf done chunk` take a chunk's ID alone, and read no pull request's title.
+
+### Removed
+
+- `buildOrder.ref`, and with it a chunk's Ref column and its checks, `wf id`'s `ref` kind, the `{ref}` lead of `commits.subject`, and `wf init --survey`'s recommendation of either.
+
 ## v2.6.0: each person keeps their own settings, and switches off what they do not need
 
 [docs/features/personal-settings.md](docs/features/personal-settings.md), as its Decisions settled it. A person's settings change only what they see and are told, never a page, its questions, or its answers.

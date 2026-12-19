@@ -17,13 +17,13 @@ How a project that already has a repository, with its own branch names, commit s
 Projects name branches their own way, and their tools read them. The pattern becomes a setting.
 
 - **`branches.pattern`.** A regular expression with named groups: `scope`, `user`, `ref`, `slug`. The default is today's `<scope>/<slug>` rule, with the same messages.
-- **A ref from a tracker.** With `buildOrder.ref` set, `wf ready` and `wf done` take the ref from the pull request's title first, then the branch, as an outside tracker's tools do. A branch's `ref` group is where they look in the branch first.
+- **A ref in a branch's name.** A branch's `ref` group names it, such as `tom/RUM-699-board-sync`; the kit reads the branch's parts and no more from it.
 
 ## Commit subjects
 
-A project whose subjects start with a tracker's ref, such as `2929080561: the page prints on one A4 page`, needs its own form.
+A project whose subjects take another form around the scope, such as `[app] the page prints on one A4 page`, sets it.
 
-- **`commits.subject`.** The subject's lead, such as `{ref}: ` or `{scope}: `, the default. Both skills, and the branch they propose, follow it.
+- **`commits.subject`.** The subject's lead around `{scope}`, such as `[{scope}] ` or `{scope}: `, the default. Both skills, and the branch they propose, follow it. A tracker's ref no longer leads a subject: `buildOrder.ref`, which it came from, went in v2.7.0.
 - **A squash from the merge button.** A repository that merges on GitHub, with `Merge pull request #N` subjects, keeps them; the kit checks only the commits it writes.
 
 ## Hooks, chained
@@ -33,12 +33,9 @@ A project whose subjects start with a tracker's ref, such as `2929080561: the pa
 
 ## Chunks with an outside ref
 
-Some projects keep their work on a tracker, with each item's contract and acceptance there, and refer to it by the tracker's ref, such as a 10-digit item ID. Moving onto the kit, such an item is a chunk: the kit's terms stay, and the ref rides along.
+A tracker's item is a chunk, with the kit's `CH-<n>` ID. `buildOrder.ref`, which gave a chunk a Ref column and let `wf ready`, `wf done`, `wf id`, and `wf signoffs` find a chunk by it, went in v2.7.0: no project used it, and `wf signoffs` now finds what holds a branch without it.
 
-- **`buildOrder.ref`.** The ref's pattern, such as `[0-9]{9,12}|PROJ-[0-9]+`; one that would match a chunk's or a story's ID is refused, and a Ref column in the build order. A chunk keeps its `CH-<n>` ID; its row names the ref, so the project's own tools keep working.
-- **Either name finds it.** `wf ready chunk` and `wf done chunk` take the ID or the ref, and `wf id` finds a ref as it finds a chunk.
 - **Statuses in the project's words.** `buildOrder.groups` already takes any names, so a tracker's statuses can be the build order's groups.
-- **The tracker stays the project's.** The kit does not read or write it. A project's extension adds a check that does, through `extensions`.
 
 ## The project's agent files
 
@@ -84,7 +81,7 @@ For a repository that already exists, the recommended answer to each question is
 
 ### What it writes
 
-- **The answers file** takes `branches`, `commits`, `hooks.chain`, and `buildOrder.ref` under `config`, beside today's keys. `wf init` checks them before it writes anything, as it does today.
+- **The answers file** takes `branches`, `commits`, and `hooks.chain` under `config`, beside today's keys. `wf init` checks them before it writes anything, as it does today.
 - **The skills read a setting** with `wf config <key>`, such as `wf config commits.subject`.
 
 ## Order of work

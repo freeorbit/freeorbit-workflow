@@ -99,7 +99,7 @@ flowchart TD
 ```
 
 - Nothing is committed to `main`. The branch hooks from `wf hooks install` refuse it, and the ruleset from `wf github ruleset` backs that up.
-- `wf signoffs` keeps a merge waiting while a question under the chunk's heading has no answer from its role.
+- `wf signoffs` keeps a merge waiting while a question under the chunk's heading, or one the branch raised, has no answer from its role.
 - The chunk's row moves to the done list with a "For the client" sentence, which the board posts once its stories are built.
 
 <!-- wf:feature board -->

@@ -75,3 +75,23 @@ test("--bypass with no reason is a usage error", () => {
   const { wf } = project();
   assert.equal(wf("--bypass").status, 2);
 });
+
+test("a branch is held only by the questions it raised, or its chunk's: one already on the base branch holds another chunk's merge", { skip: process.platform === "win32" && "its stand-in gh is a #!/bin/sh script, which Windows runs only through a shell; the parsing is tested in signoffs.test.mjs" }, () => {
+  const { root, wf } = project();
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+  git("checkout", "-q", "-b", "main");
+  git("-c", "user.name=t", "-c", "user.email=t@example.com", "add", ".");
+  git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "the log, with CH-03's question");
+  git("checkout", "-q", "-b", "workflow/kit-upgrade");
+  // Q-012 was on main before this branch: it waits on CH-03's merge, not this one.
+  const free = wf();
+  assert.equal(free.status, 0, free.stdout);
+  assert.match(free.stdout, /waits on CH-03, not this branch: Q-012 \(owner\)/);
+  // A question this branch raises holds its merge, whatever its chunk.
+  const log = join(root, "docs/log/open-questions.md");
+  writeFileSync(log, readFileSync(log, "utf8") + "| Q-013 | Which icon? | owner | developer | none | 2026-11-03 |\n");
+  const held = wf();
+  assert.equal(held.status, 1);
+  assert.match(held.stdout, /needs owner \(Ana\): Q-013/);
+  assert.doesNotMatch(held.stdout, /needs owner \(Ana\): Q-012/);
+});

@@ -154,7 +154,7 @@ Sign-offs follow the rule the docs already state:
 - **One page per deferral, not one per question.** Questions decided together are read together. The cost is a group page with mixed states. The inbox says "1 of 2 answered", and each question shows its own state.
 - **A new page for a second deferral, not a growing page.** Adding questions to a published page changes its hash, which drops sent answers. A new page drops nothing, and the inbox's grouping by source joins them again.
 - **The server as the second source of the context.** The log stays Markdown and doesn't hold specs. A question published from a page that is gone, with no server copy, falls back to its row and says so.
-- **Sign-offs by the branch's chunk.** This lets a branch merge while a later chunk's questions are open. That is what the docs promise, and what the Rust and KEP practice does. A project with no `buildOrder.ref` keeps the old rule unless it names the chunk with `--chunk`.
+- **Sign-offs by the branch's chunk.** This lets a branch merge while a later chunk's questions are open. That is what the docs promise, and what the Rust and KEP practice does. Since v2.7.0 a branch is held by the questions it raised and its chunk's alone, and `buildOrder.ref` is gone.
 
 ## Recommendation
 

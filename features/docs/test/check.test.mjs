@@ -124,15 +124,3 @@ test("a link that leads out of the project is not listed and not read", { skip: 
   assert.throws(() => p.files("out.md"), /leads out of the project/);
 });
 
-test("doc:check fails a Ref cell that is not a ref, and a ref two chunks claim; a chunk's lanes share one", async () => {
-  const head = "| Chunk | Title | Who | Ref | Status |\n| --- | --- | --- | --- | --- |\n";
-  const root = scratch({
-    ".workflow/config.json": '{"buildOrder":{"ref":"\\\\d{10}"},"docs":{"synced":[]}}',
-    "docs/log/build-order.md": `# Build order\n\n### Not started\n\n${head}| CH-12-fe | Home | developer | 2929080561 | Not started |\n| CH-12-be | Home API | developer | 2929080561 | Not started |\n| CH-13 | Export | developer | RUM-4 | Not started |\n| CH-14 | Ask | developer | 2929080561 | Not started |\n`,
-  });
-  const found = (await problems(project(root), "2026-11-08")).filter((problem) => problem.includes("Ref"));
-  assert.deepEqual(found, [
-    "docs/log/build-order.md: CH-13 has Ref RUM-4, which is not a ref by buildOrder.ref",
-    "docs/log/build-order.md: CH-14 and CH-12 both have Ref 2929080561; a ref names one chunk",
-  ]);
-});

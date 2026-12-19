@@ -60,7 +60,7 @@ export function questionTable(rows) {
 }
 
 /** A log's text at a commit, or "" where it was not yet a file. */
-function textAt(root, commit, path) {
+export function textAt(root, commit, path) {
   // A link is listed as one too, and git shows what it points to as text, never the file there, so it reads as no question.
   if (!git(root, ["ls-tree", "--name-only", commit, "--", path]).trim()) return "";
   return git(root, ["show", `${commit}:${path}`]);

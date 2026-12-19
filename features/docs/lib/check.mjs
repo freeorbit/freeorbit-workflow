@@ -20,7 +20,6 @@ import { featuresOn } from "../../config/lib/switches.mjs";
 import { hooks } from "../../index.mjs";
 import { roleProblems, rolesBlock, withBlock } from "../../config/lib/roles.mjs";
 import { chunkId, laneOf, laneProblems } from "./lanes.mjs";
-import { refPattern } from "../../git/lib/refs.mjs";
 import { anchors, areaRows, chunkHeader, chunkRows, futureDates, links, longBlocks, longCells, storyIds, strayRows } from "./shape.mjs";
 
 /** The story ID prefixes, from the areas. */
@@ -119,8 +118,7 @@ function checkChunks({ config, files }, has) {
         .filter((row) => !groups.includes(row.status) || row.status !== row.group)
         .map((row) => `${file}: ${row.chunk} says ${row.status} under ${row.group}`)
     : [];
-  const refs = checkRefs(config, [[file, has(file) ? files(file) : ""], [done, has(done) ? files(done) : ""]]);
-  if (!has(done)) return [...open, ...refs];
+  if (!has(done)) return open;
   const closed = chunkRows(files(done))
     .filter((row) => row.status !== "Done")
     .map((row) => `${done}: ${row.chunk} says ${row.status}`);
@@ -131,26 +129,7 @@ function checkChunks({ config, files }, has) {
   const long = rows
     .filter((row) => row.forClient.split(/\s+/).filter(Boolean).length > config.docs.cellWords)
     .map((row) => `${done}: ${row.chunk} For the client has ${row.forClient.split(/\s+/).filter(Boolean).length} words, over ${config.docs.cellWords}`);
-  return [...open, ...closed, ...stray, ...noColumn, ...long, ...refs];
-}
-
-/** Ref cells that are not a ref by buildOrder.ref, and a ref two chunks claim; a chunk's lanes share its ref. */
-function checkRefs(config, texts) {
-  const pattern = refPattern(config);
-  if (!pattern) return [];
-  const problems = [];
-  const owner = new Map();
-  for (const [file, text] of texts) {
-    for (const row of chunkRows(text)) {
-      if (!row.ref) continue;
-      if (!pattern.test(row.ref)) problems.push(`${file}: ${row.chunk} has Ref ${row.ref}, which is not a ref by buildOrder.ref`);
-      const base = laneOf(chunkId(row.chunk))?.base ?? chunkId(row.chunk);
-      const first = owner.get(row.ref);
-      if (first && first !== base) problems.push(`${file}: ${row.chunk} and ${first} both have Ref ${row.ref}; a ref names one chunk`);
-      else owner.set(row.ref, base);
-    }
-  }
-  return problems;
+  return [...open, ...closed, ...stray, ...noColumn, ...long];
 }
 
 /** Lane rows whose lane, waits, or start break the lane rules. */

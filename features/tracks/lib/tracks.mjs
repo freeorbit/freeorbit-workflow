@@ -9,9 +9,7 @@
 //
 // It runs the project's own commands, from `tracks` and the rest of the
 // config, and knows no project's stack; the review's and the test data's
-// gates come from their features, and skip while those are off. A project whose chunks carry a tracker's ref
-// (buildOrder.ref) names a chunk by its ref too, or by none: the ref then
-// comes from the pull request's title, then the branch.
+// gates come from their features, and skip while those are off.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -19,12 +17,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { lf, matcher } from "../../config/lib/config.mjs";
-import { chunkRows, findChunk, rowsByRef } from "../../docs/lib/shape.mjs";
+import { chunkRows, findChunk } from "../../docs/lib/shape.mjs";
 import { CHUNK_ID, chunkId, laneOf, waitsOn } from "../../docs/lib/lanes.mjs";
-import { isRef, refOf, refPattern } from "../../git/lib/refs.mjs";
 import { nameForm } from "../../git/lib/hooks.mjs";
 import { branchChanges } from "../../git/lib/changes.mjs";
-import { gitProgram, shell, spawnProgram } from "../../../shared/shell.mjs";
+import { gitProgram, shell } from "../../../shared/shell.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
 import { fail, ok, passes, skip } from "../../../shared/checkresult.mjs";
 import { FEATURE_IDS, hooks } from "../../index.mjs";
@@ -251,63 +248,15 @@ export function steps(root, config, track, phase, chunk, io = {}, flags = []) {
   });
 }
 
-/** The open pull request's title for this branch, or "" when there is none or gh cannot say within four seconds. */
-function prTitle(root) {
-  const run = spawnProgram("gh", ["pr", "view", "--json", "title", "--jq", ".title"], { cwd: root, encoding: "utf8", timeout: 4000, stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, GH_PROMPT_DISABLED: "1" } });
-  return run.status === 0 ? run.stdout.trim() : "";
-}
-
-/**
- * The chunk a ref names, as { chunk, note } or { problem }. A chunk's lanes
- * share its ref, so a ref with lanes asks for the lane.
- */
-export function chunkOfRef(config, read, ref) {
-  const rows = rowsByRef([read(config.buildOrder.file), read(config.buildOrder.done)], ref);
-  const ids = [...new Set(rows.map((row) => chunkId(row.chunk)))];
-  if (!ids.length) return { problem: `no chunk has Ref ${ref} in ${config.buildOrder.file} or ${config.buildOrder.done}; add it to the chunk's row` };
-  if (ids.length > 1) return { problem: `Ref ${ref} is on ${ids.join(", ")}; name the one: wf <ready | done> chunk <${ids.join(" | ")}>` };
-  return { chunk: ids[0] };
-}
-
-/**
- * The chunk a track runs for: the one named, by its ID or its ref, or, with
- * none named and buildOrder.ref set, the one whose ref the pull request's
- * title or the branch carries. { chunk, note } or { problem }.
- */
-export function chosenChunk(root, config, track, chunk, io = {}) {
-  if (track !== "chunk" || !refPattern(config)) return { chunk };
-  const read = io.read ?? ((path) => (existsSync(join(root, path)) ? lf(readFileSync(join(root, path), "utf8")) : ""));
-  if (chunk !== undefined) {
-    // An older chunk id can be a bare number, such as 35, so a ref is tried first unless the name starts CH-.
-    if (/^CH-/i.test(chunk) || !isRef(chunk, config)) return { chunk };
-    const found = chunkOfRef(config, read, chunk);
-    return found.chunk ? { chunk: found.chunk, note: `${found.chunk}, from Ref ${chunk}` } : found;
-  }
-  const branch = (io.branch ?? (() => git(root, "branch", "--show-current").stdout.trim()))();
-  const title = (io.prTitle ?? (() => prTitle(root)))();
-  const ref = refOf({ title, branch }, config);
-  if (!ref) return { chunk };
-  const found = chunkOfRef(config, read, ref);
-  const from = refOf({ title }, config) === ref ? "the pull request's title" : "the branch";
-  return found.chunk ? { chunk: found.chunk, note: `${found.chunk}, from Ref ${ref} in ${from}` } : found;
-}
-
 /** Run a track's list and print it; resolves to 1 when any step failed. */
 export function runTrack(root, config, phase, [track, named, ...flags], io = {}, log = console.log) {
-  const chosen = chosenChunk(root, config, track, named, io);
-  if (chosen.problem) {
-    log(`FAIL the chunk is named: ${chosen.problem}`);
-    return 1;
-  }
-  const chunk = chosen.chunk;
-  if (chosen.note) log(`Chunk: ${chosen.note}.`);
+  const chunk = named;
   const lane = chunk && laneOf(chunk);
   const known = !lane || config.lanes.names.includes(lane.lane);
   // --agreed accepts a breaking contract change, so it belongs only to a lane's wf done.
   const flagsFit = flags.every((flag) => flag === "--agreed") && (!flags.length || (phase === "done" && track === "chunk" && lane));
   if (!TRACKS.includes(track) || (chunk !== undefined && !CHUNK_ID.test(chunk)) || !known || !flagsFit) {
-    const byRef = refPattern(config) ? ", or the chunk's Ref" : "";
-    log(`Usage: wf ${phase} <${TRACKS.join(" | ")}> [chunk] [--agreed], a chunk such as CH-01 or a lane such as CH-01-fe (${config.lanes.names.join(", ")})${byRef}; --agreed only with wf done chunk <lane>`);
+    log(`Usage: wf ${phase} <${TRACKS.join(" | ")}> [chunk] [--agreed], a chunk such as CH-01 or a lane such as CH-01-fe (${config.lanes.names.join(", ")}); --agreed only with wf done chunk <lane>`);
     return 2;
   }
   let failed = 0;

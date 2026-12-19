@@ -134,15 +134,12 @@ export function survey(root, git = (args) => execFileSync(gitProgram(), args, { 
   const keys = capitalKeys([...names, ...subjects]);
   const forms = branchForms(names, keys);
   const leads = subjectLeads(subjects, keys);
-  const branchRefs = forms.find((form) => form.form === "<user>/<ref>-<slug>");
   const top = forms.find((form) => form.form !== "other");
-  const refsSeen = [...leads.refs, ...names.flatMap((name) => refsIn(name.split(/[/]/).flatMap((part) => [part.split("-")[0], part.split("-").slice(0, 2).join("-")]), keys))];
   const runner = hookRunner(root, tryGit(["config", "core.hooksPath"]).trim());
   return {
     base,
     branches: { looked: names.length, forms, recommended: top?.pattern ?? "" },
-    subjects: { looked: subjects.length, ...leads.counts, recommended: leads.counts.ref > leads.counts.scope ? "{ref}: " : "{scope}: " },
-    refs: { seen: [...new Set(refsSeen)].slice(0, 10), recommended: branchRefs || leads.counts.ref ? refPatternOf(refsSeen) : "" },
+    subjects: { looked: subjects.length, ...leads.counts, recommended: "{scope}: " },
     agentFiles: agentFiles(root),
     hooks: { runner: runner?.found ?? "", recommended: runner?.chain ?? "" },
   };
@@ -155,7 +152,6 @@ export function surveyLines(found) {
   lines.push(found.branches.recommended ? `branches.pattern: ${found.branches.recommended}` : "branches.pattern: empty, the kit's <scope>/<slug>");
   lines.push(`Subjects: ${found.subjects.scope} start with a scope, ${found.subjects.ref} with a ref, ${found.subjects.other} with neither.`);
   lines.push(`commits.subject: ${JSON.stringify(found.subjects.recommended)}`);
-  lines.push(found.refs.recommended ? `buildOrder.ref: ${found.refs.recommended} (seen: ${found.refs.seen.join(", ")})` : "buildOrder.ref: empty, no tracker refs seen");
   for (const file of found.agentFiles) lines.push(`${file.file}: ${file.bytes} bytes, ${file.handWritten ? "hand-written: sync keeps a copy in docs/archive/agent-rules-<date>/ and replaces it" : "synced by the kit before"}`);
   lines.push(found.hooks.runner ? `hooks.chain: ${JSON.stringify(found.hooks.recommended)} (found ${found.hooks.runner})` : "hooks.chain: empty, no hook runner found");
   return lines;

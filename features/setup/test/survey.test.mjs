@@ -56,8 +56,10 @@ test("the survey reads a clone: its branches, subjects, agent files, and hook ru
   assert.equal(found.base, "main");
   assert.equal(found.branches.looked, 3);
   assert.match(found.branches.recommended, /\(\?<ref>\\d\{10\}\)/);
-  assert.equal(found.subjects.recommended, "{ref}: ");
-  assert.equal(found.refs.recommended, "\\d{10}");
+  // Subjects that lead with a tracker's ref are counted, and the kit's own lead is still the one it sets.
+  assert.equal(found.subjects.ref, 2);
+  assert.equal(found.subjects.recommended, "{scope}: ");
+  assert.equal(found.refs, undefined);
   assert.deepEqual(found.agentFiles.map((file) => [file.file, file.handWritten]), [["AGENTS.md", true], ["CLAUDE.md", false]]);
   assert.deepEqual(found.hooks, { runner: ".pre-commit-config.yaml", recommended: "pre-commit" });
   assert.ok(surveyLines(found).some((line) => line.startsWith("AGENTS.md: ") && line.includes("hand-written")));
@@ -70,7 +72,6 @@ test("a new clone with nothing to read recommends the kit's defaults", () => {
   const found = survey(root);
   assert.equal(found.branches.recommended, "");
   assert.equal(found.subjects.recommended, "{scope}: ");
-  assert.equal(found.refs.recommended, "");
   assert.deepEqual(found.agentFiles, []);
   assert.equal(found.hooks.recommended, "");
 });
