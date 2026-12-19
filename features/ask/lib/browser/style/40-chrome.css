@@ -48,6 +48,9 @@ dialog.palette { width: min(620px, calc(100vw - 32px)); margin-top: 12vh; }
 .palette input { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 14px 16px; font-size: 15px; }
 .palette input:focus { box-shadow: none; }
 .palette .results { max-height: 50vh; overflow: auto; padding: 6px; }
+/* The row Enter runs: focus stays in the input, so the row carries its own mark. A long description gives way before the command's name. */
+.palette .item.on { box-shadow: inset 3px 0 0 var(--accent); }
+.palette .item .s { min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 dialog.keys { padding: 18px 20px; width: min(560px, calc(100vw - 32px)); }
 dialog.keys h2 { margin: 0 0 10px; font-size: 15px; }
 dialog.keys table { border-collapse: collapse; font-size: 13px; width: 100%; }

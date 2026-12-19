@@ -55,6 +55,18 @@ const laterPage = () => ({
 
 const forPick = (id) => `document.querySelector("#q-${id} .later-for")`;
 
+test("the command palette lists one command a line, the one Enter runs marked, a long description giving way to the name", async () => {
+  await openPage(choices());
+  await press("k", { ctrl: true });
+  await until(() => js(`document.querySelector("dialog.palette")?.open === true`));
+  assert.equal(await style(".palette .item", "display"), "flex");
+  const tops = await js(`[...document.querySelectorAll(".palette .item")].slice(0, 3).map((el) => el.getBoundingClientRect().top)`);
+  assert.ok(tops[0] < tops[1] && tops[1] < tops[2], `one a line: ${tops}`);
+  assert.match(await style(".palette .item.on", "box-shadow"), /inset/, "the chosen row is marked");
+  const reset = await js(`(() => { const row = [...document.querySelectorAll(".palette .item")].find((el) => el.textContent.startsWith("Reset settings")); row.closest(".results").style.width = "360px"; return { t: row.querySelector(".t").scrollWidth <= row.querySelector(".t").clientWidth, s: row.querySelector(".s").clientWidth <= row.clientWidth * 0.46 }; })()`);
+  assert.deepEqual(reset, { t: true, s: true }, "the name stays whole, the description gives way");
+});
+
 test("R takes the current question's recommendation, and only its", async () => {
   await openPage(choices());
   assert.equal(await current(), "q1");

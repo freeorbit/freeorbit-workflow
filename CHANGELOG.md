@@ -14,7 +14,9 @@ The command palette's rows took the look of a popover's only inside a popover, a
 
 ### Fixed
 
-- The command palette (Ctrl+K on an ask page) lists one command a line, its description and its key on the right, the one chosen marked, as a popover's menu does.
+- The command palette (Ctrl+K on an ask page) lists one command a line, its description and its key on the right, as a popover's menu does.
+- The row Enter runs is marked with a bar in the accent colour, since the arrow keys move it while focus stays in the input. A long description is cut short before the command's name is.
+- A page made before the upgrade keeps its palette as it was until it is asked again.
 
 ## v2.7.0: a branch's merge waits only on the questions it raised and its chunk's, and buildOrder.ref is gone
 
