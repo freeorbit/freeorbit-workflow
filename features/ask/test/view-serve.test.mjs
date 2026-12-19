@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { request } from "node:http";
+import { createServer, request } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
@@ -22,6 +22,17 @@ import { readSettings, settingsFile, writeSettings } from "../lib/view/settings.
 import { asker, ensureHub, hubBroken, hubUp, keptToken, olderVersion, projects, register, stateDir } from "../lib/view/hub.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { projectKey, SERVER, withViewServer } from "../lib/view/view.mjs";
+
+// A port no program holds, from the system: a random one could fall in the range
+// the system lends to outgoing connections, as many tests at once make in CI.
+const freePort = () =>
+  new Promise((done, fail) => {
+    const probe = createServer().once("error", fail);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close(() => done(port));
+    });
+  });
 
 const here = dirname(fileURLToPath(import.meta.url));
 // No shared server is started, and the registry is a throwaway one.
@@ -376,7 +387,7 @@ test("view setup replaces the old python server and keeps the project's own entr
 });
 
 test("a second start finds the shared server and reuses it, and stop ends it", async () => {
-  const port = 20000 + Math.floor(Math.random() * 20000);
+  const port = await freePort();
   const env = { ...process.env, WF_ASK_NO_SERVER: "" };
   const first = await ensureHub({ port, env });
   try {
@@ -400,7 +411,7 @@ test("a server older than the kit is started again on the kit, with the token it
   assert.equal(olderVersion("0.70.0", "0.69.9"), false, "a newer server is left alone");
   assert.equal(olderVersion("0.9.0", "0.10.0"), true, "by number, not by letter");
   assert.equal(olderVersion(undefined, "0.69.2"), false);
-  const port = 20000 + Math.floor(Math.random() * 20000);
+  const port = await freePort();
   const env = { ...process.env, WF_ASK_NO_SERVER: "", WF_STATE_DIR: mkdtempSync(join(tmpdir(), "wf-ask-old-")) };
   // An old server, as an earlier kit left it: its record in the state folder, its own token.
   const old = await serve({ resolve: () => null, list: () => [], check: checkAnswers, stateOf: askState, port, log: () => {}, version: "0.0.1", onStop: () => old.close() });
@@ -430,7 +441,7 @@ test("a server at the kit's version whose own kit is gone is started again on th
   // As a hub from a worktree since removed answers: /__hub at this version, every page failing; and one from before /__hub named its kit.
   const failing = [[/^\/$/, (req, res) => { res.writeHead(500); res.end(); }]];
   for (const [what, opts] of [["names its kit", { kit: gone }], ["names none, and its front page fails", { extra: failing }]]) {
-    const port = 20000 + Math.floor(Math.random() * 20000);
+    const port = await freePort();
     const env = { ...process.env, WF_ASK_NO_SERVER: "", WF_STATE_DIR: mkdtempSync(join(tmpdir(), "wf-ask-gone-")) };
     const broken = await serve({ resolve: () => null, list: () => [], check: checkAnswers, stateOf: askState, port, log: () => {}, version: kit, onStop: () => broken.close(), ...opts });
     writeFileSync(join(stateDir(env), "view-hub.json"), JSON.stringify({ pid: process.pid, port, token: broken.token, version: kit }));
