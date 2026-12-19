@@ -35,7 +35,6 @@ test("a ref pattern covers every number length and key seen, and is empty for no
 test("subjects that lead with a ref, a scope, or neither are counted", () => {
   const leads = subjectLeads(["2928247994: a demo waits for approval (#853)", "RUM-496: shared skills", "docs: say what the code does", "feat(foresight): add hunt", "Merge pull request #8 from x", "Initial commit"]);
   assert.deepEqual(leads.counts, { scope: 2, ref: 2, other: 2 });
-  assert.deepEqual(leads.refs, ["2928247994", "RUM-496"]);
 });
 
 test("the survey reads a clone: its branches, subjects, agent files, and hook runner, and recommends each", () => {

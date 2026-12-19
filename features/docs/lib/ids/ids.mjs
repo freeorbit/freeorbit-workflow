@@ -7,7 +7,6 @@
 // An ID is unique across the whole app. A kind with an area in it carries
 // the area's prefix, such as GM: R-GM-119 is the Gmail area's rule 119.
 
-
 /** The area prefixes a project has, such as ["APP", "GM", "DR"]. */
 export const prefixesOf = (config) => config.areas.map((area) => area.prefix).filter(Boolean);
 

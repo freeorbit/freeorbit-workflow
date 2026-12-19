@@ -16,7 +16,7 @@ To upgrade, pin the version's tag in the project, as [Install in a project](READ
 
 ### Changed
 
-- `wf signoffs` holds a merge on the `needs` lines in the pull request's body, on the questions the branch raised, as open rows the base branch (`design.base`) did not have where they parted, and on the questions under the chunk named with `--chunk`, which `wf done chunk` passes. Other chunks' questions are listed, a line a chunk, and hold nothing here. With no base branch to compare and no chunk named, every chunk's count, as before, and it says why.
+- `wf signoffs` holds a merge on the `needs` lines in the pull request's body, on the questions the branch raised, open rows it added, moved under another heading, or opened again since it parted from the base branch (`design.base`), as `wf question table` reads them, and on the questions under the chunk named with `--chunk`, which `wf done chunk` passes. Other chunks' questions are listed, a line a chunk, and hold nothing here. With no base branch to compare, or no questions log on it, and no chunk named, every chunk's count, as before, and it says why.
 - `wf ready chunk` and `wf done chunk` take a chunk's ID alone, and read no pull request's title.
 
 ### Removed

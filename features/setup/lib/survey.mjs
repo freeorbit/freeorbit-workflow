@@ -77,19 +77,16 @@ export function branchForms(names, keys = capitalKeys(names)) {
   return [...forms.values()].map((entry) => ({ ...entry, pattern: patterns[entry.form] })).sort((a, b) => b.count - a.count);
 }
 
-/** How a list of subjects starts, as counts of { scope, ref, other }, with the refs seen. */
+/** How a list of subjects starts, as counts of { scope, ref, other }. */
 export function subjectLeads(subjects, keys = capitalKeys(subjects)) {
   const counts = { scope: 0, ref: 0, other: 0 };
-  const refs = [];
   for (const subject of subjects) {
     const lead = /^([^\s:]+):\s/.exec(subject)?.[1];
-    if (lead && refsIn([lead], keys).length) {
-      counts.ref += 1;
-      refs.push(lead);
-    } else if (lead && /^[a-z][a-z0-9-]*(\([^)]*\))?$/.test(lead)) counts.scope += 1;
+    if (lead && refsIn([lead], keys).length) counts.ref += 1;
+    else if (lead && /^[a-z][a-z0-9-]*(\([^)]*\))?$/.test(lead)) counts.scope += 1;
     else counts.other += 1;
   }
-  return { counts, refs };
+  return { counts };
 }
 
 /** The hook runner a repository uses, and what hooks.chain would name, or null. */

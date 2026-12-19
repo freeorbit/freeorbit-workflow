@@ -129,10 +129,10 @@ The inbox groups the lines under their source page. The notification says "2 que
 
 ### Sign-offs
 
-Sign-offs follow the rule the docs already state:
-- **A row under the branch's own chunk** blocks the merge. The chunk comes from `chosenChunk()` (`features/tracks/lib/tracks.mjs`), from the Ref in the branch or the pull request's title.
-- **A row under another chunk** is listed as "waits on CH-40, not this branch" and blocks nothing.
-- **A branch whose chunk can't be found** behaves as today, with a line saying why.
+Sign-offs follow the rule the docs already state, as v2.7.0 has it:
+- **A row the branch raised**, new on it, moved by it, or opened again, blocks the merge, and so does **a row under the branch's chunk**, the one `--chunk` names, which `wf done chunk` passes.
+- **A row under another chunk**, raised before the branch, is listed as "waits on CH-40, not this branch" and blocks nothing.
+- **A branch with no base to compare and no chunk named** counts every chunk's rows, with a line saying why.
 
 ### Revisit
 

@@ -78,7 +78,7 @@ test("a stale bypass leaves a question it does not name open, and one in the log
   const { lines, code } = signoffs(config(), [["q.md", QLOG], [PR_BODY, stale]], { gh: fakeGh() });
   assert.equal(code, 1);
   assert.ok(lines.some((line) => /needs owner .*Q-002 Which store\?/.test(line)), "Q-002 still blocks");
-  assert.ok(lines.some((line) => /names Q-007, which no chunk waits on/.test(line)));
+  assert.ok(lines.some((line) => /names Q-007, which does not hold this branch's merge/.test(line)));
   assert.equal(signoffs(config(), [["q.md", `${QLOG}\n${BYPASS}\n`]], { gh: fakeGh() }).code, 1, "only the pull request's body holds a bypass");
 });
 
@@ -145,6 +145,14 @@ test("which questions hold a branch: --chunk, which the build order must list, a
   assert.deepEqual([...scope.added], ["Q-009"], "the row the base branch did not have");
   // A name that is no chunk of the build order would let every question through, so it is refused.
   for (const wrong of ["CH-5", "ch-05", "x"]) assert.match(branchScope("/nowhere", plain, wrong, { read }).problem, /no chunk .* in docs\/build-order\.md/, wrong);
+  // A row the branch moved under another heading is the branch's too, as wf question table reads it.
+  const moved = `${QLOG.replace("## CH-01: Sign-in", "## CH-07: Settings")}`;
+  const movedScope = branchScope("/nowhere", plain, null, { read: (path) => (path.endsWith("open-questions.md") ? moved : read(path)), mergeBase: () => "abc123", textAt: () => QLOG });
+  assert.deepEqual([...movedScope.added].sort(), ["Q-001", "Q-002"]);
+  // A log that was not on the base branch tells nothing: every chunk's count, and the reason is said.
+  const fresh = branchScope("/nowhere", plain, null, { read, mergeBase: () => "abc123", textAt: () => "" });
+  assert.equal(fresh.added, null);
+  assert.match(fresh.why, /open-questions\.md is not on main where this branch parted from it/);
   // With no base branch to compare, the questions it raised cannot be told, and the reason is said.
   const lost = branchScope("/nowhere", plain, null, { read, mergeBase: () => "" });
   assert.equal(lost.added, null);

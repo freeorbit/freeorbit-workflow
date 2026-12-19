@@ -117,7 +117,11 @@ export function signoffs(config, texts, io = {}) {
   const open = texts.flatMap(([source, text]) => openNeeds(text, source, scope));
   // Other chunks' questions are said, each chunk on a line, so no one takes them for answered; they hold no merge here.
   const byChunk = new Map();
-  for (const row of texts.flatMap(([source, text]) => otherChunks(text, source, scope))) byChunk.set(`${row.source}\u0000${row.chunk}`, [...(byChunk.get(`${row.source}\u0000${row.chunk}`) ?? []), row]);
+  for (const row of texts.flatMap(([source, text]) => otherChunks(text, source, scope))) {
+    const key = `${row.source}\u0000${row.chunk}`;
+    if (!byChunk.has(key)) byChunk.set(key, []);
+    byChunk.get(key).push(row);
+  }
   const later = [...byChunk.values()].map((rows) => `${rows[0].source}: waits on ${rows[0].chunk}, not this branch: ${rows.map((row) => `${row.id} (${row.role})`).join(", ")}`);
   // With neither known, every chunk's question holds the merge, and the reason is said once there is one.
   const unknown = !scope.chunk && !scope.added && scope.why && open.some((need) => need.id) ? [`Every chunk's questions count: ${scope.why}.`] : [];
@@ -137,7 +141,7 @@ export function signoffs(config, texts, io = {}) {
       }
       for (const id of line.ids) if (openIds.has(id)) covered.set(id, line);
       const stale = line.ids.filter((id) => !openIds.has(id));
-      if (stale.length) out.push(`${PR_BODY}: the bypass by @${line.handle} names ${stale.join(", ")}, which no chunk waits on`);
+      if (stale.length) out.push(`${PR_BODY}: the bypass by @${line.handle} names ${stale.join(", ")}, which does not hold this branch's merge`);
     }
   }
   const blocking = [];
@@ -183,12 +187,16 @@ export function branchScope(root, config, named, io = {}) {
     return { problem: `no chunk ${named} in ${config.buildOrder.file} or ${config.buildOrder.done}; name a chunk by its ID, such as CH-05, as its row has it` };
   }
   const base = (io.mergeBase ?? (() => mergeBase(root, config.design.base)))();
-  let added = null;
-  if (base) {
-    const before = new Set(questionRows((io.textAt ?? ((path) => textAt(root, base, path)))(config.logs.openQuestions)).map((row) => row.id));
-    added = new Set(questionRows(read(config.logs.openQuestions)).map((row) => row.id).filter((id) => !before.has(id)));
+  // The branch's: a row new on it, one it moved under another heading, as a revisited question moves under its chunk,
+  // and one it opened again, as `wf question table` reads them.
+  const then = base ? (io.textAt ?? ((path) => textAt(root, base, path)))(config.logs.openQuestions) : "";
+  if (!base || !then) {
+    const why = base ? `${config.logs.openQuestions} is not on ${config.design.base} where this branch parted from it, so the questions it raised cannot be told` : `no ${config.design.base} branch here that this one parted from, so the questions it raised cannot be told`;
+    return { chunk: named || null, added: null, why: `${why}; name its chunk with --chunk <id>` };
   }
-  return { chunk: named || null, added, why: base ? "" : `no ${config.design.base} branch here that this one parted from, so the questions it raised cannot be told; name its chunk with --chunk <id>` };
+  const before = new Map(questionRows(then).map((row) => [row.id, row.heading]));
+  const added = new Set(questionRows(read(config.logs.openQuestions)).filter((row) => before.get(row.id) !== row.heading).map((row) => row.id));
+  return { chunk: named || null, added, why: "" };
 }
 
 /**
