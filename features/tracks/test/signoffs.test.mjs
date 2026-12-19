@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { branchChunk, bypassLine, bypassLines, openNeeds, PR_BODY, signoffs } from "../lib/signoffs.mjs";
+import { branchScope, bypassLine, bypassLines, openNeeds, PR_BODY, signoffs } from "../lib/signoffs.mjs";
 
 const PEOPLE = [
   { name: "Ana", handle: "ana", roles: ["owner", "reviewer"] },
@@ -78,7 +78,7 @@ test("a stale bypass leaves a question it does not name open, and one in the log
   const { lines, code } = signoffs(config(), [["q.md", QLOG], [PR_BODY, stale]], { gh: fakeGh() });
   assert.equal(code, 1);
   assert.ok(lines.some((line) => /needs owner .*Q-002 Which store\?/.test(line)), "Q-002 still blocks");
-  assert.ok(lines.some((line) => /names Q-007, which no chunk waits on/.test(line)));
+  assert.ok(lines.some((line) => /names Q-007, which does not hold this branch's merge/.test(line)));
   assert.equal(signoffs(config(), [["q.md", `${QLOG}\n${BYPASS}\n`]], { gh: fakeGh() }).code, 1, "only the pull request's body holds a bypass");
 });
 
@@ -96,41 +96,65 @@ test("--bypass writes a line for the signed-in admin, and refuses anyone else", 
 
 test("with the branch's chunk known, only its questions hold the merge, and another chunk's are said", () => {
   const two = `${QLOG}\n## CH-02: Settings\n\n${QHEAD}\n| Q-003 | Dark mode? | owner | developer | none | 2026-11-10 |\n\n## CH-01-fe: Sign-in screens\n\n${QHEAD}\n| Q-004 | Which icon? | designer | developer | none | 2026-11-10 |\n`;
-  assert.deepEqual(openNeeds(two, "q.md", "CH-01").map((need) => need.id), ["Q-001", "Q-002", "Q-004"], "a lane's question waits on its chunk");
-  assert.deepEqual(openNeeds(two, "q.md", "CH-01-fe").map((need) => need.id), ["Q-001", "Q-002", "Q-004"], "and the chunk's on its lane");
-  const blocked = signoffs(config(), [["q.md", two]], { chunk: "CH-02" });
+  assert.deepEqual(openNeeds(two, "q.md", { chunk: "CH-01" }).map((need) => need.id), ["Q-001", "Q-002", "Q-004"], "a lane's question waits on its chunk");
+  assert.deepEqual(openNeeds(two, "q.md", { chunk: "CH-01-fe" }).map((need) => need.id), ["Q-001", "Q-002", "Q-004"], "and the chunk's on its lane");
+  const blocked = signoffs(config(), [["q.md", two]], { scope: { chunk: "CH-02" } });
   assert.equal(blocked.code, 1);
   assert.match(blocked.lines.join("\n"), /needs owner \(Ana\): Q-003 Dark mode\?/);
-  assert.match(blocked.lines.join("\n"), /q\.md: waits on CH-01, not CH-02: needs designer: Q-001/);
+  assert.match(blocked.lines.join("\n"), /q\.md: waits on CH-01, not this branch: Q-001 \(designer\), Q-002 \(owner\)/, "another chunk's, on one line");
   assert.match(blocked.lines.at(-1), /^1 open/);
-  const free = signoffs(config(), [["q.md", QLOG]], { chunk: "CH-02" });
+  const free = signoffs(config(), [["q.md", QLOG]], { scope: { chunk: "CH-02" } });
   assert.equal(free.code, 0, free.lines.join("\n"));
-  assert.match(free.lines.join("\n"), /waits on CH-01, not CH-02/);
+  assert.match(free.lines.join("\n"), /waits on CH-01, not this branch/);
   assert.equal(free.lines.at(-1), "No open sign-offs.");
-  // With none known, every chunk's question holds it, and the reason is said.
-  const all = signoffs(config(), [["q.md", two]], { why: "buildOrder.ref is not set" });
+  // With neither the chunk nor the questions the branch raised known, every chunk's question holds it, and the reason is said.
+  const all = signoffs(config(), [["q.md", two]], { scope: { why: "no main branch here" } });
   assert.equal(all.code, 1);
-  assert.equal(all.lines[0], "Every chunk's questions count: buildOrder.ref is not set.");
+  assert.equal(all.lines[0], "Every chunk's questions count: no main branch here.");
   assert.match(all.lines.at(-1), /^4 open/);
 });
 
-test("a bypass names only the branch's chunk's questions", () => {
+test("the questions a branch raised hold its merge, whatever their chunk; others' questions hold another chunk's", () => {
+  const two = `${QLOG}\n## CH-55: Settings and account\n\n${QHEAD}\n| Q-128 | What does Change password say? | designer | developer | none | 2026-12-17 |\n| Q-130 | Which avatar size? | designer | developer | none | 2026-12-19 |\n`;
+  // A branch with no chunk, such as a kit upgrade, that raised Q-130: only it holds the merge.
+  const upgrade = signoffs(config(), [["q.md", two]], { scope: { chunk: null, added: new Set(["Q-130"]) } });
+  assert.equal(upgrade.code, 1);
+  assert.deepEqual(upgrade.lines.filter((line) => line.includes("needs")).map((line) => line.match(/Q-\d+/)[0]), ["Q-130"]);
+  assert.match(upgrade.lines.join("\n"), /waits on CH-55, not this branch: Q-128 \(designer\)/);
+  // One that raised none merges, the others said.
+  const none = signoffs(config(), [["q.md", two]], { scope: { added: new Set() } });
+  assert.equal(none.code, 0, none.lines.join("\n"));
+  assert.match(none.lines.join("\n"), /waits on CH-01, not this branch[\s\S]*waits on CH-55, not this branch/);
+  // CH-55's own branch: its chunk's questions and those it raised.
+  assert.deepEqual(openNeeds(two, "q.md", { chunk: "CH-55", added: new Set(["Q-001"]) }).map((need) => need.id), ["Q-001", "Q-128", "Q-130"]);
+});
+
+test("a bypass names only the questions that hold this branch's merge", () => {
   const two = `${QLOG}\n## CH-02: Settings\n\n${QHEAD}\n| Q-003 | Dark mode? | owner | developer | none | 2026-11-10 |\n`;
-  const line = bypassLine(config(), [["q.md", two]], "signed off by phone", "2026-11-10", fakeGh(), "CH-02");
+  const line = bypassLine(config(), [["q.md", two]], "signed off by phone", "2026-11-10", fakeGh(), { chunk: "CH-02" });
   assert.equal(line, "- [x] bypassed by @bo on 2026-11-10: signed off by phone (Q-003)");
 });
 
-test("the branch's chunk comes from --chunk, then the pull request's title or the branch, by buildOrder.ref", () => {
-  const order = "| Chunk | Title | Who | Ref | Status |\n| --- | --- | --- | --- | --- |\n| CH-05 | Sign-in | developer | RUM-12 | Not started |\n| CH-07 | Settings | developer | RUM-14 | Not started |\n";
-  const read = (path) => (path.endsWith("build-order.md") ? order : "");
+test("which questions hold a branch: --chunk, which the build order must list, and the rows it raised since it parted from the base branch", () => {
+  const order = "| Chunk | Title | Who | Status |\n| --- | --- | --- | --- |\n| CH-05 | Sign-in | developer | Not started |\n| CH-07 | Settings | developer | Not started |\n";
+  const now = `${QLOG}| Q-009 | New? | owner | developer | none | 2026-12-19 |\n`;
+  const read = (path) => (path.endsWith("build-order.md") ? order : path.endsWith("open-questions.md") ? now : "");
   const plain = config({}, { buildOrder: { ...DEFAULTS.buildOrder, file: "docs/build-order.md" } });
-  assert.deepEqual(branchChunk("/nowhere", plain, "CH-07", "", { read }), { chunk: "CH-07" });
-  assert.match(branchChunk("/nowhere", plain, null, "", { read }).why, /buildOrder\.ref is not set/);
+  const scope = branchScope("/nowhere", plain, "CH-07", { read, mergeBase: () => "abc123", textAt: () => QLOG });
+  assert.equal(scope.chunk, "CH-07");
+  assert.deepEqual([...scope.added], ["Q-009"], "the row the base branch did not have");
   // A name that is no chunk of the build order would let every question through, so it is refused.
-  for (const wrong of ["CH-5", "ch-05", "x"]) assert.match(branchChunk("/nowhere", plain, wrong, "", { read }).problem, /no chunk .* in docs\/build-order\.md/, wrong);
-  const withRef = config({}, { buildOrder: { ...DEFAULTS.buildOrder, file: "docs/build-order.md", ref: "RUM-\\d+" } });
-  assert.deepEqual(branchChunk("/nowhere", withRef, null, "RUM-12: sign-in", { read, branch: () => "tom/sign-in" }), { chunk: "CH-05" });
-  assert.deepEqual(branchChunk("/nowhere", withRef, "RUM-12", "", { read, branch: () => "tom/sign-in" }), { chunk: "CH-05" }, "a Ref names its chunk");
-  assert.match(branchChunk("/nowhere", withRef, "CH-07", "RUM-12: sign-in", { read, branch: () => "tom/sign-in" }).problem, /the branch carries CH-05, not CH-07/);
-  assert.match(branchChunk("/nowhere", withRef, null, "", { read, branch: () => "tom/sign-in" }).why, /neither the pull request's title nor the branch carries a chunk's Ref/);
+  for (const wrong of ["CH-5", "ch-05", "x"]) assert.match(branchScope("/nowhere", plain, wrong, { read }).problem, /no chunk .* in docs\/build-order\.md/, wrong);
+  // A row the branch moved under another heading is the branch's too, as wf question table reads it.
+  const moved = `${QLOG.replace("## CH-01: Sign-in", "## CH-07: Settings")}`;
+  const movedScope = branchScope("/nowhere", plain, null, { read: (path) => (path.endsWith("open-questions.md") ? moved : read(path)), mergeBase: () => "abc123", textAt: () => QLOG });
+  assert.deepEqual([...movedScope.added].sort(), ["Q-001", "Q-002"]);
+  // A log that was not on the base branch tells nothing: every chunk's count, and the reason is said.
+  const fresh = branchScope("/nowhere", plain, null, { read, mergeBase: () => "abc123", textAt: () => "" });
+  assert.equal(fresh.added, null);
+  assert.match(fresh.why, /open-questions\.md is not on main where this branch parted from it/);
+  // With no base branch to compare, the questions it raised cannot be told, and the reason is said.
+  const lost = branchScope("/nowhere", plain, null, { read, mergeBase: () => "" });
+  assert.equal(lost.added, null);
+  assert.match(lost.why, /no main branch here that this one parted from/);
 });

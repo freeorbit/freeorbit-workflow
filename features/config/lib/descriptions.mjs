@@ -43,7 +43,6 @@ export const DESCRIPTIONS = {
   "buildOrder.done": "Where a finished chunk's row moves, with what it delivered.",
   "buildOrder.groups": "The chunk groups, in order; a chunk's status puts it in one.",
   "buildOrder.stepWords": "The word an Areas cell starts with, so a script can read where each step stands.",
-  "buildOrder.ref": "A tracker's ref, as a pattern matched whole, such as \"[0-9]{9,12}\". When set, a chunk row carries its ref in a Ref column, and wf ready, wf done, and wf id take the ref as well as the chunk's ID.",
 
   logs: "The append-only logs, by kind.",
   "logs.openQuestions": "Every question not settled yet, one table under the chunk it blocks, each with a Q-ID.",
@@ -348,7 +347,7 @@ export const DESCRIPTIONS = {
   "branches.slugMax": "A branch's slug, after its scope, is at most this many characters.",
   "branches.pattern": "A branch name, as a pattern matched whole with named groups: scope, user, ref, and slug. A scope must be one of `scopes`, and a slug is lowercase words joined by hyphens. Empty keeps <scope>/<slug>.",
   commits: "How the commit and pull-request skills write a subject.",
-  "commits.subject": "The subject's lead, before what changed: \"{scope}: \" or \"{ref}: \", where the ref is the chunk's Ref cell or the branch's ref.",
+  "commits.subject": "The subject's lead, before what changed, around {scope}, such as \"{scope}: \".",
   ai: "The agent tools the team uses.",
   "ai.tools": '"claude" (Claude Code), "opencode", and "codex"; wf ai:sync writes OpenCode\'s files, and Codex\'s skill stubs in .agents/skills, only when each is listed.',
   hooks: "The kit's hooks: the Claude Code guard, and the git hooks' chained runner.",

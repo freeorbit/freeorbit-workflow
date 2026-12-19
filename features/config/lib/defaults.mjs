@@ -70,8 +70,6 @@ export const DEFAULTS = {
     done: "docs/log/chunks-done.md",
     groups: ["In progress", "Waiting", "Not started"],
     stepWords: ["Done", "Waiting on the owner", "In progress", "Not started"],
-    // A tracker's ref a chunk carries in a Ref column, as a pattern, such as "[0-9]{9,12}"; empty when chunks carry none.
-    ref: "",
   },
   logs: {
     openQuestions: "docs/log/open-questions.md",
@@ -420,7 +418,7 @@ export const DEFAULTS = {
     pattern: "",
   },
   commits: {
-    // How a commit subject and a pull request title start: "{scope}: " or "{ref}: ", the ref a chunk's or the branch's.
+    // How a commit subject and a pull request title start, around "{scope}", such as "{scope}: ".
     subject: "{scope}: ",
   },
   ai: {
@@ -579,9 +577,8 @@ export const REASONS = {
   "branches.protected": "The base stays releasable and a release line takes only fixes, so both change only through pull requests (branches.md).",
   "branches.slugMax": "Forty characters keeps a branch name readable in a list and a prompt.",
   "branches.pattern": "Most projects take the kit's names; one that already names branches its own way, with tools that read them, keeps its names rather than renaming its history.",
-  "commits.subject": "A subject that starts with the part of the project it changes reads at a glance in the log; a project whose tools find a tracker's ref in the subject leads with the ref instead.",
+  "commits.subject": "A subject that starts with the part of the project it changes reads at a glance in the log.",
   "hooks.chain": "Pointing git at the kit's hooks turns any other runner's hooks off; naming the runner here keeps its checks running after the kit's.",
-  "buildOrder.ref": "A project that tracks work on an outside tracker keeps each item's ref beside the chunk, so its own tools, which read the ref, keep working; empty, no chunk carries one.",
   "design.samePicture":
     "Chromium draws letters a little differently on each machine, so a picture drawn on another computer differs in every line of text; compared in 4x4 blocks, 133 frames redrawn from unchanged sources stayed at or under 73 hard blocks and 834 soft ones (2026-12-17), and a 60x50 button is about 190. A project whose pictures still churn raises its limits.",
   "design.source": "Some designers draw in HTML beside the code, others only in a design tool; with png the exported pictures are the frames, and the storyboard and screen review work the same.",

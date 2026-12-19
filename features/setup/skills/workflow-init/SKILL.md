@@ -29,8 +29,8 @@ The kit is not installed yet, so there is no ask page: ask with the question too
 - **The agent tools.** `claude`, `opencode`, `codex`, or several, for `ai.tools`.
 - **For a repository with a history**, with the survey's answer recommended:
   - **Branch names.** The kit's `<scope>/<slug>`, or the form the survey found, as `branches.pattern`.
-  - **Commit subjects.** Scope first, `{scope}: `, or the tracker's ref first, `{ref}: `, as `commits.subject`.
-  - **Where work is tracked.** Whether each chunk carries an outside tracker's ref, with its pattern as `buildOrder.ref`; its statuses can be the build order's groups, as `buildOrder.groups`.
+  - **Commit subjects.** Scope first, `{scope}: `, or the project's own form around `{scope}`, as `commits.subject`.
+  - **Where work is tracked.** Its statuses can be the build order's groups, as `buildOrder.groups`.
   - **Hooks.** Chain the runner the survey found, as `hooks.chain`, or none.
   - **Base branch.** The one the survey read from, such as `master`, as `"base"` in the answers when it is not `main`. With none, `wf init` takes the remote's default branch.
 - **The kit's tag.** The newest release unless the owner names one.
@@ -51,7 +51,7 @@ Write `.cache/workflow-init.json` in this shape, with `config` for any other set
   "config": { "design": { "source": "png" }, "ai": { "tools": ["claude"] } } }
 ```
 
-A repository with a history adds what the owner chose from the survey under `config`, such as `"branches": { "pattern": "..." }, "commits": { "subject": "{ref}: " }, "buildOrder": { "ref": "\\d{9,12}" }, "hooks": { "chain": "pre-commit" }`.
+A repository with a history adds what the owner chose from the survey under `config`, such as `"branches": { "pattern": "..." }, "commits": { "subject": "{scope}: " }, "hooks": { "chain": "pre-commit" }`.
 
 Then run the kit once from its tag, before it is installed:
 

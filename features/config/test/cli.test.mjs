@@ -20,8 +20,8 @@ test("wf config prints the settings over the defaults as JSON, and stops on a ke
 });
 
 test("wf config <key> prints one setting, text as it is and the rest as JSON, and fails on a path it does not have", () => {
-  const { wf } = scratch({ project: "P", areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], commits: { subject: "{ref}: " }, buildOrder: { ref: "\\d{10}" } });
-  assert.equal(wf("config", "commits.subject").stdout, "{ref}: \n");
+  const { wf } = scratch({ project: "P", areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], commits: { subject: "[{scope}] " } });
+  assert.equal(wf("config", "commits.subject").stdout, "[{scope}] \n");
   assert.deepEqual(JSON.parse(wf("config", "branches.protected").stdout), ["main", "release/\\d+\\.\\d+"]);
   const missing = wf("config", "commits.nothing");
   assert.equal(missing.status, 1);

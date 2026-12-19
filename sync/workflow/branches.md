@@ -88,9 +88,9 @@ A chunk's pull request body also lists the questions its branch logged, under Qu
 
 `npx wf signoffs` lists the open ones, and no merge is proposed while any are.
 
-- **The branch's chunk** is the one named with `--chunk <id>`, which `wf done chunk` passes, or the one whose Ref the pull request's title or the branch carries (`buildOrder.ref`).
-- **Another chunk's questions** are listed, and hold no merge here.
-- **With no chunk found**, every chunk's questions count, and it says why.
+- **What holds the merge:** a question the branch raised, as a row the base branch did not have where they parted, and a question under the branch's chunk, the one named with `--chunk <id>`, which `wf done chunk` passes.
+- **Another chunk's questions**, raised before the branch, are listed, and hold no merge here: they hold their own chunk's.
+- **With no base branch to compare and no chunk named**, every chunk's questions count, and it says why.
 
 A repository admin may merge past open chunk questions, with the owner's yes and a reason: `npx wf signoffs --bypass "<reason>"` adds `- [x] bypassed by @handle on <date>: <reason> (Q-012)` to the pull request's body, which the squash keeps on `main`.
 

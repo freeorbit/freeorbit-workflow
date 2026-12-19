@@ -105,7 +105,7 @@ export function chunkRows(text) {
     if (!line.startsWith("|")) column = -1;
     else if (cells[1] === "Chunk") {
       column = cells.indexOf("Status");
-      at = Object.fromEntries(["Stories", "Waits on", "Title", "Who", "For the client", "Ref"].map((name) => [name, cells.indexOf(name)]));
+      at = Object.fromEntries(["Stories", "Waits on", "Title", "Who", "For the client"].map((name) => [name, cells.indexOf(name)]));
     } else if (column > 0 && !/^-+$/.test(cells[1]))
       rows.push({
         chunk: cells[1],
@@ -116,7 +116,6 @@ export function chunkRows(text) {
         title: cell(cells, "Title"),
         who: cell(cells, "Who"),
         forClient: cell(cells, "For the client"),
-        ref: cell(cells, "Ref"),
       });
   }
   return rows;
@@ -135,11 +134,6 @@ export function findChunk(texts, chunk) {
     if (row) return row;
   }
   return null;
-}
-
-/** The rows whose Ref cell is `ref`, in the build order or the done list: a chunk and its lanes can share one. */
-export function rowsByRef(texts, ref) {
-  return texts.flatMap((text) => chunkRows(text).filter((row) => row.ref && row.ref === ref));
 }
 
 /**
