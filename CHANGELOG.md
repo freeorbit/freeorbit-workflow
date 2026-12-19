@@ -4,6 +4,20 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.7.1: the command palette lists one command a line again
+
+The command palette's rows took the look of a popover's only inside a popover, and the palette is a dialog, so its commands ran together on a line as plain buttons, a description against its name.
+
+### Upgrading
+
+1. Pin `v2.7.1` in `package.json` and `.claude/settings.json`, and run the package install. Nothing else changes.
+
+### Fixed
+
+- The command palette (Ctrl+K on an ask page) lists one command a line, its description and its key on the right, as a popover's menu does.
+- The row Enter runs is marked with a bar in the accent colour, since the arrow keys move it while focus stays in the input. A long description is cut short before the command's name is.
+- A page made before the upgrade keeps its palette as it was until it is asked again.
+
 ## v2.7.0: a branch's merge waits only on the questions it raised and its chunk's, and buildOrder.ref is gone
 
 `wf signoffs` held a branch on every chunk's open questions unless it knew the branch's chunk, which it could find only through `buildOrder.ref`, a setting no project used. A kit upgrade's pull request was held on questions about an unrelated chunk. Now a branch waits only on the questions it raised and those of its chunk, and `buildOrder.ref` is removed.
