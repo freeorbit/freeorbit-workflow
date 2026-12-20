@@ -73,6 +73,23 @@ With `board.show.pullRequests` on, the pinned comment ends with every pull reque
   - A repository not on github.com, or `branches.pattern`: no run can read them, so each list carries the line.
 - **Edits.** A pull request merged for one of a story's chunks, open or done, edits its pinned comment on the next sync. The links go as `<a>`, compared by their tags without attributes; monday keeping them is not yet tried on a board, so sync's read-back says so if it changes them.
 
+### How each line was checked
+
+With `board.proof` on, the pinned comment ends with how each of the story's acceptance lines was checked, from the proof files `wf done chunk` commits for its chunks ([story-proof.md](story-proof.md)).
+
+- **Shape.** A bold "How it was checked: 4 of 5" heading, counting the lines checked by a test or walked, then a bullet per line still promised: its mark, its words, and how. It follows the pull requests.
+  - ✓ "Checked by a test." or "Walked by Sam, the owner, on 20 Dec."
+  - … "Coming in CH-15.", when CH-15 is one of the story's own chunks, else "Coming in a later chunk."; or "Waiting for a walk-through."
+  - ✗ "Being looked at again: a check and the line disagree.", or an objection on the sign-off page, said with who objected.
+  - – "Not checked on its own.", for a low-risk line, or one no file names; "Not checked yet." for one nothing proved, as warn mode lets through.
+- **`"summary"` or `"steps"`.** Steps adds a test's name, the first one that passes the check, and the walk's note.
+- **Only plain words.** A test's name, a walk's note, and a walker's name each pass the same check as a work item's text, no ID, link, backtick, or path, and hold no code (a tag, a call, a brace, camelCase, or snake_case, since the proof file turned backticks into quotes), email address, or phone number; one that fails is left out, so the line reads "Checked by a test." or "Walked". A walker's name goes only when `people` lists them; else the role alone, such as "the designer".
+- **From committed files.** Only a proof file git tracks is read. The story's done lanes are read in the done list's order, then its open ones, so a later lane's row for a line replaces an earlier one's. A story no file names shows no part.
+- **Walks.** A line's latest walk counts for its row when it is in the same lane's file or a later one; a row that says the line was walked takes it from any. An objection that late stands over a test too.
+- **Who walked it.** A walker `people` lists shows by name and first role, "Sam, the owner", or by name alone with no role; one it does not list, by the role alone when the walk keeps one.
+- **The delivery note** adds "4 of its 5 acceptance criteria were checked; the pinned comment says how." before its last line.
+- **Edits.** A chunk's proof file changes the comments of its stories on the next sync, as a pull request's merge does.
+
 ## Trial
 
 A run on 2026-11-10 against a throwaway board, as the owner's own token, at API version `2026-10`, the current one.
@@ -314,6 +331,7 @@ The `board` section, which every config has; with `board.boardId` empty, the `wf
 | `design.built` | `"docs/design/built"` | Where `wf screens --accept` keeps each screen's built picture, as `<area>/<screen>.png` |
 | `board.show.clientQuestions` | `true` | Open questions the client answers, as updates on their stories |
 | `board.show.pullRequests` | `false` | Every pull request of a story's chunks, in its pinned comment, as in [Pull requests](#pull-requests); on, the board-sync workflow may read pull requests |
+| `board.proof` | `"off"` | How each acceptance line was checked, in the pinned comment, as in [How each line was checked](#how-each-line-was-checked): `"summary"`, or `"steps"` with a test's name and a walk's note |
 | `board.workItems.plans` | `{}` | Each area with a plan doc, by its id, and the doc's path, such as `{ "document-analysis": "docs/areas/document-analysis/playbook.md" }`, or its plans by key, such as `{ "safe": { "aws": "docs/areas/safe/plans/aws-move.md", "obs": "docs/areas/safe/plans/observability.md" } }`. Empty turns work items off |
 | `board.workItems.group` | `"{area} · Behind the scenes"` | The group title of an area's work items; `{area}` is the area's name as its stories' groups show it, and `{plan}` the plan's title. A plan listed by key uses `"{area} · {plan}"` while this names no `{plan}` |
 | `board.workItems.people` | `{}` | Names a `Waiting on <name>` may give, each with their monday user id, so Owner tells them. Empty, and sync never writes Owner |
@@ -399,7 +417,7 @@ The board shows stories and work items, not the project's internals.
 - **monday's reads lag its writes.** Atlas NX's first sync failed "Update not found" pinning a comment it had just posted (2026-11-11).
   - Each call on a group, item, or comment made a moment ago retries after 0.5, 1, 2, and 4 seconds, then fails naming the wait.
   - A value monday leaves empty on create is sent again at once, and a comment left unpinned is pinned on the next run, which `wf board plan` shows as `pin acceptance`.
-- **Edits may notify.** An `edit_update` may notify the item's followers. Stories change only in the repo, so edits are rare, but what monday sends is not checked. With `board.show.pullRequests` on, each pull request merged for a done chunk edits its stories' comments too.
+- **Edits may notify.** An `edit_update` may notify the item's followers. Stories change only in the repo, so edits are rare, but what monday sends is not checked. With `board.show.pullRequests` on, each pull request merged for a done chunk edits its stories' comments too. With `board.proof` on, so does each chunk's proof file.
 - **Whole-board permissions.** A guest sees every item and column of a shareable board, and every update on it.
   - The client board holds stories only, as in "What never goes on the board", and the team talks about internals elsewhere.
   - Making a shareable board may need an admin; the owner is asking theirs, as in "The client board" under Config.

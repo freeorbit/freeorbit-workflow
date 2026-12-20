@@ -1,6 +1,7 @@
 // Checks on the `board` config that the board commands, wf github, and doc:check share.
 
 import { workItemProblems } from "../../docs/lib/plan.mjs";
+import { PROOF_MODES } from "./proof.mjs";
 
 /**
  * The board config's problems: names that go into a workflow file and a shell
@@ -15,6 +16,7 @@ export function boardProblems(config) {
   if (!/^[A-Za-z0-9_./-]+$/.test(board.branch ?? "") || /\.\.|^\/|\/$/.test(board.branch ?? "")) problems.push(`board.branch "${board.branch}" is not a plain branch name, such as main`);
   if (!/^[^\n<>]{1,40}$/.test(board.bot?.name ?? "")) problems.push(`board.bot.name "${board.bot?.name}" is 1 to 40 characters, with no line break or angle bracket`);
   if (!["all", "framed"].includes(board.screenshots?.rows)) problems.push(`board.screenshots.rows "${board.screenshots?.rows}" is "all" or "framed"`);
+  if (!PROOF_MODES.includes(board.proof)) problems.push(`board.proof "${board.proof}" is "off", "summary", or "steps"`);
   return [...problems, ...workItemProblems(config)];
 }
 

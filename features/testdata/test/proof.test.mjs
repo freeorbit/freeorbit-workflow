@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { cell, proofPath, readWalks, withPart, withWalks } from "../../docs/lib/logs/proof.mjs";
+import { cell, proofPath, readProof, readWalks, withPart, withWalks } from "../../docs/lib/logs/proof.mjs";
 import { proofPart, runProof } from "../lib/proof.mjs";
 import { testsCiting } from "../lib/trace.mjs";
 
@@ -49,6 +49,11 @@ test("a chunk's proof part says how each line was proven: a test by name, a rule
   assert.match(markdown, /\| GM-06\.4 \| later \| CH-14 \|/);
   assert.match(markdown, /\| GM-06\.5 \| not proven \| nothing cites it \|/, "with every line held, as warn mode lets through");
   assert.match(markdown, /### Rules\n\n\| Rule \| How it was proven \| By \|\n\| --- \| --- \| --- \|\n\| R-GM-01 \| test \|/);
+  // The board reads the lines back, by their IDs, and never the rules.
+  const read = readProof(withPart("", "37d", markdown), "37d");
+  assert.deepEqual([...read.keys()], ["GM-06.1", "GM-06.2", "GM-06.3", "GM-06.4", "GM-06.5"]);
+  assert.deepEqual(read.get("GM-06.4"), { how: "later", by: "CH-14" });
+  assert.equal(readProof(withPart("", "37d", markdown), "37e").size, 0, "only the chunk's own part");
   // A walk signed off, kept in the proof file, is named with who walked it and their note.
   const walked = { ...all, [proofPath(config, "37d")]: withWalks("", "37d", new Map([["GM-06.3", { chunk: "37d", verdict: "done", who: "Sam, owner", date: "2026-12-20", note: "tried | with two" }]])) };
   assert.match(proofPart(ctxOf(walked), "37d", (p) => walked[p] ?? "").markdown, /\| GM-06\.3 \| walked \| Sam, owner, 2026-12-20: "tried \\\| with two" \|/);

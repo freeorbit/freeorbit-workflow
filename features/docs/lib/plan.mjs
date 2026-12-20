@@ -37,6 +37,12 @@ const FOLDER = /(?:^|\s)\.{0,2}\/?[\w.-]+\/[\w.-]+\/|(?:^|\s)\.{0,2}\/[\w.-]+/;
  */
 export const leakOf = (text, prefixes = []) => leakWith(text, storyPattern(prefixes, ""));
 
+/** leakOf for many texts: the story ID pattern built once for `prefixes`. */
+export const leakChecker = (prefixes = []) => {
+  const storyId = storyPattern(prefixes, "");
+  return (text) => leakWith(text, storyId);
+};
+
 /** leakOf with the story ID pattern built once by the caller. */
 function leakWith(text, storyId) {
   const s = String(text ?? "");

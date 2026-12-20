@@ -115,6 +115,16 @@ test("a built story gets one delivery note, from its chunks' For the client line
   assert.ok(!again.out.some((line) => line.startsWith("note ")), "posted once: the marker finds it");
 });
 
+test("with board.proof on, the delivery note says how many of the story's lines were checked", async () => {
+  const board = monday();
+  const proof = "# Proof of CH-01-fe\n\n## CH-01-fe\n\n| Line | How it was proven | By |\n| --- | --- | --- |\n| APP-01.1 | test | a test cites it |\n| APP-01.2 | later | CH-09 |\n";
+  const synced = await run(["sync"], board, { proof: "summary" }, { "docs/log/proof/CH-01-fe.md": proof });
+  assert.equal(synced.code, 0, synced.out.join("\n"));
+  const note = board.state.posts.find((post) => post.body.includes("this story is built"));
+  assert.equal(note.body, deliveredNote("Orbit", ["You can sign in with your work email &amp; password."], ["CH-01"], { count: { checked: 1, total: 5 } }));
+  assert.match(board.state.posts.find((post) => post.item === "APP-01" && post.body.includes("How it was checked")).body, /How it was checked: 1 of 5/, "the pinned comment carries the part");
+});
+
 test("a later chunk is announced on its own, short; an empty For the client cell announces nothing", async () => {
   const board = monday();
   await run(["sync"], board);

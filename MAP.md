@@ -314,6 +314,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `index.mjs`: `wf board setup | plan | sync`: the project's stories, and the work items of any listed plan doc (work.mjs), shown on a monday.com board, one way (docs/features/board-sync.md).
 - `items.mjs`: What the story sync (index.mjs) and the work sync (work.mjs) share: an item's column text, a diff line cut to fit, a pinned comment planned, written, compared with what monday kept, and checked after…
 - `monday.mjs`: A small monday.com GraphQL client for `wf board`.
+- `proof.mjs`: How each acceptance line of a story was checked, for its pinned comment while board.proof is on: read from the proof file `wf done chunk` commits for each of its chunks (docs/lib/logs/proof.mjs), eac…
 - `prs.mjs`: Each finished chunk's pull request, from git history: the squash commit that added the chunk's row to the done list ends its subject with "(#N)", as GitHub writes it, and a merge commit says "Merge p…
 - `settings.mjs`: Checks on the `board` config that the board commands, wf github, and doc:check share.
 - `setup.mjs`: `wf board setup [--create]`: the board's columns, status labels, done labels, rollups, and grouped views against the config, and with --create, what is missing made and what differs fixed.
@@ -328,7 +329,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/board/test/
 
-- Tests: `board.test.mjs`, `ci.test.mjs`, `feedback.test.mjs`, `frames.test.mjs`, `multilevel.test.mjs`, `notes.test.mjs`, `pinned.test.mjs`, `pulls.test.mjs`, `retry.test.mjs`, `review.test.mjs`, `work.test.mjs`
+- Tests: `board.test.mjs`, `ci.test.mjs`, `feedback.test.mjs`, `frames.test.mjs`, `multilevel.test.mjs`, `notes.test.mjs`, `pinned.test.mjs`, `proof.test.mjs`, `pulls.test.mjs`, `retry.test.mjs`, `review.test.mjs`, `work.test.mjs`
 
 ## features/board/test/fixtures/
 

@@ -21,6 +21,41 @@ export const CLOSED_IT = "(closed it)";
 
 /** The line under the list when the pull requests from before the Track: line could not be read. */
 export const PULLS_PARTIAL = "Older pull requests are listed only by the one that closed each chunk.";
+
+/** The heading of the pinned comment's part saying how each acceptance line was checked, while board.proof is on, with its count. */
+export const proofHeading = (checked, total) => `How it was checked: ${checked} of ${total}`;
+
+/** The mark before each line in that part: checked, coming later, disputed, or not checked. */
+export const PROOF_MARKS = { checked: "✓", coming: "…", disputed: "✗", unchecked: "–" };
+
+/** "Sam, the owner", "Sam", "the owner", or "", from a walk's person, each part already checked. */
+const walker = ({ name, role }) => (name && role ? `${name}, the ${role}` : name || (role ? `the ${role}` : ""));
+const on = (by, date) => (date ? `${by.includes(",") ? "," : ""} on ${date}` : "");
+const withNote = (note) => (note ? `: "${note.replace(/[.\s]+$/, "")}"` : "");
+const capitalised = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * What each line's mark says, in plain words: `name` a test's, `walk` { name, role, date, note }, `chunk` a later
+ * chunk's id, each checked by the caller, and empty when it failed the check or is not shown.
+ */
+export const PROOF_SAID = {
+  test: (name) => (name ? `Checked by a test: ${name}.` : "Checked by a test."),
+  walked: (walk) => `Walked${walker(walk) ? ` by ${walker(walk)}` : ""}${on(walker(walk), walk.date)}${withNote(walk.note)}.`,
+  objected: (walk) => {
+    const by = walker(walk);
+    return `${by ? `${capitalised(by)}${by.includes(",") ? "," : ""} objected` : "The walk-through found a problem"}${walk.date ? ` on ${walk.date}` : ""}, so it is being looked at again${withNote(walk.note)}.`;
+  },
+  toWalk: () => "Waiting for a walk-through.",
+  later: (chunk) => (chunk ? `Coming in ${chunk}.` : "Coming in a later chunk."),
+  disputed: () => "Being looked at again: a check and the line disagree.",
+  unchecked: () => "Not checked on its own.",
+  notYet: () => "Not checked yet.",
+};
+
+/** The delivery note's line saying how many of the story's lines were checked, while board.proof is on. */
+export const checkedLine = ({ checked, total }) =>
+  total === 1 ? `Its acceptance criterion was ${checked ? "" : "not yet "}checked; the pinned comment says how.` : `${checked} of its ${total} acceptance criteria ${checked === 1 ? "was" : "were"} checked; the pinned comment says how.`;
+
 /** The heading before v0.34.0, when it led the comment; a comment with it is still found, and edited to the new shape. */
 const OLD_HEADING = `${MARK} ${HEADING}`;
 
@@ -89,15 +124,17 @@ const paragraphs = (parts) => parts.map((part) => `<p>${part}</p>`).join("");
 
 /**
  * The note on a story's item when it is built: its chunks' For the client
- * sentences, already escaped, then the marker. Full on the bot's first comment
- * on the item, short after.
+ * sentences, already escaped, how many of its lines were checked when `count`
+ * gives it, then the marker. Full on the bot's first comment on the item, short after.
  */
-export const deliveredNote = (name, lines, chunks, { short = false } = {}) =>
-  quote(
+export const deliveredNote = (name, lines, chunks, { short = false, count = null } = {}) => {
+  const checked = count?.total ? [checkedLine(count)] : [];
+  return quote(
     short
-      ? paragraphs([`${MARK} ${name}: built!`, ...lines, "Set Client review when you're ready.", deliveredMarker(chunks)])
-      : paragraphs([`${MARK} Hi, I'm ${name}. Good news: this story is built.`, ...lines, "Have a look, and set Client review when you're ready.", deliveredMarker(chunks)]),
+      ? paragraphs([`${MARK} ${name}: built!`, ...lines, ...checked, "Set Client review when you're ready.", deliveredMarker(chunks)])
+      : paragraphs([`${MARK} Hi, I'm ${name}. Good news: this story is built.`, ...lines, ...checked, "Have a look, and set Client review when you're ready.", deliveredMarker(chunks)]),
   );
+};
 
 /** Whether a comment's HTML is in the bot's quiet layout, a quote block; a note posted before v0.36.1 is not. */
 export const isQuiet = (body) => /^\s*<blockquote>/i.test(String(body ?? ""));
