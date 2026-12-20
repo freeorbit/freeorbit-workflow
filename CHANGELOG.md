@@ -4,6 +4,25 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.10.0: wf done chunk writes how each acceptance line was proven, and the sign-off page keeps each walk
+
+Step 3 of the story proof design (`docs/features/story-proof.md`, issue #272). A chunk end proved every acceptance line and dropped the record: the trace only printed, and a walk left one word, `walked <chunk>`. Now each chunk has a proof file, committed with it, which step 4 will show on the board.
+
+### Upgrading
+
+1. Pin `v2.10.0` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track workflow installs the new commit.
+2. Run `npx wf docs sync`: `four-steps.md` changes.
+3. From the next chunk end, `npx wf done chunk` writes `docs/log/proof/<chunk>.md` once it passes, with testdata on and a test-data spec in the project: commit it with the chunk. `logs.proof` names another folder.
+4. On a chunk's sign-off page, give the page its `chunk` and each check the acceptance line's ID as its `id`, so `npx wf ask record` keeps each walk.
+
+### Added
+
+- **The proof file**, one per chunk, a lane's part in its chunk's file: per story, each acceptance line, and each rule, with how it was proven and by what.
+  - A test by its name and place, Rust's snake_case read as words; a whole test file by its path; a rule's test for a line its By hands to a rule.
+  - A walk as it was signed off, with who, when, and the note; a line for later, disputed, or not checked, as the trace sorts it.
+  - `npx wf done chunk` writes it once every check passed, through testdata's new `afterDone` hook, and a rerun writes the same file. `npx wf testdata proof --chunk <id>` writes it alone.
+- **Walks kept.** `npx wf ask record` on a chunk's sign-off page keeps each check named by an acceptance line's ID in the file's Walks part: the verdict, who walked it, the date, and the note. Who is the team server's answerer, else the person in `people` who is git's user here, with their first role.
+
 ## v2.9.0: a story's pinned comment can list every pull request of its chunks
 
 Step 2 of the story proof design (`docs/features/story-proof.md`, issue #272). A story's board item showed one pull request, the one that closed the chunk finished last. With `board.show.pullRequests` on, its pinned comment also lists every pull request of its chunks: the build, the review's fixes, and the follow-ups after the chunk was done.

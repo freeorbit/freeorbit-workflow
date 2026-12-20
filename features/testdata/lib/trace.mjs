@@ -90,6 +90,31 @@ export function citingFiles({ tracked, files }, ids) {
 }
 
 /**
+ * The tests that cite each ID, for the proof file: Map(id, [{ path, line, name }]),
+ * a test by its name, and a file under tests, e2e, or scenarios that cites it
+ * outside any test it names as a whole, with no name.
+ */
+export function testsCiting({ tracked, files }, ids) {
+  const out = new Map(ids.map((id) => [id, []]));
+  for (const path of codeFiles(tracked)) {
+    const text = files(path);
+    if (!ids.some((id) => text.includes(id))) continue;
+    const found = new Set();
+    for (const each of testsIn(path, text)) {
+      const named = tokens(each.text);
+      for (const id of ids) if (named.has(id)) {
+        out.get(id).push({ path, line: each.line, name: each.name });
+        found.add(id);
+      }
+    }
+    if (!TEST_FILE.test(path) || /(^|\/)fixtures\//.test(path)) continue;
+    const named = tokens(text);
+    for (const id of ids) if (!found.has(id) && named.has(id)) out.get(id).push({ path, line: null, name: null });
+  }
+  return out;
+}
+
+/**
  * The trace for one area, or every area with a docs folder: spec ids no code
  * file names, and tests that name no spec id and no story. `tracked` is every
  * tracked path, `files(path)` its text.
@@ -215,15 +240,16 @@ export function chunkChecks({ config, tracked, files }, chunk, stories, { open =
 /**
  * The chunk view from the build order: `{ found }`, or `{ noRow: true }`
  * when neither the build order nor the done list has the chunk. `read(path)`
- * gives a file's text.
+ * gives a file's text; `closing` counts the chunk itself as done.
  */
-export function chunkTrace(ctx, chunk, read) {
+export function chunkTrace(ctx, chunk, read, { closing = false } = {}) {
   const order = read(ctx.config.buildOrder.file);
   const doneText = read(ctx.config.buildOrder.done);
   const stories = chunkStories(chunk, [order, doneText]);
   if (!stories) return { noRow: true };
   const ids = (text) => chunkRows(text).map((row) => chunkId(row.chunk));
-  return { found: chunkChecks(ctx, chunk, stories, { open: ids(order), done: ids(doneText) }) };
+  // Closing, the chunk counts as done, so a line walked in it is proven though its row has not moved yet.
+  return { found: chunkChecks(ctx, chunk, stories, { open: ids(order), done: [...ids(doneText), ...(closing ? [chunk] : [])] }) };
 }
 
 /** How the chunk trace starts its count of low-risk lines with no test; `wf done chunk` reads the count after it. */

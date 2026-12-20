@@ -89,6 +89,8 @@ export const DEFAULTS = {
     decisionsClosed: "docs/log/decisions-closed",
     // One row per end-to-end test run, to judge whether it earns its cost.
     e2eRuns: "docs/log/e2e-runs.md",
+    // One file per chunk: how each acceptance line was proven, and the walks signed off.
+    proof: "docs/log/proof",
   },
   efficiency: { checkEvery: 5 },
   // Project-wide decision files beside the areas' own, each with its ID prefix.

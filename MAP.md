@@ -678,7 +678,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `commands.mjs`: The wf commands the testdata feature adds: `wf testdata <step> <area> ...`, the project's test-data steps.
 - `docchecks.mjs`: What test data adds to doc:check: each area's test-data folder's problems, which fail it, and its warnings, which it prints.
 - `feature.json`
-- `gates.mjs`: The track gate test data adds: every acceptance line the chunk end holds is proven.
+- `gates.mjs`: The track gate test data adds: every acceptance line the chunk end holds is proven; and once every gate of `wf done chunk` passed, the chunk's proof file is written.
 - `guard.json`
 
 ## features/testdata/agents/

@@ -6,8 +6,11 @@ import { addDecision } from "../../docs/lib/logs/decisions.mjs";
 import { addQuestion, askedOn } from "../../docs/lib/logs/questions.mjs";
 import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
 import { stillToDo } from "./buildorder.mjs";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { proofPath, withWalks } from "../../docs/lib/logs/proof.mjs";
+import { git } from "../../../shared/process.mjs";
+import { laneOf } from "../../docs/lib/lanes.mjs";
 
 import { answersPath, askDir } from "./store.mjs";
 import { moreAt } from "./more.mjs";
@@ -309,12 +312,15 @@ export function answersMarkdown(spec, record, replies = {}, { brief = false } = 
 }
 
 /**
- * Write the answers into the logs: each "later" as an open question, and each
- * answered question with `record` as a decision in that file. Resolves with
- * one line per row written or refused, so one bad row does not stop the rest.
+ * Write the answers into the logs: each "later" as an open question, each
+ * answered question with `record` as a decision in that file, and on a chunk's
+ * sign-off page each walk of an acceptance line, by its ID, into the chunk's proof
+ * file. Resolves with one line per row written or refused, so one bad row does
+ * not stop the rest.
  */
 export function recordAnswers(root, config, spec, record, date, later = [], done = new Map()) {
   const lines = [];
+  const walks = new Map();
   const answers = record?.answers ?? {};
   // A question already left for later from this page and recorded is not recorded again: its open row says where it was
   // asked, and `done` names those recorded from this page as it is, resolved since or not.
@@ -364,10 +370,39 @@ export function recordAnswers(root, config, spec, record, date, later = [], done
         const decision = `${clip(q.text)} ${picks.map((id) => labelOf(q, id)).join(", ")}${value.other ? `: ${clip(value.other)}` : ""}`;
         const why = clip(value.note || picks.map((id) => q.options.find((each) => each.id === id)?.why).filter(Boolean).join("; ") || `chosen on the ask page ${spec.id}`);
         lines.push(`${q.id}: ${addDecision(root, config, q.record, decision, why, date)}`);
+      } else if (spec.template === "signoff" && spec.chunk && ACCEPTANCE_ID.test(q.id) && WALKED.has(value.choice)) {
+        walks.set(q.id, { chunk: spec.chunk, verdict: value.choice, who: walker(root, config, record?.by?.[q.id]), date: String(record?.submitted ?? "").slice(0, 10) || date, note: clip(value.note ?? "") });
       }
     } catch (err) {
       lines.push(`${q.id}: not recorded: ${err.message}`);
     }
   }
+  if (walks.size) {
+    try {
+      const path = proofPath(config, spec.chunk);
+      const file = join(root, path);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, withWalks(existsSync(file) ? readFileSync(file, "utf8") : "", laneOf(spec.chunk)?.base ?? spec.chunk, walks));
+      lines.push(`${[...walks.keys()].join(", ")}: the walk${walks.size === 1 ? "" : "s"} kept in ${path}`);
+    } catch (err) {
+      lines.push(`the walks: not recorded: ${err.message}`);
+    }
+  }
   return lines;
+}
+
+// A sign-off check named by an acceptance line's ID, such as GM-07.3, is a walk of that line.
+const ACCEPTANCE_ID = /^[A-Z][A-Z0-9]*-\d{2,}\.\d+$/;
+const WALKED = new Set(["done", "object"]);
+
+/**
+ * Who walked a line, as "Sam, owner": the team server's answerer, else the person in `people`
+ * whose name or handle is git's user here; their name alone when `people` has no such person.
+ */
+function walker(root, config, by) {
+  const name = String(by || git(root, ["config", "user.name"], { quiet: true }) || "").trim();
+  const person = (config.people ?? []).find((each) => each.name === name || (each.handle && each.handle === name));
+  if (!person) return name;
+  const role = String(person.roles?.[0] ?? "").split(":")[0];
+  return role ? `${person.name}, ${role}` : person.name;
 }

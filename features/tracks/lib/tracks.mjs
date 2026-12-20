@@ -299,6 +299,16 @@ export function runTrack(root, config, phase, [track, ...rest], io = {}, log = c
     if (status === "FAIL") failed += 1;
     log(`${status.padEnd(4)} ${label}${note ? `: ${note}` : ""}`);
   }
+  // Once every check passed, each feature that keeps a record of the chunk end writes it, such as testdata's proof file.
+  if (!failed && phase === "done") {
+    const ctx = context(root, config, track, phase, chunk, io, flags);
+    const on = io.featuresOn ?? featuresOn(config, root);
+    for (const { id, afterDone } of hooks("gates", on).filter((each) => each.afterDone)) {
+      const { status, note } = afterDone(ctx);
+      if (status === "FAIL") failed += 1;
+      if (status !== "SKIP") log(`${status === "OK" ? "WROTE" : status.padEnd(4)} ${id}'s record of the chunk end${note ? `: ${note}` : ""}`);
+    }
+  }
   for (const question of judgement) log(`ASK  ${question}`);
   log(failed ? `${failed} to fix before ${phase === "ready" ? "starting" : "the pull request"}.` : `Ready for ${phase === "ready" ? "work" : "the pull request"}; answer each ASK yourself.`);
   return failed ? 1 : 0;
