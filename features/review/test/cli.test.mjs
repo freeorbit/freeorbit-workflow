@@ -37,3 +37,13 @@ test("wf ledger hands logs.ledgerKeep and logs.ledgerKeepFor to the ledger, and 
   assert.match(valueProblems(config({ ledgerKeepFor: "30d" })).join("\n"), /logs\.ledgerKeep is "drop", which keeps nothing to age/);
   assert.deepEqual(valueProblems(config({ ledgerKeep: "archive", ledgerKeepFor: "30d" })).filter((each) => each.startsWith("logs.")), []);
 });
+
+test("wf review takes check, with --depth light or deep and --base a commit; anything else is its usage", () => {
+  const { wf } = scratch();
+  for (const args of [[], ["run"], ["check", "--depth"], ["check", "--depth", "full"], ["check", "--base", "main"], ["check", "--base", "abc"], ["check", "--head", "abc1234"]]) {
+    const run = wf("review", ...args);
+    assert.equal(run.status, 2, args.join(" "));
+    assert.match(run.stdout, /^Usage: wf review check \[--depth light\|deep\] \[--base <commit>\]/, args.join(" "));
+  }
+  assert.match(wf("review", "check").stdout, /review\.gates\.pr is off: no review is checked here\./);
+});

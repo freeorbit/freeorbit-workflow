@@ -14,15 +14,16 @@ description: >-
 
 The rubric, the ledger, and the scans are in the `review` and `logs` settings of `.workflow/config.json`; `npx wf config` prints them. The agent is `code-reviewer`, which is read-only. Only this skill writes the ledger, and only through `npx wf ledger`. Verdicts go to the reviewer in **Who decides** in `AGENTS.md`.
 
-The ledger's header keeps three lines of state and a `Light runs` table:
+The ledger's header keeps three lines of state, a fourth once a run says what it was, and a `Light runs` table:
 
 ```text
 Last reviewed: <short commit> on <date>, <diff | full>[, plus uncommitted changes].
 Deep reviewed: <short commit> on <date>.
 Deferred: none. | Deferred: <n> times, last at <short HEAD> on <date>.
+Last run: <light | deep | full> at <short HEAD> on <date>: <each pass, on its model>; verify <on its model | off>.
 ```
 
-`Last reviewed` moves on any run, never on a deferral, so the backlog is always `Last reviewed..HEAD` plus uncommitted changes. `Deep reviewed` moves only on a deep run.
+`Last reviewed` moves on any run, never on a deferral, so the backlog is always `Last reviewed..HEAD` plus uncommitted changes. `Deep reviewed` moves only on a deep or full run.
 
 ## 0. Trigger
 
@@ -123,6 +124,9 @@ Write each answer as its Status and a Decision of `<note>, <date>`. An accepted 
 `npx wf ledger state --last "<short HEAD> on <date>, <diff | full>[, plus uncommitted changes]."`. It also sets `Deferred: none.`, since the run covered the backlog.
 
 - **Light run:** also `--light "| \`<since>..<HEAD>\`[ and uncommitted] | <date> | diff |"`.
-- **Deep run:** also `--deep "<short HEAD> on <date>."`, which clears `Light runs`.
+- **Deep or full run:** also `--deep "<short HEAD> on <date>."`, which clears `Light runs`.
+- **Every run:** also `--run "<light | deep | full> at <short HEAD> on <date>: <each pass that ran, on its model>; verify <on its model | off>."`, such as `--run "light at abc1234 on 2026-12-21: security and structure on sonnet; verify off."`, for the pull request's review comment.
 
 The ledger is committed with the chunk, in a commit after the one `Last reviewed` names. `wf done chunk` and a chunk-end screen review pass when every commit after it changes only the ledger, its closed file, and the closed details folder; a code change after it needs another run or a deferral.
+
+With `review.gates.pr` on, every pull request's head needs a run, a deep or full one when it says `"deep"`, and a deferral does not pass: CI's review job runs `npx wf review check`, which reads the same ledger lines. So commit the code before the run, and the fixes before another, so `Last reviewed` names a commit and not uncommitted changes; after it, a commit may change only the ledger and what `review.diffExclude` leaves out, such as the done list, the proof file, and the build order.

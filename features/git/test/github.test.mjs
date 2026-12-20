@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { merge, valueProblems } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { ecosystems, holders, installSteps, ruleset, rulesetBlocked, syncGithub, trackWorkflowState } from "../lib/github.mjs";
+import { ecosystems, holders, installSteps, reviewWorkflowState, ruleset, rulesetBlocked, syncGithub, trackWorkflowState } from "../lib/github.mjs";
 import { syncLabels } from "../lib/github-issues.mjs";
 
 const PEOPLE = [
@@ -363,4 +363,34 @@ test("doctor warns while a squash merged on GitHub's page drops the pull request
   assert.equal(step({ prTemplate: true }, () => ({ status: 1 })).status, "SKIP");
   assert.match(step({ prTemplate: true }, answer(" \n")).note, /only its admins and maintainers see/, "a setting gh is not shown is not a wrong one");
   assert.match(step({ prTemplate: true }, () => ({ error: Object.assign(new Error("timed out"), { code: "ETIMEDOUT" }) })).note, /did not answer in 15 seconds/);
+});
+
+test("the review workflow checks the pull request's own head with all its history, is required by the ruleset, and goes with its gate or its feature", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-github-review-"));
+  const gated = (pr, more = {}) => config({}, { review: { gates: { pr } }, ...more });
+  writeFileSync(join(root, "package.json"), JSON.stringify({ devDependencies: { "freeorbit-workflow": "github:freeorbit/freeorbit-workflow#v2.13.0" } }));
+  writeFileSync(join(root, "package-lock.json"), JSON.stringify({ packages: { "node_modules/freeorbit-workflow": { resolved: "git+ssh://git@github.com/freeorbit/freeorbit-workflow.git#8941425a4ee228c84f202e9111efedb8f71988b2" } } }));
+  mkdirSync(join(root, "node_modules/freeorbit-workflow"), { recursive: true });
+  writeFileSync(join(root, "node_modules/freeorbit-workflow/package.json"), JSON.stringify({ version: "2.12.0" }));
+  assert.deepEqual(syncGithub(root, gated("deep")).problems, [".github/workflows/review.yml: the review workflow runs wf review check, which the kit installed here (2.12.0) does not have; install v2.13.0 or later first"]);
+  assert.match(reviewWorkflowState(root, gated("deep")).note, /install v2\.13\.0 or later first/);
+  writeFileSync(join(root, "node_modules/freeorbit-workflow/package.json"), JSON.stringify({ version: "2.13.0" }));
+  syncGithub(root, gated("deep"), { write: true });
+  const review = readFileSync(join(root, ".github/workflows/review.yml"), "utf8");
+  assert.match(review, /types: \[opened, synchronize, reopened\]/);
+  assert.match(review, /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}\n(?:.*\n)*? {10}fetch-depth: 0\n {10}filter: blob:none\n/, "the head itself, with its history's commits and trees");
+  assert.match(review, /permissions:\n {2}contents: read\n/);
+  assert.match(review, /if: github\.event\.pull_request\.user\.type != 'Bot'/);
+  assert.match(review, /"github:freeorbit\/freeorbit-workflow#8941425a4ee228c84f202e9111efedb8f71988b2"/);
+  assert.match(review, /env:\n {10}BASE: \$\{\{ github\.event\.pull_request\.base\.sha \}\}\n {8}run: node "[^"]+bin\/wf\.mjs" review check --base "\$BASE"\n/, "the base's config, through the environment, never \${{ }} in the run line");
+  assert.doesNotMatch(review, /secrets\.|pull_request\.body/);
+  assert.deepEqual(reviewWorkflowState(root, gated("deep")), { level: "ok" });
+  assert.deepEqual(reviewWorkflowState(root, gated("light")), { level: "ok" }, "the depth is read from the base's config, not written into the file");
+  assert.deepEqual(ruleset(gated("light", { github: { checkWorkflow: true, check: { command: "npx wf check" } } })).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "check" }, { context: "review" }]);
+  assert.deepEqual(ruleset(gated("light")).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "review" }], "the review alone, with no check workflow");
+  assert.equal(ruleset(gated("off")).rules.find((rule) => rule.type === "required_status_checks"), undefined);
+  for (const off of [gated("off"), gated("deep", { features: { review: "off" } })]) {
+    assert.deepEqual(syncGithub(root, off).problems.filter((p) => p.includes("review.yml")), [".github/workflows/review.yml: its github switch is off, run wf github sync to remove it"]);
+    assert.equal(reviewWorkflowState(root, off).level, "skip");
+  }
 });

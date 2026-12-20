@@ -21,7 +21,7 @@ import { viewEntry } from "../../ask/lib/view/view.mjs";
 import { retiredRuns } from "../../config/lib/config.mjs";
 import { report, toolFinder, toolRows, onPath, pathExtensions } from "./tools.mjs";
 import { hook } from "../../index.mjs";
-import { checkWorkflowState, trackWorkflowState } from "../../git/lib/github.mjs";
+import { checkWorkflowState, reviewWorkflowState, trackWorkflowState } from "../../git/lib/github.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 
 const ok = (note = "", lines = []) => ({ status: "OK", note, lines });
@@ -173,6 +173,10 @@ export function doctorSteps(root, project, io = {}) {
     }],
     ["the track workflow is in step", () => {
       const { level, note } = trackWorkflowState(root, config);
+      return { ok: () => ok(), fail: () => fail(note), skip: () => skip(note) }[level]();
+    }],
+    ["the review workflow is in step", () => {
+      const { level, note } = reviewWorkflowState(root, config);
       return { ok: () => ok(), fail: () => fail(note), skip: () => skip(note) }[level]();
     }],
   ];

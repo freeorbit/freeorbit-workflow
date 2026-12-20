@@ -141,6 +141,8 @@ The `code-review-ledger` skill runs in diff mode.
 - The reviewer picks a deep or light run, or defers it to a later run, which then reviews every deferred chunk at once. A light run is logged in the ledger, and the next deep run covers it.
 - It runs the scans and the read-only `code-reviewer` agent, writes its findings to [the ledger]({{path:logs.ledger}}), and asks the reviewer once to accept, defer, or reject each new one.
 - The rubrics are [code-standards.md](code-standards.md), [data-standards.md](data-standards.md), and [performance-standards.md](performance-standards.md). The reviewer can also ask for a full review at any time.
+- With `review.gates.pr` on, every pull request's head needs a run, a deep one for `"deep"`, on any track; CI's review job checks it with `npx wf review check`.
+  - Commit the code before the run, so the run names it. After it, only the ledger and what the review leaves out, such as the done list, may change before the push.
 <!-- /wf:feature review -->
 
 <!-- wf:feature testdata -->

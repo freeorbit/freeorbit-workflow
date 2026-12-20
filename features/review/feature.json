@@ -3,5 +3,5 @@
   "summary": "The code review: wf scan and wf ledger, the code-review-ledger skill, the blind code-reviewer, the standards and language rubrics, and the reviewed gate.",
   "requires": [],
   "auto": { "plugins": ["review"] },
-  "parts": { "commands": ["scan", "ledger"], "skills": ["code-review-ledger"], "agents": ["code-reviewer"], "docs": ["code-standards", "performance-standards", "data-standards", "languages/*", "data-engines/*"], "gates": ["reviewed"], "config": ["review"] }
+  "parts": { "commands": ["scan", "ledger", "review"], "skills": ["code-review-ledger"], "agents": ["code-reviewer"], "docs": ["code-standards", "performance-standards", "data-standards", "languages/*", "data-engines/*"], "gates": ["reviewed"], "config": ["review"] }
 }

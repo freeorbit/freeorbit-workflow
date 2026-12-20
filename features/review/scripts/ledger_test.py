@@ -245,6 +245,17 @@ class Ledger(unittest.TestCase):
         self.assertIn("`a..b`", text)
         self.assertIn("`b..c`", text)
 
+    def test_a_run_says_its_depth_passes_and_models_on_one_line(self):
+        run = "deep at abc1234 on 2026-12-21: security and structure on opus,\n performance on opus; verify off."
+        self.assertEqual(self.run_tool("state", "--last", "abc1234 on 2026-12-21, full.", "--deep", "abc1234 on 2026-12-21.", "--run", run).returncode, 0)
+        text = self.ledger.read_text()
+        self.assertIn("Deferred: none.\nLast run: deep at abc1234 on 2026-12-21: security and structure on opus, performance on opus; verify off.\n", text)
+        self.run_tool("state", "--last", "def5678 on 2026-12-22, diff.", "--run", "light at def5678 on 2026-12-22: security and structure on sonnet.")
+        text = self.ledger.read_text()
+        self.assertEqual(text.count("Last run:"), 1)
+        self.assertIn("Last run: light at def5678", text)
+        self.assert_in_step()
+
     def test_a_deferral_adds_one_and_keeps_last_reviewed(self):
         self.run_tool("--date", "2026-02-03", "defer", "--at", "fed")
         text = self.ledger.read_text()

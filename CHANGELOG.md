@@ -4,6 +4,25 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.13.0: a pull request's head can be held to a code review, checked in CI
+
+Step 2 of the review design (`docs/features/review-gates.md`). The review was held only at chunk end, so a quick change, and a push after the review, reached `main` unreviewed. Now a project can require a review at every pull request's head.
+
+### Upgrading
+
+1. Pin `v2.13.0` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track workflow installs the new commit.
+2. Run `npx wf docs sync`: `four-steps.md`, the `code-review-ledger` skill, and the `pull-request` skill change.
+3. Nothing else changes until you set it: `review.gates.pr` is `"off"` by default. Turned on, it is read from each pull request's base, so it holds from the pull request after the one that turns it on.
+4. To turn it on, set `"review": { "gates": { "pr": "light" } }` in `.workflow/config.json`, or `"deep"`, then run `npx wf github sync`, which writes `.github/workflows/review.yml`, and `npx wf github ruleset` for the ruleset to require its `review` check. Before each push, `npx wf review check` says whether a run covers HEAD.
+
+### Added
+
+- **`review.gates.pr`**: `"off"`, `"light"`, or `"deep"`, the least run that must cover a pull request's head. A deep or full run passes a light gate; a deferral passes neither.
+- **`npx wf review check [--depth light|deep] [--base <commit>]`**: reads the committed ledger. Light needs `Last reviewed`, deep `Deep reviewed`, naming HEAD, or a commit followed only by changes to the ledger and to what `review.diffExclude` leaves out, such as the done list and the proof file. With `--base`, the gate's settings are the base's config, and the base's commits merged in are not counted: a clean merge adds nothing, a conflict's fix does. Commit the code before the run, so the run names it.
+- **The review workflow**, `review.yml`, on each pull request's open, push, and reopen: the pull request's own head with its whole history, the kit alone at the lockfile's commit, commits and trees only, no model and no secret, and the base's commit, so a pull request's config change does not change its own check. A bot's pull request skips it. `wf github ruleset` requires its `review` context while the gate is on, and `wf doctor` checks the file is in step.
+- **`npx wf ledger state --run`** records the run's depth, passes, and models on a `Last run:` line, which the `code-review-ledger` skill passes, for the review comment step 3 adds.
+- The `pull-request` skill runs `npx wf review check` before pushing while the gate is on.
+
 ## v2.12.0: fixed review findings can be archived, with an age cap, and each names the commit that fixed it
 
 Step 1 of the review design (`docs/features/review-gates.md`). A verified or superseded finding was always dropped, so nothing showed what a review had fixed. Now a project can keep them.

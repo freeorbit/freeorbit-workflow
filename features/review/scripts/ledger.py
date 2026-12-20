@@ -5,6 +5,7 @@
     ledger.py set <ID> [--status S] [--severity S] [--where W]
                        [--note TEXT] [--decision TEXT] [--fixed-in TEXT]
     ledger.py state --last TEXT [--deep TEXT] [--light "| range | date | mode |"]
+                         [--run TEXT]    the run's depth, passes, and models
     ledger.py defer --at SHORT_HEAD   count one more deferral, at that commit
     ledger.py summary                 count each group
     ledger.py check                   list rows and details that disagree
@@ -390,6 +391,15 @@ def state(args, ledger):
     """Set the state lines, and clear or add to the light runs."""
     ledger = re.sub(r"^Last reviewed: .*$", lambda _: f"Last reviewed: {args.last}", ledger, count=1, flags=re.M)
     ledger = re.sub(r"^Deferred: .*$", "Deferred: none.", ledger, count=1, flags=re.M)
+    if args.run:
+        # What the last run was, for a pull request's review comment: one line, after Deferred, added the first time.
+        run = f"Last run: {' '.join(args.run.split())}"
+        if re.search(r"^Last run: .*$", ledger, re.M):
+            ledger = re.sub(r"^Last run: .*$", lambda _: run, ledger, count=1, flags=re.M)
+        elif re.search(r"^Deferred: .*$", ledger, re.M):
+            ledger = re.sub(r"^(Deferred: .*)$", lambda m: f"{m.group(1)}\n{run}", ledger, count=1, flags=re.M)
+        else:
+            sys.exit("The ledger has no Deferred line, which Last run follows.")
     start, end = section(ledger, "##", "Light runs")
     body = ledger[start:end]
     table = "| Range | Date | Mode |\n| --- | --- | --- |\n"
@@ -559,6 +569,7 @@ def main():
     lines.add_argument("--last", required=True)
     lines.add_argument("--deep")
     lines.add_argument("--light")
+    lines.add_argument("--run")
     commands.add_parser("defer").add_argument("--at", required=True)
     commands.add_parser("summary")
     commands.add_parser("check")
