@@ -173,8 +173,9 @@ export const DEFAULTS = {
     models: { deep: { review: "opus", verify: "sonnet" }, light: { review: "sonnet", verify: "opus" } },
     // Shell commands, run from the project root with SCAN (the output folder), FILES (the scope list), KIT, PYTHON (Python 3), WF_GIT (git's program), and WF_EXCLUDE (diffExclude, as a JSON list of regular expressions) set.
     scans: { every: [], deps: [], full: [], structure: [], perf: [] },
-    // Where a review must have run: pr, the least run that covers a pull request's head ("off", "light", or "deep"), checked in CI.
-    gates: { pr: "off" },
+    // Where a review must have run, and the least run there: pr, a pull request's head, checked in CI ("off", "light", or "deep");
+    // commit, each code commit, the commit skill's step ("off", "light", or "deep"); chunk, the chunk end ("choose", the choice page, or "light" or "deep").
+    gates: { pr: "off", commit: "off", chunk: "choose" },
     // One comment on each pull request, from the ledger, with what the review found and what was done, edited on each push.
     prComment: false,
   },
@@ -537,6 +538,10 @@ export const REASONS = {
     "Every pass read the whole rubric, and the performance rules were a quarter of it; on their own, the security and structure passes skip them, and the rubric stays under growth.largeDoc (2026-11-18).",
   "review.gates.pr":
     "A review held only at chunk end leaves a quick change and a push after the review unreviewed; a project that wants every pull request reviewed at its head has CI check the committed ledger, with no model in CI and no hook budget spent (the owner's call, 2026-12-21).",
+  "review.gates.commit":
+    "A project that wants each change reviewed before the next is built on it reviews each commit; a review cannot run in a git hook's budget, so the commit skill holds it, the review runs on the commit just made, and the pull request gate catches a commit made by hand (the owner's calls, 2026-12-21).",
+  "review.gates.chunk":
+    "The choice page let a chunk end defer its review again and again, and one project had three light runs waiting and no deep run; a project that wants a depth at each chunk end sets it, and the page then offers that run and deeper ones only.",
   "review.prComment":
     "A reviewer of a pull request saw neither what the review found nor what was done with it, and a project that reviewed in pull requests before the kit kept its findings in them; a comment, not the body, keeps the tables out of main's history (the owner's call, 2026-12-21).",
   "logs.ledgerKeep":

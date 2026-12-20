@@ -4,6 +4,27 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.15.0: each code commit can be reviewed, and a chunk end can require a review's depth
+
+Step 4, the last, of the review design (`docs/features/review-gates.md`). A review ran at chunk end, where the choice page could defer it again and again, and at a pull request with v2.13.0's gate. Now a project can have each code commit reviewed, and a chunk end held to a depth.
+
+### Upgrading
+
+1. Pin `v2.15.0` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track and review workflows install the new commit.
+2. Nothing else changes until you set them: `review.gates.commit` is `"off"` and `review.gates.chunk` is `"choose"` by default.
+3. To review each code commit, set `"review": { "gates": { "commit": "light" } }`, or `"deep"`. To hold the chunk end to a depth, set `"chunk": "light"` or `"deep"` beside it.
+
+### Added
+
+- **`review.gates.commit`**: `"off"`, `"light"`, or `"deep"`. The `commit` skill checks with `npx wf review check --depth` whether the commits before were reviewed, and says so in its proposal; it commits, reviews the new commit at that depth with no choice page, which covers those before it too, and commits the ledger alone, by its paths, after it. A commit that changes only the ledger, or only what `review.diffExclude` leaves out, `docs/**` by default, needs none. A commit made by hand skips it, and `review.gates.pr` catches it.
+  - Each is a model run of two to four passes, as a chunk end's review is, so the cost grows with the commits. At a chunk end, the commit's review is the chunk's, at the deeper of the two depths, so a chunk is reviewed once.
+  - The yes to a commit covers its ledger's commit and no other: a fix's commit needs its own yes.
+- **`review.gates.chunk`**: `"choose"`, the choice page as it was, or `"light"` or `"deep"`. The page then offers that run and deeper ones, with no deferral, and `wf done chunk`'s `reviewed` gate passes no deferral, and with `"deep"` only a deep or full run.
+
+### Changed
+
+- The design's commit gate reviewed the staged change and kept its tree; it is built as a review of the commit just made, which v2.13.0's gate already asks for, so nothing new is kept in the ledger.
+
 ## v2.14.0: each pull request can carry one comment with what the code review found and what was done
 
 Step 3 of the review design (`docs/features/review-gates.md`). A pull request's reviewer saw neither what the code review found nor what was done with it. Now a project can have it in one comment on each pull request, kept current.

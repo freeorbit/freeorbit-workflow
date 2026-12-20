@@ -272,7 +272,7 @@ export const ledgerFiles = (config) => [config.logs.ledger, config.logs.ledgerCl
  */
 export function runCovers(ledger, head, depth, onlyLedgerAfter = () => false) {
   const commit = ledger.match(depth === "deep" ? /^Deep reviewed: ([0-9a-f]{7,40})\b/m : /^Last reviewed: ([0-9a-f]{7,40})\b/m)?.[1] ?? "";
-  return { commit, covers: Boolean(commit) && (head.startsWith(commit) || onlyLedgerAfter(commit)) };
+  return { commit, covers: Boolean(commit) && (head.startsWith(commit) || (head.length >= 7 && commit.startsWith(head)) || onlyLedgerAfter(commit)) };
 }
 
 /**

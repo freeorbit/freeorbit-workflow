@@ -34,6 +34,7 @@ Last run: <light | deep | full> at <short HEAD> on <date>: <each pass, on its mo
   - **Before a deep run**, check how much of the usage limit is left, and call any cost or time you give an estimate.
   - **Defer:** the command is `npx wf ledger defer --at <short HEAD>`; run it, then go on with chunk end's next steps in `four-steps.md`, such as the screen review and `wf done chunk`, before the commit proposal. The ledger edit is committed with the chunk, as step 6 says.
   - With no browser pane, ask in the chat with the same runs and options.
+- **After a code commit**, while `review.gates.commit` is `light` or `deep`: the commit skill runs this skill on the commit it made, at that depth, with no choice page.
 
 ## 1. Scan
 
@@ -128,5 +129,7 @@ Write each answer as its Status and a Decision of `<note>, <date>`. An accepted 
 - **Every run:** also `--run "<light | deep | full> at <short HEAD> on <date>: <each pass that ran, on its model>; verify <on its model | off>."`, such as `--run "light at abc1234 on 2026-12-21: security and structure on sonnet; verify off."`, for the pull request's review comment.
 
 The ledger is committed with the chunk, in a commit after the one `Last reviewed` names. `wf done chunk` and a chunk-end screen review pass when every commit after it changes only the ledger, its closed file, and the closed details folder; a code change after it needs another run or a deferral.
+
+With `review.gates.chunk` `"light"` or `"deep"`, the choice page offers that run and deeper ones, and no deferral, and `wf done chunk` passes no deferral.
 
 With `review.gates.pr` on, every pull request's head needs a run, a deep or full one when it says `"deep"`, and a deferral does not pass: CI's review job runs `npx wf review check`, which reads the same ledger lines. So commit the code before the run, and the fixes before another, so `Last reviewed` names a commit and not uncommitted changes; after it, a commit may change only the ledger and what `review.diffExclude` leaves out, such as the done list, the proof file, and the build order.
