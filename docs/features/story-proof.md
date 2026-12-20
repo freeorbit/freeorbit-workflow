@@ -1,15 +1,23 @@
 # A story's proof and pull requests on the board
 
-How a story's item on the board shows how the story was proven, and every pull request that built it. Design, 2026-12-20, from issue #272 and a research pass on how a story's close is proven. The owner's calls on 2026-12-20: the pull request list is off by default, the proof is a committed file per chunk, and every pull request names its chunk on its `Track:` line, held by a check.
+How a story's item on the board shows how the story was proven, and every pull request that built it. Design, 2026-12-20, from issue #272 and a research pass on how a story's close is proven.
+
+The owner's calls on 2026-12-20:
+
+- the pull request list is off by default;
+- the proof is a committed file per chunk;
+- every pull request's `Track:` line is held by a check. The owner named `wf github check`, which reads only the synced files, so the check is a workflow job instead (step 1).
 
 ## What happens today
 
-When a chunk's done row reaches `main`, `wf board sync` marks each of its stories Built and posts the delivery note once. The note holds the chunk's "For the client" sentence and asks the client to set Client review. The item also gets the pull request link, the built screens, and the pinned comment with the acceptance lines.
+When a chunk's done row reaches `main`, `wf board sync` marks Built each story whose every chunk row is done. It posts a delivery note once per chunk, with the chunk's "For the client" sentence and a request to set Client review.
+
+The item also gets the pull request link, the built screens, and the pinned comment with the acceptance lines.
 
 Nothing on the board says how anyone knows the story works.
 
-- **The proof exists at chunk end, and is dropped.** `wf testdata trace --chunk` sorts each acceptance line as proven, walk, later, or disputed (`chunkChecks`, `features/testdata/lib/trace.mjs`). `wf done chunk` runs its gates (`features/tracks/lib/tracks.mjs`). Both only print.
-- **A walk's lasting record is one word.** A line walked on the sign-off page has `walked <chunk>` in its proof table's By cell; the note the owner left with it is not kept beside it.
+- **The proof exists at chunk end, and is dropped.** `wf testdata trace --chunk` sorts each acceptance line as proven, walk, later, disputed, unproven, low, or ungated (`chunkChecks`, `features/testdata/lib/trace.mjs`). `wf done chunk` runs its gates (`features/tracks/lib/tracks.mjs`). Both only print.
+- **A walk leaves one word.** Its By cell becomes `walked <chunk>`, set by hand. The sign-off page's answers stay under `.cache/view/ask/`, which `wf disk` may clear, and a local page records no answerer.
 - **One pull request per story.** `chunkPrs` (`features/board/lib/prs.mjs`) takes the commit that first added the chunk's done row and reads `(#N)` from its subject. `storyPr` keeps the one of the lane finished last.
 
 ### What issue #272 found
@@ -20,6 +28,8 @@ Searching commit messages for a chunk's ID does not find them reliably.
 
 - **Too many.** A pull request of a chunk running beside it names the chunk in passing, and a docs change that moves plan docs mentions every chunk in them.
 - **Too few.** A chunk's own pull request that never names it is missed.
+
+v2.7.0 removed `buildOrder.ref`, which found a chunk from an outside tracker's ref in a branch or title. The `Track:` line is the kit's own word for a pull request's chunk, written by the kit's skill and held by its check.
 
 ### How a project proved a story before the kit
 
@@ -34,48 +44,73 @@ Done was a person's call, made after the proof was recorded. The kit keeps that 
 
 ## The design
 
-### 1. Every pull request names its chunk
+### 1. Every pull request says its track
 
-The pull request template's `Track:` line names the chunk: `Track: chunk CH-12`, or `Track: quick`, or `Track: area GM`. A follow-up after the close says `Track: chunk CH-12 (follow-up)`, and a change for two chunks names both, `Track: chunk CH-12, CH-15`.
+The pull request template's `Track:` line takes one of three forms:
 
-- **Git history keeps it.** A squash merge keeps the pull request's body as the commit's body, so `wf board sync` reads each chunk's pull requests from `git log` on `main`, with no GitHub token and no new permission.
-- **The pull-request skill writes it**, from the chunk `wf ready chunk` started.
-- **A check holds it.** The check workflow, on a pull request, reads the body from the event GitHub gives the job, and fails a chunk branch's pull request whose `Track:` line names no chunk. `wf signoffs` says the same before a merge. `wf github check` cannot: it checks the synced files, not a pull request.
+- `Track: quick`;
+- `Track: area GM`;
+- `Track: chunk CH-12`, or several, `Track: chunk CH-12, CH-15`, each a chunk in the build order or the done list, with `(follow-up)` after a chunk already done.
+
+**`main` keeps the body.** GitHub's squash default keeps the list of commits, not the description, so the line would be lost.
+
+- The pull-request skill merges with `gh pr merge --squash --subject <title> --body-file <the body>`, so a merge it makes keeps the line whatever the setting.
+- `wf doctor` reads the repository's squash setting with `gh api`, and says how to set it to the pull request's title and description, for a merge made on GitHub's page.
+- The same holds the `wf signoffs --bypass` lines on `main`, which `branches.md` promises today.
+
+**A check holds the line.** A workflow of its own, `track.yml`, runs on a pull request when it is opened, edited, pushed to, or reopened, so a fixed body is checked again without rerunning the whole check.
+
+- It reads the body from the event file GitHub gives the job (`$GITHUB_EVENT_PATH`), never through `${{ }}` in a `run:` line, since the body is anyone's text. It needs no token, and a fork's pull request has its body too.
+- It fails a missing or malformed line, and a chunk the build order and done list do not have. It does not judge by the branch's name.
+- `wf github ruleset` requires it beside `check`, and `wf signoffs` says the same before a merge.
+
+**A follow-up has a track.** `wf ready chunk CH-12 --follow-up` and `wf done chunk CH-12 --follow-up` take a chunk already done: no row to move, the same gates otherwise. The skill writes `Track: chunk CH-12 (follow-up)`.
+
+**One pass over history.** `wf board sync` reads every squash commit's body on `main` in one `git log`, with no token and no new permission, and groups the pull request numbers by chunk.
 
 ### 2. Older pull requests
 
 A pull request merged before the `Track:` rule has no line to read.
 
-- **Its branch name**, where the board sync may read GitHub: a chunk's branch already starts with the chunk, such as `app/chunk-21-scan`. Sync lists the merged pull requests and matches the chunk in `headRefName`. This needs `pull-requests: read` in the board sync workflow, which `wf github sync` adds only when `board.show.pullRequests` is on.
+- **Its branch's name**, where the board sync may read GitHub. A branch named `<scope>/chunk-<id>-<words>` names its chunk: `chunk-` and the chunk's ID in lowercase, then `-` or the end, so `chunk-21` is CH-21 and never CH-2. Under `branches.pattern` it reads nothing.
+- **Bounded.** It asks for the merged pull requests once, by a search for those merged before the rule's first `Track:` commit, not every pull request on every sync.
+- **Its permission.** The board sync workflow gets `pull-requests: read` only while `board.show.pullRequests` is on.
 - **With neither**, as in `wf board plan` with no token, a chunk keeps today's one pull request, and the list says the rest could not be read.
 
 ### 3. The proof, written when the chunk closes
 
-`wf done chunk` writes `docs/log/proof/<chunk>.md` (`logs.proof`), committed in the chunk's pull request, so the team reviews it before the merge. It is written from the same trace and gates the chunk end already runs.
+`wf done chunk` writes `docs/log/proof/<chunk>.md` (`logs.proof`), one file per base chunk, a lane's part under its own heading. It is committed in the chunk's pull request, so the team reviews it before the merge.
+
+- **Only on a pass.** It writes the file on a run where every gate passes, from the trace and gates the chunk end already runs.
+- **The same each time.** A rerun writes the same file, so it leaves the tree clean.
 
 Per story, each acceptance line, by its ID:
 
 | Line | How it was proven | By |
 | --- | --- | --- |
 | `GM-07.1` | test | `the sign-in form refuses a wrong password` (`app/test/sign-in.test.ts`) |
-| `GM-07.2` | walked | Sam, 2026-12-20: "tried with a work and a personal address" |
+| `GM-07.2` | walked | owner, 2026-12-20: "tried with a work and a personal address" |
 | `GM-07.3` | later | CH-15 |
+| `GM-07.4` | not checked | low risk, below `testdata.chunkScope` |
+| `GM-07.5` | disputed | the test and the line disagree, as the trace says |
 
-Under the table: the gates that passed, the commit, and the E2E run that covered the story, if one did.
+Under the table, the gates that passed, and the E2E run that covered the story, when a row of `logs.e2eRuns` names its journeys. The merge commit is not in the file, which is written before it exists; the board reads it from history.
 
-- **Tests are named by their own names**, from `testsIn` and `citingFiles` in the trace, which today keep only that some file cites the line.
-- **A walk keeps its note.** `wf ask record` on the sign-off page writes the note into the proof file, beside `walked <chunk>` in the By cell.
-- **A line proven later** is added to its own chunk's file, and the board picks it up there.
+- **A test by its name.** `testsIn` names a JavaScript `.test.*` test and a Rust `#[test]`, its snake_case read as words. A whole file under `tests/`, `e2e/`, or `scenarios/`, a rule's test, or a test with no name reads as "a test" with its path.
+- **A walk keeps its note and who walked.** The sign-off template gains a `record`, so `wf ask record` writes each walk's note and answerer into the proof file before `.cache` can be cleared.
+  - The answerer is the team server's `record.by`, or on a local page the person in `people` whose handle is git's user.
+- **The order.** `walked CH-12` counts as proven for the chunk being closed, so the file can be written before its done row moves.
+- **A line proven later** goes in its own chunk's file, and the board picks it up there.
 
 ### 4. The pinned comment carries both
 
-The board sync already owns the pinned story comment and edits it when it differs, so a pull request merged later, or a line proven in a later chunk, shows up there. The delivery note is posted once, so it cannot.
+The board sync already owns the pinned story comment and edits it when it differs, so a pull request merged later, or a line proven in a later chunk, shows up there. The delivery note is posted once per chunk, so it cannot.
 
-Below the acceptance lines, behind two switches:
+Below the acceptance lines:
 
 - **`board.show.pullRequests`**, off by default: a "Pull requests" part, one line per chunk, each number a link, the closing one marked.
-- **`board.show.proof`**, `"off"` by default:
-  - `"summary"` marks each acceptance line as checked by a test, walked, or coming in a later chunk, with a count such as "7 of 7 checked".
+- **`board.proof`**, `"off"` by default, a key of its own since `board.show` holds switches:
+  - `"summary"` marks each line as checked by a test, walked, coming in a later chunk, not checked, or disputed, with a count such as "5 of 7 checked".
   - `"steps"` adds how each was checked, in plain words: a test's name, or the walk's note.
 
 The delivery note gains the count in `"summary"` and `"steps"`. Its words, as every bot word, are in `features/board/lib/voice.mjs`.
@@ -85,29 +120,34 @@ Pull requests
 CH-12: #101, #104, #107 (closed it)
 CH-15: #112
 
-How it was checked: 7 of 7
+How it was checked: 5 of 7
 ✓ You can sign in with your work email. Checked by a test.
-✓ A wrong password says so. Walked by Sam on 20 Dec.
+✓ A wrong password says so. Walked by the owner on 20 Dec.
 … The account page lists your brands. Coming in CH-15.
+– The sign-in page remembers your email. Not checked on its own.
 ```
+
+**Edits notify.** With the list on, each follow-up's merge edits the pinned comment, which may notify the people following the item; [board-sync.md](board-sync.md) accepted that while edits were rare. Step 2 tries the links and the edits on a test board first, as `checkKept` does for the markup monday changes.
 
 ### 5. What stays off the board
 
-- **Both switches are off by default**, so a client sees neither until the owner turns it on.
-- **No paths, review findings, or test data.** A test's file path stays in the proof file; the board gets its name. The "Never" list in [board-sync.md](board-sync.md#what-never-goes-on-the-board) stays as it is.
-- **SECURITY.md** adds both parts to what `wf board` sends to monday.
+- **Off by default.** Both parts stay off until the owner turns them on.
+- **Each line checked.** A test's name and a walk's note pass the same check as a work item's text, no ID, link, or path, so a spec ID, a SEC rule, or a fixture's name never reaches the client.
+  - A line that fails reads "Checked by a test" or "Walked".
+- **No people's names.** A walk is shown by its role, such as "the owner"; the name stays in the proof file.
+- **The "Never" list** in [board-sync.md](board-sync.md#what-never-goes-on-the-board) stays as it is.
+- **SECURITY.md** adds both parts to what `wf board` sends to monday, and, with the list on, the board sync's call to `api.github.com` with `pull-requests: read` in the job that holds the monday token.
 
 ## Steps
 
-1. **The `Track:` line.** The template, the pull-request skill, the check workflow's step, and `wf signoffs`' line. `prs.mjs` reads every pull request of a chunk from history, and keeps `chunkPrs` as the fallback.
-2. **The pull request list.** `board.show.pullRequests`, the pinned comment's part, and the branch-name lookup with its permission.
-3. **The proof file.** `logs.proof`, written by `wf done chunk`; the trace names its tests; `wf ask record` keeps a walk's note.
-4. **The proof on the board.** `board.show.proof`, the pinned comment's part, and the count in the delivery note.
+1. **The `Track:` line.** The template's forms, the skill's merge with `--body-file`, `wf doctor`'s squash setting, `track.yml` and the ruleset, `--follow-up`, and `prs.mjs` reading every chunk's pull requests from history in one pass, keeping `chunkPrs` as the fallback.
+2. **The pull request list.** `board.show.pullRequests`, the pinned comment's part, the bounded branch-name lookup with its permission, and a try on a test board.
+3. **The proof file.** `logs.proof`, written by `wf done chunk` on a passing run; the trace names its tests; the sign-off template's `record` keeps a walk's note and who walked.
+4. **The proof on the board.** `board.proof`, the pinned comment's part with each line checked, and the count in the delivery note.
 
 Each step is a release of its own. Step 1 helps from the day it ships, and step 2 needs it for exact lists.
 
 ## Open questions
 
-- **A squash that drops the body.** A repository whose squash setting writes the commit list instead of the pull request's description loses the `Track:` line. `wf github check` could read the repository's setting and warn.
-- **Where the walk's note is now.** The sign-off page's answers are recorded by `wf ask record`; whether the note reaches a file today is to be checked before step 3.
-- **The E2E run.** `logs.e2eRuns` is per area, not per story, so step 3 names a run only when its row names the story's journeys.
+- **A merge on GitHub's page.** Until a repository's squash setting is changed, a merge made there drops the `Track:` line. `wf doctor` says so; whether `wf github ruleset` should set it, as it sets the merge method, is the owner's call.
+- **Names on the board.** A walk shows a role. A project whose client knows the team by name may want the name; a switch for it waits for one to ask.
