@@ -7,7 +7,8 @@ import { projectStories } from "../../docs/lib/stories.mjs";
 import { statusOf, storiesDone, storyRows } from "./status.mjs";
 import { repoUrl } from "../../git/lib/remote.mjs";
 import { chunkPrs, storyPr } from "./prs.mjs";
-import { CLOSED_IT, HEADING, MARK, PULLS_HEADING, PULLS_PARTIAL, pinnedNote } from "./voice.mjs";
+import { proofReader, storyProof } from "./proof.mjs";
+import { CLOSED_IT, HEADING, MARK, PROOF_MARKS, PULLS_HEADING, PULLS_PARTIAL, pinnedNote, proofHeading } from "./voice.mjs";
 import { laneOf } from "../../docs/lib/lanes.mjs";
 import { CLIENT, questionRows } from "../../docs/lib/logs/questions.mjs";
 import { storyIds } from "../../docs/lib/shape.mjs";
@@ -34,11 +35,18 @@ function pullsHtml(pulls) {
   return `<p><strong>${PULLS_HEADING}</strong></p><ul>${items}</ul>${pulls.partial ? `<p>${escapeHtml(PULLS_PARTIAL)}</p>` : ""}`;
 }
 
-/** The pinned comment's HTML for a story, with its pull requests when `pulls` lists any. */
-export function commentHtml(story, botName = "Orbit", pulls = null) {
+/** The pinned comment's part saying how each line was checked, from storyProof's { lines, checked, total }, or "". */
+function proofHtml(proof) {
+  if (!proof?.lines.length) return "";
+  const items = proof.lines.map((line) => `<li>${PROOF_MARKS[line.mark]} ${inline(/[.!?)"]$/.test(line.text) ? line.text : `${line.text}.`)} ${escapeHtml(line.said)}</li>`).join("");
+  return `<p><strong>${escapeHtml(proofHeading(proof.checked, proof.total))}</strong></p><ul>${items}</ul>`;
+}
+
+/** The pinned comment's HTML for a story, with its pull requests when `pulls` lists any, and how each line was checked when `proof` says. */
+export function commentHtml(story, botName = "Orbit", pulls = null, proof = null) {
   // A line taken out keeps its place in the story so no ID moves; the client is shown only what is promised.
   const items = story.acceptance.filter((line) => !line.removed).map((line) => `<li>${inline(line.text)}${line.sub.length ? `<ul>${line.sub.map((sub) => `<li>${inline(sub)}</li>`).join("")}</ul>` : ""}</li>`).join("");
-  return `<blockquote><p>${MARK} ${escapeHtml(pinnedNote(botName))}</p></blockquote><p><strong>${HEADING}</strong></p><p>${inline(story.as)}</p>${items ? `<ul>${items}</ul>` : ""}${pullsHtml(pulls)}`;
+  return `<blockquote><p>${MARK} ${escapeHtml(pinnedNote(botName))}</p></blockquote><p><strong>${HEADING}</strong></p><p>${inline(story.as)}</p>${items ? `<ul>${items}</ul>` : ""}${pullsHtml(pulls)}${proofHtml(proof)}`;
 }
 
 /** The open questions the client answers, each { id, question, stories }; a Story of none names no story. */
@@ -68,7 +76,10 @@ export function storyPulls(lanes, prs, pulls, repo) {
   return { lines, partial: !pulls.older && lines.length > 0 };
 }
 
-/** What the board should hold for each live story: { id, name, group, values, comment, story }; `pulls` lists every pull request, while board.show.pullRequests is on. */
+/**
+ * What the board should hold for each live story: { id, name, group, values, comment, story, checked }; `pulls` lists
+ * every pull request, while board.show.pullRequests is on, and `checked` counts the lines checked while board.proof is.
+ */
 export function wanted(context, { git = () => "", env = {}, pulls = null } = {}) {
   const { config, tracked, files } = context;
   const present = new Set(tracked);
@@ -78,12 +89,14 @@ export function wanted(context, { git = () => "", env = {}, pulls = null } = {})
   const doneChunks = [...new Set([...rows.values()].flat().filter((lane) => lane.state === "done").map((lane) => lane.chunk))];
   const prs = chunkPrs(git, config.buildOrder.done, doneChunks);
   const repo = prs.size || pulls ? repoUrl(git, env) : null;
+  const proofs = ["summary", "steps"].includes(config.board.proof) ? proofReader(config, read) : null;
   return projectStories(context).map((story) => {
     const area = areaName(story.area?.id ?? story.id.split("-")[0].toLowerCase());
     const lanes = rows.get(story.id) ?? [];
     const status = statusOf(storiesDone(order, story.area?.id), lanes);
     const pr = repo ? storyPr(lanes, prs) : null;
     const listed = pulls ? storyPulls(lanes, prs, pulls, repo) : null;
+    const proof = proofs ? storyProof(proofs, story, lanes, config.board.proof) : null;
     // A built story's delivery: each done chunk, lanes taken as their chunk, with its For the client sentences.
     const delivery = [];
     for (const lane of status === "done" ? lanes.filter((each) => each.state === "done") : []) {
@@ -98,12 +111,13 @@ export function wanted(context, { git = () => "", env = {}, pulls = null } = {})
       name: `${story.id} · ${story.title}`,
       group: story.group ? `${area} · ${story.group}` : area,
       values: { storyId: story.id, area: story.area?.id ?? "", status: config.board.statuses[status], chunk: lanes.map((lane) => lane.chunk).join(", "), story: story.as },
-      comment: commentHtml(story, config.board.bot.name, listed),
+      comment: commentHtml(story, config.board.bot.name, listed, proof),
       // gh failed this once: a comment already on the board keeps its list, so the next run that reads it edits nothing.
       holdComment: Boolean(listed?.partial && pulls.problem && !pulls.lasting),
       // The pull request of the lane finished last, or null; sync never clears a link it cannot work out.
       pr: pr ? { url: `${repo}/pull/${pr.number}`, text: `#${pr.number}` } : null,
       delivery,
+      checked: proof ? { checked: proof.checked, total: proof.total } : null,
       story,
     };
   });

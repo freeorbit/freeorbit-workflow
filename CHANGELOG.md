@@ -4,6 +4,28 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.11.0: the board can show how each acceptance line of a story was checked
+
+Step 4, the last, of the story proof design (`docs/features/story-proof.md`, issue #272). The proof files v2.10.0 writes stayed in the repo. With `board.proof` on, a story's pinned comment says how each of its acceptance lines was checked, and its delivery note gives the count.
+
+### Upgrading
+
+1. Pin `v2.11.0` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track workflow installs the new commit.
+2. Nothing else changes until the switch is on: `board.proof` is `"off"` by default.
+3. To turn it on, set `"board": { "proof": "summary" }` in `.workflow/config.json`, or `"steps"` for a test's name and a walk's note too. `npx wf board plan` shows each story's comment to edit. A story shows the part once a committed proof file names one of its lines.
+
+### Added
+
+- **`board.proof`**: `"off"`, `"summary"`, or `"steps"`. The pinned comment gains a "How it was checked: 4 of 5" part below the lines and the pull requests, one line each:
+  - ✓ checked by a test, or walked, by whom and on what day;
+  - … coming in a later chunk, or waiting for a walk-through;
+  - ✗ disputed, or objected to on the sign-off page;
+  - – not checked on its own, or not checked yet when nothing proved it.
+  - A line's latest word wins: done lanes in the done list's order, then open ones, a later lane's row replacing an earlier one's. A line's latest walk counts for a row from its own lane's file or a later one, and an objection that late stands over a test.
+- **What reaches the client.** A test's name and a walk's note go only with `"steps"`, and only when they pass the work item check: no ID, link, backtick, or path, and no code, email address, or phone number. "Coming in" names only one of the story's own chunks. A walker's name goes only when `people` lists them, else their role alone. A line that fails reads "Checked by a test." or "Walked".
+- **The delivery note** says how many of the story's lines were checked, with `board.proof` on and a proof file naming the story.
+- `wf doc:check` and `wf board` name a `board.proof` that is none of the three.
+
 ## v2.10.0: wf done chunk writes how each acceptance line was proven, and the sign-off page keeps each walk
 
 Step 3 of the story proof design (`docs/features/story-proof.md`, issue #272). A chunk end proved every acceptance line and dropped the record: the trace only printed, and a walk left one word, `walked <chunk>`. Now each chunk has a proof file, committed with it, which step 4 will show on the board.

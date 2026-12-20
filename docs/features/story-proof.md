@@ -1,6 +1,6 @@
 # A story's proof and pull requests on the board
 
-How a story's item on the board shows how the story was proven, and every pull request that built it. Design, 2026-12-20, from issue #272 and a research pass on how a story's close is proven. Step 1 is built in v2.8.0, step 2 in v2.9.0, and step 3 in v2.10.0.
+How a story's item on the board shows how the story was proven, and every pull request that built it. Design, 2026-12-20, from issue #272 and a research pass on how a story's close is proven. Every step is built: step 1 in v2.8.0, step 2 in v2.9.0, step 3 in v2.10.0, and step 4 in v2.11.0.
 
 The owner's calls on 2026-12-20:
 
@@ -148,6 +148,6 @@ How it was checked: 5 of 7
 1. **The `Track:` line**, built in v2.8.0. The template's forms, `wf github track`, the skill's merge with `--body-file`, `wf doctor`'s squash setting, `track.yml` and the ruleset, `wf signoffs`' line, and `--follow-up`.
 2. **The pull request list**, built in v2.9.0. `prs.mjs` reading every chunk's pull requests from history in one pass, keeping `chunkPrs` as the fallback; `board.show.pullRequests`, the pinned comment's part, and the bounded branch-name lookup with its permission. The try on a test board is the owner's, with the switch on.
 3. **The proof file**, built in v2.10.0. `logs.proof`, written by `wf done chunk` on a passing run through testdata's `afterDone`; the trace names its tests; `wf ask record` keeps each walk of a chunk's sign-off page, by the line's ID, in the file's Walks part. The E2E run that covered a story waits: `logs.e2eRuns` names journeys, not stories.
-4. **The proof on the board.** `board.proof`, the pinned comment's part with each line checked, and the count in the delivery note.
+4. **The proof on the board**, built in v2.11.0. `board.proof`, the pinned comment's part with each line checked, read from the committed proof files, and the count in the delivery note. Like step 2's list, the part's try on a test board is the owner's.
 
 Each step is a release of its own. Step 1 helps from the day it ships, and step 2 needs it for exact lists.

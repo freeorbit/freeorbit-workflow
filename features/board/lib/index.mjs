@@ -123,7 +123,7 @@ function planNotes(live, byId, meId, changes) {
     const fresh = (story.delivery ?? []).filter((entry) => !announced.has(entry.chunk));
     const lines = [...new Set(fresh.flatMap((entry) => entry.lines))];
     // A chunk with no For the client sentence, such as one done before v0.36.0, announces nothing.
-    if (lines.length) changes.push({ kind: "note", id: story.id, itemId: item?.id ?? null, chunks: fresh.filter((entry) => entry.lines.length).map((entry) => entry.chunk), lines });
+    if (lines.length) changes.push({ kind: "note", id: story.id, itemId: item?.id ?? null, chunks: fresh.filter((entry) => entry.lines.length).map((entry) => entry.chunk), lines, count: story.checked ?? null });
   }
 }
 
@@ -259,7 +259,7 @@ export async function apply(client, config, board, { changes }, log, meId) {
   for (const change of changes.filter((each) => each.kind === "note" || each.kind === "ask")) {
     const itemId = change.itemId ?? madeIds.get(change.id);
     const short = spoke.has(itemId) || hasBotReply(board.items.find((item) => item.id === itemId) ?? { updates: [] }, meId);
-    const body = change.kind === "note" ? deliveredNote(name, change.lines.map(escapeHtml), change.chunks, { short }) : questionNote(name, change.qid, escapeHtml(change.question), { short });
+    const body = change.kind === "note" ? deliveredNote(name, change.lines.map(escapeHtml), change.chunks, { short, count: change.count }) : questionNote(name, change.qid, escapeHtml(change.question), { short });
     await retryNotFound(client, () => createUpdate(client, itemId, body));
     spoke.add(itemId);
     log(change.kind === "note" ? `noted   ${change.id} delivered ${deliveredMarker(change.chunks)}` : `asked   ${change.id} ${change.qid}`);
