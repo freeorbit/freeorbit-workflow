@@ -175,6 +175,8 @@ export const DEFAULTS = {
     scans: { every: [], deps: [], full: [], structure: [], perf: [] },
     // Where a review must have run: pr, the least run that covers a pull request's head ("off", "light", or "deep"), checked in CI.
     gates: { pr: "off" },
+    // One comment on each pull request, from the ledger, with what the review found and what was done, edited on each push.
+    prComment: false,
   },
   ask: {
     // Ask-page block kinds, question types, and page features every page leaves out, such as "chart", "form", or "bulk"; a page's own "on" brings one back.
@@ -535,6 +537,8 @@ export const REASONS = {
     "Every pass read the whole rubric, and the performance rules were a quarter of it; on their own, the security and structure passes skip them, and the rubric stays under growth.largeDoc (2026-11-18).",
   "review.gates.pr":
     "A review held only at chunk end leaves a quick change and a push after the review unreviewed; a project that wants every pull request reviewed at its head has CI check the committed ledger, with no model in CI and no hook budget spent (the owner's call, 2026-12-21).",
+  "review.prComment":
+    "A reviewer of a pull request saw neither what the review found nor what was done with it, and a project that reviewed in pull requests before the kit kept its findings in them; a comment, not the body, keeps the tables out of main's history (the owner's call, 2026-12-21).",
   "logs.ledgerKeep":
     "Dropping fixed findings kept the ledger small once a project closed 854 of them (v1.25.0); a project that wants to show what each review fixed archives them in the closed period files instead, each the size of a week or month; the closed summary gains a row each, about 110 bytes, until logs.ledgerKeepFor prunes them (the owner's call, 2026-12-21).",
   "logs.ledgerClosedPeriod":

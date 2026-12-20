@@ -46,4 +46,9 @@ test("wf review takes check, with --depth light or deep and --base a commit; any
     assert.match(run.stdout, /^Usage: wf review check \[--depth light\|deep\] \[--base <commit>\]/, args.join(" "));
   }
   assert.match(wf("review", "check").stdout, /review\.gates\.pr is off: no review is checked here\./);
+  for (const args of [["comment"], ["comment", "--base", "main"], ["comment", "--base", "abc1234", "--post"], ["comment", "--base", "abc1234", "--post", "--pr", "x"], ["comment", "--base", "abc1234", "--pr", "1"]]) {
+    const run = wf("review", ...args);
+    assert.equal(run.status, 2, args.join(" "));
+    assert.match(run.stdout, /\| wf review comment --base <commit> \[--post --pr <number>\]/, args.join(" "));
+  }
 });

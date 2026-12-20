@@ -401,14 +401,19 @@ const REPLACED = [
 const trackOn = (config) => Boolean(config.github.prTemplate && config.github.checkWorkflow);
 /** Whether a pull request's head must be reviewed, checked in CI: review.gates.pr on, and the review feature on. */
 const reviewOn = (config) => ["light", "deep"].includes(config.review?.gates?.pr) && !switchedOff(config, "review");
+/** Whether the review workflow posts the review comment on each pull request: review.prComment, and the review feature on. */
+const commentOn = (config) => config.review?.prComment === true && !switchedOff(config, "review");
+/** Whether the review workflow is written: for its gate, its comment, or both. */
+const reviewFileOn = (config) => reviewOn(config) || commentOn(config);
 
 const LOCKS = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock"];
 // The kit's commit as a lockfile records it: npm's "github.com/<owner>/freeorbit-workflow.git#<sha>", pnpm's and yarn's
 // "codeload.github.com/<owner>/freeorbit-workflow/tar.gz/<sha>". The owner and commit go into a shell step, so both are plain.
 const LOCKED = /(?:github\.com[/:]|codeload\.github\.com\/)([A-Za-z0-9_.-]+)\/freeorbit-workflow(?:\.git)?(?:#|\/tar\.gz\/)([0-9a-f]{40})\b/;
-// The first kit with `wf github track`, and with `wf review check`.
+// The first kit with `wf github track`, and with `wf review check` and `wf review comment`.
 const TRACK_SINCE = [2, 8, 0];
 const REVIEW_SINCE = [2, 13, 0];
+const COMMENT_SINCE = [2, 14, 0];
 
 const older = (version, than) => {
   const parts = String(version).split(/[.+-]/).slice(0, 3).map(Number);
@@ -473,20 +478,64 @@ ${checkout()}      - uses: ${ACTIONS.setupNode}
 `;
 }
 
-const reviewPin = (root) => kitPin(root, { since: REVIEW_SINCE, name: "review", command: "wf review check" });
+/** The kit the review workflow installs: one with `wf review comment` while the comment is on, else `wf review check`. */
+const reviewPin = (root, config) => kitPin(root, commentOn(config) ? { since: COMMENT_SINCE, name: "review", command: "wf review comment" } : { since: REVIEW_SINCE, name: "review", command: "wf review check" });
 
 /**
- * The review workflow: `wf review check` on a pull request each time it opens, is
- * pushed to, or reopens, so a push after the review fails until a run covers it. It
- * checks out the pull request's own head, not GitHub's merge commit, with all its
- * history, since the ledger may name a commit before the base; no model runs, and
- * only the kit is installed, at the lockfile's commit. A bot's pull request skips it.
+ * The review workflow, on a pull request each time it opens, is pushed to, or reopens.
+ * Its `review` job, while review.gates.pr is on, runs `wf review check`, so a push after
+ * the review fails until a run covers it. Its `comment` job, while review.prComment is,
+ * runs `wf review comment --post`, the only job that may write pull requests, never
+ * required, and skipped for a fork. Each checks out the pull request's own head, not
+ * GitHub's merge commit, with all its history; no model runs, and only the kit is
+ * installed, at the lockfile's commit. A bot's pull request skips both.
  */
-function reviewWorkflow(root) {
-  const { spec, problem } = reviewPin(root);
+function reviewWorkflow(root, config) {
+  const { spec, problem } = reviewPin(root, config);
   if (problem) throw new Error(problem);
+  const kit = `      - uses: ${ACTIONS.setupNode}
+        with:
+          node-version: 24
+      - name: Install the kit alone, at the lockfile's commit
+        run: npm install --prefix "$RUNNER_TEMP/kit" --no-save --ignore-scripts --no-audit --no-fund ${quoted(spec)}
+`;
+  const head = (filter) => `      - uses: ${ACTIONS.checkout}
+        with:
+          # The pull request's own head, with the history back to the run its ledger names and the base${filter ? ": commits and trees, and only the head's files,\n          # since the check reads which files each commit changed, never what they hold" : ", whose ledger the comment compares"}.
+          ref: \${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+${filter ? "          filter: blob:none\n" : ""}          # No later step pushes, so the token is not kept in .git/config for them.
+          persist-credentials: false
+`;
+  const check = `  review:
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+${head(true)}${kit}      - name: A review covers the head
+        # The gate's settings are the base's config, so a pull request that changes its own config does not change its check.
+        env:
+          BASE: \${{ github.event.pull_request.base.sha }}
+        run: node "$RUNNER_TEMP/kit/node_modules/freeorbit-workflow/bin/wf.mjs" review check --base "$BASE"
+`;
+  // Its own job, not required: a fork's pull request has a read-only token, so it is skipped, and a failed post fails no check.
+  const comment = `  comment:
+    if: github.event.pull_request.user.type != 'Bot' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+${head(false)}${kit}      - name: The review comment, posted or edited
+        env:
+          BASE: \${{ github.event.pull_request.base.sha }}
+          PR: \${{ github.event.pull_request.number }}
+          GH_TOKEN: \${{ github.token }}
+        run: node "$RUNNER_TEMP/kit/node_modules/freeorbit-workflow/bin/wf.mjs" review comment --base "$BASE" --post --pr "$PR"
+`;
   return `# ${MARK}
-# Each pull request's head is covered by a code review of review.gates.pr's depth, read from the committed ledger and the base's config.
+# ${[reviewOn(config) && "Each pull request's head is covered by a code review of review.gates.pr's depth, read from the committed ledger and the base's config.", commentOn(config) && "Each pull request has one comment with what the review found and what was done, from the ledger, edited on each push."].filter(Boolean).join("\n# ")}
 name: Review
 on:
   pull_request:
@@ -497,40 +546,16 @@ concurrency:
   group: \${{ github.workflow }}-\${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
-  review:
-    if: github.event.pull_request.user.type != 'Bot'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: ${ACTIONS.checkout}
-        with:
-          # The pull request's own head, with the history back to the run its ledger names and the base: commits and trees, and only the head's files,
-          # since the check reads which files each commit changed, never what they hold.
-          ref: \${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          # No later step pushes, so the token is not kept in .git/config for them.
-          persist-credentials: false
-      - uses: ${ACTIONS.setupNode}
-        with:
-          node-version: 24
-      - name: Install the kit alone, at the lockfile's commit
-        run: npm install --prefix "$RUNNER_TEMP/kit" --no-save --ignore-scripts --no-audit --no-fund ${quoted(spec)}
-      - name: A review covers the head
-        # The gate's settings are the base's config, so a pull request that changes its own config does not change its check.
-        env:
-          BASE: \${{ github.event.pull_request.base.sha }}
-        run: node "$RUNNER_TEMP/kit/node_modules/freeorbit-workflow/bin/wf.mjs" review check --base "$BASE"
-`;
+${reviewOn(config) ? check : ""}${commentOn(config) ? comment : ""}`;
 }
 
 /** The review workflow's state, for wf doctor, as { level, note }. */
 export function reviewWorkflowState(root, config) {
-  if (!reviewOn(config)) return { level: "skip", note: "review.gates.pr is off" };
-  const { problem } = reviewPin(root);
+  if (!reviewFileOn(config)) return { level: "skip", note: "review.gates.pr is off and review.prComment is false" };
+  const { problem } = reviewPin(root, config);
   if (problem) return { level: "fail", note: problem };
   const file = join(root, REVIEW_FILE);
-  const state = fileState(REVIEW_FILE, existsSync(file) ? readText(file) : null, true, () => reviewWorkflow(root));
+  const state = fileState(REVIEW_FILE, existsSync(file) ? readText(file) : null, true, () => reviewWorkflow(root, config));
   return state ? { level: "fail", note: state.problem } : { level: "ok" };
 }
 
@@ -556,7 +581,7 @@ export function githubFiles(root, config) {
     [".github/CODEOWNERS", on.codeowners, () => codeowners(config)],
     [CHECK_FILE, on.checkWorkflow, () => checkWorkflow(config)],
     [TRACK_FILE, trackOn(config), () => trackWorkflow(root)],
-    [REVIEW_FILE, reviewOn(config), () => reviewWorkflow(root)],
+    [REVIEW_FILE, reviewFileOn(config), () => reviewWorkflow(root, config)],
     [".github/workflows/board-sync.yml", Boolean(config.board?.boardId) && !switchedOff(config, "board"), () => boardWorkflow(config, root)],
     [".github/dependabot.yml", on.dependabot, () => dependabot(root)],
   ];
@@ -628,7 +653,7 @@ export function syncGithub(root, config, { write = false } = {}) {
   // An old file is replaced while its successor's switch is on; with it off, it is removed as any switched-off file is.
   const replaced = REPLACED.map(([path, by]) => [path, false, null, { replacedBy: config.github.issueTemplates ? by : null }]);
   // With no commit to install, only the track workflow waits; every other file is written.
-  const pins = { [TRACK_FILE]: trackOn(config) ? kitPin(root) : {}, [REVIEW_FILE]: reviewOn(config) ? reviewPin(root) : {} };
+  const pins = { [TRACK_FILE]: trackOn(config) ? kitPin(root) : {}, [REVIEW_FILE]: reviewFileOn(config) ? reviewPin(root, config) : {} };
   for (const [path, enabled, text, options] of [...githubFiles(root, config), ...replaced]) {
     if (pins[path]?.problem) {
       problems.push(`${path}: ${pins[path].problem}`);
