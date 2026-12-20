@@ -12,6 +12,15 @@ import { CHUNK_CORE } from "../../docs/lib/lanes.mjs";
 export const MARK = "🤖";
 /** The pinned comment's bold heading; sync finds the comment by it, so it never changes. */
 export const HEADING = "Acceptance criteria";
+
+/** The heading of the pinned comment's part listing a story's pull requests, by chunk, while board.show.pullRequests is on. */
+export const PULLS_HEADING = "Pull requests";
+
+/** What follows the pull request that closed a chunk, in that list. */
+export const CLOSED_IT = "(closed it)";
+
+/** The line under the list when the pull requests from before the Track: line could not be read. */
+export const PULLS_PARTIAL = "Older pull requests are listed only by the one that closed each chunk.";
 /** The heading before v0.34.0, when it led the comment; a comment with it is still found, and edited to the new shape. */
 const OLD_HEADING = `${MARK} ${HEADING}`;
 

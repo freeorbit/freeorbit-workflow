@@ -25,7 +25,8 @@
 // each change is found again by its Story ID, comment marker, or picture name.
 
 import { escapeHtml } from "../../../shared/html.mjs";
-import { runGit } from "./prs.mjs";
+import { pullsOf, runGit } from "./prs.mjs";
+import { spawnProgram } from "../../../shared/shell.mjs";
 import { createGroup, createItem, createUpdate, editUpdate, mondayClient, readBoard, readSubitems, retryNotFound, whoAmI, uploadFile, clearFiles } from "./monday.mjs";
 import { askedQuestion, deliveredChunks, deliveredMarker, deliveredNote, isBot, isPhaseLead, isPinned, isQuiet, questionNote, quieted } from "./voice.mjs";
 import { briefSummary, checkDrafts, draftLines, FEEDBACK_FILE, feedback, feedbackBrief, feedbackLines, hasBotReply, replyBatch, replyGroups, UNTRUSTED } from "./feedback.mjs";
@@ -324,7 +325,7 @@ async function answerFeedback(client, context, board, sub, args, log, writeFile)
 }
 
 /** `wf board <setup [--create] | plan | sync | feedback [--json | --brief] | drafts <file> | reply ...>`; resolves to the exit code. */
-export async function runBoard(context, [sub, ...args], { env = process.env, fetch = globalThis.fetch, log = console.log, git = runGit(context.root), sleep, readBytes, readEnvFile, writeFile = writeText, readText } = {}) {
+export async function runBoard(context, [sub, ...args], { env = process.env, fetch = globalThis.fetch, log = console.log, git = runGit(context.root), gh = (ghArgs) => spawnProgram("gh", ghArgs, { cwd: context.root, encoding: "utf8", timeout: 30000, maxBuffer: 16 * 1024 * 1024 }), sleep, readBytes, readEnvFile, writeFile = writeText, readText } = {}) {
   const { config } = context;
   // The drafts are checked on this machine, against the brief, with no call to monday.
   if (sub === "drafts" && args.length === 1) return checkDraftFile(context, args[0], { log, ...(readText ? { readText } : {}) });
@@ -383,7 +384,10 @@ export async function runBoard(context, [sub, ...args], { env = process.env, fet
   if (sub === "feedback" || sub === "reply") return answerFeedback(client, context, board, sub, args, log, writeFile);
   if (sub === "setup") return setupBoard(client, config, board, columnIds, args.includes("--create"), log);
   const me = await whoAmI(client);
-  const want = wanted(context, { git, env });
+  // Every pull request of a chunk, while the switch is on; the older ones through gh, which says why it could not.
+  const pulls = config.board.show.pullRequests ? pullsOf(context, { git, gh, env }) : null;
+  if (pulls?.problem) log(`note    pull requests from before the Track: line are listed only by the one that closed each chunk: ${pulls.problem}`);
+  const want = wanted(context, { git, env, pulls });
   // A story's built screens wait for Built, so a story still being built shows none.
   const built = new Set(want.filter((story) => !story.removed && story.values.status === config.board.statuses.done).map((story) => story.id));
   const result = plan(config, want, board, me.id, {

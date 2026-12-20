@@ -475,7 +475,8 @@ export const DEFAULTS = {
     retiredGroup: "Retired",
     // The bot posts with the owner's token, so it signs as a helper of its own name.
     bot: { name: "Orbit" },
-    show: { deliveryNotes: true, frames: true, screenshots: true, clientQuestions: true },
+    // pullRequests: every pull request of a story's chunks in its pinned comment; off, as a client may not care for them.
+    show: { deliveryNotes: true, frames: true, screenshots: true, clientQuestions: true, pullRequests: false },
   },
   // Each feature's switch: "auto", "on", or "off" (docs/layout/feature-switches.md). auto follows the plugins enabled, or the feature's own setting.
   features: Object.fromEntries(FEATURE_IDS.map((id) => [id, "auto"])),

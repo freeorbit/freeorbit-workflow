@@ -4,6 +4,29 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.9.0: a story's pinned comment can list every pull request of its chunks
+
+Step 2 of the story proof design (`docs/features/story-proof.md`, issue #272). A story's board item showed one pull request, the one that closed the chunk finished last. With `board.show.pullRequests` on, its pinned comment also lists every pull request of its chunks: the build, the review's fixes, and the follow-ups after the chunk was done.
+
+### Upgrading
+
+1. Pin `v2.9.0` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track workflow installs the new commit.
+2. Nothing else changes until the switch is on: `board.show.pullRequests` is off by default, since a client may not care for pull requests.
+3. To turn it on, set `"board": { "show": { "pullRequests": true } }` in `.workflow/config.json`, and run `npx wf github sync`: the board-sync workflow gains `pull-requests: read` and gives `gh` the job's own token. `npx wf board plan` shows each story's comment to edit.
+
+### Added
+
+- **Every pull request of a story's chunks**, in its pinned comment, under a "Pull requests" heading: a line per chunk, each number a link, the one that closed it marked "(closed it)".
+  - Read from each squash commit's Track: line on the checked-out branch, in one `git log`.
+  - One merged before the first Track: commit is found by its branch's name, `chunk-<id>` or the id itself, through `gh`, in one search, at most a thousand results. Under `branches.pattern` it is not.
+  - When `gh` cannot read them, a chunk closed before the Track: line keeps the one that closed it, and the comment and plan say so.
+- **`board.show.pullRequests`**, off by default.
+
+### Changed
+
+- The board-sync workflow, with the switch on, may read pull requests with the job's own token.
+- Reading a chunk's pull request from history takes a log longer than a megabyte.
+
 ## v2.8.0: a pull request says its track, and a fix to a chunk already done is a follow-up
 
 Step 1 of the story proof design (`docs/features/story-proof.md`, issue #272). A pull request's body names its track, such as `Track: chunk CH-12`, so `main`'s history can tell which chunk each pull request built. Step 2 reads it, for a story's every pull request on the board.
