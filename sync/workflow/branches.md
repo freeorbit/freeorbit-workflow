@@ -10,6 +10,7 @@ How work reaches `main`: on a named branch, through a pull request, squashed int
 - **No direct commits.** Nothing is committed or pushed to `main` or a `release/X.Y` line. A typo fix goes through a branch too.
 - **One branch per chunk or task.** A build chunk gets its branch at chunk start, and its pull request at chunk end. Other work, such as a docs change, gets its own.
 - **Squash merge.** A pull request lands as one commit on `main`. Its title and body become that commit's subject and body, so they follow the `pull-request` skill.
+  - The skill merges with the title and body named, since GitHub's own default keeps the list of commits instead. `npx wf doctor` warns while a merge made on GitHub's page would.
 - **Delete on merge.** The branch goes from GitHub and from this computer when its pull request merges.
 <!-- wf:local checks -->
 
@@ -74,6 +75,20 @@ A check that grows splits into groups, which run as parallel jobs:
 - **Choosing groups.** `npx wf check --list-groups` names each group with its steps and how long they took last. A group of about the same length as the others, and one for each toolchain, keeps the slowest job short.
 - **A database for a step.** A step can start PostgreSQL with `docker compose` on GitHub's runners. Inside a job `container:`, its paths and network differ from the runner's, so the kit runs no job in a container.
 - **A stuck test.** Give each test runner its own limit, so one stuck test fails by name inside its step: `node --test --test-timeout=<ms>`, Vitest's or Jest's `testTimeout`, pytest-timeout's `--timeout`, nextest's `slow-timeout` with `terminate-after`, and Playwright's `timeout`. `cargo test` has none.
+
+## The pull request's track
+
+A pull request's body starts with its track, so `main`'s history tells which chunk each pull request built:
+
+- `Track: chunk CH-12`, or `Track: chunk CH-12, CH-15` for a change to both;
+- `Track: chunk CH-12 (follow-up)` for a fix to a chunk already done, started with `npx wf ready chunk CH-12 --follow-up` and checked with `npx wf done chunk CH-12 --follow-up`, which leave its row in the done list;
+- `Track: quick`, or `Track: area GM` by an area's id or prefix.
+
+`npx wf github track` checks the line: one of the forms, an area in the config, or chunks the build order or done list has, a follow-up's all done. `npx wf signoffs` checks it before a merge too.
+
+- **On GitHub.** With `github.prTemplate` and `github.checkWorkflow` on, `npx wf github sync` writes `.github/workflows/track.yml`, which runs it when a pull request opens, its body is edited, it is pushed to, or it reopens. `npx wf github ruleset` requires its `track` job beside `check`.
+- **The kit alone.** It installs the kit at its pin in `package.json`, not the project's packages, so it takes seconds.
+- **A bot's pull request**, such as Dependabot's, has no template to follow, and is not asked.
 
 `npx wf doctor` warns when a project wrote its own `check.yml` while `github.checkWorkflow` is off, and fails when the kit's has drifted from the config. Why it works this way, and what was weighed, is in the kit's `docs/features/check-groups.md`.
 

@@ -31,6 +31,12 @@ Open one pull request for the branch, ready for review. If the branch has more t
 
 They follow [message-format.md](../commit/message-format.md). A one-commit branch can use its commit subject.
 
+The body's first line is its track, which the track workflow checks on GitHub and `npx wf github track` checks here:
+
+- `Track: chunk <id>` for a chunk's pull request, the one `npx wf ready chunk` started; several with commas, such as `Track: chunk CH-12, CH-15`, for a change to more than one.
+- `Track: chunk <id> (follow-up)` for a fix to a chunk already done, started with `npx wf ready chunk <id> --follow-up`.
+- `Track: quick` or `Track: area <id>` for the other tracks.
+
 A chunk's body also has two parts, under their headings, after the topics:
 
 - **Questions asked in this chunk:** what `npx wf question table` prints, as it prints it. It lists each question this branch asked, answered, or brought back under its chunk, with its answer and decision IDs, read from the questions and decisions logs. A question asked only in chat this chunk, such as the chunk choice or a chunk-start question, is logged with `npx wf question add` and resolved with `npx wf question resolve` first, so the table has it. Review findings and screen review verdicts are not questions and stay out. A quick change leaves the part out.
@@ -49,11 +55,11 @@ Then ask once, and wait.
 
 The pull request lands as one squashed commit, so its title and body are what the base branch keeps: `main`, unless `npx wf config design.base` names another.
 
-- Before asking to merge, run `npx wf signoffs`, with `--chunk <id>` for a chunk's pull request. While it exits non-zero, with an open question the branch raised or of its chunk, or a `needs <role>:` line in the body, do not propose the merge: name each question and who holds its role. A line "waits on <chunk>, not this branch" is another chunk's questions and holds nothing here. In a solo project it never lists one.
+- Before asking to merge, run `npx wf signoffs`, with `--chunk <id>` for a chunk's pull request. While it exits non-zero, with an open question the branch raised or of its chunk, a `needs <role>:` line in the body, or a Track: line that names no track, do not propose the merge: name each question and who holds its role. A line "waits on <chunk>, not this branch" is another chunk's questions and holds nothing here. In a solo project it never lists one.
 - A repository admin may merge past open chunk questions. Only when the owner asks, or when you ask and they say yes, name each question it skips and ask for the reason in chat, then run `npx wf signoffs --bypass "<reason>"`. Never bypass on your own, and never type the bypass line into the body by hand.
 - After opening it, ask once whether to merge. A yes to open is not a yes to merge.
 - On the yes of whoever holds the merge, from the main checkout, since `gh` cannot delete a branch checked out in a worktree:
-  1. `gh pr merge <number> --squash`.
+  1. `gh pr view <number> --json body -q .body | gh pr merge <number> --squash --subject "$(gh pr view <number> --json title -q .title)" --body-file -`, so the base branch keeps the title and body, its Track: line among them, whatever the repository's squash setting.
   2. `git push origin --delete <branch>`.
   3. `git worktree remove <worktree>`, if the branch had one.
   4. `git branch -D <branch>`.

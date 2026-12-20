@@ -67,6 +67,24 @@ test("wf ready chunk finds the row, and says when the chunk is already done", ()
   assert.ok(unnamed.out.some((line) => line.startsWith("ASK ")));
 });
 
+test("a follow-up takes a chunk already done, leaves its row where it is, and is refused for one still open", () => {
+  const config = merge(DEFAULTS, {});
+  const head = "| Chunk | Title | Who | Status | Waits on |\n| --- | --- | --- | --- | --- |\n";
+  const texts = { [config.buildOrder.file]: `${head}| 35i | Ask | developer | Not started | 35g |\n`, [config.buildOrder.done]: `${head}| 35h | Steps | developer | Done | 35g |\n` };
+  const ready = run(config, "ready", ["chunk", "35h", "--follow-up"], io({ texts }));
+  assert.ok(ready.out.some((line) => line === "OK   its row is in the build order: 35h is done: a follow-up"));
+  assert.ok(ready.out.some((line) => line.startsWith("SKIP every row it waits on is done: a follow-up")));
+  const open = run(config, "ready", ["chunk", "35i", "--follow-up"], io({ texts }));
+  assert.ok(open.out.some((line) => /FAIL its row is in the build order: 35i is not in .*leave out --follow-up/.test(line)));
+  const done = run(config, "done", ["chunk", "35h", "--follow-up"], io({ texts }));
+  assert.ok(!done.out.some((line) => line.includes("row moved")), "no row to move");
+  assert.ok(run(config, "done", ["chunk", "35h"], io({ texts })).out.some((line) => line.includes("row moved")));
+  const told = run(config, "ready", ["chunk", "35h"], io({ texts }));
+  assert.ok(told.out.some((line) => line.includes("a fix to it is a follow-up: wf ready chunk 35h --follow-up")));
+  assert.equal(run(config, "ready", ["quick", "--follow-up"], io({ texts })).code, 2, "only a chunk has follow-ups");
+  assert.equal(run(config, "done", ["chunk", "35h", "--follow-up", "--follow-up"], io({ texts })).code, 2);
+});
+
 test("wf done chunk needs the review at HEAD, the full check, and the screen gate when there is a screen list", () => {
   const config = merge(DEFAULTS, { tracks: { fullCheck: "pnpm check --all" }, screens: { scope: "tools/design/screen-scope.mjs" } });
   const texts = { [config.logs.ledger]: LEDGER };

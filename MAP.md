@@ -465,7 +465,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/git/
 
-- `commands.mjs`: The wf commands of git, always on: `wf github <sync | check | ruleset | labels>`, the project's GitHub files, and `wf hooks <install | pre-commit | pre-push>`, the git hooks that hold branches.md.
+- `commands.mjs`: The wf commands of git, always on: `wf github <sync | check | track | ruleset | labels>`, the project's GitHub files and a pull request's track, and `wf hooks <install | pre-commit | pre-push>`, the…
 
 ## features/git/lib/
 

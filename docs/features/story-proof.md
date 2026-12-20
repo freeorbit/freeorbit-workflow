@@ -1,6 +1,6 @@
 # A story's proof and pull requests on the board
 
-How a story's item on the board shows how the story was proven, and every pull request that built it. Design, 2026-12-20, from issue #272 and a research pass on how a story's close is proven.
+How a story's item on the board shows how the story was proven, and every pull request that built it. Design, 2026-12-20, from issue #272 and a research pass on how a story's close is proven. Step 1 is built in v2.8.0.
 
 The owner's calls on 2026-12-20:
 
@@ -68,7 +68,9 @@ The pull request template's `Track:` line takes one of three forms:
 
 **A follow-up has a track.** `wf ready chunk CH-12 --follow-up` and `wf done chunk CH-12 --follow-up` take a chunk already done: no row to move, the same gates otherwise. The skill writes `Track: chunk CH-12 (follow-up)`.
 
-**One pass over history.** `wf board sync` reads every squash commit's body on `main` in one `git log`, with no token and no new permission, and groups the pull request numbers by chunk.
+**A bot is not asked.** A pull request by a bot, such as Dependabot's, has no template to follow, so the check passes it.
+
+**One pass over history.** `wf board sync` reads every squash commit's body on `main` in one `git log`, with no token and no new permission, and groups the pull request numbers by chunk. It is built with the list it feeds, in step 2.
 
 ### 2. Older pull requests
 
@@ -142,8 +144,8 @@ How it was checked: 5 of 7
 
 ## Steps
 
-1. **The `Track:` line.** The template's forms, the skill's merge with `--body-file`, `wf doctor`'s squash setting, `track.yml` and the ruleset, `--follow-up`, and `prs.mjs` reading every chunk's pull requests from history in one pass, keeping `chunkPrs` as the fallback.
-2. **The pull request list.** `board.show.pullRequests`, the pinned comment's part, the bounded branch-name lookup with its permission, and a try on a test board.
+1. **The `Track:` line**, built in v2.8.0. The template's forms, `wf github track`, the skill's merge with `--body-file`, `wf doctor`'s squash setting, `track.yml` and the ruleset, `wf signoffs`' line, and `--follow-up`.
+2. **The pull request list.** `prs.mjs` reading every chunk's pull requests from history in one pass, keeping `chunkPrs` as the fallback; `board.show.pullRequests`, the pinned comment's part, the bounded branch-name lookup with its permission, and a try on a test board.
 3. **The proof file.** `logs.proof`, written by `wf done chunk` on a passing run; the trace names its tests; the sign-off template's `record` keeps a walk's note and who walked.
 4. **The proof on the board.** `board.proof`, the pinned comment's part with each line checked, and the count in the delivery note.
 

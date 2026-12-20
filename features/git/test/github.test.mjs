@@ -309,3 +309,37 @@ test("doctor warns of a hand-written check workflow, and fails one the kit write
   const boardBroken = merge(on, { board: { boardId: "42", tokenEnv: "bad name" } });
   assert.doesNotMatch(step(boardBroken).note ?? "", /board|tokenEnv/, "a board problem is not this line's");
 });
+
+test("the track workflow is written with the template and the workflows on, installs the kit at its pin, and the ruleset requires it", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-github-track-"));
+  const both = config({ prTemplate: true, checkWorkflow: true, check: { command: "npx wf check" } });
+  writeFileSync(join(root, "package.json"), JSON.stringify({ devDependencies: { "freeorbit-workflow": "github:freeorbit/freeorbit-workflow#v2.7.2" } }));
+  syncGithub(root, both, { write: true });
+  const track = readFileSync(join(root, ".github/workflows/track.yml"), "utf8");
+  assert.match(track, /types: \[opened, edited, synchronize, reopened\]/);
+  assert.match(track, /--ignore-scripts --no-audit --no-fund "github:freeorbit\/freeorbit-workflow#v2\.7\.2"/);
+  assert.match(track, /node "\$RUNNER_TEMP\/kit\/node_modules\/freeorbit-workflow\/bin\/wf\.mjs" github track/);
+  assert.doesNotMatch(track, /github\.event\.pull_request\.body|secrets\./, "the body comes from the event file, and no secret is near it");
+  assert.deepEqual(syncGithub(root, both).problems, []);
+  assert.deepEqual(ruleset(merge(both, { github: { plan: "team" } })).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "check" }, { context: "track" }]);
+  // With the template off, the workflow goes, and the ruleset asks only for the check.
+  const noTemplate = config({ checkWorkflow: true, check: { command: "npx wf check" } });
+  assert.deepEqual(syncGithub(root, noTemplate).problems.filter((p) => p.includes("track.yml")), [".github/workflows/track.yml: its github switch is off, run wf github sync to remove it"]);
+  assert.deepEqual(ruleset(noTemplate).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "check" }]);
+  // A pin that is not plain words, or none, writes nothing: the spec goes into a shell step.
+  writeFileSync(join(root, "package.json"), JSON.stringify({ devDependencies: { "freeorbit-workflow": "github:x/y#v1; curl evil" } }));
+  assert.match(syncGithub(root, both).problems[0], /the track workflow installs the kit at its pin/);
+});
+
+test("doctor warns while a squash merged on GitHub's page drops the pull request's description", async () => {
+  const { doctorSteps } = await import("../../setup/lib/doctor.mjs");
+  const root = mkdtempSync(join(tmpdir(), "wf-doctor-squash-"));
+  const step = (github, gh) => doctorSteps(root, { config: config(github) }, { gh }).find(([label]) => label.startsWith("a squash merge keeps"))[1]();
+  const answer = (stdout) => () => ({ status: 0, stdout });
+  assert.equal(step({}, answer("")).status, "SKIP", "no template, no Track: line to keep");
+  assert.equal(step({ prTemplate: true }, answer("PR_TITLE PR_BODY\n")).status, "OK");
+  const warned = step({ prTemplate: true }, answer("COMMIT_OR_PR_TITLE COMMIT_MESSAGES\n"));
+  assert.equal(warned.status, "WARN");
+  assert.match(warned.note, /squash_merge_commit_message=PR_BODY/);
+  assert.equal(step({ prTemplate: true }, () => ({ status: 1 })).status, "SKIP");
+});

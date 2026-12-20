@@ -152,6 +152,16 @@ export function doctorSteps(root, project, io = {}) {
       const line = hooksLine(io.hooksPath ?? hooksPathOf(root));
       return line ? fail(line) : ok();
     }],
+    // A squash made on GitHub's page keeps what the setting says; the Track: line is in the description, and the subject is the title.
+    ["a squash merge keeps the pull request's title and description", () => {
+      if (!config.github.prTemplate) return skip("github.prTemplate is off");
+      const read = gh(["api", "repos/{owner}/{repo}", "--jq", "[.squash_merge_commit_title, .squash_merge_commit_message] | join(\" \")"]);
+      if (read.error) return skip("gh is not installed");
+      if (read.status !== 0) return skip("gh cannot read the repository's settings");
+      const [title, message] = read.stdout.trim().split(" ");
+      if (title === "PR_TITLE" && message === "PR_BODY") return ok();
+      return warn("a squash merged on GitHub's page keeps the commit list, so main loses the Track: line; the pull-request skill's merges keep it. Set Settings → General → Pull Requests → Allow squash merging → Default to pull request title and description, or run gh api -X PATCH repos/{owner}/{repo} -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY");
+    }],
     ["GitHub is reachable for this repo", () => {
       const remote = gh(["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]);
       if (remote.error) return skip("gh is not installed");

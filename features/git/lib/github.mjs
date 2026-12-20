@@ -20,6 +20,9 @@ import { MARK, quoted } from "./github-text.mjs";
 /** Where the check workflow is written. */
 const CHECK_FILE = ".github/workflows/check.yml";
 
+/** Where the track workflow is written: the pull request's Track: line, checked on each change to it. */
+const TRACK_FILE = ".github/workflows/track.yml";
+
 /** Whether a file's text is one wf github sync wrote. */
 const isGenerated = (text) => text.includes(MARK);
 
@@ -44,7 +47,7 @@ function prTemplate(config) {
   return `<!-- ${MARK} -->
 <!-- The title is the commit subject: "<scope>: <what changed>". The body is the commit body: one bullet per ID, ID first. -->
 
-Track: <!-- quick, chunk, or area -->
+Track: <!-- quick; chunk CH-12, or chunk CH-12 (follow-up) once it is done; or area GM. \`npx wf github track\` checks it. -->
 
 - <ID>: <what changed and why>
 
@@ -393,6 +396,61 @@ const REPLACED = [
 ];
 
 /** Every file the kit can generate, with its switch and its text. */
+/** Whether the track workflow is written: with the template that holds the line, and the workflows on. */
+const trackOn = (config) => Boolean(config.github.prTemplate && config.github.checkWorkflow);
+
+// A pin's spec goes into a shell step, so only a plain one is taken: a tag of a repository, or a version.
+const PLAIN_SPEC = /^[A-Za-z0-9][A-Za-z0-9:/._#@^~+-]*$/;
+
+/** The kit's spec in package.json, such as "github:freeorbit/freeorbit-workflow#v2.7.2", or null. */
+export function kitSpec(root) {
+  try {
+    const pkg = parseJson(readFileSync(join(root, "package.json"), "utf8"));
+    const spec = pkg.devDependencies?.["freeorbit-workflow"] ?? pkg.dependencies?.["freeorbit-workflow"];
+    return typeof spec === "string" && PLAIN_SPEC.test(spec) ? spec : null;
+  } catch {
+    return null;
+  }
+}
+
+const NO_SPEC = "package.json: the track workflow installs the kit at its pin, and freeorbit-workflow is not pinned there in plain words, such as github:freeorbit/freeorbit-workflow#v2.7.2";
+
+/**
+ * The track workflow: `wf github track` on a pull request each time it opens,
+ * its body is edited, it is pushed to, or it reopens, so a body fixed after a
+ * failing check is checked again. The body is read from the event file, never
+ * put into a step, as anyone may write it; the kit alone is installed, at its
+ * pin, so the check takes seconds, not the project's whole install.
+ */
+function trackWorkflow(root) {
+  const spec = kitSpec(root);
+  if (!spec) throw new Error(NO_SPEC);
+  return `# ${MARK}
+# Each pull request says its track on a Track: line, so a chunk's pull requests can be read from main's history.
+name: Track
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: \${{ github.workflow }}-\${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  track:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+${checkout()}      - uses: ${ACTIONS.setupNode}
+        with:
+          node-version: 24
+      - name: Install the kit alone, at its pin
+        run: npm install --prefix "$RUNNER_TEMP/kit" --no-save --ignore-scripts --no-audit --no-fund ${quoted(spec)}
+      - name: The pull request names its track
+        run: node "$RUNNER_TEMP/kit/node_modules/freeorbit-workflow/bin/wf.mjs" github track
+`;
+}
+
 export function githubFiles(root, config) {
   const on = config.github;
   return [
@@ -403,6 +461,7 @@ export function githubFiles(root, config) {
     [".github/ISSUE_TEMPLATE/config.yml", on.issueTemplates, () => issueConfig(config), { keepOwn: true }],
     [".github/CODEOWNERS", on.codeowners, () => codeowners(config)],
     [CHECK_FILE, on.checkWorkflow, () => checkWorkflow(config)],
+    [TRACK_FILE, trackOn(config), () => trackWorkflow(root)],
     [".github/workflows/board-sync.yml", Boolean(config.board?.boardId) && !switchedOff(config, "board"), () => boardWorkflow(config, root)],
     [".github/dependabot.yml", on.dependabot, () => dependabot(root)],
   ];
@@ -462,6 +521,7 @@ export function syncGithub(root, config, { write = false } = {}) {
   // Board's names are checked while the board-sync workflow is written: not with board switched off.
   const board = hook("board", "docchecks", new Set(switchedOff(config, "board") ? [] : ["board"]))?.problems({ config }) ?? [];
   if (board.length) return { problems: board, changed: 0 };
+  if (trackOn(config) && !kitSpec(root)) return { problems: [NO_SPEC], changed: 0 };
   if (config.board?.boardId && !config.github.check.setup.length) {
     try {
       installSteps(root);
@@ -521,7 +581,9 @@ export function ruleset(config) {
     // Squash only, as branches.md says, so main reads one commit per pull request.
     { type: "pull_request", parameters: { required_approving_review_count: approvals, dismiss_stale_reviews_on_push: true, require_code_owner_review: Boolean(config.github.codeowners), require_last_push_approval: approvals > 0, required_review_thread_resolution: false, allowed_merge_methods: ["squash"] } },
   ];
-  if (config.github.checkWorkflow) rules.push({ type: "required_status_checks", parameters: { strict_required_status_checks_policy: false, required_status_checks: [{ context: "check" }] } });
+  // The track workflow's job is required beside the check, so a pull request with no track cannot merge.
+  const required = [{ context: "check" }, ...(trackOn(config) ? [{ context: "track" }] : [])];
+  if (config.github.checkWorkflow) rules.push({ type: "required_status_checks", parameters: { strict_required_status_checks_policy: false, required_status_checks: required } });
   const set = { name: "main", target: "branch", enforcement: "active", conditions: { ref_name: { include: ["~DEFAULT_BRANCH"], exclude: [] } }, rules };
   // Organization admins may merge a pull request past the rules, such as a sole reviewer's own; they still cannot push to main.
   if (config.github.adminBypass) set.bypass_actors = [{ actor_id: 1, actor_type: "OrganizationAdmin", bypass_mode: "pull_request" }];

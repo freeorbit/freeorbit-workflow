@@ -22,6 +22,9 @@
 // `people` and gh says that person is an admin of the repository now. With no
 // gh, or no sign-in, no line counts. A line covers only the Q-IDs it names, so
 // a question raised after it blocks again.
+//
+// With the pull request template on, the body's Track: line must name the pull
+// request's track too, as the track workflow holds in CI.
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -34,6 +37,7 @@ import { chunkRow } from "./tracks.mjs";
 import { lf, readText } from "../../config/lib/config.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 import { mergeBase } from "../../../shared/process.mjs";
+import { trackProblem } from "../../git/lib/track.mjs";
 
 export const PR_BODY = "the pull request";
 
@@ -249,5 +253,8 @@ export function runSignoffs(root, config, argv, today) {
   }
   const { lines, code } = signoffs(config, texts, { gh, scope });
   for (const line of lines) console.log(line);
-  return code;
+  // The pull request says its track, so main's history can tell which chunk it built; with no pull request yet, nothing to read.
+  const track = body !== null && config.github.prTemplate ? trackProblem(config, body, (file) => (existsSync(join(root, file)) ? readText(join(root, file)) : "")) : null;
+  if (track) console.log(`${PR_BODY}: ${track}.`);
+  return track ? 1 : code;
 }

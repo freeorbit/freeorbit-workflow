@@ -1,5 +1,5 @@
-// The wf commands of git, always on: `wf github <sync | check | ruleset | labels>`, the
-// project's GitHub files, and `wf hooks <install | pre-commit | pre-push>`, the git hooks
+// The wf commands of git, always on: `wf github <sync | check | track | ruleset | labels>`, the
+// project's GitHub files and a pull request's track, and `wf hooks <install | pre-commit | pre-push>`, the git hooks
 // that hold branches.md. bin/wf.mjs takes them in; each loads its code only when run.
 
 import { loadConfig, projectRoot } from "../config/lib/config.mjs";
@@ -28,8 +28,20 @@ export const commands = {
       console.error("Apply it with: gh api repos/{owner}/{repo}/rulesets -X POST --input <file>");
       return 0;
     }
+    if (sub === "track") {
+      const { runTrackCheck } = await import("./lib/track.mjs");
+      const { readFileSync, existsSync } = await import("node:fs");
+      const { join } = await import("node:path");
+      const { lf } = await import("../config/lib/config.mjs");
+      const { spawnProgram } = await import("../../shared/shell.mjs");
+      return runTrackCheck(config, args, process.env, {
+        readFile: (file) => readFileSync(file, "utf8"),
+        read: (file) => (existsSync(join(root, file)) ? lf(readFileSync(join(root, file), "utf8")) : ""),
+        gh: (ghArgs) => spawnProgram("gh", ghArgs, { cwd: root, encoding: "utf8" }),
+      });
+    }
     if (sub !== "sync" && sub !== "check") {
-      console.log("Usage: wf github <sync | check | ruleset | labels [--write]>");
+      console.log("Usage: wf github <sync | check | track [--body-file <file>] | ruleset | labels [--write]>");
       return 2;
     }
     const { problems, changed } = syncGithub(root, config, { write: sub === "sync" });
