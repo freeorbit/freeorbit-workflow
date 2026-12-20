@@ -17,9 +17,9 @@ Step 2 of the story proof design (`docs/features/story-proof.md`, issue #272). A
 ### Added
 
 - **Every pull request of a story's chunks**, in its pinned comment, under a "Pull requests" heading: a line per chunk, each number a link, the one that closed it marked "(closed it)".
-  - Read from each squash commit's Track: line on the checked-out branch, in one `git log`.
-  - One merged before the first Track: commit is found by its branch's name, `chunk-<id>` or the id itself, through `gh`, in one search, at most a thousand results. Under `branches.pattern` it is not.
-  - When `gh` cannot read them, a chunk closed before the Track: line keeps the one that closed it, and the comment and plan say so.
+  - Read from each squash commit's Track: line on the checked-out branch's first-parent history, in one `git log`.
+  - One merged up to the first Track: commit's day is found by its branch's name, `chunk-<id>`, the id itself, or `chunk-<number>` for a CH- chunk, through `gh`, in one search, oldest first, at most a thousand results and a minute. Under `branches.pattern` it is not.
+  - When `gh` cannot read them, each chunk keeps the one that closed it, and the comment and plan say so. A comment already on the board keeps its list while `gh` fails, so it does not flip back and forth.
 - **`board.show.pullRequests`**, off by default.
 
 ### Changed

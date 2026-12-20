@@ -90,7 +90,9 @@ function planItems(config, live, byId, meId, changes) {
     }
     if (item.group?.title !== story.group) diffs.push(["Group", item.group?.title ?? "", story.group]);
     if (diffs.length) changes.push({ kind: "update", id: story.id, itemId: item.id, name: item.name !== story.name ? story.name : null, values, group: item.group?.title !== story.group ? story.group : null, diffs });
-    const comment = pinnedChange(item, pinnedOf(item, meId), story.comment, { kind: "comment", id: story.id, what: "acceptance" });
+    const pinned = pinnedOf(item, meId);
+    // A comment held while gh could not read the older pull requests is compared with itself: only a lost pin is put back.
+    const comment = pinnedChange(item, pinned, story.holdComment && pinned?.body ? pinned.body : story.comment, { kind: "comment", id: story.id, what: "acceptance" });
     if (comment) changes.push(comment);
   }
 }
@@ -386,7 +388,7 @@ export async function runBoard(context, [sub, ...args], { env = process.env, fet
   const me = await whoAmI(client);
   // Every pull request of a chunk, while the switch is on; the older ones through gh, which says why it could not.
   const pulls = config.board.show.pullRequests ? pullsOf(context, { git, gh, env }) : null;
-  if (pulls?.problem) log(`note    pull requests from before the Track: line are listed only by the one that closed each chunk: ${pulls.problem}`);
+  if (pulls?.problem) log(`note    pull requests from before the Track: line are listed only by the one that closed each chunk: ${pulls.problem}${pulls.lasting ? "" : "; a story's comment already on the board keeps its list until they can be read"}`);
   const want = wanted(context, { git, env, pulls });
   // A story's built screens wait for Built, so a story still being built shows none.
   const built = new Set(want.filter((story) => !story.removed && story.values.status === config.board.statuses.done).map((story) => story.id));

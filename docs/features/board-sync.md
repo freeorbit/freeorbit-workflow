@@ -59,14 +59,19 @@ The acceptance lines go in the item's first comment, pinned, where a list reads 
 
 With `board.show.pullRequests` on, the pinned comment ends with every pull request of the story's chunks, so a reviewer or the client can reach all of its work: the build, the review's fixes, and the follow-ups after the chunk was done.
 
-- **Shape.** A bold "Pull requests" heading, then a bullet per chunk, each number a link, and the one that closed the chunk marked "(closed it)": `CH-12: #101, #104, #107 (closed it)`. A lane's chunk has its own line. A chunk with none is left out.
-- **From the Track: line.** Each squash commit on the checked-out branch whose body says `Track: chunk <id>` adds its number to each chunk it names, read in one `git log`. The pull-request skill merges with the body, so the line reaches `main` ([branches.md](../../sync/workflow/branches.md)).
-- **Older ones, by branch name.** A pull request merged before the first Track: commit is found by its branch's name, `chunk-<id>` or the id itself, after a slash, then a hyphen or the end, so `app/chunk-21-scan` is CH-21 and never CH-2.
-  - Sync asks GitHub through `gh`, in one search for the pull requests merged before that date, at most ten pages of a hundred.
+- **Shape.** A bold "Pull requests" heading, then a bullet per chunk, each number a link, and the one that closed the chunk marked "(closed it)": `CH-12: #101, #104, #107 (closed it)`. Each lane has its own line. A chunk with none is left out.
+- **From the Track: line.** Each squash commit on the checked-out branch's first-parent history whose body says `Track: chunk <id>` adds its number to each chunk it names, read in one `git log`. A merged branch's own commits are not read. The pull-request skill merges with the body, so the line reaches `main` ([branches.md](../../sync/workflow/branches.md)).
+- **Older ones, by branch name.** A pull request merged up to the first Track: commit's day is found by its branch's name, at its start or after a slash, then a hyphen or its end:
+  - `chunk-<id>` or the id itself, such as `chunk-ch-35` or `ch-35`;
+  - for a CH- chunk, `chunk-<number>` too, so `app/chunk-21-scan` is CH-21 and never CH-2;
+  - a bare number, such as 36, only as `chunk-36`.
+- **One search.** Sync asks GitHub through `gh`, oldest first, at most ten pages of a hundred and a minute in all.
   - In CI the board-sync workflow gives `gh` the job's own token, with `pull-requests: read`, while the switch is on.
   - Under `branches.pattern`, a branch need not name its chunk, so none is read this way.
-- **When the older ones cannot be read**, as with no `gh`, no sign-in, or a repository not on github.com, a chunk closed before the Track: line shows the one that closed it, and the list says so: "Older pull requests are listed only by the one that closed each chunk." Plan prints why.
-- **Edits.** A pull request merged after the chunk edits the pinned comment on the next sync. The links go as `<a>`, compared by their tags without attributes; monday keeping them is not yet tried on a board, so sync's read-back says so if it changes them.
+- **When the older ones cannot be read**, the list says so: "Older pull requests are listed only by the one that closed each chunk." Plan prints why.
+  - No `gh`, no sign-in, a search that fails or runs long, or more than a thousand: a comment already on the board keeps its list, so it does not flip back and forth with `gh`.
+  - A repository not on github.com, or `branches.pattern`: no run can read them, so each list carries the line.
+- **Edits.** A pull request merged for one of a story's chunks, open or done, edits its pinned comment on the next sync. The links go as `<a>`, compared by their tags without attributes; monday keeping them is not yet tried on a board, so sync's read-back says so if it changes them.
 
 ## Trial
 

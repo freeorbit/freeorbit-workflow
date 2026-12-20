@@ -51,24 +51,21 @@ export function clientQuestions({ config, tracked, files }) {
 }
 
 /**
- * A story's pull requests by chunk, for its pinned comment: each of its chunks, and
- * a lane's chunk, with the numbers its Track: lines and branch names give, and the one
- * that closed it. `partial` while the older ones could not be read and one closed before
- * the first Track: commit. `pulls` is { tracked, older }, older null when unread.
+ * A story's pull requests by chunk, for its pinned comment: each of its chunks, a lane
+ * its own, with the numbers its Track: lines and branch names give, and the one that
+ * closed it. `partial` while the older ones could not be read: any chunk may have some.
+ * `pulls` is { tracked, older }, older null when unread.
  */
 export function storyPulls(lanes, prs, pulls, repo) {
   if (!repo) return null;
-  const since = pulls.tracked.since ? Date.parse(pulls.tracked.since) / 1000 : Infinity;
-  const chunks = [...new Set(lanes.flatMap((lane) => [lane.chunk, laneOf(lane.chunk)?.base].filter(Boolean)))];
-  let partial = false;
+  const chunks = [...new Set(lanes.map((lane) => lane.chunk))];
   const lines = chunks.flatMap((chunk) => {
     const closing = prs.get(chunk);
-    if (closing && !pulls.older && closing.at < since) partial = true;
     const numbers = new Set([...(pulls.tracked.byChunk.get(chunk) ?? []), ...(pulls.older?.get(chunk) ?? []), ...(closing ? [closing.number] : [])]);
     const list = [...numbers].sort((a, b) => a - b).map((number) => ({ number, url: `${repo}/pull/${number}`, closing: number === closing?.number }));
     return list.length ? [{ chunk, prs: list }] : [];
   });
-  return { lines, partial };
+  return { lines, partial: !pulls.older && lines.length > 0 };
 }
 
 /** What the board should hold for each live story: { id, name, group, values, comment, story }; `pulls` lists every pull request, while board.show.pullRequests is on. */
@@ -80,12 +77,13 @@ export function wanted(context, { git = () => "", env = {}, pulls = null } = {})
   const rows = storyRows(config, order, read(config.buildOrder.done));
   const doneChunks = [...new Set([...rows.values()].flat().filter((lane) => lane.state === "done").map((lane) => lane.chunk))];
   const prs = chunkPrs(git, config.buildOrder.done, doneChunks);
-  const repo = prs.size || pulls?.tracked.byChunk.size ? repoUrl(git, env) : null;
+  const repo = prs.size || pulls ? repoUrl(git, env) : null;
   return projectStories(context).map((story) => {
     const area = areaName(story.area?.id ?? story.id.split("-")[0].toLowerCase());
     const lanes = rows.get(story.id) ?? [];
     const status = statusOf(storiesDone(order, story.area?.id), lanes);
     const pr = repo ? storyPr(lanes, prs) : null;
+    const listed = pulls ? storyPulls(lanes, prs, pulls, repo) : null;
     // A built story's delivery: each done chunk, lanes taken as their chunk, with its For the client sentences.
     const delivery = [];
     for (const lane of status === "done" ? lanes.filter((each) => each.state === "done") : []) {
@@ -100,7 +98,9 @@ export function wanted(context, { git = () => "", env = {}, pulls = null } = {})
       name: `${story.id} · ${story.title}`,
       group: story.group ? `${area} · ${story.group}` : area,
       values: { storyId: story.id, area: story.area?.id ?? "", status: config.board.statuses[status], chunk: lanes.map((lane) => lane.chunk).join(", "), story: story.as },
-      comment: commentHtml(story, config.board.bot.name, pulls ? storyPulls(lanes, prs, pulls, repo) : null),
+      comment: commentHtml(story, config.board.bot.name, listed),
+      // gh failed this once: a comment already on the board keeps its list, so the next run that reads it edits nothing.
+      holdComment: Boolean(listed?.partial && pulls.problem && !pulls.lasting),
       // The pull request of the lane finished last, or null; sync never clears a link it cannot work out.
       pr: pr ? { url: `${repo}/pull/${pr.number}`, text: `#${pr.number}` } : null,
       delivery,

@@ -328,7 +328,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/board/test/
 
-- Tests: `board.test.mjs`, `ci.test.mjs`, `feedback.test.mjs`, `frames.test.mjs`, `multilevel.test.mjs`, `notes.test.mjs`, `pinned.test.mjs`, `retry.test.mjs`, `review.test.mjs`, `work.test.mjs`
+- Tests: `board.test.mjs`, `ci.test.mjs`, `feedback.test.mjs`, `frames.test.mjs`, `multilevel.test.mjs`, `notes.test.mjs`, `pinned.test.mjs`, `pulls.test.mjs`, `retry.test.mjs`, `review.test.mjs`, `work.test.mjs`
 
 ## features/board/test/fixtures/
 
