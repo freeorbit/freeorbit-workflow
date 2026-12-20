@@ -35,6 +35,18 @@ Run `git branch --show-current`. Never commit on the base branch, `main` unless 
 
 Run `git status`, `git diff` (staged and unstaged), and `git log -5 --oneline`. Judge from the diff, not from the task description.
 
+## The code review
+
+While `npx wf features check review` passes, read `npx wf config review.gates.commit` once a session. While it is `light` or `deep`, each code commit gets a code review: a model run of two to four passes, as a chunk end's is, so check the usage limit before a deep one. A commit that changes only the ledger, or only what `review.diffExclude` leaves out, `docs/**` by default, needs none.
+
+1. **Before proposing**, run `npx wf review check --depth <it>`. While it fails, earlier commits were not reviewed; say so in the proposal. The review after this commit covers them too, since a run starts from the ledger's last review.
+2. **Commit** the change, as this skill says.
+3. **Review the new commit** with the `code-review-ledger` skill at that depth, with no choice page; at a chunk end, at the deeper of this and `review.gates.chunk`.
+   - A light run starts from `Last reviewed`, and a deep run from `Deep reviewed`, or from `Last reviewed` while that is none. With no `Last reviewed` yet, the run is a full one.
+   - Ask the reviewer about its findings as that skill does.
+4. **Commit the ledger** alone, by its paths, as `review: the review of <short hash>`, so nothing else staged goes with it. The yes to the commit covers this one commit and no other.
+   - A fix the reviewer accepts is new work: its commit needs its own yes, as **When to ask** says, and is reviewed the same way.
+
 ## The message
 
 Write it as [message-format.md](message-format.md) says. A commit may hold more than one topic; do not stop to split it.

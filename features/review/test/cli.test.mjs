@@ -36,6 +36,9 @@ test("wf ledger hands logs.ledgerKeep and logs.ledgerKeepFor to the ledger, and 
   assert.match(valueProblems(config({ ledgerKeepFor: "3 months" })).join("\n"), /logs\.ledgerKeepFor is "" for no limit, or a number of days or weeks/);
   assert.match(valueProblems(config({ ledgerKeepFor: "30d" })).join("\n"), /logs\.ledgerKeep is "drop", which keeps nothing to age/);
   assert.deepEqual(valueProblems(config({ ledgerKeep: "archive", ledgerKeepFor: "30d" })).filter((each) => each.startsWith("logs.")), []);
+  const gates = (more) => valueProblems(merge(DEFAULTS, { review: { gates: more } })).filter((each) => each.startsWith("review.gates"));
+  assert.deepEqual(gates({}), []);
+  assert.match(gates({ commit: "maybe", chunk: "defer" }).join("\n"), /review\.gates\.commit is off, light, deep, not "maybe"[\s\S]*review\.gates\.chunk is choose, light, deep, not "defer"/);
 });
 
 test("wf review takes check, with --depth light or deep and --base a commit; anything else is its usage", () => {

@@ -1,6 +1,6 @@
 # Review gates, kept findings, and the review comment
 
-How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done. Design, 2026-12-21. Step 1 is built in v2.12.0, step 2 in v2.13.0, and step 3 in v2.14.0.
+How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done. Design, 2026-12-21. Every step is built: step 1 in v2.12.0, step 2 in v2.13.0, step 3 in v2.14.0, and step 4 in v2.15.0.
 
 The owner's calls on 2026-12-21:
 
@@ -41,8 +41,8 @@ Each gate is `"off"`, `"light"`, or `"deep"`, and `chunk` also `"choose"`, today
 
 - **Chunk end.** `"choose"` keeps today's gate. `"light"` or `"deep"` has the choice page offer that run and deeper ones only, with no defer.
 - **Before each commit**, the commit skill's step, held by the agent, not a hook.
-  - With `commit` on, the skill reviews what is staged before it proposes the commit: a run of that depth over the staged change, its findings fixed, deferred, or decided first.
-  - `wf ledger` records the tree of the index it reviewed. Once the code is committed, `wf ledger reviewed --commit HEAD` moves `Last reviewed` to the new commit only when its tree is that tree, and the ledger is committed after it, as at chunk end, so the gate's ledger-only rule covers it.
+  - With `commit` on, the skill first runs `wf review check --depth <it>`, and says in its proposal when commits before were not reviewed; the run after the commit covers them too. Then it commits, reviews the new commit at that depth with no choice page, and commits the ledger alone after it, so the gate's ledger-only rule covers it. A fix the reviewer accepts is the next commit, reviewed the same way.
+  - Built in v2.15.0 this way, not as first designed, where the skill reviewed the staged change and moved `Last reviewed` to the commit once its tree matched: step 2's gate already asks for the code committed before the run, and a commit then a review needs no tree kept in the ledger.
   - A commit that only changes the ledger, its closed files, or what `review.diffExclude` leaves out, such as docs, asks no review.
   - The skill can only be told: nothing stops a commit made by hand. The pull request gate is the hard one.
 - **At each pull request**, a check in CI.
@@ -79,6 +79,6 @@ A project that reviewed its own way before the kit uses the kit's: its gates and
 1. **Kept findings**, built in v2.12.0. `logs.ledgerKeep`, `logs.ledgerKeepFor`, the `Fixed in` field, and `wf ledger prune` by age.
 2. **The pull request gate**, built in v2.13.0. `review.gates.pr`, `wf review check`, the `review` job and its ruleset context, and the run's passes and models in the ledger. The job reads the gate's settings from the base's config, so a pull request's own config change does not turn its check off.
 3. **The review comment**, built in v2.14.0. `review.prComment`, built from the ledger at the head against the base's and posted by the review workflow's own `comment` job, which is never required, so a failed post fails no check. Step 1's archive gives its Fixed part each finding's details; with `"drop"` it lists the dropped ones by ID.
-4. **The commit gate and the chunk's depth.** `review.gates.commit` in the commit skill, the reviewed tree and `wf ledger reviewed --commit`, and `review.gates.chunk`.
+4. **The commit gate and the chunk's depth**, built in v2.15.0. `review.gates.commit` in the commit skill, which reviews each code commit after it is made, and `review.gates.chunk`, held by the choice page and the `reviewed` gate.
 
 Each step is a release of its own.

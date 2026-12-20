@@ -11,6 +11,8 @@ import { changedFiles, hotPaths, inScope, performancePass } from "./lib/review.m
 import { plural } from "../../shared/words.mjs";
 
 const gitText = (root, args) => git(root, args, { quiet: true }).trim();
+// The chunk-end depths that need a run, so the page offers no deferral.
+const GATED = new Set(["light", "deep"]);
 
 /** The ledger's state lines: the commit each names, or null for none; the deferrals; and the light runs waiting. */
 export function ledgerState(text) {
@@ -49,14 +51,19 @@ export function reviewSpec(root, config) {
   const hot = config.review.hotPaths && existsSync(join(root, config.review.hotPaths)) ? hotPaths(readFileSync(join(root, config.review.hotPaths), "utf8")) : [];
   const touched = performancePass("always", { mode: "diff", light: true, scope: lightFiles, paths: hot }).touched;
   const lightPerf = performancePass(config.review.performance, { mode: "diff", light: true, scope: lightFiles, paths: hot }).runs;
-  const advice = reviewAdvice(state);
   const runs = [];
   if (state.last) {
     runs.push({ id: "light", label: "Light", why: `The diff since ${state.last}: ${plural(count(state.last), "commit")}, ${plural(lightFiles.length, "file")}`, cost: lightPerf ? "security, structure, and performance passes" : "security and structure passes", command: `npx wf scan diff ${state.last} --light` });
     runs.push({ id: "deep", label: "Deep", why: `Whole files changed since ${deepFrom}: ${plural(count(deepFrom), "commit")}, ${plural(deepFiles.length, "file")}${state.lightRuns ? `; clears ${plural(state.lightRuns, "light run")}` : ""}`, cost: "every pass, on whole files", command: `npx wf scan diff ${deepFrom}` });
   }
   runs.push({ id: "full", label: "Full", why: "Every file in the project, with the full scans such as fuzzing", cost: "the longest", command: "npx wf scan full" });
-  if (state.last) runs.push({ id: "defer", label: "Defer", why: `Reviews nothing now; the backlog keeps growing${state.deferred ? `, deferred ${plural(state.deferred, "time")} already` : ""}`, command: `npx wf ledger defer --at ${head}` });
+  if (state.last && !GATED.has(config.review.gates?.chunk)) runs.push({ id: "defer", label: "Defer", why: `Reviews nothing now; the backlog keeps growing${state.deferred ? `, deferred ${plural(state.deferred, "time")} already` : ""}`, command: `npx wf ledger defer --at ${head}` });
+  // review.gates.chunk "light" or "deep": the page offers that run and deeper ones, and no deferral.
+  const light = runs.findIndex((run) => run.id === "light");
+  if (config.review.gates?.chunk === "deep" && light !== -1) runs.splice(light, 1);
+  const offered = new Set(runs.map((run) => run.id));
+  const advised = reviewAdvice(state);
+  const advice = offered.has(advised.run) ? advised : { run: offered.has("deep") ? "deep" : "full", why: "review.gates.chunk is deep, so the chunk end needs a deep or full run." };
   const reviewing = runs.filter((run) => run.id !== "defer").map((run) => run.id);
   return {
     id: "review-run",

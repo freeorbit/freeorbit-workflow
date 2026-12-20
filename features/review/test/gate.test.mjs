@@ -102,4 +102,6 @@ test("runCovers reads a whole short commit only, and a commit that is no ancesto
   assert.deepEqual(runCovers(ledger("abc on 2026-12-21, diff.", "none."), "abc1234ff", "light"), { commit: "", covers: false }, "too short to name one commit");
   assert.deepEqual(runCovers(ledger("none.", "none."), "abc1234ff", "deep"), { commit: "", covers: false });
   assert.equal(runCovers(ledger("1234567 on 2026-12-21, diff.", "none."), "abc1234ff", "light", () => false).covers, false);
+  assert.equal(runCovers(ledger("abc12345 on 2026-12-21, diff.", "none."), "abc1234", "light").covers, true, "a short head names the ledger's longer hash");
+  assert.equal(runCovers(ledger("abc12345 on 2026-12-21, diff.", "none."), "abc12", "light").covers, false, "a head too short names nothing");
 });

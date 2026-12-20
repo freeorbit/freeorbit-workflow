@@ -80,6 +80,16 @@ export const CHOICES = {
     fail: "a rule with no Type fails the check",
   },
   ...Object.fromEntries(FEATURE_IDS.map((id) => [`features.${id}`, SWITCH])),
+  "review.gates.commit": {
+    off: "no review at a commit; the review stays at chunk end and, with review.gates.pr, at each pull request",
+    light: "the commit skill reviews each code commit with a light run, and commits the ledger after it",
+    deep: "the commit skill reviews each code commit with a deep run, and commits the ledger after it",
+  },
+  "review.gates.chunk": {
+    choose: "the choice page offers every run, and a deferral passes the chunk end",
+    light: "the chunk end needs a run, light or deeper; the choice page offers no deferral",
+    deep: "the chunk end needs a deep or full run; the choice page offers only those",
+  },
   "review.gates.pr": {
     off: "no check; the review stays at chunk end",
     light: "a pull request's head must be covered by a review run, light or deep, never a deferral",
