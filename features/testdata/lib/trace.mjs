@@ -14,7 +14,7 @@
 import { chunkRows, chunkStories, storiesIn } from "../../docs/lib/shape.mjs";
 import { matcher } from "../../config/lib/config.mjs";
 import { readStories, riskLines } from "../../docs/lib/stories.mjs";
-import { ACCEPTANCE_IN_TEXT, CHECK_OR_RULE_IN_TEXT } from "../../docs/lib/ids/ids.mjs";
+import { ACCEPTANCE_IN_TEXT, CHECK_OR_RULE_IN_TEXT, RULE_ID } from "../../docs/lib/ids/ids.mjs";
 import { CHUNK_ID, chunkId } from "../../docs/lib/lanes.mjs";
 import { forOwner, proofRows, specIds } from "./index.mjs";
 
@@ -98,7 +98,8 @@ export function testsCiting({ tracked, files }, ids) {
   const out = new Map(ids.map((id) => [id, []]));
   for (const path of codeFiles(tracked)) {
     const text = files(path);
-    if (!ids.some((id) => text.includes(id))) continue;
+    // As namedInCode reads them, an underscore names a hyphen too: R_GM_01 cites R-GM-01.
+    if (!ids.some((id) => text.includes(id) || text.includes(id.replace(/-/g, "_")))) continue;
     const found = new Set();
     for (const each of testsIn(path, text)) {
       const named = tokens(each.text);
@@ -191,7 +192,7 @@ export function chunkChecks({ config, tracked, files }, chunk, stories, { open =
     // A By that proves nothing is a fault in the proof table, whatever the line's risk.
     const leftOpen = (each) => (each.bad || gated ? out.unproven : each.kind === "line" ? out.low : out.ungated).push(each);
     // A line a rule covers, such as "the step finishes with AI off", is proven by that rule's one test.
-    const byRule = /^R-[A-Z]+-\d+$/.test(by) ? by : null;
+    const byRule = RULE_ID.test(by) ? by : null;
     if (named.has(at.id)) out.proven.push(at);
     else if (byRule && named.has(byRule)) out.proven.push(at);
     else if (byRule) leftOpen({ ...at, bad: `By names ${byRule}, which no test cites` });
@@ -240,16 +241,16 @@ export function chunkChecks({ config, tracked, files }, chunk, stories, { open =
 /**
  * The chunk view from the build order: `{ found }`, or `{ noRow: true }`
  * when neither the build order nor the done list has the chunk. `read(path)`
- * gives a file's text; `closing` counts the chunk itself as done.
+ * gives a file's text. A `walked` By that names this chunk proves its line.
  */
-export function chunkTrace(ctx, chunk, read, { closing = false } = {}) {
+export function chunkTrace(ctx, chunk, read) {
   const order = read(ctx.config.buildOrder.file);
   const doneText = read(ctx.config.buildOrder.done);
   const stories = chunkStories(chunk, [order, doneText]);
   if (!stories) return { noRow: true };
   const ids = (text) => chunkRows(text).map((row) => chunkId(row.chunk));
-  // Closing, the chunk counts as done, so a line walked in it is proven though its row has not moved yet.
-  return { found: chunkChecks(ctx, chunk, stories, { open: ids(order), done: [...ids(doneText), ...(closing ? [chunk] : [])] }) };
+  // A line walked in this chunk is proven, though its row has not moved yet: the walk was signed off here.
+  return { found: chunkChecks(ctx, chunk, stories, { open: ids(order), done: [...ids(doneText), chunk] }) };
 }
 
 /** How the chunk trace starts its count of low-risk lines with no test; `wf done chunk` reads the count after it. */

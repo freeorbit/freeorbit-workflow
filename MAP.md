@@ -290,7 +290,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/ask/test/
 
-- Tests: `ask.test.mjs`, `choose.test.mjs`, `erd-life.test.mjs`, `erd.test.mjs`, `grouping.test.mjs`, `harness.test.mjs`, `later.test.mjs`, `limits.test.mjs`, `live.test.mjs`, `markdown.test.mjs`, `more.test.mjs`, `motion.test.mjs`, `page-browser.test.mjs`, `page-more-browser.test.mjs`, `parts.test.mjs`, `prune.test.mjs`, `view-serve.test.mjs`, `wait-rebuild.test.mjs`, `waiting.test.mjs`
+- Tests: `ask.test.mjs`, `choose.test.mjs`, `erd-life.test.mjs`, `erd.test.mjs`, `grouping.test.mjs`, `harness.test.mjs`, `later.test.mjs`, `limits.test.mjs`, `live.test.mjs`, `markdown.test.mjs`, `more.test.mjs`, `motion.test.mjs`, `page-browser.test.mjs`, `page-more-browser.test.mjs`, `parts.test.mjs`, `prune.test.mjs`, `view-serve.test.mjs`, `wait-rebuild.test.mjs`, `waiting.test.mjs`, `walks.test.mjs`
 
 ## features/ask/test/fixtures/
 
@@ -419,6 +419,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `chunkQuestions.mjs`: `wf question table`: the questions this branch asked, for its pull request's body, as one table:
 - `decisions.mjs`: The decisions log: one file per area and per project-wide topic, under logs.decisions, each a short table, newest on top:
+- `proof.mjs`: A chunk's proof file, `<logs.proof>/<chunk>.md`: how each acceptance line of its stories was proven, which `wf done chunk` writes once every gate passed, and the walks the owner signed off on the sig…
 - `questions.mjs`: The open questions log and the resolved questions beside it.
 - `union.mjs`: The append-only logs merge by union, so rows two branches add both land (audit W-13).
 
@@ -693,6 +694,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `drop.mjs`: `wf testdata drop <area> <ID>...
 - `index.mjs`: `wf testdata`: the project's test-data steps, named in `testdata.commands` in its config, run with the rest of the arguments after them.
 - `merge.mjs`: `wf testdata merge <folder> [--write]` and `wf testdata fold <file> <sibling> [--write]`: fewer test-data files, every row kept.
+- `proof.mjs`: `wf testdata proof --chunk <id>`: the chunk's part of its proof file, how each acceptance line and accepted rule of its stories was proven, from the chunk trace (trace.mjs), each test by its name, an…
 - `prune.mjs`: `wf testdata prune <area> [--all] [--write]`: take out the check rows nothing uses.
 - `rename.mjs`: `wf testdata rename-ids [area] [--write]`: qualify each area's old IDs with its prefix, so every ID is unique across the app: R-12 becomes R-GM-12, C-41 C-GM-41, G-03 G-GM-03, and a dataset D27 DS-GM…
 - `review.mjs`: `wf testdata review <area> [--chunk <id> | --stories <ids>] [--team]`: an ask page's spec, built from the area's rules, so the owner reviews only what is theirs and the team the rest.
@@ -704,7 +706,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/testdata/test/
 
-- Tests: `budget.test.mjs`, `checks.test.mjs`, `drop.test.mjs`, `ids.test.mjs`, `merge.test.mjs`, `owner.test.mjs`, `testdata.test.mjs`, `trace.test.mjs`
+- Tests: `budget.test.mjs`, `checks.test.mjs`, `drop.test.mjs`, `ids.test.mjs`, `merge.test.mjs`, `owner.test.mjs`, `proof.test.mjs`, `testdata.test.mjs`, `trace.test.mjs`
 
 ## features/tracks/
 

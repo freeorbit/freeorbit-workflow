@@ -304,9 +304,9 @@ export function runTrack(root, config, phase, [track, ...rest], io = {}, log = c
     const ctx = context(root, config, track, phase, chunk, io, flags);
     const on = io.featuresOn ?? featuresOn(config, root);
     for (const { id, afterDone } of hooks("gates", on).filter((each) => each.afterDone)) {
-      const { status, note } = afterDone(ctx);
+      const { status, note, wrote } = afterDone(ctx);
       if (status === "FAIL") failed += 1;
-      if (status !== "SKIP") log(`${status === "OK" ? "WROTE" : status.padEnd(4)} ${id}'s record of the chunk end${note ? `: ${note}` : ""}`);
+      if (status !== "SKIP") log(`${wrote ? "WROTE" : status.padEnd(4)} ${id}'s record of the chunk end${note ? `: ${note}` : ""}`);
     }
   }
   for (const question of judgement) log(`ASK  ${question}`);

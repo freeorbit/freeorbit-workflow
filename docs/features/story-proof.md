@@ -83,7 +83,7 @@ A pull request merged before the `Track:` rule has no line to read.
 
 ### 3. The proof, written when the chunk closes
 
-`wf done chunk` writes `docs/log/proof/<chunk>.md` (`logs.proof`), one file per base chunk, a lane's part under its own heading. It is committed in the chunk's pull request, so the team reviews it before the merge.
+`wf done chunk` writes `docs/log/proof/<chunk>.md` (`logs.proof`), one file per chunk, and one per lane, so lanes built in parallel never write the same file. It is committed in the chunk's pull request, so the team reviews it before the merge.
 
 - **Only on a pass.** It writes the file on a run where every gate passes, from the trace and gates the chunk end already runs.
 - **The same each time.** A rerun writes the same file, so it leaves the tree clean.
@@ -100,9 +100,10 @@ Per story, each acceptance line, by its ID:
 
 Above the tables, the line that every gate passed. The E2E run that covered the story waits for a log that names stories: `logs.e2eRuns` names journeys. The merge commit is not in the file, which is written before it exists; the board reads it from history.
 
-- **A test by its name.** `testsIn` names a JavaScript `.test.*` test and a Rust `#[test]`, its snake_case read as words. A whole file under `tests/`, `e2e/`, or `scenarios/`, a rule's test, or a test with no name reads as "a test" with its path.
-- **A walk keeps its note and who walked.** The sign-off template gains a `record`, so `wf ask record` writes each walk's note and answerer into the proof file before `.cache` can be cleared.
-  - The answerer is the team server's `record.by`, or on a local page the person in `people` whose handle is git's user.
+- **A test by its name.** `testsIn` names a JavaScript `.test.*` test and a Rust `#[test]`, a Rust test's snake_case read as words. A whole file under `tests/`, `e2e/`, or `scenarios/` that cites the line reads as "the test file" with its path.
+- **A walk keeps its note and who walked.** A sign-off page that names its `chunk`, with each check named by the acceptance line's ID, has `wf ask record` write each walk's verdict, note, and answerer into the proof file before `.cache` can be cleared, dated the day it was recorded.
+  - The answerer is the team server's, or on a local page git's user, each as the person in `people` with that name or handle, with their first role; a team page with no answerer says "unknown".
+  - A page's `chunk` must be a chunk's id, so it can name no path outside the folder.
 - **The order.** `walked CH-12` counts as proven for the chunk being closed, so the file can be written before its done row moves.
 - **A line proven later** goes in its own chunk's file, and the board picks it up there.
 

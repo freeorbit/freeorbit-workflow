@@ -10,7 +10,8 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { dirname, join } from "node:path";
 import { proofPath, withWalks } from "../../docs/lib/logs/proof.mjs";
 import { git } from "../../../shared/process.mjs";
-import { laneOf } from "../../docs/lib/lanes.mjs";
+import { ACCEPTANCE_ID } from "../../docs/lib/ids/ids.mjs";
+import { lf } from "../../config/lib/config.mjs";
 
 import { answersPath, askDir } from "./store.mjs";
 import { moreAt } from "./more.mjs";
@@ -321,6 +322,13 @@ export function answersMarkdown(spec, record, replies = {}, { brief = false } = 
 export function recordAnswers(root, config, spec, record, date, later = [], done = new Map()) {
   const lines = [];
   const walks = new Map();
+  // A team page names who gave each answer; a local one is git's user here's, asked once.
+  let local;
+  const who = (question) => {
+    if (record?.by && typeof record.by === "object") return walker(config, record.by[question]);
+    local ??= git(root, ["config", "user.name"], { quiet: true }).trim();
+    return walker(config, local);
+  };
   const answers = record?.answers ?? {};
   // A question already left for later from this page and recorded is not recorded again: its open row says where it was
   // asked, and `done` names those recorded from this page as it is, resolved since or not.
@@ -371,7 +379,8 @@ export function recordAnswers(root, config, spec, record, date, later = [], done
         const why = clip(value.note || picks.map((id) => q.options.find((each) => each.id === id)?.why).filter(Boolean).join("; ") || `chosen on the ask page ${spec.id}`);
         lines.push(`${q.id}: ${addDecision(root, config, q.record, decision, why, date)}`);
       } else if (spec.template === "signoff" && spec.chunk && ACCEPTANCE_ID.test(q.id) && WALKED.has(value.choice)) {
-        walks.set(q.id, { chunk: spec.chunk, verdict: value.choice, who: walker(root, config, record?.by?.[q.id]), date: String(record?.submitted ?? "").slice(0, 10) || date, note: clip(value.note ?? "") });
+        // The day it was recorded: the answer's own time is the browser's to say.
+        walks.set(q.id, { chunk: spec.chunk, verdict: value.choice, who: who(q.id), date, note: clip(value.note ?? "") });
       }
     } catch (err) {
       lines.push(`${q.id}: not recorded: ${err.message}`);
@@ -379,10 +388,11 @@ export function recordAnswers(root, config, spec, record, date, later = [], done
   }
   if (walks.size) {
     try {
+      // proofPath refuses a chunk that is no chunk's id, so a page's chunk can name no path outside the folder.
       const path = proofPath(config, spec.chunk);
       const file = join(root, path);
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, withWalks(existsSync(file) ? readFileSync(file, "utf8") : "", laneOf(spec.chunk)?.base ?? spec.chunk, walks));
+      writeFileSync(file, withWalks(existsSync(file) ? lf(readFileSync(file, "utf8")) : "", spec.chunk, walks));
       lines.push(`${[...walks.keys()].join(", ")}: the walk${walks.size === 1 ? "" : "s"} kept in ${path}`);
     } catch (err) {
       lines.push(`the walks: not recorded: ${err.message}`);
@@ -392,15 +402,16 @@ export function recordAnswers(root, config, spec, record, date, later = [], done
 }
 
 // A sign-off check named by an acceptance line's ID, such as GM-07.3, is a walk of that line.
-const ACCEPTANCE_ID = /^[A-Z][A-Z0-9]*-\d{2,}\.\d+$/;
 const WALKED = new Set(["done", "object"]);
 
 /**
- * Who walked a line, as "Sam, owner": the team server's answerer, else the person in `people`
- * whose name or handle is git's user here; their name alone when `people` has no such person.
+ * Who walked a line, as "Sam, owner": the person in `people` by `name`, the team server's
+ * answerer or git's user, by their name or handle; the name alone when `people` has no such
+ * person, and "unknown" with none.
  */
-function walker(root, config, by) {
-  const name = String(by || git(root, ["config", "user.name"], { quiet: true }) || "").trim();
+function walker(config, name) {
+  name = String(name ?? "").trim();
+  if (!name) return "unknown";
   const person = (config.people ?? []).find((each) => each.name === name || (each.handle && each.handle === name));
   if (!person) return name;
   const role = String(person.roles?.[0] ?? "").split(":")[0];

@@ -1,20 +1,34 @@
-// A chunk's proof file, `<logs.proof>/<chunk>.md`: how each acceptance line of its stories was proven, one part per
-// chunk or lane, which `wf done chunk` writes once every gate passed, and the walks the owner signed off on the
-// sign-off page, which `wf ask record` keeps in their own part so a rewrite of the rest never loses them. A lane's part
-// goes in its chunk's file. This file owns the shape; testdata writes the parts and the ask pages the walks.
+// A chunk's proof file, `<logs.proof>/<chunk>.md`: how each acceptance line of its stories was proven, which `wf done
+// chunk` writes once every gate passed, and the walks the owner signed off on the sign-off page, which `wf ask record`
+// keeps in their own part so a rewrite of the rest never loses them. A lane has a file of its own, so lanes built in
+// parallel never write the same file. This file owns the shape; testdata writes the proof and the ask pages the walks.
 
-import { laneOf } from "../lanes.mjs";
+import { CHUNK_ID } from "../lanes.mjs";
 
 const WALKS = "Walks";
 const WALK_HEAD = "| Line | Chunk | Verdict | Who | Date | Note |";
 
-/** The proof file of a chunk or a lane: its base chunk's, under logs.proof. */
-export const proofPath = (config, chunk) => `${config.logs.proof}/${laneOf(chunk)?.base ?? chunk}.md`;
+/** The proof file of a chunk or a lane, under logs.proof; a name that is no chunk's id is refused, so no path can leave the folder. */
+export function proofPath(config, chunk) {
+  if (!CHUNK_ID.test(String(chunk ?? ""))) throw new Error(`${JSON.stringify(String(chunk ?? "").slice(0, 40))} is not a chunk's id, such as CH-12 or CH-12-fe`);
+  return `${config.logs.proof}/${chunk}.md`;
+}
 
-/** A cell's text: one line, its pipes escaped, cut to `max` characters. */
+/**
+ * A cell's text: one line, cut to `max` characters, its pipes escaped, and the Markdown that would render
+ * as something else made plain, so a note shows as written wherever the file is read: < and > as entities,
+ * brackets as parentheses, backticks as quotes. Plain the same way twice, so a rewrite changes nothing.
+ */
 export const cell = (text, max = 200) => {
-  const flat = String(text ?? "").replace(/\s+/g, " ").trim();
-  return (flat.length > max ? `${flat.slice(0, max - 1)}…` : flat).replace(/\|/g, "\\|");
+  const flat = String(text ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\[/g, "(")
+    .replace(/\]/g, ")")
+    .replace(/`/g, "'");
+  return (flat.length > max ? `${flat.slice(0, max - 1)}…` : flat).replace(/(?<!\\)\|/g, "\\|");
 };
 
 const unescape = (text) => text.replace(/\\\|/g, "|");
@@ -22,7 +36,7 @@ const unescape = (text) => text.replace(/\\\|/g, "|");
 /** The file's parts, by their `## ` heading, in order: [heading, body] each, the text before the first as heading "". */
 function parts(text) {
   const out = [["", ""]];
-  for (const line of String(text ?? "").split("\n")) {
+  for (const line of String(text ?? "").split(/\r?\n/)) {
     const heading = line.match(/^## (.+)$/)?.[1];
     if (heading) out.push([heading.trim(), ""]);
     else out[out.length - 1][1] += `${line}\n`;
@@ -30,25 +44,21 @@ function parts(text) {
   return out;
 }
 
-const intro = (base) => `# Proof of ${base}
+const intro = (chunk) => `# Proof of ${chunk}
 
-How each acceptance line of the chunk's stories was proven. \`wf done chunk\` writes a chunk's part once every gate passed; the squash that adds it is its commit. The walks are the owner's, from the sign-off page, kept by \`wf ask record\`.
+How each acceptance line of the chunk's stories was proven. \`wf done chunk\` writes it once every gate passed; the squash that adds it is its commit. The walks are the owner's, from the sign-off page, kept by \`wf ask record\`.
 `;
 
-/** The file put back together: its title, each chunk's part in order of its id, then the walks. */
-function joined(base, list) {
-  const chunks = list.filter(([heading]) => heading && heading !== WALKS).sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }));
+/** The file put back together: its title, the proof, then the walks. */
+function joined(chunk, list) {
+  const proof = list.find(([heading]) => heading === chunk);
   const walks = list.find(([heading]) => heading === WALKS);
-  const body = [...chunks, ...(walks ? [walks] : [])].map(([heading, text]) => `## ${heading}\n\n${text.trim()}\n`);
-  return `${[intro(base), ...body].join("\n")}`;
+  const body = [proof, walks].filter(Boolean).map(([heading, text]) => `## ${heading}\n\n${text.trim()}\n`);
+  return [intro(chunk), ...body].join("\n");
 }
 
-/** The text with `chunk`'s part as `markdown`, the other parts and the walks kept. */
-export function withPart(text, chunk, markdown) {
-  const base = laneOf(chunk)?.base ?? chunk;
-  const list = parts(text).filter(([heading]) => heading !== chunk);
-  return joined(base, [...list, [chunk, markdown]]);
-}
+/** The text with `chunk`'s proof as `markdown`, its walks kept. */
+export const withPart = (text, chunk, markdown) => joined(chunk, [...parts(text).filter(([heading]) => heading !== chunk), [chunk, markdown]]);
 
 /** The walks the file holds: Map of line ID to { chunk, verdict, who, date, note }. */
 export function readWalks(text) {
@@ -61,11 +71,10 @@ export function readWalks(text) {
   return walks;
 }
 
-/** The text with `walks` added to its walks, each line's latest kept, in order of its ID; `base` names a new file. */
-export function withWalks(text, base, walks) {
+/** The text with `walks` added to its walks, each line's latest kept, in order of its ID. */
+export function withWalks(text, chunk, walks) {
   const all = readWalks(text);
   for (const [id, walk] of walks) all.set(id, walk);
   const rows = [...all].sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true })).map(([id, w]) => `| ${cell(id, 40)} | ${cell(w.chunk, 40)} | ${cell(w.verdict, 20)} | ${cell(w.who, 80)} | ${cell(w.date, 10)} | ${cell(w.note)} |`);
-  const list = parts(text).filter(([heading]) => heading !== WALKS);
-  return joined(base, [...list, [WALKS, `${WALK_HEAD}\n| --- | --- | --- | --- | --- | --- |\n${rows.join("\n")}`]]);
+  return joined(chunk, [...parts(text).filter(([heading]) => heading !== WALKS), [WALKS, `${WALK_HEAD}\n| --- | --- | --- | --- | --- | --- |\n${rows.join("\n")}`]]);
 }

@@ -17,11 +17,16 @@ Step 3 of the story proof design (`docs/features/story-proof.md`, issue #272). A
 
 ### Added
 
-- **The proof file**, one per chunk, a lane's part in its chunk's file: per story, each acceptance line, and each rule, with how it was proven and by what.
-  - A test by its name and place, Rust's snake_case read as words; a whole test file by its path; a rule's test for a line its By hands to a rule.
-  - A walk as it was signed off, with who, when, and the note; a line for later, disputed, or not checked, as the trace sorts it.
+- **The proof file**, one per chunk and one per lane, so parallel lanes never write one file: per story, each acceptance line, and each rule, with how it was proven and by what.
+  - A test by its name and place, a Rust test's snake_case read as words; a whole test file by its path; a rule's test for a line its By hands to a rule.
+  - A walk as it was signed off, with who, when, and the note; an objection as an objection; a line for later, disputed, or not checked, as the trace sorts it.
+  - `wf doc:check` asks no index row for it.
   - `npx wf done chunk` writes it once every check passed, through testdata's new `afterDone` hook, and a rerun writes the same file. `npx wf testdata proof --chunk <id>` writes it alone.
-- **Walks kept.** `npx wf ask record` on a chunk's sign-off page keeps each check named by an acceptance line's ID in the file's Walks part: the verdict, who walked it, the date, and the note. Who is the team server's answerer, else the person in `people` who is git's user here, with their first role.
+- **Walks kept.** `npx wf ask record` on a chunk's sign-off page keeps each check named by an acceptance line's ID in the file's Walks part: the verdict, who walked it, the day it was recorded, and the note, made plain. Who is the team server's answerer, or on a local page git's user, as the person in `people`, with their first role; a team page with no answerer says "unknown". A page's `chunk` must be a chunk's id.
+
+### Changed
+
+- `wf testdata trace --chunk` counts a line whose By says `walked <this chunk>` as proven, so the chunk end passes before its row moves.
 
 ## v2.9.0: a story's pinned comment can list every pull request of its chunks
 

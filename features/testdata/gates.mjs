@@ -6,16 +6,16 @@ import { fail, ok, passes, skip } from "../../shared/checkresult.mjs";
 import { LOW_NOTE } from "./lib/trace.mjs";
 
 
-/** Each gate, by its name in a track's list: its label and its check of the tracks' context. */
-/** After `wf done chunk` passed: write the chunk's part of its proof file, as { status, note }. */
+/** After `wf done chunk` passed: write the chunk's proof file, as { status, note, wrote }. */
 export function afterDone(ctx) {
   if (ctx.track !== "chunk" || !ctx.chunk) return skip("not a chunk");
   if (!ctx.config.areas.some((area) => area.docs && ctx.read(`${area.docs}/test-data/README.md`))) return skip("no test-data spec in this project");
   const run = ctx.wf(["testdata", "proof", "--chunk", ctx.chunk]);
   const said = String(run.stdout ?? "").trim().split("\n").pop();
-  return passes(run) ? ok(said) : fail(`\`wf testdata proof --chunk ${ctx.chunk}\` could not write it: ${said || String(run.stderr ?? "").trim() || `exit ${run.status}`}`);
+  return passes(run) ? { ...ok(said), wrote: /: wrote /.test(said) } : fail(`\`wf testdata proof --chunk ${ctx.chunk}\` could not write it: ${said || String(run.stderr ?? "").trim() || `exit ${run.status}`}`);
 }
 
+/** Each gate, by its name in a track's list: its label and its check of the tracks' context. */
 export const gates = {
   checksProven: ["every acceptance line the chunk end holds (the high-risk ones, or all by testdata.chunkScope), and each product or safety rule, is proven, walked, left to a later chunk, or disputed", (ctx) => {
     const mode = ctx.config.testdata?.chunkChecks ?? "fail";

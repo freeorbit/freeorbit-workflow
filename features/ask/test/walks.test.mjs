@@ -20,10 +20,14 @@ test("a chunk's sign-off page keeps each walk of an acceptance line in its proof
   execFileSync("git", ["config", "user.name", "Bo"], { cwd: root });
   const record = { submitted: "2026-12-20T09:30:00Z", by: { "GM-06.3": "Sam" }, answers: { "GM-06.3": { choice: "done", note: "tried with a work and a personal address" }, "GM-06.4": { choice: "object", note: "the error is unclear" }, "check-3": { choice: "done" } } };
   const lines = recordAnswers(root, config, page(), record, "2026-12-21");
-  assert.deepEqual(lines, ["GM-06.3, GM-06.4: the walks kept in docs/log/proof/37d.md"], "a check that names no line is no walk; a lane's walks go in its chunk's file");
-  const walks = readWalks(readFileSync(join(root, "docs/log/proof/37d.md"), "utf8"));
-  assert.deepEqual(walks.get("GM-06.3"), { chunk: "37d-fe", verdict: "done", who: "Sam, owner", date: "2026-12-20", note: "tried with a work and a personal address" }, "the team server's answerer");
-  assert.deepEqual(walks.get("GM-06.4"), { chunk: "37d-fe", verdict: "object", who: "Bo, developer", date: "2026-12-20", note: "the error is unclear" }, "else git's user, found in people");
+  assert.deepEqual(lines, ["GM-06.3, GM-06.4: the walks kept in docs/log/proof/37d-fe.md"], "a check that names no line is no walk; a lane's walks go in its own file");
+  const walks = readWalks(readFileSync(join(root, "docs/log/proof/37d-fe.md"), "utf8"));
+  assert.deepEqual(walks.get("GM-06.3"), { chunk: "37d-fe", verdict: "done", who: "Sam, owner", date: "2026-12-21", note: "tried with a work and a personal address" }, "the team server's answerer, on the day it was recorded");
+  assert.deepEqual(walks.get("GM-06.4"), { chunk: "37d-fe", verdict: "object", who: "unknown", date: "2026-12-21", note: "the error is unclear" }, "a team page with no answerer names nobody, not git's user");
+  // A local page, with no answerers: git's user, found in people.
+  const local = { submitted: "2026-12-20T09:30:00Z", answers: { "GM-06.3": { choice: "done" } } };
+  recordAnswers(root, config, page(), local, "2026-12-22");
+  assert.equal(readWalks(readFileSync(join(root, "docs/log/proof/37d-fe.md"), "utf8")).get("GM-06.3").who, "Bo, developer");
 });
 
 test("a page that is no chunk's sign-off keeps no walk", () => {
@@ -31,5 +35,7 @@ test("a page that is no chunk's sign-off keeps no walk", () => {
   const record = { submitted: "2026-12-20T09:30:00Z", answers: { "GM-06.3": { choice: "done" } } };
   assert.deepEqual(recordAnswers(root, config, page({ chunk: "" }), record, "2026-12-21"), []);
   assert.deepEqual(recordAnswers(root, config, page({ template: "decision" }), record, "2026-12-21"), []);
+  const escaped = recordAnswers(root, config, page({ chunk: "../../../CLAUDE" }), record, "2026-12-21");
+  assert.match(escaped[0], /the walks: not recorded: "\.\.\/\.\.\/\.\.\/CLAUDE" is not a chunk's id/, "a page's chunk names no path outside the folder");
   assert.ok(!existsSync(join(root, "docs/log/proof")));
 });
