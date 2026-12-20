@@ -334,6 +334,7 @@ export function installSteps(root) {
 /** The board-sync workflow: `wf board sync` on each push to board.branch, with the token only from the board environment, only in its step. */
 function boardWorkflow(config, root) {
   const { branch, environment, tokenEnv } = config.board;
+  const pulls = config.board.show.pullRequests;
   const setup = config.github.check.setup.length ? config.github.check.setup : installSteps(root);
   const missing = `Add ${tokenEnv} to the ${environment} environment (Settings → Environments), with its deployment branches limited to ${branch}`;
   return `# ${MARK}
@@ -346,7 +347,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
+${pulls ? "  # The pull requests merged before the Track: line, found by branch name.\n  pull-requests: read\n" : ""}concurrency:
   group: board-sync
   cancel-in-progress: false
 jobs:
@@ -365,7 +366,7 @@ jobs:
           node-version: 24
 ${runs(setup)}      - name: Sync the stories to the board
         env:
-          ${tokenEnv}: \${{ secrets.${tokenEnv} }}
+          ${tokenEnv}: \${{ secrets.${tokenEnv} }}${pulls ? "\n          GH_TOKEN: \${{ github.token }}" : ""}
         run: |
           test -n "$${tokenEnv}" || { echo "::error::${missing}"; exit 1; }
           npx --no wf board sync

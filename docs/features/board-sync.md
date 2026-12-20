@@ -55,6 +55,24 @@ The acceptance lines go in the item's first comment, pinned, where a list reads 
 - **Kept current.** Sync finds it as the bot's top-level comment with a line that is the heading, "Acceptance criteria" or the older "🤖 Acceptance criteria", and changes it with `edit_update` only when the lines differ, so a story change never posts a new comment.
 - **Replies are feedback.** A guest's reply under it counts as a client comment, the same as one on the item.
 
+### Pull requests
+
+With `board.show.pullRequests` on, the pinned comment ends with every pull request of the story's chunks, so a reviewer or the client can reach all of its work: the build, the review's fixes, and the follow-ups after the chunk was done.
+
+- **Shape.** A bold "Pull requests" heading, then a bullet per chunk, each number a link, and the one that closed the chunk marked "(closed it)": `CH-12: #101, #104, #107 (closed it)`. Each lane has its own line. A chunk with none is left out.
+- **From the Track: line.** Each squash commit on the checked-out branch's first-parent history whose body says `Track: chunk <id>` adds its number to each chunk it names, read in one `git log`. A merged branch's own commits are not read. The pull-request skill merges with the body, so the line reaches `main` ([branches.md](../../sync/workflow/branches.md)).
+- **Older ones, by branch name.** A pull request merged up to the first Track: commit's day is found by its branch's name, at its start or after a slash, then a hyphen or its end:
+  - `chunk-<id>` or the id itself, such as `chunk-ch-35` or `ch-35`;
+  - for a CH- chunk, `chunk-<number>` too, so `app/chunk-21-scan` is CH-21 and never CH-2;
+  - a bare number, such as 36, only as `chunk-36`.
+- **One search.** Sync asks GitHub through `gh`, oldest first, at most ten pages of a hundred and a minute in all.
+  - In CI the board-sync workflow gives `gh` the job's own token, with `pull-requests: read`, while the switch is on.
+  - Under `branches.pattern`, a branch need not name its chunk, so none is read this way.
+- **When the older ones cannot be read**, the list says so: "Older pull requests are listed only by the one that closed each chunk." Plan prints why.
+  - No `gh`, no sign-in, a search that fails or runs long, or more than a thousand: a comment already on the board keeps its list, so it does not flip back and forth with `gh`.
+  - A repository not on github.com, or `branches.pattern`: no run can read them, so each list carries the line.
+- **Edits.** A pull request merged for one of a story's chunks, open or done, edits its pinned comment on the next sync. The links go as `<a>`, compared by their tags without attributes; monday keeping them is not yet tried on a board, so sync's read-back says so if it changes them.
+
 ## Trial
 
 A run on 2026-11-10 against a throwaway board, as the owner's own token, at API version `2026-10`, the current one.
@@ -295,6 +313,7 @@ The `board` section, which every config has; with `board.boardId` empty, the `wf
 | `board.screenshots.rows` | `"all"` | The rows a Built story's screens come from: `"all"`, or `"framed"` for Frame rows only |
 | `design.built` | `"docs/design/built"` | Where `wf screens --accept` keeps each screen's built picture, as `<area>/<screen>.png` |
 | `board.show.clientQuestions` | `true` | Open questions the client answers, as updates on their stories |
+| `board.show.pullRequests` | `false` | Every pull request of a story's chunks, in its pinned comment, as in [Pull requests](#pull-requests); on, the board-sync workflow may read pull requests |
 | `board.workItems.plans` | `{}` | Each area with a plan doc, by its id, and the doc's path, such as `{ "document-analysis": "docs/areas/document-analysis/playbook.md" }`, or its plans by key, such as `{ "safe": { "aws": "docs/areas/safe/plans/aws-move.md", "obs": "docs/areas/safe/plans/observability.md" } }`. Empty turns work items off |
 | `board.workItems.group` | `"{area} · Behind the scenes"` | The group title of an area's work items; `{area}` is the area's name as its stories' groups show it, and `{plan}` the plan's title. A plan listed by key uses `"{area} · {plan}"` while this names no `{plan}` |
 | `board.workItems.people` | `{}` | Names a `Waiting on <name>` may give, each with their monday user id, so Owner tells them. Empty, and sync never writes Owner |
@@ -364,7 +383,7 @@ gh secret set MONDAY_API_TOKEN --env board
 
 The board shows stories and work items, not the project's internals.
 
-- **On the board.** The "As a…" sentence and the acceptance lines as written, status, chunk, the pull request link, and the extras `show` turns on. For a work item, its phase's lead and its step's text, Who, Status, and Unblocks, each checked to hold no ID, link, or path.
+- **On the board.** The "As a…" sentence and the acceptance lines as written, status, chunk, the pull request link, and the extras `show` turns on, such as every pull request's number and link. For a work item, its phase's lead and its step's text, Who, Status, and Unblocks, each checked to hold no ID, link, or path.
 - **Never.** The threat model, review findings, SEC rules, decisions, test-data specs, and anything under `docs/research/`.
 
 ## Risks
@@ -380,7 +399,7 @@ The board shows stories and work items, not the project's internals.
 - **monday's reads lag its writes.** Atlas NX's first sync failed "Update not found" pinning a comment it had just posted (2026-11-11).
   - Each call on a group, item, or comment made a moment ago retries after 0.5, 1, 2, and 4 seconds, then fails naming the wait.
   - A value monday leaves empty on create is sent again at once, and a comment left unpinned is pinned on the next run, which `wf board plan` shows as `pin acceptance`.
-- **Edits may notify.** An `edit_update` may notify the item's followers. Stories change only in the repo, so edits are rare, but what monday sends is not checked.
+- **Edits may notify.** An `edit_update` may notify the item's followers. Stories change only in the repo, so edits are rare, but what monday sends is not checked. With `board.show.pullRequests` on, each pull request merged for a done chunk edits its stories' comments too.
 - **Whole-board permissions.** A guest sees every item and column of a shareable board, and every update on it.
   - The client board holds stories only, as in "What never goes on the board", and the team talks about internals elsewhere.
   - Making a shareable board may need an admin; the owner is asking theirs, as in "The client board" under Config.

@@ -288,6 +288,7 @@ export const DESCRIPTIONS = {
   "board.show.frames": "The frame pictures on the item, in the Frames column.",
   "board.show.screenshots": "The built screens on the item, in the Built screens column, once the story is Built.",
   "board.show.clientQuestions": "Open questions the client answers, as updates on their stories.",
+  "board.show.pullRequests": "Every pull request of a story's chunks, in its pinned comment, read from each squash commit's Track: line, and through gh by branch name for those merged before it.",
   "board.workItems": "Work items: work that is not a story, such as research, rounds of questions, or a trial, shown from each listed area's plan doc. Off while no plan is listed.",
   "board.workItems.plans": 'Each area with a plan doc, by its id, and the doc\'s path, such as { "document-analysis": "docs/areas/document-analysis/playbook.md" }, or its plans by key, such as { "safe": { "aws": "docs/areas/safe/plans/aws-move.md" } }, whose phases are then W-SAFE-AWS-P1. Empty turns work items off.',
   "board.workItems.group": "The group title of an area's work items; {area} is the area's name as its stories' groups show it, and {plan} the plan's title. A plan listed by key uses \"{area} · {plan}\" while this names no {plan}. On a flat board each phase gets its own group, this title and the phase's.",
