@@ -1,6 +1,6 @@
 # Review gates, kept findings, and the review comment
 
-How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done. Design, 2026-12-21. Step 1 is built in v2.12.0, and step 2 in v2.13.0.
+How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done. Design, 2026-12-21. Step 1 is built in v2.12.0, step 2 in v2.13.0, and step 3 in v2.14.0.
 
 The owner's calls on 2026-12-21:
 
@@ -53,11 +53,11 @@ Each gate is `"off"`, `"light"`, or `"deep"`, and `chunk` also `"choose"`, today
 
 ### 3. The review comment
 
-- **`review.prComment`**, `false` by default. On, the `review` job posts one comment on the pull request and edits it on each push, found again by a marker line, as the board finds its pinned comment. The job then needs `pull-requests: write`; a pull request from a fork gets a read-only token, so it gets no comment, and the check still runs.
+- **`review.prComment`**, `false` by default. On, the review workflow's `comment` job posts one comment on the pull request and edits it on each push, found again by a marker line, as the board finds its pinned comment. The job then needs `pull-requests: write`; a pull request from a fork gets a read-only token, so it gets no comment, and the check still runs.
 - **It is the ledger's word, as committed at the head.** No model writes it.
 - **Its parts:**
-  - the run: light, deep, full, or deferred, the commit it covers, the passes (security, structure, performance, verify), each pass's model, and whether it covers the head;
-  - **Fixed in this pull request**, a table: ID, severity, title, `Fixed in` commit, the Note. A finding fixed in a commit between the base and the head. Only with `"archive"`, or a finding still `fixed`, since a dropped one is gone;
+  - the run: the ledger's `Last run`, `Last reviewed`, `Deep reviewed`, and `Deferred` lines, and the light runs waiting; whether a run covers the head is the `review` job's to say;
+  - **Fixed in this pull request**, a table: ID, severity, title, `Fixed in` commit, the Note: a finding `fixed` or `verified` at the head that was neither at the base. With `"drop"` a verified one is gone, so it is named by ID only, as a superseded one is;
   - **Open**, a table: ID, severity, status, title, the Decision with its reason, for each `proposed`, `accepted`, and `deferred` finding;
   - **Closed by a decision in this pull request**, a table: ID, severity, status (`rejected`, `accepted-risk`, `accepted-cost`), the Decision;
   - counts, and a line saying the light runs a deep run has yet to cover.
@@ -78,7 +78,7 @@ A project that reviewed its own way before the kit uses the kit's: its gates and
 
 1. **Kept findings**, built in v2.12.0. `logs.ledgerKeep`, `logs.ledgerKeepFor`, the `Fixed in` field, and `wf ledger prune` by age.
 2. **The pull request gate**, built in v2.13.0. `review.gates.pr`, `wf review check`, the `review` job and its ruleset context, and the run's passes and models in the ledger. The job reads the gate's settings from the base's config, so a pull request's own config change does not turn its check off.
-3. **The review comment.** `review.prComment`, built from the ledger at the head and posted by the `review` job. It needs step 2's job, and step 1 for its Fixed part.
+3. **The review comment**, built in v2.14.0. `review.prComment`, built from the ledger at the head against the base's and posted by the review workflow's own `comment` job, which is never required, so a failed post fails no check. Step 1's archive gives its Fixed part each finding's details; with `"drop"` it lists the dropped ones by ID.
 4. **The commit gate and the chunk's depth.** `review.gates.commit` in the commit skill, the reviewed tree and `wf ledger reviewed --commit`, and `review.gates.chunk`.
 
 Each step is a release of its own.

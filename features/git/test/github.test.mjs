@@ -394,3 +394,30 @@ test("the review workflow checks the pull request's own head with all its histor
     assert.equal(reviewWorkflowState(root, off).level, "skip");
   }
 });
+
+test("with review.prComment, the review workflow's comment job posts from the base's ledger, may write pull requests alone, and skips a fork", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-github-comment-"));
+  writeFileSync(join(root, "package-lock.json"), JSON.stringify({ packages: { "node_modules/freeorbit-workflow": { resolved: "git+ssh://git@github.com/freeorbit/freeorbit-workflow.git#8941425a4ee228c84f202e9111efedb8f71988b2" } } }));
+  mkdirSync(join(root, "node_modules/freeorbit-workflow"), { recursive: true });
+  writeFileSync(join(root, "node_modules/freeorbit-workflow/package.json"), JSON.stringify({ version: "2.14.0" }));
+  const both = config({}, { review: { gates: { pr: "light" }, prComment: true } });
+  writeFileSync(join(root, "node_modules/freeorbit-workflow/package.json"), JSON.stringify({ version: "2.13.0" }));
+  assert.match(syncGithub(root, both).problems.join("\n"), /runs wf review comment, which the kit installed here \(2\.13\.0\) does not have; install v2\.14\.0/, "the comment needs the kit that has it");
+  writeFileSync(join(root, "node_modules/freeorbit-workflow/package.json"), JSON.stringify({ version: "2.14.0" }));
+  syncGithub(root, both, { write: true });
+  const file = readFileSync(join(root, ".github/workflows/review.yml"), "utf8");
+  assert.match(file, /^permissions:\n {2}contents: read\n/m, "the workflow reads only");
+  const comment = file.slice(file.indexOf("  comment:"));
+  assert.match(comment, /if: github\.event\.pull_request\.user\.type != 'Bot' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository\n/);
+  assert.match(comment, /permissions:\n {6}contents: read\n {6}pull-requests: write\n/);
+  assert.match(comment, /GH_TOKEN: \$\{\{ github\.token \}\}\n {8}run: node "[^"]+" review comment --base "\$BASE" --post --pr "\$PR"\n$/);
+  assert.doesNotMatch(comment, /filter: blob:none/, "the base's ledger is read, so its files are fetched");
+  assert.match(file.slice(0, file.indexOf("  comment:")), /^ {2}review:\n/m);
+  assert.deepEqual(ruleset(both).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "review" }], "the comment is never required");
+  const alone = config({}, { review: { prComment: true } });
+  assert.match(syncGithub(root, alone).problems.join("\n"), /review\.yml: out of date/);
+  syncGithub(root, alone, { write: true });
+  assert.doesNotMatch(readFileSync(join(root, ".github/workflows/review.yml"), "utf8"), /^ {2}review:$/m, "the comment alone, with no gate");
+  assert.equal(ruleset(alone).rules.find((rule) => rule.type === "required_status_checks"), undefined);
+  assert.match(valueProblems(config({}, { review: { prComment: "yes" } })).join("\n"), /review\.prComment is true or false/);
+});

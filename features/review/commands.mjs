@@ -3,6 +3,25 @@
 
 import { loadConfig, projectRoot } from "../config/lib/config.mjs";
 
+const USAGE = "Usage: wf review check [--depth light|deep] [--base <commit>] | wf review comment --base <commit> [--post --pr <number>]";
+
+/** `wf review comment`: the pull request's review comment, printed, or posted with --post. */
+async function reviewCommentCommand(args) {
+  const at = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
+  const base = at("--base");
+  const post = args.includes("--post");
+  const pr = at("--pr");
+  const expected = 2 + (post ? 3 : 0);
+  if (!/^[0-9a-f]{7,40}$/.test(base ?? "") || args.length !== expected || (post && !/^[1-9]\d{0,9}$/.test(pr ?? ""))) {
+    console.log(USAGE);
+    return 2;
+  }
+  const { configAt } = await import("./lib/review.mjs");
+  const { runReviewComment } = await import("./lib/comment.mjs");
+  const root = projectRoot();
+  return runReviewComment(root, configAt(root, base) ?? loadConfig(root), { base, post, pr });
+}
+
 export const commands = {
   async scan(args) {
     const { didNotRun, performanceLine, scan } = await import("./lib/review.mjs");
@@ -31,12 +50,13 @@ export const commands = {
   },
 
   async review(args) {
+    if (args[0] === "comment") return reviewCommentCommand(args.slice(1));
     // CI gives the pull request's base commit, whose config the gate's settings are read from.
     const flags = new Map();
     for (let at = 1; at < args.length; at += 2) flags.set(args[at], args[at + 1]);
     const bad = [...flags].some(([flag, value]) => !(flag === "--depth" ? ["light", "deep"].includes(value) : flag === "--base" && /^[0-9a-f]{7,40}$/.test(value ?? "")));
     if (args[0] !== "check" || args.length % 2 !== 1 || bad) {
-      console.log("Usage: wf review check [--depth light|deep] [--base <commit>]");
+      console.log(USAGE);
       return 2;
     }
     const { runReviewCheck } = await import("./lib/review.mjs");

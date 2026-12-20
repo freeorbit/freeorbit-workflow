@@ -108,6 +108,7 @@ export const DESCRIPTIONS = {
   "review.diffExclude": "Globs a review leaves out of its scope and diff, and the kit's structure and performance scans out of what they measure, such as test fixtures; lockfiles are left to the scanners.",
   "review.gates": "Where a review must have run, beside chunk end.",
   "review.gates.pr": 'The least review that must cover a pull request\'s head: "off", "light", or "deep". On, wf github sync writes the review workflow, which runs `wf review check` on each push, and the ruleset requires its review job.',
+  "review.prComment": "One comment on each pull request, posted and then edited on each push by the review workflow: the last run, and tables of the findings fixed, closed by a decision, and still open, from the ledger against the base's. A fork's pull request gets none. With logs.ledgerKeep \"drop\", a verified finding is gone, so the comment lists it by ID only.",
   "review.verify": "Whether a third pass tries to disprove each draft finding, on the verify model, before the reviewer sees them. Off by default.",
   "review.models": "The model each review pass runs on, for a deep run and a light one.",
   "review.models.deep": "A deep run's models.",

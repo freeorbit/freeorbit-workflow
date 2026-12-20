@@ -4,6 +4,29 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.14.0: each pull request can carry one comment with what the code review found and what was done
+
+Step 3 of the review design (`docs/features/review-gates.md`). A pull request's reviewer saw neither what the code review found nor what was done with it. Now a project can have it in one comment on each pull request, kept current.
+
+### Upgrading
+
+1. Pin `v2.14.0` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track and review workflows install the new commit.
+2. Nothing else changes until you set it: `review.prComment` is `false` by default.
+3. To turn it on, with this version installed, set `"review": { "prComment": true }` in `.workflow/config.json`, and run `npx wf github sync`, which writes the comment job into `.github/workflows/review.yml`. With `"logs": { "ledgerKeep": "archive" }` (v2.12.0), the comment shows each fixed finding's details; with `"drop"`, it lists those dropped by ID. `npx wf review comment --base <commit>` prints it locally.
+
+### Added
+
+- **`review.prComment`**: one comment on each pull request, posted and then edited on each push, from the ledger at the head against the base's, never written by a model:
+  - the last run, with its passes and models, and the ledger's state lines and the light runs waiting;
+  - **Fixed in this pull request**, a table with each finding's `Fixed in` commit and what was done;
+  - the findings verified or superseded and dropped, by ID, with `"drop"`;
+  - **Closed by a decision in this pull request**, with each decision;
+  - **Open**, with each decision, a new one marked, and the counts.
+  - the findings superseded in the pull request, by ID;
+  - Each table shows 50 rows, then says how many more; each cell is made plain, so no tag, link, image, bare address, mention, issue reference, or code span renders.
+- **The comment job** in `review.yml`, beside the gate's job, or alone: the only job that may write pull requests, never required, and skipped for a bot's or a fork's pull request. It edits only the Actions bot's comment with its mark. The gate alone still asks only for v2.13.0.
+- **`npx wf review comment --base <commit> [--post --pr <number>]`** prints the comment, or posts it with `gh`.
+
 ## v2.13.0: a pull request's head can be held to a code review, checked in CI
 
 Step 2 of the review design (`docs/features/review-gates.md`). The review was held only at chunk end, so a quick change, and a push after the review, reached `main` unreviewed. Now a project can require a review at every pull request's head.

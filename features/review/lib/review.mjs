@@ -290,7 +290,7 @@ export function onlyIgnoredAfter(root, ignored, base = null) {
 }
 
 /** The project's config as the commit `base` holds it, on the defaults, or null when it holds none git can read. */
-function configAt(root, base) {
+export function configAt(root, base) {
   const shown = spawnSync(gitProgram(), ["show", `${base}:.workflow/config.json`], { cwd: root, encoding: "utf8" });
   if (shown.status !== 0) return null;
   try {
