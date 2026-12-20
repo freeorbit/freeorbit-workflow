@@ -23,12 +23,12 @@ const load = createRequire(import.meta.url);
 
 /**
  * Each hook an always-on part calls a feature through, features/<id>/<name>.mjs, and the names it may export: doc:check
- * and doc:facts call docchecks.mjs; the tracks gates.mjs, and the screens its coversHead; wf doctor doctor.mjs; ask pages
+ * and doc:facts call docchecks.mjs; the tracks gates.mjs, its afterDone once wf done passes, and the screens its coversHead; wf doctor doctor.mjs; ask pages
  * and wf question asks.mjs. A feature's commands.mjs and choose.mjs are found by their own callers.
  */
 export const HOOKS = {
   docchecks: ["problems", "warnings", "status"],
-  gates: ["gates", "coversHead"],
+  gates: ["gates", "coversHead", "afterDone"],
   doctor: ["ledgerLine"],
   asks: ["closeQuestion", "framePictures", "pageAddress", "publishPage", "publishRecorded", "removePage", "runTeamQuestion", "sendLive", "sendMore", "sendReply", "teamFor", "teamOf", "Unreachable", "waitTeam"],
 };

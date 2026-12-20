@@ -1,6 +1,6 @@
 // `wf testdata`: the one place its steps are chosen (runTestdataCommand), and
 // the kit's own steps: `review`, `drop`, `budget`, `delta`, and `prune` on an
-// area's spec as a whole, `merge` and `fold`, `rename-ids`, `trace`, and the
+// area's spec as a whole, `merge` and `fold`, `rename-ids`, `trace`, `proof`, and the
 // budget gate before `refresh-close`. Any other step is the project's own
 // command (index.mjs). The feature's commands.mjs only calls runTestdataCommand.
 
@@ -15,6 +15,7 @@ import { chunkLines, chunkTrace, trace, traceLines } from "./trace.mjs";
 import { chunkStories } from "../../docs/lib/shape.mjs";
 import { areaSpec, runTestdata } from "./index.mjs";
 import { reviewSpec } from "./review.mjs";
+import { runProof } from "./proof.mjs";
 import { dropRows, dropsFromAnswers } from "./drop.mjs";
 import { citingFiles } from "./trace.mjs";
 import { budget, budgetLines, checkDelta, grown } from "./budget.mjs";
@@ -239,12 +240,14 @@ const STEPS = {
   fold: (root, ctx, args, log) => runMergeFold(root, ctx, "fold", args, log),
   "rename-ids": runRenameIds,
   trace: runTrace,
+  proof: runProof,
 };
 
 const USAGE = [
   "Usage: wf testdata <route|stale|covered|index|journeys|e2e-files|refresh-close> <area> [arguments]",
   "       wf testdata trace [area] [--all]",
   "       wf testdata trace --chunk <id> [--all]",
+  "       wf testdata proof --chunk <id>",
   "       wf testdata rename-ids [area] [--write] [--all]",
   "       wf testdata review <area> [--chunk <id> | --stories <ids>] [--team]",
   '       wf testdata drop <area> <ID>... --why "<why>" | --from <ask id> [--write]',

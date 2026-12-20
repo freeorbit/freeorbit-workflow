@@ -245,3 +245,23 @@ test("the sign-off gate names a pull request's missing track, not open needs lin
   const { out } = run(config, "done", ["quick"], stub);
   assert.ok(out.includes("FAIL no open sign-offs: the pull request's track: the body has no Track: line; add one"), out.join("\n"));
 });
+
+test("once every check of wf done chunk passed, testdata writes the chunk's proof file; a failing run writes nothing", () => {
+  const config = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }] });
+  const texts = { "docs/app/test-data/README.md": "# Test data\n" };
+  const stub = (failing = []) => {
+    const base = io({ texts, failing });
+    return { ...base, featuresOn: new Set(["testdata"]), wf: (args) => (base.ran.push(`npx wf ${args.join(" ")}`), args[1] === "proof" ? { status: 0, stdout: "docs/log/proof/35h.md: wrote 35h's proof; commit it with the chunk.\n" } : { status: failing.some((part) => args.join(" ").includes(part)) ? 1 : 0, stdout: "" }) };
+  };
+  const passed = stub();
+  const { code, out } = run(config, "done", ["chunk", "35h"], passed);
+  assert.equal(code, 0, out.join("\n"));
+  assert.ok(out.includes("WROTE testdata's record of the chunk end: docs/log/proof/35h.md: wrote 35h's proof; commit it with the chunk."));
+  assert.ok(passed.ran.includes("npx wf testdata proof --chunk 35h"));
+  const failed = stub(["doc:check"]);
+  run(config, "done", ["chunk", "35h"], failed);
+  assert.ok(!failed.ran.some((line) => line.includes("testdata proof")), "a run with a failing check writes no proof");
+  const quick = stub();
+  run(config, "done", ["quick"], { ...quick, files: () => ["docs/a.md"] });
+  assert.ok(!quick.ran.some((line) => line.includes("testdata proof")), "only a chunk has a proof");
+});

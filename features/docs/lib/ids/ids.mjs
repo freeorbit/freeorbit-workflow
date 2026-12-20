@@ -68,6 +68,12 @@ export const phaseOf = (id) => {
 /** An acceptance line's ID inside text: GM-07.3, the third line of story GM-07. */
 export const ACCEPTANCE_IN_TEXT = /(?<![A-Za-z0-9_]-)\b[A-Z]+-\d{2,}\.\d{1,2}\b/g;
 
+/** One acceptance line's ID, the whole text, such as GM-07.3. */
+export const ACCEPTANCE_ID = /^[A-Z]+-\d{2,}\.\d{1,2}$/;
+
+/** One rule's ID, the whole text, such as R-GM-119. */
+export const RULE_ID = /^R-[A-Z]+-\d+$/;
+
 /** A rule ID inside text, area-qualified or old: R-GM-119, R-12. */
 export const RULE_IN_TEXT = /\bR-(?:[A-Z]+-)?\d+\b/g;
 

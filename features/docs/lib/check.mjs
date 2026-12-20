@@ -75,7 +75,10 @@ function checkLinks(root, path, text, files, listing = new Map()) {
 function checkIndex({ config, files }, docs, history) {
   const index = config.docs.index;
   if (!docs.includes(index)) return [];
-  const skip = matcher(config.docs.notIndexed);
+  // The proof files are one per chunk, written by wf done chunk: the index names none of them.
+  const proofs = `${config.logs.proof}/`;
+  const notIndexed = matcher(config.docs.notIndexed);
+  const skip = (path) => path.startsWith(proofs) || notIndexed(path);
   const linked = (from) => new Set(links(files(from)).map((target) => linkTarget(from, target.split("#")[0])));
   const known = linked(index);
   const present = new Set(docs);

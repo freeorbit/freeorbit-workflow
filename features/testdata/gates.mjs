@@ -1,9 +1,19 @@
-// The track gate test data adds: every acceptance line the chunk end holds is proven. The tracks find this file
-// through the registry's hook(), while testdata is on.
+// The track gate test data adds: every acceptance line the chunk end holds is proven; and once every gate of
+// `wf done chunk` passed, the chunk's proof file is written. The tracks find this file through the registry's hook(),
+// while testdata is on.
 
 import { fail, ok, passes, skip } from "../../shared/checkresult.mjs";
 import { LOW_NOTE } from "./lib/trace.mjs";
 
+
+/** After `wf done chunk` passed: write the chunk's proof file, as { status, note, wrote }. */
+export function afterDone(ctx) {
+  if (ctx.track !== "chunk" || !ctx.chunk) return skip("not a chunk");
+  if (!ctx.config.areas.some((area) => area.docs && ctx.read(`${area.docs}/test-data/README.md`))) return skip("no test-data spec in this project");
+  const run = ctx.wf(["testdata", "proof", "--chunk", ctx.chunk]);
+  const said = String(run.stdout ?? "").trim().split("\n").pop();
+  return passes(run) ? { ...ok(said), wrote: /: wrote /.test(said) } : fail(`\`wf testdata proof --chunk ${ctx.chunk}\` could not write it: ${said || String(run.stderr ?? "").trim() || `exit ${run.status}`}`);
+}
 
 /** Each gate, by its name in a track's list: its label and its check of the tracks' context. */
 export const gates = {

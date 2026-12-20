@@ -1,6 +1,6 @@
 # A story's proof and pull requests on the board
 
-How a story's item on the board shows how the story was proven, and every pull request that built it. Design, 2026-12-20, from issue #272 and a research pass on how a story's close is proven. Step 1 is built in v2.8.0, and step 2 in v2.9.0.
+How a story's item on the board shows how the story was proven, and every pull request that built it. Design, 2026-12-20, from issue #272 and a research pass on how a story's close is proven. Step 1 is built in v2.8.0, step 2 in v2.9.0, and step 3 in v2.10.0.
 
 The owner's calls on 2026-12-20:
 
@@ -83,7 +83,7 @@ A pull request merged before the `Track:` rule has no line to read.
 
 ### 3. The proof, written when the chunk closes
 
-`wf done chunk` writes `docs/log/proof/<chunk>.md` (`logs.proof`), one file per base chunk, a lane's part under its own heading. It is committed in the chunk's pull request, so the team reviews it before the merge.
+`wf done chunk` writes `docs/log/proof/<chunk>.md` (`logs.proof`), one file per chunk, and one per lane, so lanes built in parallel never write the same file. It is committed in the chunk's pull request, so the team reviews it before the merge.
 
 - **Only on a pass.** It writes the file on a run where every gate passes, from the trace and gates the chunk end already runs.
 - **The same each time.** A rerun writes the same file, so it leaves the tree clean.
@@ -98,11 +98,12 @@ Per story, each acceptance line, by its ID:
 | `GM-07.4` | not checked | low risk, below `testdata.chunkScope` |
 | `GM-07.5` | disputed | the test and the line disagree, as the trace says |
 
-Under the table, the gates that passed, and the E2E run that covered the story, when a row of `logs.e2eRuns` names its journeys. The merge commit is not in the file, which is written before it exists; the board reads it from history.
+Above the tables, the line that every gate passed. The E2E run that covered the story waits for a log that names stories: `logs.e2eRuns` names journeys. The merge commit is not in the file, which is written before it exists; the board reads it from history.
 
-- **A test by its name.** `testsIn` names a JavaScript `.test.*` test and a Rust `#[test]`, its snake_case read as words. A whole file under `tests/`, `e2e/`, or `scenarios/`, a rule's test, or a test with no name reads as "a test" with its path.
-- **A walk keeps its note and who walked.** The sign-off template gains a `record`, so `wf ask record` writes each walk's note and answerer into the proof file before `.cache` can be cleared.
-  - The answerer is the team server's `record.by`, or on a local page the person in `people` whose handle is git's user.
+- **A test by its name.** `testsIn` names a JavaScript `.test.*` test and a Rust `#[test]`, a Rust test's snake_case read as words. A whole file under `tests/`, `e2e/`, or `scenarios/` that cites the line reads as "the test file" with its path.
+- **A walk keeps its note and who walked.** A sign-off page that names its `chunk`, with each check named by the acceptance line's ID, has `wf ask record` write each walk's verdict, note, and answerer into the proof file before `.cache` can be cleared, dated the day it was recorded.
+  - The answerer is the team server's, or on a local page git's user, each as the person in `people` with that name or handle, with their first role; a team page with no answerer says "unknown".
+  - A page's `chunk` must be a chunk's id, so it can name no path outside the folder.
 - **The order.** `walked CH-12` counts as proven for the chunk being closed, so the file can be written before its done row moves.
 - **A line proven later** goes in its own chunk's file, and the board picks it up there.
 
@@ -146,7 +147,7 @@ How it was checked: 5 of 7
 
 1. **The `Track:` line**, built in v2.8.0. The template's forms, `wf github track`, the skill's merge with `--body-file`, `wf doctor`'s squash setting, `track.yml` and the ruleset, `wf signoffs`' line, and `--follow-up`.
 2. **The pull request list**, built in v2.9.0. `prs.mjs` reading every chunk's pull requests from history in one pass, keeping `chunkPrs` as the fallback; `board.show.pullRequests`, the pinned comment's part, and the bounded branch-name lookup with its permission. The try on a test board is the owner's, with the switch on.
-3. **The proof file.** `logs.proof`, written by `wf done chunk` on a passing run; the trace names its tests; the sign-off template's `record` keeps a walk's note and who walked.
+3. **The proof file**, built in v2.10.0. `logs.proof`, written by `wf done chunk` on a passing run through testdata's `afterDone`; the trace names its tests; `wf ask record` keeps each walk of a chunk's sign-off page, by the line's ID, in the file's Walks part. The E2E run that covered a story waits: `logs.e2eRuns` names journeys, not stories.
 4. **The proof on the board.** `board.proof`, the pinned comment's part with each line checked, and the count in the delivery note.
 
 Each step is a release of its own. Step 1 helps from the day it ships, and step 2 needs it for exact lists.
