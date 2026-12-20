@@ -80,6 +80,11 @@ export const CHOICES = {
     fail: "a rule with no Type fails the check",
   },
   ...Object.fromEntries(FEATURE_IDS.map((id) => [`features.${id}`, SWITCH])),
+  "review.gates.pr": {
+    off: "no check; the review stays at chunk end",
+    light: "a pull request's head must be covered by a review run, light or deep, never a deferral",
+    deep: "a pull request's head must be covered by a deep or full run",
+  },
   "review.performance": {
     deep: "every deep run, and a light run whose changes touch a hot path's files",
     always: "every run, light or deep",

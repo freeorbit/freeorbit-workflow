@@ -533,7 +533,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## features/review/
 
 - `choose.mjs`: The code review's choice page: light, deep, full, or defer, from the ledger's state and the changes since, with the performance and verify passes as options.
-- `commands.mjs`: The wf commands the review feature adds: `wf scan`, the scans a code review reads, and `wf ledger`, its findings ledger.
+- `commands.mjs`: The wf commands the review feature adds: `wf scan`, the scans a code review reads, `wf ledger`, its findings ledger, and `wf review check`, the pull request's review gate.
 - `docchecks.mjs`: What review adds to doc:check: its threat model and hot-paths doc, drafted once an area is past Step 3.
 - `doctor.mjs`: What review adds to wf doctor: whether the review ledger is in its folder.
 - `feature.json`
@@ -574,7 +574,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/review/test/
 
-- Tests: `choose.test.mjs`, `cli.test.mjs`, `languages.test.mjs`, `review.test.mjs`, `threat-model.test.mjs`
+- Tests: `choose.test.mjs`, `cli.test.mjs`, `gate.test.mjs`, `languages.test.mjs`, `review.test.mjs`, `threat-model.test.mjs`
 
 ## features/screens/
 

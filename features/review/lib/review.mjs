@@ -9,7 +9,8 @@ import path from "node:path";
 
 import { KIT_ROOT } from "../../../shared/kit.mjs";
 import { movedScan } from "../../setup/lib/ai.mjs";
-import { globRegex, matcher } from "../../config/lib/config.mjs";
+import { globRegex, matcher, merge, parseJson } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { languagesIn, languagesText } from "./languages.mjs";
 
 export const SCAN_DIR = ".cache/review-scan";
@@ -263,6 +264,76 @@ export function ledgerOnlyAfter(root, ledgerFiles) {
 
 /** The ledger, its closed file, and the closed details folder, which a review or deferral writes. */
 export const ledgerFiles = (config) => [config.logs.ledger, config.logs.ledgerClosed, config.logs.ledgerClosedDetails].filter(Boolean);
+
+/**
+ * Whether a run of `depth` covers `head`, as { commit, covers }: a light gate by `Last reviewed`, which any
+ * run moves, and a deep one by `Deep reviewed`; a deferral covers neither. A commit covers the head when
+ * it is the head, or every commit after it changes only the ledger.
+ */
+export function runCovers(ledger, head, depth, onlyLedgerAfter = () => false) {
+  const commit = ledger.match(depth === "deep" ? /^Deep reviewed: ([0-9a-f]{7,40})\b/m : /^Last reviewed: ([0-9a-f]{7,40})\b/m)?.[1] ?? "";
+  return { commit, covers: Boolean(commit) && (head.startsWith(commit) || onlyLedgerAfter(commit)) };
+}
+
+/**
+ * Whether a commit is on HEAD's history and nothing after it needs a review: every file the commits after it
+ * change, not counting the commits `base` holds, is one `ignored` passes. A merge counts only for what it
+ * changes beyond its parents (--cc), so a clean merge of the base adds nothing, and a conflict's fix does.
+ */
+export function onlyIgnoredAfter(root, ignored, base = null) {
+  return (commit) => {
+    const run = (...args) => spawnSync(gitProgram(), args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (run("merge-base", "--is-ancestor", commit, "HEAD").status !== 0) return false;
+    const log = run("log", "--cc", "--no-renames", "--format=", "--name-only", `${commit}..HEAD`, ...(base ? ["--not", base] : []));
+    return log.status === 0 && log.stdout.split("\n").filter(Boolean).every(ignored);
+  };
+}
+
+/** The project's config as the commit `base` holds it, on the defaults, or null when it holds none git can read. */
+function configAt(root, base) {
+  const shown = spawnSync(gitProgram(), ["show", `${base}:.workflow/config.json`], { cwd: root, encoding: "utf8" });
+  if (shown.status !== 0) return null;
+  try {
+    return merge(DEFAULTS, parseJson(shown.stdout));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `wf review check [--depth light|deep] [--base <commit>]`: whether a review of that depth, or review.gates.pr's,
+ * covers HEAD, from the committed ledger; 0 when it does or the gate is off, 1 when it does not, saying what to
+ * run. After the run's commit, a commit may change the ledger and what review.diffExclude leaves out, such as
+ * docs. CI gives the pull request's base: the gate's settings are then the base's, so a pull request that
+ * changes the config does not change its own check, and the base's own commits, merged in, are not counted.
+ */
+export function runReviewCheck(root, config, log = console.log, { depth = null, base = null } = {}) {
+  const atBase = base ? configAt(root, base) : null;
+  const settings = atBase ?? config;
+  depth ??= settings.review.gates?.pr ?? "off";
+  if (depth === "off") {
+    log(`review.gates.pr is off${atBase ? " at the base" : ""}: no review is checked here.`);
+    return 0;
+  }
+  const head = git(root, ["rev-parse", "HEAD"]).trim();
+  const ledger = settings.logs.ledger;
+  const file = path.join(root, ledger);
+  if (!existsSync(file)) {
+    log(`FAIL ${ledger.replace(/[^\w./ -]/g, "?")} is not here, so no review covers ${head.slice(0, 7)}: run the code-review-ledger skill, a ${depth} run, and commit its ledger.`);
+    return 1;
+  }
+  const files = ledgerFiles(settings);
+  const excluded = matcher(settings.review.diffExclude ?? []);
+  const ignored = (each) => files.some((own) => each === own || each.startsWith(`${own}/`)) || excluded(each);
+  const { commit, covers } = runCovers(readFileSync(file, "utf8"), head, depth, onlyIgnoredAfter(root, ignored, base));
+  if (covers) {
+    log(`ok   a ${depth === "deep" ? "deep" : "review"} run at ${commit} covers ${head.slice(0, 7)}${head.startsWith(commit) ? "" : ", and the commits after it change only the ledger and what the review leaves out"}.`);
+    return 0;
+  }
+  const line = depth === "deep" ? "Deep reviewed" : "Last reviewed";
+  log(`FAIL the review gate is ${depth}, and no ${depth === "deep" ? "deep " : ""}run covers ${head.slice(0, 7)}: the ledger's ${line} ${commit ? `is ${commit}, and a commit after it changes code, or it is not on this branch's history` : "names no commit"}. Commit the code, run the code-review-ledger skill${depth === "deep" ? ", a deep or full run," : ""} at this head, and commit its ledger; a deferral does not pass.`);
+  return 1;
+}
 
 /**
  * Whether the code review covers HEAD in the project at `root`: the one

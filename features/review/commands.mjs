@@ -1,5 +1,5 @@
-// The wf commands the review feature adds: `wf scan`, the scans a code review reads, and
-// `wf ledger`, its findings ledger. bin/wf.mjs takes them in; each loads its code only when run.
+// The wf commands the review feature adds: `wf scan`, the scans a code review reads,
+// `wf ledger`, its findings ledger, and `wf review check`, the pull request's review gate. bin/wf.mjs takes them in; each loads its code only when run.
 
 import { loadConfig, projectRoot } from "../config/lib/config.mjs";
 
@@ -28,6 +28,20 @@ export const commands = {
       console.log(`  ${name}: exit ${code}${note}`);
     }
     return result.ran.some(([, code]) => didNotRun(code)) ? 1 : 0;
+  },
+
+  async review(args) {
+    // CI gives the pull request's base commit, whose config the gate's settings are read from.
+    const flags = new Map();
+    for (let at = 1; at < args.length; at += 2) flags.set(args[at], args[at + 1]);
+    const bad = [...flags].some(([flag, value]) => !(flag === "--depth" ? ["light", "deep"].includes(value) : flag === "--base" && /^[0-9a-f]{7,40}$/.test(value ?? "")));
+    if (args[0] !== "check" || args.length % 2 !== 1 || bad) {
+      console.log("Usage: wf review check [--depth light|deep] [--base <commit>]");
+      return 2;
+    }
+    const { runReviewCheck } = await import("./lib/review.mjs");
+    const root = projectRoot();
+    return runReviewCheck(root, loadConfig(root), console.log, { depth: flags.get("--depth"), base: flags.get("--base") });
   },
 
   async ledger(args) {

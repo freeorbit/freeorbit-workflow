@@ -1,6 +1,6 @@
 # Review gates, kept findings, and the review comment
 
-How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done. Design, 2026-12-21. Step 1 is built in v2.12.0.
+How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done. Design, 2026-12-21. Step 1 is built in v2.12.0, and step 2 in v2.13.0.
 
 The owner's calls on 2026-12-21:
 
@@ -46,8 +46,8 @@ Each gate is `"off"`, `"light"`, or `"deep"`, and `chunk` also `"choose"`, today
   - A commit that only changes the ledger, its closed files, or what `review.diffExclude` leaves out, such as docs, asks no review.
   - The skill can only be told: nothing stops a commit made by hand. The pull request gate is the hard one.
 - **At each pull request**, a check in CI.
-  - With `pr` on, `wf github sync` adds a `review` job, beside `track.yml`'s, on opened, synchronize, and reopened. It checks out the pull request's head, not GitHub's merge commit, with its history from the base, installs the kit at the lockfile's commit as `track.yml` does, and runs `wf review check --head <sha>`.
-  - It passes when a run of the gate's depth covers the head: `Last reviewed` for light, `Deep reviewed` for deep, each by `reviewCovers`. A push after the review fails it until the next run.
+  - With `pr` on, `wf github sync` writes `review.yml`, with a `review` job, on opened, synchronize, and reopened. It checks out the pull request's head, not GitHub's merge commit, with its whole history, installs the kit at the lockfile's commit as `track.yml` does, and runs `wf review check --base <the base's commit>`, which reads the gate's settings from the base's config.
+  - It passes when a run of the gate's depth covers the head: `Last reviewed` for light, `Deep reviewed` for deep, by `runCovers`, which counts no deferral. After the run's commit, a commit may change only the ledger and what `review.diffExclude` leaves out; the base's commits merged in are not counted, and a clean merge adds nothing. A push after the review fails it until the next run.
   - No model runs in CI; it reads the committed ledger. `wf github ruleset` requires the `review` context while the gate is on.
   - A bot's pull request is skipped, as the track check skips it.
 
@@ -77,7 +77,7 @@ A project that reviewed its own way before the kit uses the kit's: its gates and
 ## Steps
 
 1. **Kept findings**, built in v2.12.0. `logs.ledgerKeep`, `logs.ledgerKeepFor`, the `Fixed in` field, and `wf ledger prune` by age.
-2. **The pull request gate.** `review.gates.pr`, `wf review check`, the `review` job and its ruleset context, and the run's passes and models in the ledger.
+2. **The pull request gate**, built in v2.13.0. `review.gates.pr`, `wf review check`, the `review` job and its ruleset context, and the run's passes and models in the ledger. The job reads the gate's settings from the base's config, so a pull request's own config change does not turn its check off.
 3. **The review comment.** `review.prComment`, built from the ledger at the head and posted by the `review` job. It needs step 2's job, and step 1 for its Fixed part.
 4. **The commit gate and the chunk's depth.** `review.gates.commit` in the commit skill, the reviewed tree and `wf ledger reviewed --commit`, and `review.gates.chunk`.
 

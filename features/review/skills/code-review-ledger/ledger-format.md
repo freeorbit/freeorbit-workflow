@@ -12,6 +12,7 @@ npx wf ledger set MOD-031 --status fixed --fixed-in abc1234 --note "The check no
 npx wf ledger set SEC-020 --status accepted --decision "Accept, fix now, 2026-11-02."
 npx wf ledger state --last "abc on 2026-11-02, diff." --deep "abc on 2026-11-02."
 npx wf ledger state --last "abc on 2026-11-02, diff." --light "| \`a..b\` | 2026-11-02 | diff |"
+npx wf ledger state --last "abc on 2026-11-02, diff." --run "light at abc on 2026-11-02: security and structure on sonnet; verify off."
 npx wf ledger defer --at abc1234
 npx wf ledger summary
 npx wf ledger check

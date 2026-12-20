@@ -106,6 +106,8 @@ export const DESCRIPTIONS = {
   "review.webDomains": "The hosts the reviewer's web fetches and searches may reach; the guard holds it, and a search names them in allowed_domains. Empty means the guard's own list.",
   "review.depFiles": "A change to one of these, by file name, runs the dependency scans.",
   "review.diffExclude": "Globs a review leaves out of its scope and diff, and the kit's structure and performance scans out of what they measure, such as test fixtures; lockfiles are left to the scanners.",
+  "review.gates": "Where a review must have run, beside chunk end.",
+  "review.gates.pr": 'The least review that must cover a pull request\'s head: "off", "light", or "deep". On, wf github sync writes the review workflow, which runs `wf review check` on each push, and the ruleset requires its review job.',
   "review.verify": "Whether a third pass tries to disprove each draft finding, on the verify model, before the reviewer sees them. Off by default.",
   "review.models": "The model each review pass runs on, for a deep run and a light one.",
   "review.models.deep": "A deep run's models.",
