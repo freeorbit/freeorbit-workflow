@@ -6,7 +6,9 @@ The owner's calls on 2026-12-20:
 
 - the pull request list is off by default;
 - the proof is a committed file per chunk;
-- every pull request's `Track:` line is held by a check. The owner named `wf github check`, which reads only the synced files, so the check is a workflow job instead (step 1).
+- every pull request's `Track:` line is held by a check. The owner named `wf github check`, which reads only the synced files, so the check is a workflow job instead (step 1);
+- `wf doctor` warns about a squash setting that drops the pull request's description, and `wf github ruleset` leaves the setting alone;
+- a walk on the board shows who walked it and their role.
 
 ## What happens today
 
@@ -55,7 +57,7 @@ The pull request template's `Track:` line takes one of three forms:
 **`main` keeps the body.** GitHub's squash default keeps the list of commits, not the description, so the line would be lost.
 
 - The pull-request skill merges with `gh pr merge --squash --subject <title> --body-file <the body>`, so a merge it makes keeps the line whatever the setting.
-- `wf doctor` reads the repository's squash setting with `gh api`, and says how to set it to the pull request's title and description, for a merge made on GitHub's page.
+- `wf doctor` reads the repository's squash setting with `gh api`, and warns while a merge made on GitHub's page would drop the description, saying how to set it to the pull request's title and description. `wf github ruleset` does not change it: the setting is the repository owner's.
 - The same holds the `wf signoffs --bypass` lines on `main`, which `branches.md` promises today.
 
 **A check holds the line.** A workflow of its own, `track.yml`, runs on a pull request when it is opened, edited, pushed to, or reopened, so a fixed body is checked again without rerunning the whole check.
@@ -89,7 +91,7 @@ Per story, each acceptance line, by its ID:
 | Line | How it was proven | By |
 | --- | --- | --- |
 | `GM-07.1` | test | `the sign-in form refuses a wrong password` (`app/test/sign-in.test.ts`) |
-| `GM-07.2` | walked | owner, 2026-12-20: "tried with a work and a personal address" |
+| `GM-07.2` | walked | Sam, owner, 2026-12-20: "tried with a work and a personal address" |
 | `GM-07.3` | later | CH-15 |
 | `GM-07.4` | not checked | low risk, below `testdata.chunkScope` |
 | `GM-07.5` | disputed | the test and the line disagree, as the trace says |
@@ -122,7 +124,7 @@ CH-15: #112
 
 How it was checked: 5 of 7
 ✓ You can sign in with your work email. Checked by a test.
-✓ A wrong password says so. Walked by the owner on 20 Dec.
+✓ A wrong password says so. Walked by Sam, the owner, on 20 Dec.
 … The account page lists your brands. Coming in CH-15.
 – The sign-in page remembers your email. Not checked on its own.
 ```
@@ -134,7 +136,7 @@ How it was checked: 5 of 7
 - **Off by default.** Both parts stay off until the owner turns them on.
 - **Each line checked.** A test's name and a walk's note pass the same check as a work item's text, no ID, link, or path, so a spec ID, a SEC rule, or a fixture's name never reaches the client.
   - A line that fails reads "Checked by a test" or "Walked".
-- **No people's names.** A walk is shown by its role, such as "the owner"; the name stays in the proof file.
+- **Who walked it.** A walk shows the person's name from `people` and their role, such as "Sam, the owner". A name not in `people`, or one that fails the line check, shows the role alone.
 - **The "Never" list** in [board-sync.md](board-sync.md#what-never-goes-on-the-board) stays as it is.
 - **SECURITY.md** adds both parts to what `wf board` sends to monday, and, with the list on, the board sync's call to `api.github.com` with `pull-requests: read` in the job that holds the monday token.
 
@@ -146,8 +148,3 @@ How it was checked: 5 of 7
 4. **The proof on the board.** `board.proof`, the pinned comment's part with each line checked, and the count in the delivery note.
 
 Each step is a release of its own. Step 1 helps from the day it ships, and step 2 needs it for exact lists.
-
-## Open questions
-
-- **A merge on GitHub's page.** Until a repository's squash setting is changed, a merge made there drops the `Track:` line. `wf doctor` says so; whether `wf github ruleset` should set it, as it sets the merge method, is the owner's call.
-- **Names on the board.** A walk shows a role. A project whose client knows the team by name may want the name; a switch for it waits for one to ask.
