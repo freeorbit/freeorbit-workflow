@@ -14,19 +14,20 @@ Step 1 of the story proof design (`docs/features/story-proof.md`, issue #272). A
 2. Run `npx wf docs sync`: `branches.md` changes. Run `npx wf github sync`: the pull request template's Track: line changes, and with `github.prTemplate` and `github.checkWorkflow` both on, `.github/workflows/track.yml` is written.
 3. With the track workflow, print the ruleset with `npx wf github ruleset` and apply it: it requires the `track` job beside `check`.
 4. Run `npx wf doctor`. While it warns that a squash merged on GitHub's page drops the description, set the repository's squash default to the pull request's title and description, as it says.
-5. With `github.prTemplate` on, an open pull request whose body has no Track: line now fails `wf signoffs` and the track check: add the line, such as `Track: chunk CH-12`.
+5. With `github.prTemplate` on, an open pull request whose body has no Track: line, or the old template's bare `Track: chunk` or `Track: area`, now fails `wf signoffs` and the track check: add the line with its id, such as `Track: chunk CH-12`.
+6. After each kit upgrade from now on, run `npx wf github sync`, so the track workflow installs the new commit; `npx wf doctor` fails while it is behind.
 
 ### Added
 
-- **The Track: line.** `Track: chunk CH-12`, several chunks with commas, `(follow-up)` after a chunk already done, `Track: quick`, or `Track: area GM`. `npx wf github track` checks it: one of the forms, an area of the config, chunks the build order or done list has, a follow-up's all done.
+- **The Track: line.** `Track: chunk CH-12`, several chunks with commas, `(follow-up)` after each chunk already done, `Track: quick`, or `Track: area GM`. `npx wf github track` checks it: one of the forms, an area of the config, chunks the build order or done list has, a follow-up's all done.
   - It reads the body from `--body-file`, from the pull request's event in CI, or from the branch's pull request through `gh`. A bot's pull request, such as Dependabot's, is not asked.
-- **The track workflow.** `track.yml` runs the check when a pull request opens, its body is edited, it is pushed to, or it reopens. It installs the kit alone at its pin, so it takes seconds, and reads the body from the event file, never from a step's text.
-- **Follow-ups.** `wf ready chunk <id> --follow-up` and `wf done chunk <id> --follow-up` take a chunk already done, and leave its row in the done list. A chunk already done, without the flag, says so.
+- **The track workflow.** `track.yml` runs the check when a pull request opens, its body is edited, it is pushed to, or it reopens. It installs the kit alone at the commit the lockfile holds, so it takes seconds, and reads the body from the event file, never from a step's text. A bot's pull request skips it. `wf doctor` fails while it installs an older commit than the lockfile's.
+- **Follow-ups.** `wf ready chunk <id> --follow-up` and `wf done chunk <id> --follow-up` take a chunk already done, fail one still open, and leave its row in the done list. A chunk already done, without the flag, says so. A flag may now come before or after the chunk.
 - **The squash setting.** `wf doctor` warns while a squash merged on GitHub's page would keep the commit list, not the description, and says how to set it. It changes nothing.
 
 ### Changed
 
-- The pull-request skill writes the Track: line first in the body, and merges with the title and body named, so `main` keeps them whatever the repository's squash setting. The `wf signoffs --bypass` lines reach `main` with it.
+- The pull-request skill writes the Track: line first in the body, and merges with the title, its `(#N)`, and the body named, so `main` keeps them whatever the repository's squash setting. The `wf signoffs --bypass` lines reach `main` with it.
 - `wf signoffs`, with the pull request template on, fails a pull request whose body says no track.
 - `wf github ruleset` requires the `track` job while the track workflow is written.
 

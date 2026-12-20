@@ -34,7 +34,7 @@ They follow [message-format.md](../commit/message-format.md). A one-commit branc
 The body's first line is its track, which the track workflow checks on GitHub and `npx wf github track` checks here:
 
 - `Track: chunk <id>` for a chunk's pull request, the one `npx wf ready chunk` started; several with commas, such as `Track: chunk CH-12, CH-15`, for a change to more than one.
-- `Track: chunk <id> (follow-up)` for a fix to a chunk already done, started with `npx wf ready chunk <id> --follow-up`.
+- `Track: chunk <id> (follow-up)` for a fix to a chunk already done, started with `npx wf ready chunk <id> --follow-up`; in a list, each chunk already done carries its own, such as `Track: chunk CH-12 (follow-up), CH-15`.
 - `Track: quick` or `Track: area <id>` for the other tracks.
 
 A chunk's body also has two parts, under their headings, after the topics:
@@ -59,7 +59,7 @@ The pull request lands as one squashed commit, so its title and body are what th
 - A repository admin may merge past open chunk questions. Only when the owner asks, or when you ask and they say yes, name each question it skips and ask for the reason in chat, then run `npx wf signoffs --bypass "<reason>"`. Never bypass on your own, and never type the bypass line into the body by hand.
 - After opening it, ask once whether to merge. A yes to open is not a yes to merge.
 - On the yes of whoever holds the merge, from the main checkout, since `gh` cannot delete a branch checked out in a worktree:
-  1. `gh pr view <number> --json body -q .body | gh pr merge <number> --squash --subject "$(gh pr view <number> --json title -q .title)" --body-file -`, so the base branch keeps the title and body, its Track: line among them, whatever the repository's squash setting.
+  1. `gh pr view <number> --json body -q .body | gh pr merge <number> --squash --subject "$(gh pr view <number> --json title -q .title) (#<number>)" --body-file -`, so the base branch keeps the title with its number, as GitHub writes it, and the body with its Track: line, whatever the repository's squash setting.
   2. `git push origin --delete <branch>`.
   3. `git worktree remove <worktree>`, if the branch had one.
   4. `git branch -D <branch>`.

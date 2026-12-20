@@ -82,6 +82,10 @@ test("a follow-up takes a chunk already done, leaves its row where it is, and is
   const told = run(config, "ready", ["chunk", "35h"], io({ texts }));
   assert.ok(told.out.some((line) => line.includes("a fix to it is a follow-up: wf ready chunk 35h --follow-up")));
   assert.equal(run(config, "ready", ["quick", "--follow-up"], io({ texts })).code, 2, "only a chunk has follow-ups");
+  assert.equal(run(config, "ready", ["chunk", "--follow-up", "35h"], io({ texts })).code, 0, "a flag before the chunk");
+  const openDone = run(config, "done", ["chunk", "35i", "--follow-up"], io({ texts }));
+  assert.equal(openDone.code, 1, "wf done refuses a follow-up to a chunk still open");
+  assert.ok(openDone.out.some((line) => /^FAIL a follow-up's chunk is done: 35i is not in/.test(line)));
   assert.equal(run(config, "done", ["chunk", "35h", "--follow-up", "--follow-up"], io({ texts })).code, 2);
 });
 
@@ -233,4 +237,11 @@ test("a track with no base to diff from says it cannot find the merge base", () 
   const out = [];
   runTrack(root, merge(DEFAULTS, { design: { base: "trunk" } }), "done", ["quick"], { wf: () => ({ status: 0 }) }, (line) => out.push(line));
   assert.ok(out.some((line) => line.includes("cannot find the merge base")));
+});
+
+test("the sign-off gate names a pull request's missing track, not open needs lines", () => {
+  const config = merge(DEFAULTS, {});
+  const stub = { ...io({ files: ["docs/a.md"] }), wf: (args) => (args[0] === "signoffs" ? { status: 1, stdout: "No open sign-offs.\nthe pull request: the body has no Track: line; add one\n" } : { status: 0, stdout: "" }) };
+  const { out } = run(config, "done", ["quick"], stub);
+  assert.ok(out.includes("FAIL no open sign-offs: the pull request's track: the body has no Track: line; add one"), out.join("\n"));
 });

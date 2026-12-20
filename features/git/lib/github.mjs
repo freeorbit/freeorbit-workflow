@@ -1,10 +1,10 @@
-// `wf github sync | check | ruleset | labels`: the project's GitHub files, from
+// `wf github sync | check | track | ruleset | labels`: the project's GitHub files, from
 // the `github` key in its config (audit W-12). What a plan can enforce differs,
 // so each file has its own switch; a solo project on a free private repository
 // turns on only what helps one person. `sync` writes the files that are on and
 // removes generated ones that are off, `check` fails on any that drifted, and
 // `ruleset` prints the ruleset to apply with gh, since a ruleset is a setting,
-// not a file. `labels` compares the repository's labels with the ones the issue
+// not a file. `track` checks a pull request's Track: line (track.mjs). `labels` compares the repository's labels with the ones the issue
 // forms and `github.labels` name, through gh, and with --write makes them so.
 
 import { createHash } from "node:crypto";
@@ -395,36 +395,51 @@ const REPLACED = [
   [".github/ISSUE_TEMPLATE/bug.md", ".github/ISSUE_TEMPLATE/bug.yml"],
 ];
 
-/** Every file the kit can generate, with its switch and its text. */
 /** Whether the track workflow is written: with the template that holds the line, and the workflows on. */
 const trackOn = (config) => Boolean(config.github.prTemplate && config.github.checkWorkflow);
 
-// A pin's spec goes into a shell step, so only a plain one is taken: a tag of a repository, or a version.
-const PLAIN_SPEC = /^[A-Za-z0-9][A-Za-z0-9:/._#@^~+-]*$/;
+const LOCKS = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock"];
+// The kit's commit as a lockfile records it: npm's "github.com/<owner>/freeorbit-workflow.git#<sha>", pnpm's and yarn's
+// "codeload.github.com/<owner>/freeorbit-workflow/tar.gz/<sha>". The owner and commit go into a shell step, so both are plain.
+const LOCKED = /(?:github\.com[/:]|codeload\.github\.com\/)([A-Za-z0-9_.-]+)\/freeorbit-workflow(?:\.git)?(?:#|\/tar\.gz\/)([0-9a-f]{40})\b/;
+// The first kit with `wf github track`.
+const TRACK_SINCE = [2, 8, 0];
 
-/** The kit's spec in package.json, such as "github:freeorbit/freeorbit-workflow#v2.7.2", or null. */
-export function kitSpec(root) {
+const older = (version, than) => {
+  const parts = String(version).split(/[.+-]/).slice(0, 3).map(Number);
+  const at = parts.findIndex((part, i) => part !== than[i]);
+  return at !== -1 && parts[at] < than[at];
+};
+
+/**
+ * The kit the track workflow installs, as { spec } or { problem }: the commit the
+ * lockfile holds, never a tag, which can be moved; and a kit that has the check.
+ */
+export function kitPin(root) {
+  const lock = LOCKS.map((file) => join(root, file)).find((file) => existsSync(file));
+  const match = lock ? readText(lock).match(LOCKED) : null;
+  if (!match) return { problem: "the track workflow installs the kit at the commit the lockfile holds, and no lockfile names one: pin freeorbit-workflow to a tag of its repository in package.json, and run the package install" };
+  let version = null;
   try {
-    const pkg = parseJson(readFileSync(join(root, "package.json"), "utf8"));
-    const spec = pkg.devDependencies?.["freeorbit-workflow"] ?? pkg.dependencies?.["freeorbit-workflow"];
-    return typeof spec === "string" && PLAIN_SPEC.test(spec) ? spec : null;
+    version = parseJson(readText(join(root, "node_modules", "freeorbit-workflow", "package.json"))).version;
   } catch {
-    return null;
+    version = null;
   }
+  if (!version || older(version, TRACK_SINCE)) return { problem: `the track workflow runs wf github track, which the kit installed here ${version ? `(${version}) does not have` : "cannot show, as none is installed"}; install v${TRACK_SINCE.join(".")} or later first` };
+  return { spec: `github:${match[1]}/freeorbit-workflow#${match[2]}` };
 }
-
-const NO_SPEC = "package.json: the track workflow installs the kit at its pin, and freeorbit-workflow is not pinned there in plain words, such as github:freeorbit/freeorbit-workflow#v2.7.2";
 
 /**
  * The track workflow: `wf github track` on a pull request each time it opens,
  * its body is edited, it is pushed to, or it reopens, so a body fixed after a
  * failing check is checked again. The body is read from the event file, never
- * put into a step, as anyone may write it; the kit alone is installed, at its
- * pin, so the check takes seconds, not the project's whole install.
+ * put into a step, as anyone may write it; the kit alone is installed, at the
+ * commit the lockfile holds, so the check takes seconds, not the project's whole
+ * install. A bot's pull request skips the job, which a required check counts as passed.
  */
 function trackWorkflow(root) {
-  const spec = kitSpec(root);
-  if (!spec) throw new Error(NO_SPEC);
+  const { spec, problem } = kitPin(root);
+  if (problem) throw new Error(problem);
   return `# ${MARK}
 # Each pull request says its track on a Track: line, so a chunk's pull requests can be read from main's history.
 name: Track
@@ -438,19 +453,31 @@ concurrency:
   cancel-in-progress: true
 jobs:
   track:
+    if: github.event.pull_request.user.type != 'Bot'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
 ${checkout()}      - uses: ${ACTIONS.setupNode}
         with:
           node-version: 24
-      - name: Install the kit alone, at its pin
+      - name: Install the kit alone, at the lockfile's commit
         run: npm install --prefix "$RUNNER_TEMP/kit" --no-save --ignore-scripts --no-audit --no-fund ${quoted(spec)}
       - name: The pull request names its track
         run: node "$RUNNER_TEMP/kit/node_modules/freeorbit-workflow/bin/wf.mjs" github track
 `;
 }
 
+/** The track workflow's state, for wf doctor, as { level, note }, so a kit upgrade's new commit is not left behind. */
+export function trackWorkflowState(root, config) {
+  if (!trackOn(config)) return { level: "skip", note: "github.prTemplate or github.checkWorkflow is off" };
+  const { problem } = kitPin(root);
+  if (problem) return { level: "fail", note: problem };
+  const file = join(root, TRACK_FILE);
+  const state = fileState(TRACK_FILE, existsSync(file) ? readText(file) : null, true, () => trackWorkflow(root));
+  return state ? { level: "fail", note: state.problem } : { level: "ok" };
+}
+
+/** Every file the kit can generate, with its switch and its text. */
 export function githubFiles(root, config) {
   const on = config.github;
   return [
@@ -521,7 +548,6 @@ export function syncGithub(root, config, { write = false } = {}) {
   // Board's names are checked while the board-sync workflow is written: not with board switched off.
   const board = hook("board", "docchecks", new Set(switchedOff(config, "board") ? [] : ["board"]))?.problems({ config }) ?? [];
   if (board.length) return { problems: board, changed: 0 };
-  if (trackOn(config) && !kitSpec(root)) return { problems: [NO_SPEC], changed: 0 };
   if (config.board?.boardId && !config.github.check.setup.length) {
     try {
       installSteps(root);
@@ -533,7 +559,13 @@ export function syncGithub(root, config, { write = false } = {}) {
   let changed = 0;
   // An old file is replaced while its successor's switch is on; with it off, it is removed as any switched-off file is.
   const replaced = REPLACED.map(([path, by]) => [path, false, null, { replacedBy: config.github.issueTemplates ? by : null }]);
+  // With no commit to install, only the track workflow waits; every other file is written.
+  const pin = trackOn(config) ? kitPin(root) : {};
   for (const [path, enabled, text, options] of [...githubFiles(root, config), ...replaced]) {
+    if (path === TRACK_FILE && pin.problem) {
+      problems.push(`${TRACK_FILE}: ${pin.problem}`);
+      continue;
+    }
     const file = join(root, path);
     const current = existsSync(file) ? readText(file) : null;
     const state = fileState(path, current, enabled, text, options);

@@ -21,7 +21,7 @@ import { viewEntry } from "../../ask/lib/view/view.mjs";
 import { retiredRuns } from "../../config/lib/config.mjs";
 import { report, toolFinder, toolRows, onPath, pathExtensions } from "./tools.mjs";
 import { hook } from "../../index.mjs";
-import { checkWorkflowState } from "../../git/lib/github.mjs";
+import { checkWorkflowState, trackWorkflowState } from "../../git/lib/github.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 
 const ok = (note = "", lines = []) => ({ status: "OK", note, lines });
@@ -39,7 +39,9 @@ export function pinnedTag(pkg) {
 /** Each check as [label, run]; `io` swaps the outside calls for tests. */
 export function doctorSteps(root, project, io = {}) {
   const { config } = project;
-  const gh = io.gh ?? ((args) => spawnProgram("gh", args, { cwd: root, encoding: "utf8" }));
+  // A stalled connection ends in 15 seconds, as a SKIP, never a doctor that waits on it.
+  const gh = io.gh ?? ((args) => spawnProgram("gh", args, { cwd: root, encoding: "utf8", timeout: 15000 }));
+  const unanswered = (run) => (run.error?.code === "ETIMEDOUT" ? "gh did not answer in 15 seconds" : run.error ? "gh is not installed" : null);
   const kitVersion = io.kitVersion ?? (() => json(root, "node_modules/freeorbit-workflow/package.json")?.version ?? null);
   const pkg = json(root, "package.json");
   const settings = json(root, ".claude/settings.json");
@@ -152,20 +154,26 @@ export function doctorSteps(root, project, io = {}) {
       const line = hooksLine(io.hooksPath ?? hooksPathOf(root));
       return line ? fail(line) : ok();
     }],
+    ["GitHub is reachable for this repo", () => {
+      const remote = gh(["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]);
+      if (unanswered(remote)) return skip(unanswered(remote));
+      return remote.status === 0 ? ok(remote.stdout.trim()) : fail("gh cannot see this repo: sign in with gh auth login, or add the remote");
+    }],
     // A squash made on GitHub's page keeps what the setting says; the Track: line is in the description, and the subject is the title.
     ["a squash merge keeps the pull request's title and description", () => {
       if (!config.github.prTemplate) return skip("github.prTemplate is off");
-      const read = gh(["api", "repos/{owner}/{repo}", "--jq", "[.squash_merge_commit_title, .squash_merge_commit_message] | join(\" \")"]);
-      if (read.error) return skip("gh is not installed");
-      if (read.status !== 0) return skip("gh cannot read the repository's settings");
-      const [title, message] = read.stdout.trim().split(" ");
+      const repo = config.github.repo || "{owner}/{repo}";
+      const read = gh(["api", `repos/${repo}`, "--jq", "[.squash_merge_commit_title // \"\", .squash_merge_commit_message // \"\"] | join(\" \")"]);
+      if (unanswered(read)) return skip(unanswered(read));
+      // Only someone who may change the setting is shown it.
+      const [title, message] = read.status === 0 ? read.stdout.trim().split(" ") : [];
+      if (!title || !message) return skip("gh cannot read the repository's squash setting, which only its admins and maintainers see");
       if (title === "PR_TITLE" && message === "PR_BODY") return ok();
-      return warn("a squash merged on GitHub's page keeps the commit list, so main loses the Track: line; the pull-request skill's merges keep it. Set Settings → General → Pull Requests → Allow squash merging → Default to pull request title and description, or run gh api -X PATCH repos/{owner}/{repo} -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY");
+      return warn(`a squash merged on GitHub's page keeps ${message === "BLANK" ? "no description" : "the commit list"}, so main loses the Track: line; the pull-request skill's merges keep it. Set Settings → General → Pull Requests → Allow squash merging → Default to pull request title and description, or run gh api -X PATCH repos/${repo} -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY`);
     }],
-    ["GitHub is reachable for this repo", () => {
-      const remote = gh(["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]);
-      if (remote.error) return skip("gh is not installed");
-      return remote.status === 0 ? ok(remote.stdout.trim()) : fail("gh cannot see this repo: sign in with gh auth login, or add the remote");
+    ["the track workflow is in step", () => {
+      const { level, note } = trackWorkflowState(root, config);
+      return { ok: () => ok(), fail: () => fail(note), skip: () => skip(note) }[level]();
     }],
   ];
 }

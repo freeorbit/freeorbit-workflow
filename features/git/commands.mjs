@@ -2,7 +2,7 @@
 // project's GitHub files and a pull request's track, and `wf hooks <install | pre-commit | pre-push>`, the git hooks
 // that hold branches.md. bin/wf.mjs takes them in; each loads its code only when run.
 
-import { loadConfig, projectRoot } from "../config/lib/config.mjs";
+import { loadConfig, projectReader, projectRoot } from "../config/lib/config.mjs";
 
 export const commands = {
   async github([sub, ...args]) {
@@ -30,13 +30,11 @@ export const commands = {
     }
     if (sub === "track") {
       const { runTrackCheck } = await import("./lib/track.mjs");
-      const { readFileSync, existsSync } = await import("node:fs");
-      const { join } = await import("node:path");
-      const { lf } = await import("../config/lib/config.mjs");
+      const { readFileSync } = await import("node:fs");
       const { spawnProgram } = await import("../../shared/shell.mjs");
       return runTrackCheck(config, args, process.env, {
         readFile: (file) => readFileSync(file, "utf8"),
-        read: (file) => (existsSync(join(root, file)) ? lf(readFileSync(join(root, file), "utf8")) : ""),
+        read: projectReader(root),
         gh: (ghArgs) => spawnProgram("gh", ghArgs, { cwd: root, encoding: "utf8" }),
       });
     }

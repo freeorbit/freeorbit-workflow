@@ -472,10 +472,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `changes.mjs`: The files a branch changes from its base: its commits and untracked files on a computer, and on a pull request in CI the merge commit's, as the check workflow's changes job reads them.
 - `github-issues.mjs`: The issue side of `wf github`: the story and bug forms and the issue chooser's config.yml, which `wf github sync` writes while github.issueTemplates is on, and the labels `wf github labels` compares…
 - `github-text.mjs`: What every file wf github sync writes shares: the mark that tells the kit's files from the project's own, and how a value goes into YAML safely.
-- `github.mjs`: `wf github sync | check | ruleset | labels`: the project's GitHub files, from the `github` key in its config (audit W-12).
+- `github.mjs`: `wf github sync | check | track | ruleset | labels`: the project's GitHub files, from the `github` key in its config (audit W-12).
 - `hooks.mjs`: The git hooks that hold branches.md: nothing is committed or pushed to a protected branch (the base, or a release line), and a pushed branch is named <scope>/<slug>, with its scope from `scopes` or a…
 - `refs.mjs`: A project's own names: its branch pattern, and how a commit subject starts.
 - `remote.mjs`: The repository's web address, for a link to its pull requests and commits: from CI's own variables, else the origin remote, with any token in its URL left out.
+- `track.mjs`: A pull request's track, from the `Track:` line of its body: `quick`, `area <id>`, or `chunk <id>`, several chunks with commas, and `(follow-up)` after each chunk already done.
 
 ## features/git/skills/commit/
 
@@ -496,7 +497,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/git/test/
 
-- Tests: `changes.test.mjs`, `cli.test.mjs`, `github.test.mjs`, `hooks.test.mjs`, `refs.test.mjs`, `remote.test.mjs`, `workflow-changes.test.mjs`
+- Tests: `changes.test.mjs`, `cli.test.mjs`, `github.test.mjs`, `hooks.test.mjs`, `refs.test.mjs`, `remote.test.mjs`, `track.test.mjs`, `workflow-changes.test.mjs`
 
 ## features/guard/
 

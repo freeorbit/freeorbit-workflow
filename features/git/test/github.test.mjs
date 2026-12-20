@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { merge, valueProblems } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { ecosystems, holders, installSteps, ruleset, rulesetBlocked, syncGithub } from "../lib/github.mjs";
+import { ecosystems, holders, installSteps, ruleset, rulesetBlocked, syncGithub, trackWorkflowState } from "../lib/github.mjs";
 import { syncLabels } from "../lib/github-issues.mjs";
 
 const PEOPLE = [
@@ -310,25 +310,44 @@ test("doctor warns of a hand-written check workflow, and fails one the kit write
   assert.doesNotMatch(step(boardBroken).note ?? "", /board|tokenEnv/, "a board problem is not this line's");
 });
 
-test("the track workflow is written with the template and the workflows on, installs the kit at its pin, and the ruleset requires it", () => {
+test("the track workflow installs the kit at the lockfile's commit, skips a bot, is required by the ruleset, and waits alone for a pin", () => {
   const root = mkdtempSync(join(tmpdir(), "wf-github-track-"));
   const both = config({ prTemplate: true, checkWorkflow: true, check: { command: "npx wf check" } });
-  writeFileSync(join(root, "package.json"), JSON.stringify({ devDependencies: { "freeorbit-workflow": "github:freeorbit/freeorbit-workflow#v2.7.2" } }));
+  const kit = (version) => {
+    mkdirSync(join(root, "node_modules/freeorbit-workflow"), { recursive: true });
+    writeFileSync(join(root, "node_modules/freeorbit-workflow/package.json"), JSON.stringify({ version }));
+  };
+  writeFileSync(join(root, "package.json"), JSON.stringify({ devDependencies: { "freeorbit-workflow": "github:freeorbit/freeorbit-workflow#v2.8.0" } }));
+  // No lockfile: every other file is written, and only the track workflow waits.
+  const waiting = syncGithub(root, both, { write: true });
+  assert.deepEqual(waiting.problems, [".github/workflows/track.yml: the track workflow installs the kit at the commit the lockfile holds, and no lockfile names one: pin freeorbit-workflow to a tag of its repository in package.json, and run the package install"]);
+  assert.ok(existsSync(join(root, ".github/pull_request_template.md")) && existsSync(join(root, ".github/workflows/check.yml")));
+  // npm's lockfile, and a kit before the check: refused.
+  writeFileSync(join(root, "package-lock.json"), JSON.stringify({ packages: { "node_modules/freeorbit-workflow": { resolved: "git+ssh://git@github.com/freeorbit/freeorbit-workflow.git#8941425a4ee228c84f202e9111efedb8f71988b2" } } }));
+  kit("2.7.1");
+  assert.match(syncGithub(root, both).problems[0], /the kit installed here \(2\.7\.1\) does not have/);
+  kit("2.8.0");
   syncGithub(root, both, { write: true });
   const track = readFileSync(join(root, ".github/workflows/track.yml"), "utf8");
   assert.match(track, /types: \[opened, edited, synchronize, reopened\]/);
-  assert.match(track, /--ignore-scripts --no-audit --no-fund "github:freeorbit\/freeorbit-workflow#v2\.7\.2"/);
+  assert.match(track, /if: github\.event\.pull_request\.user\.type != 'Bot'/);
+  assert.match(track, /--ignore-scripts --no-audit --no-fund "github:freeorbit\/freeorbit-workflow#8941425a4ee228c84f202e9111efedb8f71988b2"/, "the commit, never the tag");
   assert.match(track, /node "\$RUNNER_TEMP\/kit\/node_modules\/freeorbit-workflow\/bin\/wf\.mjs" github track/);
   assert.doesNotMatch(track, /github\.event\.pull_request\.body|secrets\./, "the body comes from the event file, and no secret is near it");
   assert.deepEqual(syncGithub(root, both).problems, []);
+  assert.deepEqual(trackWorkflowState(root, both), { level: "ok" });
+  // pnpm's lockfile names the kit by its tarball; a new commit leaves the workflow behind until a sync.
+  rmSync(join(root, "package-lock.json"));
+  writeFileSync(join(root, "pnpm-lock.yaml"), "  freeorbit-workflow@https://codeload.github.com/freeorbit/freeorbit-workflow/tar.gz/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:\n");
+  assert.match(trackWorkflowState(root, both).note, /track\.yml: out of date, run wf github sync/);
+  syncGithub(root, both, { write: true });
+  assert.match(readFileSync(join(root, ".github/workflows/track.yml"), "utf8"), /#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"/);
   assert.deepEqual(ruleset(merge(both, { github: { plan: "team" } })).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "check" }, { context: "track" }]);
   // With the template off, the workflow goes, and the ruleset asks only for the check.
   const noTemplate = config({ checkWorkflow: true, check: { command: "npx wf check" } });
   assert.deepEqual(syncGithub(root, noTemplate).problems.filter((p) => p.includes("track.yml")), [".github/workflows/track.yml: its github switch is off, run wf github sync to remove it"]);
   assert.deepEqual(ruleset(noTemplate).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "check" }]);
-  // A pin that is not plain words, or none, writes nothing: the spec goes into a shell step.
-  writeFileSync(join(root, "package.json"), JSON.stringify({ devDependencies: { "freeorbit-workflow": "github:x/y#v1; curl evil" } }));
-  assert.match(syncGithub(root, both).problems[0], /the track workflow installs the kit at its pin/);
+  assert.equal(trackWorkflowState(root, noTemplate).level, "skip");
 });
 
 test("doctor warns while a squash merged on GitHub's page drops the pull request's description", async () => {
@@ -342,4 +361,6 @@ test("doctor warns while a squash merged on GitHub's page drops the pull request
   assert.equal(warned.status, "WARN");
   assert.match(warned.note, /squash_merge_commit_message=PR_BODY/);
   assert.equal(step({ prTemplate: true }, () => ({ status: 1 })).status, "SKIP");
+  assert.match(step({ prTemplate: true }, answer(" \n")).note, /only its admins and maintainers see/, "a setting gh is not shown is not a wrong one");
+  assert.match(step({ prTemplate: true }, () => ({ error: Object.assign(new Error("timed out"), { code: "ETIMEDOUT" }) })).note, /did not answer in 15 seconds/);
 });

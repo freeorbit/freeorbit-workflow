@@ -107,7 +107,18 @@ const OWN = {
   fullCheck: ["the project's full check passes", (ctx) => command(ctx, "the full check", ctx.config.tracks.fullCheck)],
   docCheck: ["docs are in step", (ctx) => (passes(ctx.wf(["doc:check"])) ? ok() : fail("`wf doc:check` failed"))],
   // The chunk named, so its questions and those the branch raised hold its merge; with none, only those the branch raised.
-  signoffs: ["no open sign-offs", (ctx) => (passes(ctx.wf(["signoffs", ...(ctx.chunk ? ["--chunk", ctx.chunk] : [])])) ? ok() : fail("`wf signoffs` lists open needs lines"))],
+  signoffs: ["no open sign-offs", (ctx) => {
+    const run = ctx.wf(["signoffs", ...(ctx.chunk ? ["--chunk", ctx.chunk] : [])]);
+    if (passes(run)) return ok();
+    // wf signoffs also fails a pull request whose body says no track, which is no sign-off.
+    const track = String(run.stdout ?? "").split("\n").find((line) => line.includes("Track: line"));
+    return fail(track ? `the pull request's track: ${track.replace(/^[^:]*: /, "")}` : "`wf signoffs` lists open needs lines");
+  }],
+  followUpDone: ["a follow-up's chunk is done", (ctx) => {
+    if (!followUp(ctx)) return skip("not a follow-up");
+    const { done } = ctx.config.buildOrder;
+    return chunkRow([ctx.read(done)], ctx.chunk) ? ok(ctx.chunk) : fail(`${ctx.chunk} is not in ${done}; leave out --follow-up while it is open`);
+  }],
   chunkNamed: ["the chunk is named", (ctx) => (ctx.chunk ? ok(ctx.chunk) : fail(`say the chunk: wf ${ctx.phase} ${ctx.track} <chunk>`))],
   rowFound: ["its row is in the build order", (ctx) => {
     const { file, done } = ctx.config.buildOrder;
@@ -197,6 +208,7 @@ const LISTS = {
     done: [
       "onBranch",
       "chunkNamed",
+      "followUpDone",
       "fullCheck",
       "modelMatches",
       "contractCheck",
@@ -261,14 +273,17 @@ export function steps(root, config, track, phase, chunk, io = {}, flags = []) {
 }
 
 /** Run a track's list and print it; resolves to 1 when any step failed. */
-export function runTrack(root, config, phase, [track, named, ...flags], io = {}, log = console.log) {
-  const chunk = named;
+export function runTrack(root, config, phase, [track, ...rest], io = {}, log = console.log) {
+  // A flag may come before or after the chunk.
+  const flags = rest.filter((arg) => arg.startsWith("--"));
+  const named = rest.filter((arg) => !arg.startsWith("--"));
+  const chunk = named[0];
   const lane = chunk && laneOf(chunk);
   const known = !lane || config.lanes.names.includes(lane.lane);
   // --agreed accepts a breaking contract change, so it belongs only to a lane's wf done; --follow-up, to a chunk's.
   const flagFits = (flag) => (flag === "--agreed" ? phase === "done" && track === "chunk" && lane : flag === "--follow-up" && track === "chunk" && chunk !== undefined);
   const flagsFit = flags.every(flagFits) && new Set(flags).size === flags.length;
-  if (!TRACKS.includes(track) || (chunk !== undefined && !CHUNK_ID.test(chunk)) || !known || !flagsFit) {
+  if (!TRACKS.includes(track) || named.length > 1 || (chunk !== undefined && !CHUNK_ID.test(chunk)) || !known || !flagsFit) {
     log(`Usage: wf ${phase} <${TRACKS.join(" | ")}> [chunk] [--agreed] [--follow-up], a chunk such as CH-01 or a lane such as CH-01-fe (${config.lanes.names.join(", ")}); --agreed only with wf done chunk <lane>; --follow-up with a chunk already done`);
     return 2;
   }
