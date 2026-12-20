@@ -22,7 +22,7 @@ const QUESTIONS = `# Open questions
 `;
 
 /** A project with one open chunk question, and a gh that answers from files in `fake`. */
-function project({ permission = "admin", login = "ana" } = {}) {
+function project({ permission = "admin", login = "ana", more = {} } = {}) {
   const root = mkdtempSync(join(tmpdir(), "wf-signoffs-"));
   execFileSync("git", ["init", "-q"], { cwd: root });
   mkdirSync(join(root, ".workflow"));
@@ -30,6 +30,7 @@ function project({ permission = "admin", login = "ana" } = {}) {
     project: "P",
     team: "team",
     people: [{ name: "Ana", handle: "ana", roles: ["owner"] }, { name: "Bo", handle: "bo", roles: ["developer"] }],
+    ...more,
   }));
   mkdirSync(join(root, "docs/log"), { recursive: true });
   writeFileSync(join(root, "docs/log/open-questions.md"), QUESTIONS);
@@ -94,4 +95,15 @@ test("a branch is held only by the questions it raised, or its chunk's: one alre
   assert.equal(held.status, 1);
   assert.match(held.stdout, /needs owner \(Ana\): Q-013/);
   assert.doesNotMatch(held.stdout, /needs owner \(Ana\): Q-012/);
+});
+
+test("with the pull request template on, a body with no track holds the merge, and one with its track does not", { skip: process.platform === "win32" && "its stand-in gh is a #!/bin/sh script, which Windows runs only through a shell; the parsing is tested in track.test.mjs" }, () => {
+  const { fake, wf } = project({ more: { team: "solo", github: { prTemplate: true } } });
+  const held = wf();
+  assert.equal(held.status, 1);
+  assert.match(held.stdout, /the pull request: the body has no Track: line/);
+  writeFileSync(join(fake, "body.md"), "Track: quick\n\n- APP-01: what changed\n");
+  const through = wf();
+  assert.equal(through.status, 0, through.stdout);
+  assert.doesNotMatch(through.stdout, /Track:/);
 });

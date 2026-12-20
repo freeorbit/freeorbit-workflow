@@ -22,8 +22,11 @@
 // `people` and gh says that person is an admin of the repository now. With no
 // gh, or no sign-in, no line counts. A line covers only the Q-IDs it names, so
 // a question raised after it blocks again.
+//
+// With the pull request template on, the body's Track: line must name the pull
+// request's track too, as the track workflow holds in CI.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { words } from "../../docs/lib/table.mjs";
@@ -31,9 +34,10 @@ import { CHUNK_ID, laneOf } from "../../docs/lib/lanes.mjs";
 import { blockingRows, questionRows } from "../../docs/lib/logs/questions.mjs";
 import { textAt } from "../../docs/lib/logs/chunkQuestions.mjs";
 import { chunkRow } from "./tracks.mjs";
-import { lf, readText } from "../../config/lib/config.mjs";
+import { lf, projectReader, readText } from "../../config/lib/config.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 import { mergeBase } from "../../../shared/process.mjs";
+import { trackProblem } from "../../git/lib/track.mjs";
 
 export const PR_BODY = "the pull request";
 
@@ -182,7 +186,7 @@ export function bypassLine(config, texts, reason, date, gh, scope = {}) {
  * have where this one parted from it, or null when that cannot be told.
  */
 export function branchScope(root, config, named, io = {}) {
-  const read = io.read ?? ((path) => (existsSync(join(root, path)) ? lf(readFileSync(join(root, path), "utf8")) : ""));
+  const read = io.read ?? projectReader(root);
   if (named && (!CHUNK_ID.test(named) || !chunkRow([read(config.buildOrder.file), read(config.buildOrder.done)], named))) {
     return { problem: `no chunk ${named} in ${config.buildOrder.file} or ${config.buildOrder.done}; name a chunk by its ID, such as CH-05, as its row has it` };
   }
@@ -249,5 +253,8 @@ export function runSignoffs(root, config, argv, today) {
   }
   const { lines, code } = signoffs(config, texts, { gh, scope });
   for (const line of lines) console.log(line);
-  return code;
+  // The pull request says its track, so main's history can tell which chunk it built; with no pull request yet, nothing to read.
+  const track = body !== null && config.github.prTemplate ? trackProblem(config, body, projectReader(root)) : null;
+  if (track) console.log(`${PR_BODY}: ${track}.`);
+  return track ? 1 : code;
 }

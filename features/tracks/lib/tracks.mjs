@@ -4,7 +4,8 @@
 // tracks fit the ceremony to the change:
 //
 //   quick  a docs or tool fix: no chunk start or end, no review
-//   chunk  a few whole stories: chunk start, build, chunk end
+//   chunk  a few whole stories: chunk start, build, chunk end; with --follow-up,
+//          a fix to a chunk already done, its row left in the done list
 //   area   a new area: the four steps, then its chunks
 //
 // It runs the project's own commands, from `tracks` and the rest of the
@@ -74,6 +75,9 @@ function context(root, config, track, phase, chunk, io, flags = []) {
   };
 }
 
+/** Whether the run is a follow-up to a chunk already done. */
+const followUp = (ctx) => ctx.flags.includes("--follow-up");
+
 function command(ctx, label, cmd) {
   if (!cmd) return skip(`no command set for ${label}`);
   return passes(ctx.sh(cmd)) ? ok() : fail(`\`${cmd}\` failed`);
@@ -103,16 +107,32 @@ const OWN = {
   fullCheck: ["the project's full check passes", (ctx) => command(ctx, "the full check", ctx.config.tracks.fullCheck)],
   docCheck: ["docs are in step", (ctx) => (passes(ctx.wf(["doc:check"])) ? ok() : fail("`wf doc:check` failed"))],
   // The chunk named, so its questions and those the branch raised hold its merge; with none, only those the branch raised.
-  signoffs: ["no open sign-offs", (ctx) => (passes(ctx.wf(["signoffs", ...(ctx.chunk ? ["--chunk", ctx.chunk] : [])])) ? ok() : fail("`wf signoffs` lists open needs lines"))],
+  signoffs: ["no open sign-offs", (ctx) => {
+    const run = ctx.wf(["signoffs", ...(ctx.chunk ? ["--chunk", ctx.chunk] : [])]);
+    if (passes(run)) return ok();
+    // wf signoffs also fails a pull request whose body says no track, which is no sign-off.
+    const track = String(run.stdout ?? "").split("\n").find((line) => line.includes("Track: line"));
+    return fail(track ? `the pull request's track: ${track.replace(/^[^:]*: /, "")}` : "`wf signoffs` lists open needs lines");
+  }],
+  followUpDone: ["a follow-up's chunk is done", (ctx) => {
+    if (!followUp(ctx)) return skip("not a follow-up");
+    const { done } = ctx.config.buildOrder;
+    return chunkRow([ctx.read(done)], ctx.chunk) ? ok(ctx.chunk) : fail(`${ctx.chunk} is not in ${done}; leave out --follow-up while it is open`);
+  }],
   chunkNamed: ["the chunk is named", (ctx) => (ctx.chunk ? ok(ctx.chunk) : fail(`say the chunk: wf ${ctx.phase} ${ctx.track} <chunk>`))],
   rowFound: ["its row is in the build order", (ctx) => {
     const { file, done } = ctx.config.buildOrder;
     if (!ctx.chunk) return skip("no chunk named");
-    if (chunkRow([ctx.read(file)], ctx.chunk)) return ok();
-    if (chunkRow([ctx.read(done)], ctx.chunk)) return fail(`${ctx.chunk} is already done`);
+    const open = chunkRow([ctx.read(file)], ctx.chunk);
+    const closed = chunkRow([ctx.read(done)], ctx.chunk);
+    // A follow-up fixes a chunk already done, so its row is in the done list and stays there.
+    if (followUp(ctx)) return closed ? ok(`${ctx.chunk} is done: a follow-up`) : fail(`${ctx.chunk} is not in ${done}; leave out --follow-up while it is open`);
+    if (open) return ok();
+    if (closed) return fail(`${ctx.chunk} is already done; a fix to it is a follow-up: wf ${ctx.phase} chunk ${ctx.chunk} --follow-up`);
     return fail(`no row for ${ctx.chunk} in ${file}`);
   }],
   waitsDone: ["every row it waits on is done", (ctx) => {
+    if (followUp(ctx)) return skip("a follow-up: the chunk is done");
     const row = ctx.chunk ? rowOf(ctx) : null;
     const waits = waitsOn(row?.waitsOn);
     if (!waits.length) return skip("it waits on nothing");
@@ -165,6 +185,8 @@ export const CHECKS = { ...OWN, ...Object.fromEntries(FEATURE_GATES.map(([name, 
 /** The feature each feature gate is, by the gate's name; a gate of a feature that is off is skipped where it is asked for. */
 export const GATE_OWNERS = Object.fromEntries(FEATURE_GATES.map(([name, , id]) => [name, id]));
 
+const ROW_MOVED = "Is the chunk's row moved to Waiting or to the done list, and any wasted effort logged?";
+
 /** Each track's lists: a check's name, or a question for the agent to answer. */
 const LISTS = {
   quick: {
@@ -186,6 +208,7 @@ const LISTS = {
     done: [
       "onBranch",
       "chunkNamed",
+      "followUpDone",
       "fullCheck",
       "modelMatches",
       "contractCheck",
@@ -198,7 +221,7 @@ const LISTS = {
       "idClashes",
       "Are the chunk's walk checks, which `wf testdata trace --chunk` lists, on the owner's sign-off page, each done or objected?",
       "If UI files or frames changed, has the screen review run after the code review's fixes?",
-      "Is the chunk's row moved to Waiting or to the done list, and any wasted effort logged?",
+      ROW_MOVED,
     ],
   },
   area: {
@@ -237,7 +260,8 @@ export function steps(root, config, track, phase, chunk, io = {}, flags = []) {
   const ctx = context(root, config, track, phase, chunk, io, flags);
   const on = io.featuresOn ?? featuresOn(config, root);
   // A question about a feature that is off is not asked: the test-data refresh with testdata off, say.
-  const asked = list.filter((item) => CHECKS[item] || !QUESTION_OWNERS.some(([words, owner]) => item.includes(words) && !on.has(owner)));
+  // A follow-up's chunk is done, so its row has nowhere to move.
+  const asked = list.filter((item) => CHECKS[item] || (!QUESTION_OWNERS.some(([words, owner]) => item.includes(words) && !on.has(owner)) && !(flags.includes("--follow-up") && item === ROW_MOVED)));
   return asked.map((item) => {
     if (!CHECKS[item]) return item;
     const [label, check] = CHECKS[item];
@@ -249,14 +273,18 @@ export function steps(root, config, track, phase, chunk, io = {}, flags = []) {
 }
 
 /** Run a track's list and print it; resolves to 1 when any step failed. */
-export function runTrack(root, config, phase, [track, named, ...flags], io = {}, log = console.log) {
-  const chunk = named;
+export function runTrack(root, config, phase, [track, ...rest], io = {}, log = console.log) {
+  // A flag may come before or after the chunk.
+  const flags = rest.filter((arg) => arg.startsWith("--"));
+  const named = rest.filter((arg) => !arg.startsWith("--"));
+  const chunk = named[0];
   const lane = chunk && laneOf(chunk);
   const known = !lane || config.lanes.names.includes(lane.lane);
-  // --agreed accepts a breaking contract change, so it belongs only to a lane's wf done.
-  const flagsFit = flags.every((flag) => flag === "--agreed") && (!flags.length || (phase === "done" && track === "chunk" && lane));
-  if (!TRACKS.includes(track) || (chunk !== undefined && !CHUNK_ID.test(chunk)) || !known || !flagsFit) {
-    log(`Usage: wf ${phase} <${TRACKS.join(" | ")}> [chunk] [--agreed], a chunk such as CH-01 or a lane such as CH-01-fe (${config.lanes.names.join(", ")}); --agreed only with wf done chunk <lane>`);
+  // --agreed accepts a breaking contract change, so it belongs only to a lane's wf done; --follow-up, to a chunk's.
+  const flagFits = (flag) => (flag === "--agreed" ? phase === "done" && track === "chunk" && lane : flag === "--follow-up" && track === "chunk" && chunk !== undefined);
+  const flagsFit = flags.every(flagFits) && new Set(flags).size === flags.length;
+  if (!TRACKS.includes(track) || named.length > 1 || (chunk !== undefined && !CHUNK_ID.test(chunk)) || !known || !flagsFit) {
+    log(`Usage: wf ${phase} <${TRACKS.join(" | ")}> [chunk] [--agreed] [--follow-up], a chunk such as CH-01 or a lane such as CH-01-fe (${config.lanes.names.join(", ")}); --agreed only with wf done chunk <lane>; --follow-up with a chunk already done`);
     return 2;
   }
   let failed = 0;

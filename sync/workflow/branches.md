@@ -10,6 +10,7 @@ How work reaches `main`: on a named branch, through a pull request, squashed int
 - **No direct commits.** Nothing is committed or pushed to `main` or a `release/X.Y` line. A typo fix goes through a branch too.
 - **One branch per chunk or task.** A build chunk gets its branch at chunk start, and its pull request at chunk end. Other work, such as a docs change, gets its own.
 - **Squash merge.** A pull request lands as one commit on `main`. Its title and body become that commit's subject and body, so they follow the `pull-request` skill.
+  - The skill merges with the title and body named, since GitHub's own default keeps the list of commits instead. `npx wf doctor` warns while a merge made on GitHub's page would.
 - **Delete on merge.** The branch goes from GitHub and from this computer when its pull request merges.
 <!-- wf:local checks -->
 
@@ -45,7 +46,7 @@ What GitHub itself holds depends on the plan, set by `github` in `.workflow/conf
   - A new area or scope goes in the config before its first branch. Tags push as usual.
   - **A runner the project already uses**, such as `pre-commit`, would stop running once `core.hooksPath` points at the kit. `hooks.chain` names it, `"pre-commit"`, `"lefthook"`, or a folder of hook scripts such as `".husky"`, and the kit's hooks run it after their own check passes, with git's arguments and input. Only the two hooks the kit writes chain.
 - **Public, or a paid plan.** GitHub can hold them too: `npx wf github ruleset` prints the ruleset to apply.
-- **Files.** `npx wf github sync` writes the pull request template, the issue forms, CODEOWNERS from the people and their roles, the check workflow, and Dependabot, each when its switch is on. `npx wf github check` fails when one drifts.
+- **Files.** `npx wf github sync` writes the pull request template, the issue forms, CODEOWNERS from the people and their roles, the check workflow, the track workflow, and Dependabot, each when its switch is on. `npx wf github check` fails when one drifts.
 - **Issue forms.** With `github.issueTemplates` on, a story form and a bug form, each with the areas to pick from, and the chooser's `config.yml`, unless the project wrote its own.
   - The chooser offers no blank issue unless `github.blankIssues` is on.
   - It links Discussions while `github.discussions` is on, and a private security report when `github.public` is. Both need `github.repo`, such as `"owner/name"`.
@@ -74,6 +75,21 @@ A check that grows splits into groups, which run as parallel jobs:
 - **Choosing groups.** `npx wf check --list-groups` names each group with its steps and how long they took last. A group of about the same length as the others, and one for each toolchain, keeps the slowest job short.
 - **A database for a step.** A step can start PostgreSQL with `docker compose` on GitHub's runners. Inside a job `container:`, its paths and network differ from the runner's, so the kit runs no job in a container.
 - **A stuck test.** Give each test runner its own limit, so one stuck test fails by name inside its step: `node --test --test-timeout=<ms>`, Vitest's or Jest's `testTimeout`, pytest-timeout's `--timeout`, nextest's `slow-timeout` with `terminate-after`, and Playwright's `timeout`. `cargo test` has none.
+
+## The pull request's track
+
+A pull request's body starts with its track, so `main`'s history tells which chunk each pull request built:
+
+- `Track: chunk CH-12`, or `Track: chunk CH-12, CH-15` for a change to both;
+- `Track: chunk CH-12 (follow-up)` for a fix to a chunk already done, started with `npx wf ready chunk CH-12 --follow-up` and checked with `npx wf done chunk CH-12 --follow-up`, which leave its row in the done list; in a list, each chunk already done carries its own, such as `Track: chunk CH-12 (follow-up), CH-15`;
+- `Track: quick`, or `Track: area GM` by an area's id or prefix.
+
+`npx wf github track` checks the line: one of the forms, an area in the config, or chunks the build order or done list has, a follow-up's all done. `npx wf signoffs` checks it before a merge too.
+
+- **On GitHub.** With `github.prTemplate` and `github.checkWorkflow` on, `npx wf github sync` writes `.github/workflows/track.yml`, which runs it when a pull request opens, its body is edited, it is pushed to, or it reopens. `npx wf github ruleset` requires its `track` job beside `check`.
+- **The kit alone.** It installs the kit at the commit the lockfile holds, never a tag, which can be moved, and not the project's packages, so it takes seconds.
+- **After each kit upgrade**, run `npx wf github sync`, so it installs the new commit; `npx wf doctor` fails while it is behind.
+- **A bot's pull request**, such as Dependabot's, has no template to follow, and skips the job.
 
 `npx wf doctor` warns when a project wrote its own `check.yml` while `github.checkWorkflow` is off, and fails when the kit's has drifted from the config. Why it works this way, and what was weighed, is in the kit's `docs/features/check-groups.md`.
 

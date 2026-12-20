@@ -178,6 +178,9 @@ export const parseJson = (text) => JSON.parse(text.charCodeAt(0) === 0xfeff ? te
 /** A project file's text, with \r\n read as \n: every reader of a project's docs and logs reads through this. */
 export const readText = (file) => lf(readFileSync(file, "utf8"));
 
+/** A reader of the project's files by their path in it: a file's text, "" when there is none. */
+export const projectReader = (root) => (path) => (existsSync(join(root, path)) ? readText(join(root, path)) : "");
+
 /** The top of the git work tree that holds `cwd`. */
 export function projectRoot(cwd = process.cwd()) {
   // Once a process: the switch check before a command and the command itself both ask, and wf screens starts wf app often.
