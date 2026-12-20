@@ -71,6 +71,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `check-groups.md`: Why the check workflow splits into groups, what it does by default, and what was weighed and left out.
 - `later-questions.md`: A question marked "Later" on an ask page keeps the options, reasons, and recommendation it was asked with, and the people who answer it see where it came from.
 - `personal-settings.md`: Each person on an ask page or the team server keeps their own settings: how pages look and read, what their inbox shows, and what they are told.
+- `review-gates.md`: How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done.
 - `screen-runs.md`: Two more runs for the chunk-end screen review, for when shared code reaches most screens.
 - `story-proof.md`: How a story's item on the board shows how the story was proven, and every pull request that built it.
 - `team-server.md`: Ask pages, shared by a team working apart and by its client: one server everyone reaches over HTTPS, which keeps every page and answer on its own disk.
