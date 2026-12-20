@@ -168,7 +168,7 @@ export function starterFiles(config, plugins) {
       "## Fixed, waiting for review",
     ),
   );
-  files.set(logs.ledgerClosed, lines("# Closed review findings", "", "One row per closed finding, newest first, each linking to its details in the closed folder, one file per week or month it closed in. Statuses rejected, accepted-risk, accepted-cost. Nothing reads this file in full: search it for a path or a few title words, then look a finding up by its ID.", "", "## Summary", "", "| ID | Severity | Status | Title | Where |", "| --- | --- | --- | --- | --- |"));
+  files.set(logs.ledgerClosed, lines("# Closed review findings", "", "One row per closed finding, newest first, each linking to its details in the closed folder, one file per week or month it closed in. Statuses rejected, accepted-risk, accepted-cost, and verified and superseded while logs.ledgerKeep archives them. Nothing reads this file in full: search it for a path or a few title words, then look a finding up by its ID.", "", "## Summary", "", "| ID | Severity | Status | Title | Where |", "| --- | --- | --- | --- | --- |"));
   files.set(logs.troubleshooting, lines("# Troubleshooting", "", "Issues we ran into, newest group first, so the next person or agent does not debug them again. Add an entry in the same change that fixes an issue that took real debugging, including one fixed by a workaround or left open.", "", "Each entry has a short title, the date, and a status (Fixed, Workaround, Open, Harmless, or Avoid), then the symptom with the exact error text, the cause, and the fix."));
   files.set(
     logs.efficiencyLog,

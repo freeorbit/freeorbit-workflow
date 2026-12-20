@@ -4,6 +4,29 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.12.0: fixed review findings can be archived, with an age cap, and each names the commit that fixed it
+
+Step 1 of the review design (`docs/features/review-gates.md`). A verified or superseded finding was always dropped, so nothing showed what a review had fixed. Now a project can keep them.
+
+### Upgrading
+
+1. Pin `v2.12.0` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track workflow installs the new commit.
+2. Run `npx wf docs sync`: the `code-review-ledger` skill and its ledger format change.
+3. Nothing else changes until you set it: `logs.ledgerKeep` is `"drop"` by default, as before.
+4. To keep them, set `"logs": { "ledgerKeep": "archive" }` in `.workflow/config.json`, and `"ledgerKeepFor": "90d"` to have `npx wf ledger prune` drop the ones that closed longer ago. Findings dropped before stay dropped: git history has them. To go back, set `"drop"` and run `npx wf ledger prune`, which drops the archived ones.
+
+### Added
+
+- **`logs.ledgerKeep`**: `"drop"`, or `"archive"`, which files a verified or superseded finding in the closed summary and the period's details file, as a rejected one is. The closed file's intro says which.
+- **`logs.ledgerKeepFor`**: with `"archive"`, `""` for no limit, or days or weeks, such as `"90d"` or `"12w"`; it is what bounds the closed summary, which gains a row for each. `npx wf ledger prune` drops an archived verified or superseded finding that closed longer ago, and keeps its ID on the Highest IDs line. A rejected or accepted finding is never pruned.
+- **`Fixed in`**: `npx wf ledger set <ID> --status fixed --fixed-in <commit>` records what the run that saw the finding gone reviewed. The `code-review-ledger` skill passes it.
+- Every `wf` command refuses a config whose `logs.ledgerKeep` or `logs.ledgerKeepFor` is none of these, naming it, or a `logs.ledgerKeepFor` while nothing is archived.
+
+### Changed
+
+- A finding open again loses its `Fixed in`, and a decision that becomes verified or superseded is kept from that day.
+- `npx wf ledger check`, and the check every `wf ledger` change runs, reads each file once: 4,000 closed findings take a fraction of a second, where each row searched them all again.
+
 ## v2.11.0: the board can show how each acceptance line of a story was checked
 
 Step 4, the last, of the story proof design (`docs/features/story-proof.md`, issue #272). The proof files v2.10.0 writes stayed in the repo. With `board.proof` on, a story's pinned comment says how each of its acceptance lines was checked, and its delivery note gives the count.
