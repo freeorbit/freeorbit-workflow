@@ -1,8 +1,12 @@
 // wf scan's words, run in a scratch project as a person would.
 
 import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
+import { merge, valueProblems } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { scratchProject as scratch } from "../../../test/fixtures/kit.mjs";
 
 test("wf scan takes full, or diff with a base, and on or off for --performance; anything else is its usage", () => {
@@ -12,4 +16,24 @@ test("wf scan takes full, or diff with a base, and on or off for --performance; 
     assert.equal(run.status, 2, args.join(" "));
     assert.match(run.stdout, /^Usage: wf scan full \| wf scan diff <since>/, args.join(" "));
   }
+});
+
+test("wf ledger hands logs.ledgerKeep and logs.ledgerKeepFor to the ledger, and the config check names a wrong one", () => {
+  const { root, wf } = scratch({ project: "P", areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], logs: { ledgerKeep: "archive", ledgerKeepFor: "30d" } });
+  mkdirSync(join(root, "docs/log/review"), { recursive: true });
+  const row = "| [MOD-001](#mod-001) | Low | fixed | One | `a.rs:1` |";
+  const block = "### MOD-001\n\n**One**\n\n| Field | Value |\n| --- | --- |\n| Status | fixed |\n| Severity | Low |\n| Confidence | High |\n| Rule | CS-MOD |\n| Found | 2026-01-01 at abc |\n| Evidence | E. |\n| Why it matters | W. |\n| Suggestion | S. |\n| Decision |  |\n";
+  const head = "| ID | Severity | Status | Title | Where |\n| --- | --- | --- | --- | --- |\n";
+  writeFileSync(join(root, "docs/log/review/findings.md"), `# Review findings\n\nLast reviewed: abc on 2026-01-01, diff.\nDeep reviewed: none.\nDeferred: none.\n\n## Summary\n\n### Open\n\nNone.\n\n### Fixed, waiting for review\n\n${head}${row}\n\n## Open\n\nNone.\n\n## Fixed, waiting for review\n\n${block}`);
+  writeFileSync(join(root, "docs/log/review/closed.md"), "# Closed review findings\n\nIntro.\n\n## Summary\n\nNone.\n");
+  const run = wf("ledger", "set", "MOD-001", "--status", "verified");
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  const closed = readFileSync(join(root, "docs/log/review/closed.md"), "utf8");
+  assert.match(closed, /\[MOD-001\]\(closed\/\d{4}-W\d{2}\.md#mod-001\) \| Low \| verified/, "archived, not dropped");
+  const config = (logs) => merge(DEFAULTS, { logs });
+  assert.deepEqual(valueProblems(config({})).filter((each) => each.startsWith("logs.ledgerKeep")), []);
+  assert.match(valueProblems(config({ ledgerKeep: "keep" })).join("\n"), /logs\.ledgerKeep is drop, archive, not "keep"/);
+  assert.match(valueProblems(config({ ledgerKeepFor: "3 months" })).join("\n"), /logs\.ledgerKeepFor is "" for no limit, or a number of days or weeks/);
+  assert.match(valueProblems(config({ ledgerKeepFor: "30d" })).join("\n"), /logs\.ledgerKeep is "drop", which keeps nothing to age/);
+  assert.deepEqual(valueProblems(config({ ledgerKeep: "archive", ledgerKeepFor: "30d" })).filter((each) => each.startsWith("logs.")), []);
 });

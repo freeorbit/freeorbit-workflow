@@ -1,6 +1,6 @@
 # Review gates, kept findings, and the review comment
 
-How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done. Design, 2026-12-21.
+How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done. Design, 2026-12-21. Step 1 is built in v2.12.0.
 
 The owner's calls on 2026-12-21:
 
@@ -76,7 +76,7 @@ A project that reviewed its own way before the kit uses the kit's: its gates and
 
 ## Steps
 
-1. **Kept findings.** `logs.ledgerKeep`, `logs.ledgerKeepFor`, the `Fixed in` field, and `wf ledger prune` by age.
+1. **Kept findings**, built in v2.12.0. `logs.ledgerKeep`, `logs.ledgerKeepFor`, the `Fixed in` field, and `wf ledger prune` by age.
 2. **The pull request gate.** `review.gates.pr`, `wf review check`, the `review` job and its ruleset context, and the run's passes and models in the ledger.
 3. **The review comment.** `review.prComment`, built from the ledger at the head and posted by the `review` job. It needs step 2's job, and step 1 for its Fixed part.
 4. **The commit gate and the chunk's depth.** `review.gates.commit` in the commit skill, the reviewed tree and `wf ledger reviewed --commit`, and `review.gates.chunk`.

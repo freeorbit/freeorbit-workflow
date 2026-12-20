@@ -212,7 +212,7 @@ export const ledgerMoveLine = (move, config) => (move ? `the closed findings' de
  * `migrate` once to move an older layout; returns the exit code.
  */
 export function ledger(root, config, args) {
-  const { ledger: file, ledgerClosed: closed, ledgerClosedDetails: details, ledgerClosedPeriod: period } = config.logs;
+  const { ledger: file, ledgerClosed: closed, ledgerClosedDetails: details, ledgerClosedPeriod: period, ledgerKeep: keep, ledgerKeepFor: keepFor } = config.logs;
   const places = ["--ledger", file, "--closed", closed, "--details", details, "--period", period];
   const [py, pyArgs] = pythonCommand();
   const python = (script, rest) => spawnSync(py, [...pyArgs, "-I", path.join(SCRIPTS, script), ...rest], { cwd: root, stdio: "inherit", env: { ...process.env, WF_GIT: gitProgram() } }).status ?? 1;
@@ -230,7 +230,7 @@ export function ledger(root, config, args) {
     console.error(`The review ledger is in its older layout: ${ledgerMoveLine(move, config)}.`);
     return 1;
   }
-  return python("ledger.py", [...places, ...args]);
+  return python("ledger.py", [...places, "--keep", keep, "--keep-for", keepFor, ...args]);
 }
 
 /**

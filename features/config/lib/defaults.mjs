@@ -83,6 +83,9 @@ export const DEFAULTS = {
     ledgerClosed: "docs/log/review/closed.md",
     ledgerClosedDetails: "docs/log/review/closed",
     ledgerClosedPeriod: "week",
+    // A verified or superseded finding: "drop" it, or "archive" it in the closed files; and, archived, how long it is kept ("" for no limit, or "90d", "12w").
+    ledgerKeep: "drop",
+    ledgerKeepFor: "",
     efficiency: "docs/workflow/efficiency.md",
     // One decisions file per area and topic, and the superseded ones beside them.
     decisions: "docs/log/decisions",
@@ -528,6 +531,8 @@ export const REASONS = {
     "Freeorbit and Atlas NX each made their schemas with no shared conventions: mixed singular and plural names, unchecked text dates and flags, no row times (2026-11-21). A model reads as data structure, so the structure pass checks it; injection and personal data stay with security, indexes and migrations' cost with performance.",
   "review.performanceRubric":
     "Every pass read the whole rubric, and the performance rules were a quarter of it; on their own, the security and structure passes skip them, and the rubric stays under growth.largeDoc (2026-11-18).",
+  "logs.ledgerKeep":
+    "Dropping fixed findings kept the ledger small once a project closed 854 of them (v1.25.0); a project that wants to show what each review fixed archives them in the closed period files instead, each the size of a week or month; the closed summary gains a row each, about 110 bytes, until logs.ledgerKeepFor prunes them (the owner's call, 2026-12-21).",
   "logs.ledgerClosedPeriod":
     "A project closing about 70 findings a week filled a month's file to 300 KB (Freeorbit, 2026-11); a week's file stays near 50 KB, and a slower project can file by month.",
   "review.performance":

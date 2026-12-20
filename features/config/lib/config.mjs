@@ -50,6 +50,10 @@ export const CHOICES = {
   "screens.runs.review.show": SHOW,
   "screens.runs.build.show": SHOW,
   "ask.open": OPEN_CHOICES,
+  "logs.ledgerKeep": {
+    drop: "a verified or superseded finding is dropped, row and details; git history has it",
+    archive: "a verified or superseded finding is filed in the closed files, as a rejected one is",
+  },
   "logs.ledgerClosedPeriod": {
     week: "one file per ISO week a finding closed in, such as 2026-W46.md",
     month: "one file per month, such as 2026-11.md, for a project that closes few",
@@ -101,6 +105,9 @@ export function valueProblems(config, given = config) {
   for (const [name, globs] of Object.entries(config.review?.languages ?? {})) {
     if (!Array.isArray(globs) || !globs.length || globs.some((glob) => typeof glob !== "string" || !glob)) problems.push(`review.languages.${name} is a list of globs, such as ["**/*.rs"], not ${JSON.stringify(globs)}`);
   }
+  // How long archived fixed findings are kept: no limit, or a number of days or weeks.
+  if (typeof config.logs?.ledgerKeepFor !== "string" || !/^(?:[1-9]\d{0,3}[dw])?$/.test(config.logs.ledgerKeepFor)) problems.push(`logs.ledgerKeepFor is "" for no limit, or a number of days or weeks, such as "90d" or "12w", not ${JSON.stringify(config.logs?.ledgerKeepFor)}`);
+  if (config.logs?.ledgerKeepFor && config.logs?.ledgerKeep !== "archive") problems.push(`logs.ledgerKeepFor is "${config.logs.ledgerKeepFor}", but logs.ledgerKeep is "${config.logs?.ledgerKeep}", which keeps nothing to age; set it to "archive", or leave ledgerKeepFor out`);
   // How a person is told an agent waits: on or off, and after how many whole minutes again.
   if (typeof config.ask?.notify !== "boolean") problems.push(`ask.notify is true or false, not ${JSON.stringify(config.ask?.notify)}`);
   if (!Number.isInteger(config.ask?.remind) || config.ask.remind < 0) problems.push(`ask.remind is a whole number of minutes, 0 or more, not ${JSON.stringify(config.ask?.remind)}`);

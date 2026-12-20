@@ -53,6 +53,8 @@ export const DESCRIPTIONS = {
   "logs.ledger": "The review ledger: open and fixed findings, written only by the code-review-ledger skill.",
   "logs.ledgerClosed": "The closed findings' summary: one row per closed finding, each linking to its details.",
   "logs.ledgerClosedDetails": "The folder of the closed findings' details, one file per week or month they closed in; a finding is looked up by its ID.",
+  "logs.ledgerKeep": 'What happens to a verified or superseded finding: "drop", row and details, keeping only its ID; or "archive", filed in the closed summary and details as a rejected one is. Set back to "drop", `wf ledger prune` drops the archived ones too.',
+  "logs.ledgerKeepFor": 'With logs.ledgerKeep "archive", how long an archived verified or superseded finding is kept after it closes: "" for no limit, or days or weeks, such as "90d" or "12w". `wf ledger prune` drops older ones. It is what bounds the closed summary, which gains a row for each archived finding.',
   "logs.ledgerClosedPeriod": "How the closed details are filed: one file per week (2026-W46.md) or per month (2026-11.md).",
   "logs.efficiency": "The efficiency doc, whose check reads the efficiency log.",
   "logs.decisions": "The folder of decisions files, one per area and topic.",

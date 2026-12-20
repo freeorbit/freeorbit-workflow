@@ -321,6 +321,95 @@ class Ledger(unittest.TestCase):
         self.assert_in_step()
         self.assertIn("Dropped 0", self.run_tool("prune").stdout)
 
+    def test_fixed_in_names_the_commit_in_its_place(self):
+        self.assertEqual(self.run_tool("set", "MOD-001", "--status", "fixed", "--fixed-in", "def5678").returncode, 0)
+        text = self.ledger.read_text()
+        self.assertIn("| Fixed in | def5678 |", text)
+        self.assertLess(text.index("| Found |"), text.index("| Fixed in |"))
+        self.assertLess(text.index("| Fixed in |"), text.index("| Evidence |"))
+        self.assert_in_step()
+
+    def test_archive_files_a_verified_finding_as_a_rejected_one_is(self):
+        self.closed.write_text(CLOSED.replace("Intro.\n", "Intro.\n\nVerified and superseded findings are not kept here; git history has them. Highest IDs used, so none is used again: SEC-001.\n"))
+        self.run_tool("set", "MOD-001", "--status", "fixed", "--fixed-in", "def5678")
+        result = self.run_tool("--keep", "archive", "--date", "2026-02-05", "set", "MOD-001", "--status", "verified")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("MOD-001", self.ledger.read_text())
+        closed = self.closed.read_text()
+        self.assertIn("[MOD-001](closed/2026-W06.md#mod-001) | Low | verified", closed)
+        self.assertIn("Verified and superseded findings are kept here, by the period they closed in. Highest IDs used, so none is used again: SEC-001.", closed)
+        week = (self.details / "2026-W06.md").read_text()
+        self.assertIn("| Fixed in | def5678 |", week)
+        self.assertIn("| Closed | 2026-02-05 |", week)
+        self.assert_in_step()
+
+    def test_archive_prunes_only_past_keep_for_and_never_a_decision(self):
+        self.run_tool("--keep", "archive", "--date", "2026-01-10", "set", "MOD-001", "--status", "verified")
+        item = dict(prefix="MOD", title="Two", severity="Low", confidence="High", rule="CS-MOD", where="`a.rs:2`", evidence="E.", why="W.", suggestion="S.")
+        path = Path(self.folder.name, "new.json")
+        path.write_text(json.dumps([item]))
+        self.run_tool("add", str(path))
+        self.run_tool("--keep", "archive", "--date", "2026-03-01", "set", "MOD-002", "--status", "superseded")
+        self.assertIn("Dropped none", self.run_tool("--keep", "archive", "prune").stdout, "no limit, no prune")
+        result = self.run_tool("--keep", "archive", "--keep-for", "30d", "--date", "2026-03-05", "prune")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Dropped 1 verified and superseded findings closed more than 30d ago.", result.stdout)
+        closed = self.closed.read_text()
+        self.assertNotIn("[MOD-001]", closed)
+        self.assertIn("[MOD-002]", closed)
+        self.assertIn("[SEC-001]", closed, "a rejected finding is a decision, never pruned")
+        self.assertIn("kept here for 30d after they close; `wf ledger prune` drops older ones, and git history has them. Highest IDs used, so none is used again: MOD-002, SEC-001.", closed)
+        self.assertNotIn("### MOD-001", "".join(path.read_text() for path in self.details.glob("*.md")))
+        self.assert_in_step()
+        result = self.run_tool("--keep", "archive", "--keep-for", "2w", "--date", "2026-03-20", "prune")
+        self.assertIn("Dropped 1", result.stdout)
+        self.assertIn("Highest IDs used, so none is used again: MOD-002, SEC-001.", self.closed.read_text())
+
+    def test_an_old_decision_superseded_today_is_kept_from_today(self):
+        result = self.run_tool("--keep", "archive", "--date", "2026-12-21", "set", "SEC-001", "--status", "superseded")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("[SEC-001](closed/2026-W52.md#sec-001) | High | superseded", self.closed.read_text(), "refiled under the week it was superseded")
+        self.assertIn("| Closed | 2026-12-21 |", (self.details / "2026-W52.md").read_text())
+        self.assertIn("Dropped 0", self.run_tool("--keep", "archive", "--keep-for", "90d", "--date", "2026-12-22", "prune").stdout)
+        self.assert_in_step()
+
+    def test_a_finding_open_again_loses_its_fixed_in(self):
+        self.run_tool("set", "MOD-001", "--status", "fixed", "--fixed-in", "def5678")
+        self.run_tool("set", "MOD-001", "--status", "accepted", "--note", "Still there.")
+        self.assertNotIn("| Fixed in |", self.ledger.read_text())
+        self.run_tool("set", "MOD-001", "--status", "fixed", "--fixed-in", "def5678")
+        self.run_tool("--keep", "archive", "--date", "2026-02-05", "set", "MOD-001", "--status", "verified")
+        self.assertEqual(self.run_tool("--keep", "archive", "set", "MOD-001", "--status", "accepted").returncode, 0)
+        self.assertIn("### MOD-001", self.ledger.read_text())
+        self.assertNotIn("| Fixed in |", self.ledger.read_text(), "an archived verified finding that is back")
+        self.assert_in_step()
+
+    def test_archive_says_so_in_a_new_closed_file_and_drop_waits_for_the_prune(self):
+        self.run_tool("--keep", "archive", "--date", "2026-02-05", "set", "MOD-001", "--status", "verified")
+        closed = self.closed.read_text()
+        self.assertIn("Intro.\n\nVerified and superseded findings are kept here, by the period they closed in.\n\n## Summary", closed)
+        self.run_tool("state", "--last", "abc on 2026-02-06, diff.")
+        self.assertIn("are kept here", self.closed.read_text(), "drop leaves the words while a verified row is left")
+        self.run_tool("prune")
+        closed = self.closed.read_text()
+        self.assertNotIn("[MOD-001]", closed)
+        self.assertIn("Verified and superseded findings are not kept here; git history has them. Highest IDs used, so none is used again: MOD-001, SEC-001.", closed)
+        self.assert_in_step()
+
+    def test_fixed_in_is_a_commit(self):
+        for bad in ["x\\", "abc", "abc1234 | Status | verified"]:
+            result = self.run_tool("set", "MOD-001", "--status", "fixed", "--fixed-in", bad)
+            self.assertNotEqual(result.returncode, 0, bad)
+            self.assertIn("is a commit", result.stderr)
+        self.assertEqual(self.run_tool("set", "MOD-001", "--status", "fixed", "--fixed-in", "abc1234 plus uncommitted changes").returncode, 0)
+
+    def test_a_keep_for_that_is_no_age_changes_nothing(self):
+        for bad in ["3 months", "0d"]:
+            result = self.run_tool("--keep", "archive", "--keep-for", bad, "prune")
+            self.assertNotEqual(result.returncode, 0, bad)
+            self.assertIn("a number of days or weeks", result.stderr)
+        self.assertEqual(self.closed.read_text(), CLOSED)
+
     def test_prune_keeps_a_row_it_cannot_read(self):
         odd = "| [SEC-003](closed/2026-01.md#sec-003) | Very high | verified | Odd | `b.rs:4` |\n"
         self.closed.write_text(CLOSED + odd)
