@@ -126,18 +126,18 @@ test("a light run's diff leaves a change past its cap binary, and names it", asy
 });
 
 test("a light run's diff names a code file a NUL byte keeps binary, and swaps a link that became a file for the file's text", async () => {
-  const { root, sh } = attributed("*.mjs -diff\n", { "nul.mjs": "ok();\n", "target.mjs": "target();\n" });
+  const { root, sh } = attributed("*.mjs -diff\n", { "zero.mjs": "ok();\n", "target.mjs": "target();\n" });
   // The link is made in git's index, as Windows may not make one on disk, and core.symlinks lets a file replace it there.
   sh("config", "core.symlinks", "true");
   const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: root, input: "target.mjs" }).toString().trim();
   sh("update-index", "--add", "--cacheinfo", `120000,${blob},link.mjs`);
   sh("commit", "-qm", "link");
-  writeFileSync(join(root, "nul.mjs"), "ok();\nevil(); // \0\n");
+  writeFileSync(join(root, "zero.mjs"), "ok();\nevil(); // \0\n");
   writeFileSync(join(root, "link.mjs"), "now();\n");
   await scan(root, merge(DEFAULTS, {}), { mode: "diff", since: "HEAD", light: true });
   const diff = readFileSync(join(root, ".cache/review-scan/changes.diff"), "utf8");
-  assert.match(diff, /^# 1 change shows below [^\n]*\n# - a\/nul\.mjs b\/nul\.mjs\n/);
-  assert.match(diff, /Binary files a\/nul\.mjs and b\/nul\.mjs differ\n/);
+  assert.match(diff, /^# 1 change shows below [^\n]*\n# - a\/zero\.mjs b\/zero\.mjs\n/);
+  assert.match(diff, /Binary files a\/zero\.mjs and b\/zero\.mjs differ\n/);
   assert.equal(diff.match(/^deleted file mode 120000\n/gm)?.length, 1, "the link's deletion once");
   assert.match(diff, /new file mode 100644\n[^]*\+now\(\);\n/);
 });
