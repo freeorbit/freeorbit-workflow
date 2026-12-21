@@ -30,6 +30,14 @@ test("bin/wf.mjs holds no command, and statically imports only the config (P-7, 
   assert.match(source, /^const commands = \{\};$/m, "every command is in a features/<id>/commands.mjs");
 });
 
+test("CI's lint job fails on a finding, as dev/lint.mjs's exit code 1 says, not only on a tool that cannot run", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/check.yml", import.meta.url), "utf8");
+  const job = /^  lint:\n([\s\S]*?)(?=^  [\w-]+:\n|(?![\s\S]))/m.exec(workflow)?.[1];
+  assert.ok(job, "check.yml has a lint job");
+  assert.deepEqual([...job.matchAll(/^\s+- run: (.*)$/gm)].map((m) => m[1]), ["node dev/lint.mjs"]);
+  assert.doesNotMatch(job, /continue-on-error/);
+});
+
 test("each CI job runs every test file and Python suite npm test runs", () => {
   // CI names them itself, since a flag after npm test's globs is read as one more glob; a glob that matches nothing passes.
   const script = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts.test;
