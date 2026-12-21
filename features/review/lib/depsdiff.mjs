@@ -252,7 +252,8 @@ function gitOut(root, args, ok = [0]) {
 }
 
 const names = (out) => out.split("\0").filter(Boolean);
-const literal = (files) => files.map((file) => `:(literal)${file}`);
+/** `files` as pathspecs git reads as they are, with no glob or magic. */
+export const literal = (files) => files.map((file) => `:(literal)${file}`);
 
 /** A file's text at `rev`, or in the work tree when `rev` is null; null when it is not there. */
 function textAt(root, rev, file) {

@@ -4,14 +4,14 @@
 // files. Nothing here knows a language: the commands come from the config.
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { KIT_ROOT } from "../../../shared/kit.mjs";
 import { movedScan } from "../../setup/lib/ai.mjs";
 import { globRegex, matcher, merge, parseJson } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { DIFF_FLAGS, writeDepsDiff } from "./depsdiff.mjs";
+import { DIFF_FLAGS, literal, writeDepsDiff } from "./depsdiff.mjs";
 import { languagesIn, languagesText } from "./languages.mjs";
 
 export const SCAN_DIR = ".cache/review-scan";
@@ -98,14 +98,65 @@ export function performanceLine(review, { runs, touched }) {
   return `Performance pass: runs; ${walk}.`;
 }
 
-/** The diff the reviewer starts from: tracked changes since `since`, plus each untracked file in scope as new. */
+/** Whether git's own check, with no attributes to say otherwise, reads `bytes` as text: no NUL in its first 8000 bytes. */
+export const looksText = (bytes) => !bytes.subarray(0, 8000).includes(0);
+
+/** The bytes of `file` at `rev`, or in the work tree when `rev` is null, a link's target as git diffs it; null when it is not there. */
+function bytesAt(root, rev, file) {
+  if (rev != null) {
+    const res = spawnSync(gitProgram(), ["cat-file", "blob", `${rev}:${file}`], { cwd: root, maxBuffer: 1 << 30 });
+    return res.status === 0 ? res.stdout : null;
+  }
+  const at = path.join(root, file);
+  try {
+    if (lstatSync(at).isSymbolicLink()) return Buffer.from(readlinkSync(at));
+    return readFileSync(at);
+  } catch {
+    return null;
+  }
+}
+
+/** The binary entries of `git diff --numstat -z`'s output, each [was, now]: a rename's two paths, else the one twice. */
+export function binaryEntries(out) {
+  const parts = out.split("\0");
+  const entries = [];
+  for (let i = 0; i < parts.length; i++) {
+    const entry = /^(-|\d+)\t(-|\d+)\t(.*)$/s.exec(parts[i]);
+    if (!entry) continue;
+    // A rename's or copy's record has no path of its own; its two paths are the next two parts.
+    const pair = entry[3] ? [entry[3], entry[3]] : [parts[++i], parts[++i]];
+    if (entry[1] === "-" && entry[2] === "-") entries.push(pair);
+  }
+  return entries;
+}
+
+/**
+ * `diff` with each change git shows as binary, though each side's bytes read as text, shown again with `--text`,
+ * so a committed .gitattributes that marks a code file `binary` or `-diff` cannot hide its change. A real binary,
+ * such as an image, stays `Binary files ... differ`.
+ */
+function showText(root, since, diff, pathspec) {
+  for (const [was, now] of binaryEntries(git(root, ["diff", "-z", "--numstat", ...DIFF_FLAGS, since, "--", ...pathspec]))) {
+    if (![bytesAt(root, since, was), bytesAt(root, null, now)].every((bytes) => bytes == null || looksText(bytes))) continue;
+    const only = ["--", ...literal([...new Set([was, now])])];
+    const shown = git(root, ["diff", ...DIFF_FLAGS, since, ...only]);
+    const text = git(root, ["diff", ...DIFF_FLAGS, "--text", since, ...only]);
+    // The entry as the whole diff showed it, swapped for its text; appended when it cannot be found, so it is never lost.
+    diff = shown && diff.includes(shown) ? diff.replace(shown, () => text) : diff + text;
+  }
+  return diff;
+}
+
+/** The diff the reviewer starts from: tracked changes since `since`, plus each untracked file in scope as new, a text file's lines shown whatever .gitattributes says. */
 function writeDiff(root, since, scope, review) {
-  const leaveOut = review.diffExclude.map((glob) => `:(exclude,glob)${glob}`);
-  let diff = git(root, ["diff", ...DIFF_FLAGS, since, "--", ".", ...leaveOut]);
+  const pathspec = [".", ...review.diffExclude.map((glob) => `:(exclude,glob)${glob}`)];
+  let diff = showText(root, since, git(root, ["diff", ...DIFF_FLAGS, since, "--", ...pathspec]), pathspec);
   // -z: each name as it is, as scope.txt has it, not quoted as git quotes a name with a letter outside ASCII.
   const untracked = new Set(git(root, ["ls-files", "-z", "--others", "--exclude-standard"]).split("\0").filter(Boolean));
   for (const file of scope.filter((p) => untracked.has(p))) {
-    diff += spawnSync(gitProgram(), ["diff", "--no-index", ...DIFF_FLAGS, "--", "/dev/null", file], { cwd: root, encoding: "utf8", maxBuffer: 1 << 30 }).stdout ?? "";
+    const bytes = bytesAt(root, null, file);
+    const text = bytes && looksText(bytes) ? ["--text"] : [];
+    diff += spawnSync(gitProgram(), ["diff", "--no-index", ...DIFF_FLAGS, ...text, "--", "/dev/null", file], { cwd: root, encoding: "utf8", maxBuffer: 1 << 30 }).stdout ?? "";
   }
   writeFileSync(path.join(root, SCAN_DIR, "changes.diff"), diff);
 }

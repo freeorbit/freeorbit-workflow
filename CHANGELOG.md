@@ -4,6 +4,18 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.16.4: the review's diff shows a code file's change that .gitattributes marks binary
+
+A committed `.gitattributes` that marks a code file `-diff` or `binary`, such as `*.mjs -diff`, made `.cache/review-scan/changes.diff`, the diff a light run's reviewer starts from, show its change as `Binary files a/x and b/x differ`, so the reviewer never saw the code. Now a change git calls binary is shown again with `--text` when both sides read as text, and a real binary, such as an image, still shows only as changed.
+
+### Upgrading
+
+1. Pin `v2.16.4` in `package.json` and `.claude/settings.json`, and run the package install. Nothing else changes.
+
+### Security
+
+- **A `.gitattributes` cannot hide a text file's change from the review's diff.** `npx wf scan diff --light` asks git which changes it shows as binary, and shows each again with `--text` when each side reads as text by git's own test, no NUL byte in its first 8000, so with no attributes to say otherwise; an untracked file in scope is shown the same way. A rename stays a rename. A file with a NUL byte that early is binary to git whatever the attributes say, and still shows only as changed, as before.
+
 ## v2.16.3: the code review that a lockfile change asks for reads the lockfile's change
 
 Since v2.16.2 a change to a lockfile needs a review run, but `review.diffExclude` still leaves lockfiles out of the reviewer's scope and diff, and only the scans under `review.scans.deps`, none by default, read them. So a run on a lockfile that only swapped a `resolved` address or an `integrity` hash at the same version saw nothing, reported no new findings, and passed the gate. Now `npx wf scan diff` writes the change to such a file to `.cache/review-scan/deps.diff`, with what to look at first, and the security pass reads it.
