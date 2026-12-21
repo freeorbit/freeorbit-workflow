@@ -4,21 +4,13 @@
 // has open goes from memory once more than `limits.pages` are; its files are
 // written a second after a change, all of a second's changes at once.
 
-import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { answersPath, askDir } from "../../../ask/lib/life/store.mjs";
 import { writeWhole } from "../../../../shared/files.mjs";
+import { readJson } from "../../../../shared/json.mjs";
 
 const FLUSH_MS = 1000;
-
-const readJson = (file, fallback) => {
-  try {
-    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : fallback;
-  } catch {
-    return fallback;
-  }
-};
 
 /**
  * Each page's state, in the project folders `viewOf(key)` gives. `isOpen(at)`

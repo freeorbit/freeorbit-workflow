@@ -136,8 +136,8 @@ export function buildMap(files, read) {
   return `${out.join("\n")}\n`;
 }
 
-/** The kit's tracked files, as kit paths. */
-export const trackedFiles = (root = KIT) => execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
+/** The kit's tracked files, as kit paths, each once: mid-merge, git ls-files lists a conflicted file once for each stage. */
+export const trackedFiles = (root = KIT) => [...new Set(execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean))];
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   writeFileSync(path.join(KIT, MAP_FILE), buildMap(trackedFiles(), (file) => readFileSync(path.join(KIT, file), "utf8")));

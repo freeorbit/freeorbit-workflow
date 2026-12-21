@@ -225,7 +225,7 @@ export function runSignoffs(root, config, argv, today) {
   const gh = runGh(root);
   const read = gh(["pr", "view", "--json", "body"]);
   // No pull request for this branch, or no gh, is no body.
-  let pr = null;
+  let pr;
   try {
     pr = read.status === 0 ? JSON.parse(read.stdout) : null;
   } catch {

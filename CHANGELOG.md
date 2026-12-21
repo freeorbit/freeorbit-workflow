@@ -4,6 +4,33 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.19.0: an ask page's ledger table is review's, the local hub reads a poll's files only when they change, and wf config checks e2e.evals
+
+An ask page's `ledger` table read the review ledger by hand, with rules of its own, and showed it while review was off. Now review reads it, by the rule its gates and comment use, and the table is empty while review is off. The local hub still read and parsed an open page's live status and replies on each poll, which the team server had stopped doing in v2.18.1; now it reads them only when they change. A bad `e2e.evals` showed only as a blocked e2e tester; now the config's check says it.
+
+### Upgrading
+
+1. Pin `v2.19.0` in `package.json` and `.claude/settings.json`, and run the package install.
+   - **An ask page with a table block of the `ledger` source** shows "Review is off in this project." while the review feature is off, whatever the ledger holds; `wf doctor` still warns of open findings left while review is off. The table lists the rows `ledger.py` writes, each ID a link to its details, as the review gates read them; a row written by hand with a bare ID is no longer listed.
+   - **`e2e.evals`** that is set and is not a list of scripts, each a string that is not empty, is now a config problem, which `wf doctor` and every command that loads the config report. Set it to `null` or a list, such as `["document.title"]`.
+
+### Changed
+
+- **The local hub's polls read memory**, as the team server's do: `/__ask/<key>/live/<id>` stats the page's status and replies and parses one only once it changed. The live status, the replies, and the asks for more share one kept cache (`shared/json.mjs`), at most 500 files and 32 MB, what it keeps frozen.
+- **A table row that ends in an escaped pipe**, `| a | b \|` with no closing pipe, keeps the pipe in its last cell, in the docs' table reader that the test data, the sign-offs, and the plan read.
+- **The code**, with no route, check, or message changed but the ledger table's:
+  - `wf ask` (`features/ask/lib/index.mjs`, 699 lines) is `features/ask/lib/command.mjs`, with each subcommand in `features/ask/lib/command/`: build, talk, wait, and record.
+  - The data model's files are in `features/ask/lib/erd/`, and a page's life (its store, live status, more, later, prune, and answers) in `features/ask/lib/life/`.
+  - An answer's check is one step for each of its fields.
+  - Today's date, as a person writes it, is in `shared/dates.mjs`, so the docs' checker and its sync no longer import each other.
+  - One JSON reader, `shared/json.mjs`, takes the place of four copies, and a page's build time, which an archive mark names, is worked out in one place (`builtAt`).
+  - `dev/map.mjs` lists a file in conflict mid-merge once, not once for each stage.
+- **The tests**: `features/ask/test/ask.test.mjs` (1,075 lines) is split by what it tests; a long body's cost in `wf github track` is held to its growth, not to a time a slow runner can pass.
+
+### Known issues
+
+- **`wf github track` reads a body of many opened comments (`<!--`) in time that grows as its length squared**: GitHub's longest body costs about 165 ms. A test holds it to no worse.
+
 ## v2.18.1: the team server finds a sign-in by its hash, and its ask pages' polls read no file that did not change
 
 A team server checked each browser request's session by hashing its cookie once for every session kept, and copied every member and session on each check: about 2.5 ms a request at 2,000 sessions. Its inbox walked every page ever published, its open ask pages read and parsed their live status and replies on each poll, and `wf question` opened one request for each page at once. Now a request's secret is hashed once and found by that hash, answered pages past 30 days leave the inbox walk, a page's poll reads a file only when it changed, and `wf question` sends six at a time. The server's routes, the local hub's, and the team's records are split into files by what each owns, each check kept as it was and in its order.

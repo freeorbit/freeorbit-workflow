@@ -134,6 +134,9 @@ export function valueProblems(config, given = config) {
   if (config.logs?.ledgerKeepFor && config.logs?.ledgerKeep !== "archive") problems.push(`logs.ledgerKeepFor is "${config.logs.ledgerKeepFor}", but logs.ledgerKeep is "${config.logs?.ledgerKeep}", which keeps nothing to age; set it to "archive", or leave ledgerKeepFor out`);
   if (typeof config.review?.prComment !== "boolean") problems.push(`review.prComment is true or false, not ${JSON.stringify(config.review?.prComment)}`);
   // How a person is told an agent waits: on or off, and after how many whole minutes again.
+  // The scripts the e2e tester may eval in the page; the guard blocks the tester on any other kind of value.
+  const evals = config.e2e?.evals;
+  if (evals != null && (!Array.isArray(evals) || evals.some((script) => typeof script !== "string" || !script))) problems.push(`e2e.evals is null, or a list of the scripts the tester may eval, such as ["document.title"], not ${JSON.stringify(evals)}`);
   if (typeof config.ask?.notify !== "boolean") problems.push(`ask.notify is true or false, not ${JSON.stringify(config.ask?.notify)}`);
   if (!Number.isInteger(config.ask?.remind) || config.ask.remind < 0) problems.push(`ask.remind is a whole number of minutes, 0 or more, not ${JSON.stringify(config.ask?.remind)}`);
   const engines = config.review?.dataEngines;

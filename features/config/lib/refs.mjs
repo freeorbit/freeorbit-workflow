@@ -16,7 +16,7 @@ export function branchPattern(config) {
   try {
     return whole(source);
   } catch (error) {
-    throw new Error(`branches.pattern is not a valid pattern (${error.message})`);
+    throw new Error(`branches.pattern is not a valid pattern (${error.message})`, { cause: error });
   }
 }
 

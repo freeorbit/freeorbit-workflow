@@ -2,9 +2,8 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 
 import { answered, answersMarkdown, checkAnswers } from "../lib/life/answers.mjs";
 import { EXAMPLES } from "../lib/command/build.mjs";
@@ -13,12 +12,9 @@ import { normalize } from "../lib/spec.mjs";
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
-import { answerSteps, example, project } from "./fixtures/ask.mjs";
-
-const here = dirname(fileURLToPath(import.meta.url));
+import { answerSteps, project } from "./fixtures/ask.mjs";
 
 const releaseExample = () => JSON.parse(readFileSync(join(EXAMPLES, "../answers/release.json"), "utf8"));
-const why = (id, label = id) => ({ id, label, why: `${label}, as it says.` });
 // The asking rules' own problems, left out where a test checks something else.
 const ADVICE = /a recommendation|a suggested order|in why/;
 const unadvised = (out) => ({ ...out, problems: out.problems.filter((p) => !ADVICE.test(p)) });

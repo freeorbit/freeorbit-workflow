@@ -84,10 +84,20 @@ test("what is printed of a body carries no workflow command, escape, or line bre
     const problem = trackProblem(config, `Track: ${words}`, read);
     assert.doesNotMatch(problem, /##\[|::|\u001b/, words);
   }
-  const started = performance.now();
-  trackProblem(config, `Track: chunk a${" ".repeat(65000)}b`, read);
-  trackProblem(config, `${"<!--".repeat(20000)}\nTrack: quick`, read);
-  assert.ok(performance.now() - started < 1000, "a GitHub-sized body is read at once");
+  // Growth, not wall time, which a slow runner stretches: each size's best of three, so one pause does not count, and a
+  // body eight times as long against one at an eighth, up to GitHub's 65,536 characters.
+  const best = (body) => Math.min(...[1, 2, 3].map(() => {
+    const started = performance.now();
+    trackProblem(config, body, read);
+    return performance.now() - started;
+  }));
+  const growth = (bodyOf) => best(bodyOf(8000)) / Math.max(best(bodyOf(1000)), 0.5);
+  // Spaces cost in step with their length: a regular expression that backtracks would cost sixty-four times as much.
+  const spaces = growth((n) => `Track: chunk a${" ".repeat(n * 8)}b`);
+  assert.ok(spaces < 24, `spaces in a Track: line cost in step with their length, ${spaces.toFixed(1)} times at eight times as many`);
+  // Opened comments cost at most as their length squared, as they do today: 16,000 "<!--" take about 165 ms.
+  const comments = growth((n) => `${"<!--".repeat(n * 2)}\nTrack: quick`);
+  assert.ok(comments < 128, `opened comments cost no worse than their length squared, ${comments.toFixed(1)} times at eight times as many`);
 });
 
 test("wf github track reads the body file and the project's own build order, from the command line", () => {

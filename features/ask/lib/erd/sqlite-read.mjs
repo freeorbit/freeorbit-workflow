@@ -78,7 +78,7 @@ export function readHere(files, then = null, queries = []) {
         try {
           db.exec(f.text);
         } catch (err) {
-          throw new Error(`${f.path}: ${/not authorized/i.test(err.message) ? "ATTACH, VACUUM INTO, recursion, big blobs, extensions, and pragmas that reach a folder or the memory limit are not run when the kit reads migrations" : err.message}`);
+          throw new Error(`${f.path}: ${/not authorized/i.test(err.message) ? "ATTACH, VACUUM INTO, recursion, big blobs, extensions, and pragmas that reach a folder or the memory limit are not run when the kit reads migrations" : err.message}`, { cause: err });
         }
       }
     };

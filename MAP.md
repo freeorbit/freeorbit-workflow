@@ -236,6 +236,14 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `chunk.mjs`: Chunk start's choice page: which chunk to start or carry on, or a quick fix outside any chunk, from the build order, the done list, and the open questions.
 - `index.mjs`: `wf choose <point>`: a launch page's spec for one of the kit's choice points, written from the project's state, for `wf ask page -`.
 
+## features/ask/lib/command/
+
+- `build.mjs`: `wf ask templates`, `example`, `fields`, `page`, `open`, and `model-check`: what a page is built from, the page built and opened, and whether the migrations build the data model it approved.
+- `context.mjs`: What every `wf ask` subcommand starts from: the project, its own templates and parts, the page asked about, and the team server it went to, if any.
+- `record.mjs`: `wf ask record`, `remove`, and `prune`, and `wf question ask`: the answers recorded to the logs, the open questions asked again, and the pages done with removed, here and on the team server.
+- `talk.mjs`: `wf ask live`, `reply`, and `more`: what the agent says on a page still open, a live page's status, a reply under a question, and more where the person asked for it, each drawn in place.
+- `wait.mjs`: `wf ask wait`, `answers`, `import`, `export`, and `history`: the answers to a page, waited for, shown, brought back from an exported page, written out, and every round kept.
+
 ## features/ask/lib/erd/
 
 - `erd.mjs`: A data model for an ask page's erd block and its datamodel template: tables, their columns and keys, and the links between them, from tables the spec lists or from the project's SQLite migrations.
@@ -571,6 +579,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/review/
 
+- `asks.mjs`: What review gives ask pages: the review ledger's open findings, for a table block's ledger source.
 - `choose.mjs`: The code review's choice page: light, deep, full, or defer, from the ledger's state and the changes since, with the performance and verify passes as options.
 - `commands.mjs`: The wf commands the review feature adds: `wf scan`, the scans a code review reads, `wf ledger`, its findings ledger, and `wf review check`, the pull request's review gate.
 - `docchecks.mjs`: What review adds to doc:check: its threat model and hot-paths doc, drafted once an area is past Step 3.
@@ -798,9 +807,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `annotate-kinds.json`: The kinds of box an annotated picture draws, each with its colour and word.
 - `checkresult.mjs`: A check's result as the tracks and their gates say it: OK with an optional note, FAIL with why, or SKIP with why.
+- `dates.mjs`: Today's date as a person writes it: in this computer's time zone, and the latest anywhere on Earth.
 - `envfile.mjs`: A token for `wf board` or the team server: the environment first, then a .env at the repo root (docs/features/board-sync.md, "Token and where sync runs").
 - `files.mjs`: Writing a file so no reader sees half of it, through a temporary file and a rename; whether a path is inside a folder, as written or where its links lead; and a project's paths as the kit shows them,…
 - `html.mjs`: Text made safe to put in HTML the kit writes, its entities escaped.
+- `json.mjs`: Reading a JSON file the kit writes whole: once, with a fallback for one not there or broken; its stamp, which says whether it changed; and a poll's read, kept by that stamp, so a file read every few…
 - `kinds.mjs`: The kinds of mark on a picture: what a box or a pin means, and its colour.
 - `kit.mjs`: The kit's own folder: the package a project installs, and the plugin Claude Code copies, whatever part of the kit asks.
 - `lock.mjs`: A lock that processes share, each taker with its own stale age, wait, and message.

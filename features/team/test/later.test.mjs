@@ -113,7 +113,7 @@ const routePage = {
 };
 
 test("two questions left for later on one page go as one page, each as it was asked, and each answer comes back to its own row once", async (t) => {
-  const { root, openLog, config, log, said, answer, state, archived, stands, ana, dev, port, headers } = await setup(t);
+  const { root, openLog, config, log, said, answer, state, archived, stands, ana, dev } = await setup(t);
   writeFileSync(join(root, "p.json"), JSON.stringify(routePage));
   assert.equal(await runAsk(["page", "p.json"], log), 0);
   const spec = JSON.parse(readFileSync(join(root, ".cache/view/ask/route/spec.json"), "utf8"));
@@ -231,7 +231,7 @@ test("a question recorded with no token is sent later as it was asked, and one p
 });
 
 test("a page from before v2.4.0, one question each, is still pulled, and sent again as a page of the new shape", async (t) => {
-  const { root, openLog, log, said, answer, state, archived, ana, dev } = await setup(t);
+  const { root, openLog, log, said, answer, archived, ana, dev } = await setup(t);
   writeFileSync(join(root, "p.json"), JSON.stringify(routePage));
   assert.equal(await runAsk(["page", "p.json"], log), 0);
   const spec = JSON.parse(readFileSync(join(root, ".cache/view/ask/route/spec.json"), "utf8"));
@@ -370,7 +370,7 @@ test("only a person's own page answers their Q-ID: another member's page naming 
 });
 
 test("a question sent again on a page of its own leaves its first page to the others: each page goes with its last open question", async (t) => {
-  const { root, config, log, said, answer, state, archived, ana, dev, openLog } = await setup(t);
+  const { root, config, log, said, answer, archived, ana, dev, openLog } = await setup(t);
   writeFileSync(join(root, "p.json"), JSON.stringify(routePage));
   assert.equal(await runAsk(["page", "p.json"], log), 0);
   const spec = JSON.parse(readFileSync(join(root, ".cache/view/ask/route/spec.json"), "utf8"));

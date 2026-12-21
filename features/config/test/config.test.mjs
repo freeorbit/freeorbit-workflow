@@ -164,6 +164,13 @@ test("an existing repository's settings are checked when the config loads: patte
   assert.deepEqual(problems({ hooks: { chain: 3 } }), ["hooks.chain is text, not 3"]);
 });
 
+test("e2e.evals is null or a list of scripts, so a bad one is said when the config loads, not as a blocked tester", () => {
+  const problems = (given) => valueProblems(merge(DEFAULTS, given), given).filter((line) => line.startsWith("e2e.evals"));
+  assert.deepEqual(problems({}), []);
+  assert.deepEqual(problems({ e2e: { evals: ["document.title", "window.scrollY"] } }), []);
+  for (const bad of ["document.title", [1], [""], { a: "x" }]) assert.deepEqual(problems({ e2e: { evals: bad } }), [`e2e.evals is null, or a list of the scripts the tester may eval, such as ["document.title"], not ${JSON.stringify(bad)}`]);
+});
+
 test("a person's own config sets what the project leaves out of how they are told and how pages open, and nothing else", () => {
   const root = mkdtempSync(join(tmpdir(), "wf-user-config-"));
   mkdirSync(join(root, ".workflow"));

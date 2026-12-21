@@ -84,7 +84,7 @@ export async function wait(c, args, log) {
     const text = noticeText(kind, { project: spec.asker?.project || asker(c.root).project, title: spec.title, minutes: Math.round((Date.now() - start) / 60_000) });
     await tellWaiting({ key: register(c.root), id, text, port: VIEW_PORT, token: keptToken(VIEW_PORT), local });
     // In Orca, the workspace's unread dot too, where the person watches each agent.
-    if (kind === "first") markUnread();
+    if (kind === "first") void markUnread();
   };
   const stop = () => {
     clearWaiting(c.view, id);

@@ -27,7 +27,7 @@ export function enabledPlugins(root) {
     settings = parseJson(readFileSync(file, "utf8"));
   } catch (error) {
     // A typo must not quietly turn every plugin on.
-    throw new Error(`.claude/settings.json is not valid JSON (${error.message})`);
+    throw new Error(`.claude/settings.json is not valid JSON (${error.message})`, { cause: error });
   }
   const kit = Object.entries(settings.enabledPlugins ?? {}).filter(([key]) => key.endsWith(`@${MARKETPLACE}`));
   if (!kit.length) return null;

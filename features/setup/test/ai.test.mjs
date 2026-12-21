@@ -55,27 +55,13 @@ test("deduplicates OpenCode actions for equivalent Claude tools", () => {
   assert.equal(rendered.match(/  - action: edit/g).length, 1);
 });
 
-test("rejects a model that would not be portable", () => {
-  assert.throws(
-    () => parseAgent(source.replace("model: inherit", "model: sonnet"), "sample-agent.md"),
-    /only model: inherit is portable/,
-  );
+test("rejects what would not carry over to OpenCode, each with its reason", () => {
+  for (const [what, from, to, message] of [
+    ["a model that would not be portable", "model: inherit", "model: sonnet", /only model: inherit is portable/],
+    ["an unknown field, instead of silently dropping behavior", "model: inherit", "model: inherit\npermissionMode: plan", /permissionMode needs an explicit OpenCode adapter mapping/],
+    ["a tool without an explicit permission mapping", "Read, Grep, WebFetch, WebSearch", "Read, NotebookEdit", /no OpenCode permission mapping for NotebookEdit/],
+  ]) assert.throws(() => parseAgent(source.replace(from, to), "sample-agent.md"), message, what);
 });
-
-test("rejects unknown fields instead of silently dropping behavior", () => {
-  assert.throws(
-    () => parseAgent(source.replace("model: inherit", "model: inherit\npermissionMode: plan"), "sample-agent.md"),
-    /permissionMode needs an explicit OpenCode adapter mapping/,
-  );
-});
-
-test("rejects tools without an explicit permission mapping", () => {
-  assert.throws(
-    () => parseAgent(source.replace("Read, Grep, WebFetch, WebSearch", "Read, NotebookEdit"), "sample-agent.md"),
-    /no OpenCode permission mapping for NotebookEdit/,
-  );
-});
-
 
 /** A throwaway project and kit: agents and skills in each, as { root, kit }. */
 async function fixture(t, { projectAgents = {}, kitAgents = {}, kitSkills = {}, opencode } = {}) {

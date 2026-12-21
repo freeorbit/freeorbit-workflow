@@ -5,10 +5,9 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { runInNewContext, Script } from "node:vm";
+import { Script } from "node:vm";
 import { fileURLToPath } from "node:url";
 
-import { answered } from "../lib/life/answers.mjs";
 import { pageScript } from "../lib/page.mjs";
 import { normalize } from "../lib/spec.mjs";
 import { answerSteps, example } from "./fixtures/ask.mjs";

@@ -11,13 +11,13 @@ import { askState } from "../../../ask/lib/life/answers.mjs";
 import { BLOCK_LIMITS } from "../../../ask/lib/blocks.mjs";
 import { addReply, LIVE_LIMITS, LIVE_STATES, repliesNow, writeLive } from "../../../ask/lib/life/live.mjs";
 import { addMore, markTold, moreOf, untoldAsks } from "../../../ask/lib/life/more.mjs";
+import { readJson } from "../../../../shared/json.mjs";
 import { archivePath, askDir, builtAt, ID, removeAskAsync } from "../../../ask/lib/life/store.mjs";
 import { writeWhole } from "../../../../shared/files.mjs";
 import { cleanKinds, drawableBlocks } from "../check.mjs";
 import { originProblem } from "../origin.mjs";
 import { LATER_STATE, LATER_STATES, PICTURES, publishPage } from "../publish.mjs";
 import { inProject, PROJECT } from "../store.mjs";
-import { readJson } from "./cache.mjs";
 
 /**
  * The kit's routes, as serve()'s `extra` takes them, on the pages of

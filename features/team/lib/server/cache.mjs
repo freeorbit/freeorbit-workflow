@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import { readJson } from "../../../../shared/json.mjs";
 import { askState } from "../../../ask/lib/life/answers.mjs";
 import { readLive } from "../../../ask/lib/life/live.mjs";
 import { answersPath, askDir, builtAt, ID, isArchived, readSpec } from "../../../ask/lib/life/store.mjs";
@@ -19,15 +20,6 @@ import { maySee, PROJECT, waitsOn } from "../store.mjs";
 
 /** The most questions left for later an inbox line names: a page's worth, so one page never weighs on every poll. */
 const LATER_LINE = 60;
-
-/** A JSON file, or null when it is not there or does not parse. */
-export const readJson = (file) => {
-  try {
-    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
-  } catch {
-    return null;
-  }
-};
 
 /**
  * The projects and pages under `projectsDir`, read once at the start, and

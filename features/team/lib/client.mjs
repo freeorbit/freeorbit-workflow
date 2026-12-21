@@ -134,7 +134,7 @@ export async function removePage(team, id, { hash, force = false }) {
   try {
     return await call(team, `${page(team, id)}?${new URLSearchParams({ hash, ...(force ? { force: "1" } : {}) })}`, { method: "DELETE" });
   } catch (err) {
-    if (/the kit sends application\/json|GET a page's state, or PUT the page"?$/.test(err.message)) throw new Error("the team server is older than kit v1.52.0 and removes no page; update it, then run the command again");
+    if (/the kit sends application\/json|GET a page's state, or PUT the page"?$/.test(err.message)) throw new Error("the team server is older than kit v1.52.0 and removes no page; update it, then run the command again", { cause: err });
     throw err;
   }
 }
@@ -149,7 +149,7 @@ export async function archivePage(team, id) {
   try {
     return await call(team, page(team, id, "archive"), { method: "POST", body: {} });
   } catch (err) {
-    if (err.status === 404 && !/no page/.test(err.message)) throw new Error("the team server is older than kit v2.4.0 and archives no page from a kit; update it, then run the command again");
+    if (err.status === 404 && !/no page/.test(err.message)) throw new Error("the team server is older than kit v2.4.0 and archives no page from a kit; update it, then run the command again", { cause: err });
     throw err;
   }
 }

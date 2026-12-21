@@ -13,7 +13,7 @@ import { normalize } from "../lib/spec.mjs";
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
-import { example, project } from "./fixtures/ask.mjs";
+import { project } from "./fixtures/ask.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 

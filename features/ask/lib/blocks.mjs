@@ -329,7 +329,7 @@ function chartData(raw, where, problems) {
  * arrow that points back, closing a loop, is drawn as one, not ranked.
  */
 function diagramData(raw, where, problems) {
-  const nodes = list(raw.nodes).map((n, i) => (typeof n === "string" ? { id: n, label: n } : n)).map((n, i) => {
+  const nodes = list(raw.nodes).map((n) => (typeof n === "string" ? { id: n, label: n } : n)).map((n, i) => {
     if (!str(n?.id)) problems.push(`${where}: node ${i + 1} has an id`);
     if (!TONES.includes(str(n?.tone))) problems.push(`${where}: node ${i + 1}'s tone is ok, warn, bad, or info`);
     return { id: str(n?.id), label: str(n?.label || n?.id), note: str(n?.note), tone: str(n?.tone) };

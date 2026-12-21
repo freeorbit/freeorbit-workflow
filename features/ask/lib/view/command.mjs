@@ -12,7 +12,7 @@ import { join } from "node:path";
 
 import { answersMarkdown, askState, checkAnswers } from "../life/answers.mjs";
 import { claudePalettes, claudeTheme } from "../claudetheme.mjs";
-import { keepRound, readLive, readReplies, rounds } from "../life/live.mjs";
+import { keepRound, liveNow, repliesNow, rounds } from "../life/live.mjs";
 import { addAsk, moreOf, withMore } from "../life/more.mjs";
 import { loadConfig, projectRoot } from "../../../config/lib/config.mjs";
 import { writeWhole } from "../../../../shared/files.mjs";
@@ -103,7 +103,7 @@ export async function runView([sub, ...args], log = console.log) {
       return { ...project, kinds, error };
     };
     let stop = () => {};
-    const running = await serve({ resolve: find, list: () => Object.values(projects()), check: checkAnswers, stateOf: askState, liveOf: readLive, repliesOf: readReplies, moreOf, askMore: addAsk, specOf: withMore, historyOf: (view, spec) => rounds(view, spec.id).map((r) => ({ at: r.at, hash: r.hash, same: r.hash === spec.hash, markdown: answersMarkdown(r.spec, r.answers) })), onAnswers: keepRound, port, log, token: keptToken(port), version: PKG.version, idleMs: 12 * 3600 * 1000, onStop: () => stop(), theme: (id) => claudeTheme(process.env, id), themes: () => claudePalettes(), desktop: desktopNotifier({ log }), settings: keptSettings(settingsFile(stateDir())), kit: KIT_ROOT });
+    const running = await serve({ resolve: find, list: () => Object.values(projects()), check: checkAnswers, stateOf: askState, liveOf: liveNow, repliesOf: repliesNow, moreOf, askMore: addAsk, specOf: withMore, historyOf: (view, spec) => rounds(view, spec.id).map((r) => ({ at: r.at, hash: r.hash, same: r.hash === spec.hash, markdown: answersMarkdown(r.spec, r.answers) })), onAnswers: keepRound, port, log, token: keptToken(port), version: PKG.version, idleMs: 12 * 3600 * 1000, onStop: () => stop(), theme: (id) => claudeTheme(process.env, id), themes: () => claudePalettes(), desktop: desktopNotifier({ log }), settings: keptSettings(settingsFile(stateDir())), kit: KIT_ROOT });
     const file = join(stateDir(), "view-hub.json");
     mkdirSync(stateDir(), { recursive: true, mode: 0o700 });
     writeWhole(file, `${JSON.stringify({ pid: process.pid, port: running.port, token: running.token, version: PKG.version })}\n`);

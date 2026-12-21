@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { cell, proofPath, readProof, readWalks, withPart, withWalks } from "../../docs/lib/logs/proof.mjs";
-import { proofPart, runProof } from "../lib/proof.mjs";
+import { proofPart } from "../lib/proof.mjs";
 import { testsCiting } from "../lib/trace.mjs";
 
 const DIR = "docs/plugins/uplink/test-data";

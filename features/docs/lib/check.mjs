@@ -20,7 +20,7 @@ import { featuresOn } from "../../config/lib/switches.mjs";
 import { latestToday, localToday } from "../../../shared/dates.mjs";
 import { hooks } from "../../index.mjs";
 import { roleProblems, rolesBlock, withBlock } from "../../config/lib/roles.mjs";
-import { chunkId, laneOf, laneProblems } from "./lanes.mjs";
+import { laneProblems } from "./lanes.mjs";
 import { anchors, areaRows, chunkHeader, chunkRows, futureDates, links, longBlocks, longCells, storyIds, strayRows } from "./shape.mjs";
 
 /** The story ID prefixes, from the areas. */

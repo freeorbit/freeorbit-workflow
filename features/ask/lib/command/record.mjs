@@ -2,11 +2,12 @@
 // recorded to the logs, the open questions asked again, and the pages done
 // with removed, here and on the team server.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { localToday } from "../../../../shared/dates.mjs";
 import { writeWhole } from "../../../../shared/files.mjs";
+import { readJson } from "../../../../shared/json.mjs";
 import { sleep } from "../../../../shared/process.mjs";
 import { askState, recordAnswers } from "../life/answers.mjs";
 import { askAgainPages, recordLater } from "../life/later.mjs";
@@ -24,12 +25,7 @@ export async function record(c, [id], log) {
     return 1;
   }
   const marks = join(askDir(c.view, id), "recorded.json");
-  let kept = {};
-  try {
-    kept = existsSync(marks) ? JSON.parse(readFileSync(marks, "utf8")) : {};
-  } catch {
-    kept = {};
-  }
+  const kept = readJson(marks, {}) ?? {};
   // A page of open questions asked again: each answer goes under its own row, once. One on a team server comes in
   // with npx wf question pull, which knows who gave it.
   if (spec.later) {
@@ -120,13 +116,11 @@ export async function prune(c, args, log) {
   const there = (spec) => Boolean(spec) && onTeamServer(c.config, spec);
   // The team server's token once, before anything goes: with none, a page there stays here too, and the rest still go.
   let team = null;
-  let noTeam = "";
   if (!dryRun && go.some((g) => there(g.spec))) {
     try {
       team = teamClient(c)?.teamFor(c.config, process.env, c.root) ?? null;
     } catch (err) {
-      noTeam = err.message;
-      log(`The pages on the team server stay: ${noTeam}.`);
+      log(`The pages on the team server stay: ${err.message}.`);
     }
   }
   // The server takes a person's changes a minute up to its limit, which a first prune of many pages can reach: it waits a minute, twice at most.

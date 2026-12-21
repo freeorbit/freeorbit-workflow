@@ -14,12 +14,13 @@
 // shared answers it still asks (carried in collab.mjs) and the agent's
 // replies under the questions it still asks (keptReplies in ../ask/live.mjs).
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { keptReplies, writeReplies } from "../../ask/lib/life/live.mjs";
 import { answersPath, askDir, DROPPED_ON_CHANGE } from "../../ask/lib/life/store.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
+import { readJson } from "../../../shared/json.mjs";
 import { specProblem } from "./check.mjs";
 import { originProblem } from "./origin.mjs";
 
@@ -30,14 +31,6 @@ export const LATER_STATES = ["pulled", "resolved"];
 /** The most a page's pictures weigh together, in bytes. */
 export const PICTURES = 24 * 1024 * 1024;
 const PICTURE = /^p\/\d{1,3}\.(png|jpe?g|gif|webp|svg)$/;
-
-const readJson = (file) => {
-  try {
-    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
-  } catch {
-    return null;
-  }
-};
 
 /**
  * Keep a page a member's kit published: its spec, checked as the kit makes
