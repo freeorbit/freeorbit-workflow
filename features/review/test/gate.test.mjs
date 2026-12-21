@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { ledgerOnlyAfter, runCovers, runReviewCheck } from "../lib/review.mjs";
+import { depsLine, ledgerOnlyAfter, linkedDeps, runCovers, runReviewCheck } from "../lib/review.mjs";
 
 const LEDGER = "docs/log/review/findings.md";
 const ledger = (last, deep, deferred = "none.") => `# Review findings\n\nLast reviewed: ${last}\nDeep reviewed: ${deep}\nDeferred: ${deferred}\n\n## Summary\n`;
@@ -354,4 +354,121 @@ test("off the history, a head that keeps the reviewed tree over the base's newer
   const failed = run(root, "off", { base });
   assert.equal(failed.code, 1, failed.out);
   assert.match(failed.out, new RegExp(`Last reviewed is ${reviewed}, which is not on this history, perhaps after a squash merge or a rebase, and the head is not git's own merge of it with the base it holds, so it leaves out or changes the base's newer code\\. Commit the code`));
+});
+
+test("a branch that changes only a lockfile is code, though the review's diff leaves lockfiles out", () => {
+  const { root, git, commit } = reviewedBranch();
+  git("switch", "-q", "main");
+  const base = git("rev-parse", "HEAD");
+  for (const lockfile of ["package-lock.json", "web/package-lock.json", "pnpm-lock.yaml", "yarn.lock"]) {
+    git("switch", "-q", "-C", "lock", base);
+    commit({ [lockfile]: '{ "resolved": "https://registry.example.test/a.tgz", "integrity": "sha512-other" }\n' }, `only ${lockfile}`);
+    const locked = run(root, "off", { base });
+    assert.equal(locked.code, 1, `${lockfile}: ${locked.out}`);
+    assert.doesNotMatch(locked.out, /no review is needed/);
+  }
+  git("switch", "-q", "-C", "docs", base);
+  commit({ "docs/guide.md": "# Guide\n" }, "a docs change");
+  assert.equal(run(root, "off", { base }).code, 0, "docs still need no review");
+});
+
+test("after a run, a commit or a merge conflict in a lockfile needs a new run, by the pull request's gate and the commit's", () => {
+  const { root, git, commit, reviewed, review } = reviewedBranch();
+  const ledgerHead = git("rev-parse", "HEAD");
+  commit({ "package-lock.json": '{ "integrity": "sha512-other" }\n' }, "a lockfile edit after the review");
+  const failed = run(root, "light");
+  assert.equal(failed.code, 1, failed.out);
+  assert.match(failed.out, new RegExp(`the ledger's Last reviewed is ${reviewed}, and a commit after it changes code`));
+  review(git("rev-parse", "--short", "HEAD"));
+  assert.equal(run(root, "light").code, 0, "a run after the edit covers it");
+  git("reset", "-q", "--hard", ledgerHead);
+  commit({ "package-lock.json": "the branch's\n" }, "the branch's lockfile");
+  review(git("rev-parse", "--short", "HEAD"));
+  git("switch", "-q", "main");
+  const base = commit({ "package-lock.json": "main's\n" }, "main's lockfile");
+  git("switch", "-q", "feature");
+  assert.throws(() => git("merge", "-q", "--no-edit", "main"), "a conflict in package-lock.json");
+  writeFileSync(join(root, "package-lock.json"), "both\n");
+  git("commit", "-q", "-am", "the lockfile conflict, resolved by hand");
+  assert.equal(run(root, "off", { base }).code, 1, "a lockfile resolved by hand is not git's own merge");
+});
+
+test("a project that takes a lockfile out of review.depFiles leaves it to review.diffExclude again", () => {
+  const { root, commit } = reviewedBranch();
+  const settings = merge(DEFAULTS, { review: { gates: { pr: "light" }, depFiles: ["package.json"] } });
+  commit({ "package-lock.json": '{ "integrity": "sha512-other" }\n' }, "a lockfile edit after the review");
+  const out = [];
+  assert.equal(runReviewCheck(root, settings, (line) => out.push(line)), 0, out.join("\n"));
+  commit({ "package.json": "{}\n" }, "a manifest edit, which no glob leaves out");
+  assert.equal(runReviewCheck(root, settings, () => {}), 1);
+});
+
+test("a lockfile the kit names as a dependency file, npm's shrinkwrap or bun's, is code too, under docs as anywhere", () => {
+  const { root, git, commit } = reviewedBranch();
+  git("switch", "-q", "main");
+  const base = git("rev-parse", "HEAD");
+  for (const lockfile of ["npm-shrinkwrap.json", "bun.lock", "bun.lockb", "docs/site/package-lock.json", "docs/site/npm-shrinkwrap.json", "docs/site/bun.lock", "docs/site/bun.lockb", "docs/site/package.json"]) {
+    git("switch", "-q", "-C", "lock", base);
+    commit({ [lockfile]: "other\n" }, `only ${lockfile}`);
+    assert.equal(run(root, "off", { base }).code, 1, lockfile);
+  }
+});
+
+test("a dependency file committed as a symbolic link fails the gate, whatever it links to, so its target's edits cannot pass as docs", () => {
+  const { root, git, commit, review } = reviewedBranch();
+  commit({ "docs/lock.json": '{ "integrity": "sha512-one" }\n' }, "a lockfile's text under docs");
+  // A link made in git's index; on Windows without symbolic links, git checks it out as a file and keeps the link's mode.
+  const target = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: root, input: "docs/lock.json", encoding: "utf8" }).trim();
+  git("update-index", "--add", "--cacheinfo", `120000,${target},web/package-lock.json`);
+  git("commit", "-q", "-m", "a lockfile that links under docs");
+  git("checkout", "--", "web/package-lock.json");
+  review(git("rev-parse", "--short", "HEAD"));
+  const linked = run(root, "light");
+  assert.equal(linked.code, 1, linked.out);
+  assert.match(linked.out, /^FAIL web\/package-lock\.json is a symbolic link, and review\.depFiles names it: .* Commit each as a file\.$/);
+  git("switch", "-q", "main");
+  const base = git("rev-parse", "HEAD");
+  git("switch", "-q", "feature");
+  assert.equal(run(root, "off", { base }).code, 1, "with the base given, too");
+});
+
+/** A repository whose main holds the gate, docs/lock.json, and web/package-lock.json as a link to it, made in git's index: { root, git, base }. */
+function linkedOnMain() {
+  const { root, commit } = repo();
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: root, encoding: "utf8" }).trim();
+  commit({ ".workflow/config.json": JSON.stringify({ review: { gates: { pr: "light" } } }), "docs/lock.json": "one\n" }, "the gate, on main");
+  const before = git("rev-parse", "HEAD");
+  const target = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: root, input: "../docs/lock.json", encoding: "utf8" }).trim();
+  git("update-index", "--add", "--cacheinfo", `120000,${target},web/package-lock.json`);
+  git("commit", "-q", "-m", "a lockfile that links under docs");
+  git("checkout", "--", "web/package-lock.json");
+  return { root, git, commit, before, base: git("rev-parse", "HEAD") };
+}
+
+test("with the base given, a link the base holds fails a docs-only branch from before it, which the merge would bring together", () => {
+  const { root, git, commit, before, base } = linkedOnMain();
+  git("switch", "-q", "-c", "docs", before);
+  commit({ "docs/lock.json": "two\n" }, "only the link's target, from before the link");
+  const failed = run(root, "off", { base });
+  assert.equal(failed.code, 1, failed.out);
+  assert.match(failed.out, /^FAIL web\/package-lock\.json is a symbolic link/);
+  git("switch", "-q", "-c", "unlink", base);
+  git("rm", "-q", "web/package-lock.json");
+  commit({ "web/package-lock.json": "a file again\n" }, "the lockfile as a file");
+  assert.doesNotMatch(run(root, "off", { base }).out, /symbolic link/, "a branch that makes it a file again is judged as code, not failed for the base's link");
+});
+
+test("a docs-only branch with a linked lockfile fails before the no-code pass, and linkedDeps gives null where git cannot list", () => {
+  const { root, git, commit, base } = linkedOnMain();
+  git("switch", "-q", "-c", "link", base);
+  commit({ "docs/lock.json": "two\n" }, "only the target");
+  assert.match(run(root, "off", { base }).out, /^FAIL web\/package-lock\.json is a symbolic link/);
+  assert.equal(linkedDeps(mkdtempSync(join(tmpdir(), "wf-no-git-")), ["package-lock.json"]), null);
+});
+
+test("wf scan diff says when a dependency file changed and no deps scan checks it", () => {
+  assert.equal(depsLine(false, [], false), "");
+  assert.equal(depsLine(true, [{ name: "audit", run: "npm audit" }], true), " A dependency file changed, so the deps scans ran.");
+  assert.match(depsLine(true, [], true), /review\.scans\.deps lists no scan, so nothing checks the ones the review's diff leaves out, such as lockfiles\.$/);
+  assert.match(depsLine(true, [], false), /so the review's diff is all that checks it\.$/, "a package.json the diff shows");
 });

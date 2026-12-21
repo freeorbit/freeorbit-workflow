@@ -37,7 +37,7 @@ Run `git status`, `git diff` (staged and unstaged), and `git log -5 --oneline`. 
 
 ## The code review
 
-While `npx wf features check review` passes, read `npx wf config review.gates.commit` once a session. While it is `light` or `deep`, each code commit gets a code review: a model run of two to four passes, as a chunk end's is, so check the usage limit before a deep one. A commit that changes only the ledger, or only what `review.diffExclude` leaves out, `docs/**` by default, needs none.
+While `npx wf features check review` passes, read `npx wf config review.gates.commit` once a session. While it is `light` or `deep`, each code commit gets a code review: a model run of two to four passes, as a chunk end's is, so check the usage limit before a deep one. A commit that changes only the ledger, or only what `review.diffExclude` leaves out, `docs/**` by default, needs none; one that changes a file `review.depFiles` names, such as a lockfile, needs one.
 
 1. **Before proposing**, run `npx wf review check --depth <it>`. While it fails, earlier commits were not reviewed; say so in the proposal. The review after this commit covers them too, since a run starts from the ledger's last review.
 2. **Commit** the change, as this skill says.

@@ -4,6 +4,24 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.16.1: the review gate counts a change to a lockfile or a dependency manifest as code
+
+`review.diffExclude` leaves `package-lock.json`, `pnpm-lock.yaml`, and `yarn.lock` out of the review's diff by default, for the dependency scans to judge. The review gates took that list as what needs no review too. So a pull request that only changed a lockfile's `resolved` or `integrity` passed with no review needed, though the lockfile decides what `npm ci` installs and runs. Now a file `review.depFiles` names is code to the gates, wherever `review.diffExclude` matches it.
+
+### Upgrading
+
+1. Pin `v2.16.1` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track and review workflows install the new commit.
+   - A pull request, or with `review.gates.commit` on a commit, that changes a lockfile now needs a review run, and so does one that changes a `package.json` or lockfile under `docs/**` or another `review.diffExclude` glob, such as a docs site's. `review.depFiles` matches by file name wherever the file is.
+   - The run's diff still leaves lockfiles out. What reads them is `review.scans.deps`, which is empty by default: list a scan there, such as `npm audit`, or the run checks no lockfile's content. `npx wf scan diff` now says so when a dependency file changed and no deps scan is listed.
+   - A lockfile or `package.json` committed as a symbolic link fails the gate until it is committed as a file, at the head or, with `--base`, in the tree the pull request would merge to.
+   - The defaults add `npm-shrinkwrap.json`, `bun.lock`, and `bun.lockb` to `review.depFiles`, and their `**/` globs to `review.diffExclude`, as the other lockfiles are. A project that sets either list keeps its own: add them there to match. A lockfile it leaves out of `review.depFiles` and keeps in `review.diffExclude` still needs no review, and the deps scans skip it.
+
+### Security
+
+- **`npx wf review check`**, the pull request gate with `--base` and the commit gate with `--depth`, counts a file whose name `review.depFiles` lists as code, even when `review.diffExclude` matches it: a branch that changes only a lockfile is not one that changes no code, a commit to a lockfile after the reviewed commit needs a new run, and so does a merge whose lockfile conflict was resolved by hand. The ledger's own files are still left out.
+- **A dependency file that is a symbolic link** at the head fails the check, and with `--base` one in git's merge of the base and the head, so a link already on the base counts. The gate counts a lockfile by its name, so a lockfile that links to a file under `docs/**` would have let that file's later edits pass as docs, though the install reads them.
+- The gate sees only the superproject's own files by name: a submodule's files, and a lockfile a package manager's config renames, such as Yarn's `lockfileFilename`, are outside it.
+
 ## v2.16.0: the pull request's review comment puts its own findings first, with the gate's verdict and where each finding is
 
 The review comment listed every open finding in the ledger in one table, so a pull request's reviewer could not tell its own findings from the project's backlog, nor where each was, nor whether the gate passed.
