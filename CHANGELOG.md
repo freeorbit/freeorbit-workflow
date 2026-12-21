@@ -4,6 +4,21 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.15.2: the pull request's review gate passes a branch that changes no code, and a review survives a squash merge or a rebase
+
+A project that squash-merges its pull requests found v2.13.0's gate failed every pull request after one: the ledger's `Last reviewed` names a commit from the merged branch, which `main`'s history does not hold, so even a docs change failed until someone ran a review at `main`. A rebased branch failed the same way. Now a pull request that changes no code passes, and a reviewed commit off the history still covers a head whose code is the same.
+
+### Upgrading
+
+1. Pin `v2.15.2` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track and review workflows install the new commit.
+
+### Fixed
+
+- **`npx wf review check --base <commit>`** passes when every commit on the branch and not on the base changes only the ledger and what `review.diffExclude` leaves out, whatever the ledger names; a merge counts only for what it changes beyond its parents, as before. It says the branch changes only those, and that no review is needed.
+- **A reviewed commit off HEAD's history**, after a squash merge or a rebase, covers HEAD when git still holds it and HEAD's tree differs from it only in the ledger and what the review leaves out. The code at HEAD is then the code reviewed. A base that moved on with code fails it, since that code shows in the difference; run a review at the head.
+  - When git does not hold it, as in CI's clone once the merged branch is deleted, the check fails as before, and now says the commit is not on this history, perhaps after a squash merge or a rebase.
+  - The commit gate's `npx wf review check --depth`, and the chunk end's `reviewed` gate, which holds to the ledger alone, take such a commit the same way, so a review on a branch still covers `main` after it is squash-merged.
+
 ## v2.15.0: each code commit can be reviewed, and a chunk end can require a review's depth
 
 Step 4, the last, of the review design (`docs/features/review-gates.md`). A review ran at chunk end, where the choice page could defer it again and again, and at a pull request with v2.13.0's gate. Now a project can have each code commit reviewed, and a chunk end held to a depth.

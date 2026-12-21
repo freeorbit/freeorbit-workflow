@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { runCovers, runReviewCheck } from "../lib/review.mjs";
+import { ledgerOnlyAfter, runCovers, runReviewCheck } from "../lib/review.mjs";
 
 const LEDGER = "docs/log/review/findings.md";
 const ledger = (last, deep, deferred = "none.") => `# Review findings\n\nLast reviewed: ${last}\nDeep reviewed: ${deep}\nDeferred: ${deferred}\n\n## Summary\n`;
@@ -104,4 +104,83 @@ test("runCovers reads a whole short commit only, and a commit that is no ancesto
   assert.equal(runCovers(ledger("1234567 on 2026-12-21, diff.", "none."), "abc1234ff", "light", () => false).covers, false);
   assert.equal(runCovers(ledger("abc12345 on 2026-12-21, diff.", "none."), "abc1234", "light").covers, true, "a short head names the ledger's longer hash");
   assert.equal(runCovers(ledger("abc12345 on 2026-12-21, diff.", "none."), "abc12", "light").covers, false, "a head too short names nothing");
+});
+
+/**
+ * A repository whose main holds the gate and squash-merged a reviewed branch: { root, git, commit, reviewed, squash },
+ * where `reviewed` is the branch's reviewed commit, on no history of main's, and `squash` main's commit for it.
+ */
+function squashed() {
+  const { root, commit } = repo();
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  commit({ ".workflow/config.json": JSON.stringify({ review: { gates: { pr: "light" } } }) }, "the gate, on main");
+  git("switch", "-q", "-c", "feature");
+  const reviewed = commit({ "src/a.js": "2\n" }, "the feature's code");
+  commit({ [LEDGER]: ledger(`${reviewed} on 2026-12-21, diff.`, "none.") }, "its ledger");
+  git("switch", "-q", "main");
+  git("merge", "-q", "--squash", "feature");
+  git("-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "the feature, squash-merged");
+  git("branch", "-q", "-D", "feature");
+  return { root, git, commit, reviewed, squash: git("rev-parse", "HEAD") };
+}
+
+test("after a squash merge, the reviewed commit off main's history still covers a head whose code is the same", () => {
+  const { root, reviewed } = squashed();
+  const local = run(root, "light");
+  assert.equal(local.code, 0, local.out);
+  assert.match(local.out, new RegExp(`^ok   a review run at ${reviewed} covers .*, which is not on this history, perhaps after a squash merge or a rebase, and the head differs from it only in the ledger and what the review leaves out\\.$`));
+  assert.equal(ledgerOnlyAfter(root, [LEDGER])(reviewed), true, "the chunk gate's ledger-only rule takes it too");
+});
+
+test("after a squash merge, the next pull request passes when it changes no code, and fails when it does", () => {
+  const { root, git, commit, reviewed, squash } = squashed();
+  git("switch", "-q", "-c", "docs");
+  commit({ "docs/guide.md": "# Guide\n" }, "a docs change");
+  const docs = run(root, "off", { base: squash });
+  assert.equal(docs.code, 0, docs.out);
+  assert.equal(docs.out, `ok   the branch changes only the ledger and what the review leaves out since ${squash.slice(0, 7)}: no review is needed.`);
+  git("switch", "-q", "-c", "code", "main");
+  commit({ "src/a.js": "3\n", "docs/guide.md": "# Guide\n" }, "a code change, unreviewed");
+  const code = run(root, "off", { base: squash });
+  assert.equal(code.code, 1);
+  assert.match(code.out, new RegExp(`the ledger's Last reviewed is ${reviewed}, which is not on this history, perhaps after a squash merge or a rebase, and the head's code differs from it\\. Commit the code, run the code-review-ledger skill`));
+  assert.equal(ledgerOnlyAfter(root, [LEDGER])(reviewed), false, "nor does the chunk gate take a head whose code moved on");
+});
+
+test("a reviewed commit git does not hold fails, saying it may be gone after a squash merge or a rebase", () => {
+  const { root } = squashed();
+  const clone = mkdtempSync(join(tmpdir(), "wf-review-clone-"));
+  execFileSync("git", ["clone", "-q", "--no-local", "--single-branch", "--branch", "main", root, clone]);
+  const git = (...args) => execFileSync("git", args, { cwd: clone, encoding: "utf8" }).trim();
+  const base = git("rev-parse", "HEAD");
+  git("switch", "-q", "-c", "code");
+  writeFileSync(join(clone, "src/a.js"), "3\n");
+  git("-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-am", "a code change");
+  const failed = run(clone, "off", { base });
+  assert.equal(failed.code, 1);
+  assert.match(failed.out, /is [0-9a-f]{7,}, which is not on this history, perhaps after a squash merge or a rebase, and git here does not hold it, as in a clone made after its branch was deleted\. Commit the code, run the code-review-ledger skill at this head/);
+  assert.equal(run(clone, "light").code, 1, "with no base, too");
+});
+
+test("a rebased reviewed branch passes while its base moved on only in what the review leaves out, and fails once the base's code moved", () => {
+  const { root, commit } = repo();
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  commit({ ".workflow/config.json": JSON.stringify({ review: { gates: { pr: "light" } } }) }, "the gate, on main");
+  git("switch", "-q", "-c", "feature");
+  const reviewed = commit({ "src/a.js": "2\n" }, "the feature's code");
+  commit({ [LEDGER]: ledger(`${reviewed} on 2026-12-21, diff.`, "none.") }, "its ledger");
+  git("switch", "-q", "main");
+  const docsBase = commit({ "docs/guide.md": "# Guide\n" }, "docs, on main");
+  git("switch", "-q", "feature");
+  git("-c", "user.name=t", "-c", "user.email=t@example.test", "rebase", "-q", "main");
+  const rebased = run(root, "off", { base: docsBase });
+  assert.equal(rebased.code, 0, rebased.out);
+  assert.match(rebased.out, /which is not on this history, perhaps after a squash merge or a rebase/);
+  git("switch", "-q", "main");
+  const codeBase = commit({ "src/b.js": "main's own\n" }, "another pull request's code, on main");
+  git("switch", "-q", "feature");
+  git("-c", "user.name=t", "-c", "user.email=t@example.test", "rebase", "-q", "main");
+  const moved = run(root, "off", { base: codeBase });
+  assert.equal(moved.code, 1, "main's code shows in the tree's difference, so the run covers it no longer");
+  assert.match(moved.out, /the head's code differs from it/);
 });

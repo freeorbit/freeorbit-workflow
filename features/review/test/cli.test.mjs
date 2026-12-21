@@ -1,6 +1,7 @@
 // wf scan's words, run in a scratch project as a person would.
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -54,4 +55,27 @@ test("wf review takes check, with --depth light or deep and --base a commit; any
     assert.equal(run.status, 2, args.join(" "));
     assert.match(run.stdout, /\| wf review comment --base <commit> \[--post --pr <number>\]/, args.join(" "));
   }
+});
+
+test("wf review check --base passes a branch that changes no code, whatever its ledger names, and fails one that does", () => {
+  const { root, wf } = scratch({ project: "P", areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], review: { gates: { pr: "light" } } });
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: root, encoding: "utf8" }).trim();
+  mkdirSync(join(root, "docs/log/review"), { recursive: true });
+  mkdirSync(join(root, "src"));
+  writeFileSync(join(root, "src/a.js"), "1\n");
+  writeFileSync(join(root, "docs/log/review/findings.md"), "# Review findings\n\nLast reviewed: 1234567 on 2026-12-21, diff.\nDeep reviewed: none.\nDeferred: none.\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "main, its ledger naming a commit squashed away");
+  const base = git("rev-parse", "HEAD");
+  writeFileSync(join(root, "docs/guide.md"), "# Guide\n");
+  git("add", "-A");
+  git("commit", "-q", "-m", "docs");
+  const docs = wf("review", "check", "--base", base);
+  assert.equal(docs.status, 0, docs.stdout + docs.stderr);
+  assert.match(docs.stdout, /^ok   the branch changes only the ledger and what the review leaves out since [0-9a-f]{7}: no review is needed\.$/m);
+  writeFileSync(join(root, "src/a.js"), "2\n");
+  git("commit", "-q", "-am", "code");
+  const code = wf("review", "check", "--base", base);
+  assert.equal(code.status, 1);
+  assert.match(code.stdout, /the ledger's Last reviewed is 1234567, which is not on this history, perhaps after a squash merge or a rebase, and git here does not hold it/);
 });

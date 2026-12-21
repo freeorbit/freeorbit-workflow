@@ -1,6 +1,6 @@
 # Review gates, kept findings, and the review comment
 
-How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done. Design, 2026-12-21. Every step is built: step 1 in v2.12.0, step 2 in v2.13.0, step 3 in v2.14.0, and step 4 in v2.15.0.
+How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done. Design, 2026-12-21. Every step is built: step 1 in v2.12.0, step 2 in v2.13.0, step 3 in v2.14.0, and step 4 in v2.15.0. v2.15.2 fixed the pull request gate after a squash merge or a rebase.
 
 The owner's calls on 2026-12-21:
 
@@ -48,6 +48,11 @@ Each gate is `"off"`, `"light"`, or `"deep"`, and `chunk` also `"choose"`, today
 - **At each pull request**, a check in CI.
   - With `pr` on, `wf github sync` writes `review.yml`, with a `review` job, on opened, synchronize, and reopened. It checks out the pull request's head, not GitHub's merge commit, with its whole history, installs the kit at the lockfile's commit as `track.yml` does, and runs `wf review check --base <the base's commit>`, which reads the gate's settings from the base's config.
   - It passes when a run of the gate's depth covers the head: `Last reviewed` for light, `Deep reviewed` for deep, by `runCovers`, which counts no deferral. After the run's commit, a commit may change only the ledger and what `review.diffExclude` leaves out; the base's commits merged in are not counted, and a clean merge adds nothing. A push after the review fails it until the next run.
+  - **A squash merge or a rebase**, fixed in v2.15.2. Either leaves the ledger naming a commit `main`'s history, or the rebased branch's, does not hold, so every later pull request failed until a run at `main`.
+    - A branch that changes no code passes, whatever the ledger says: every file the commits on it and not on the base change, merges counted by `--cc`, is the ledger or what `review.diffExclude` leaves out (`onlyIgnoredSince`).
+    - A reviewed commit off HEAD's history covers HEAD when git holds it and `git diff --name-only <it> HEAD` lists only such files (`reviewedAt`, `onlyIgnoredAfter`): the code at HEAD is then the code reviewed, whatever history led there. A base that moved on with code fails it, since the other pull requests' code shows in that difference; that errs on the side of a new run.
+    - A commit git does not hold, as in CI's clone once the merged branch is deleted, fails, and the check says it is not on this history. The ledger keeps no tree to compare without the commit: a hash of the tree less what the review leaves out would have to be written by `ledger.py` and the skill at each run and kept in step with `review.diffExclude`, for a case the first rule already covers for a branch with no code, and one with code needs a run of its own anyway.
+    - The commit gate's `wf review check --depth`, and the chunk's `reviewed` gate, by `ledgerOnlyAfter` for the ledger alone, take an off-history commit the same way.
   - No model runs in CI; it reads the committed ledger. `wf github ruleset` requires the `review` context while the gate is on.
   - A bot's pull request is skipped, as the track check skips it.
 

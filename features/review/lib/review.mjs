@@ -247,19 +247,43 @@ export function reviewCovers(ledger, head, ledgerOnlyAfter = () => false) {
   return covers(at(/^Last reviewed: ([0-9a-f]+)/m)) || covers(at(/^Deferred: .*last at ([0-9a-f]+)/m));
 }
 
+/** Run git in `root` for the review gates, its output as text. */
+const gitIn = (root) => (...args) => spawnSync(gitProgram(), args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+
+/** The paths in git's -z name output, each as it is, not quoted. */
+const names = (out) => out.split("\0").filter(Boolean);
+
 /**
- * Whether a commit is on HEAD's history and each commit after it changes only
- * the ledger files, in the git repository at `root`.
+ * Where a reviewed commit stands to HEAD in the repository at `root`: "ancestor" when HEAD's history holds it,
+ * "off" when git holds it but HEAD's history does not, as after a squash merge or a rebase, and "missing" when
+ * git here holds no such commit, as in a clone made after its branch was deleted. `commit` is a ledger's hex.
+ */
+export function reviewedAt(root, commit) {
+  const run = gitIn(root);
+  if (run("merge-base", "--is-ancestor", commit, "HEAD").status === 0) return "ancestor";
+  return run("rev-parse", "--verify", "--quiet", `${commit}^{commit}`).status === 0 ? "off" : "missing";
+}
+
+/**
+ * Whether a reviewed commit covers HEAD: on HEAD's history, when every file the commits after it change, in
+ * `git log` with `logArgs` and not counting `notIn`'s, passes `ignored`; off it, when every file HEAD's tree
+ * differs from it in does, so the code at HEAD is the code reviewed. A commit git does not hold covers nothing.
+ */
+function coversBy(root, commit, ignored, logArgs, notIn = null) {
+  const run = gitIn(root);
+  const at = reviewedAt(root, commit);
+  if (at === "missing") return false;
+  const out = at === "ancestor" ? run("log", "-z", ...logArgs, "--no-renames", "--format=", "--name-only", `${commit}..HEAD`, ...(notIn ? ["--not", notIn] : [])) : run("diff", "-z", "--no-renames", "--name-only", commit, "HEAD");
+  return out.status === 0 && names(out.stdout).every(ignored);
+}
+
+/**
+ * Whether a commit covers HEAD for the ledger files alone: on HEAD's history with each commit after it changing
+ * only the ledger, or off it, after a squash merge or a rebase, with HEAD's tree differing from it only there.
  */
 export function ledgerOnlyAfter(root, ledgerFiles) {
-  return (commit) => {
-    const git = (...args) => spawnSync(gitProgram(), args, { cwd: root, encoding: "utf8" });
-    if (git("merge-base", "--is-ancestor", commit, "HEAD").status !== 0) return false;
-    // -m lists a merge's files too, and --no-renames both names of a move.
-    const log = git("log", "-m", "--no-renames", "--format=", "--name-only", `${commit}..HEAD`);
-    if (log.status !== 0) return false;
-    return log.stdout.split("\n").filter(Boolean).every((file) => ledgerFiles.some((each) => file === each || file.startsWith(`${each}/`)));
-  };
+  // -m lists a merge's files too, and --no-renames both names of a move.
+  return (commit) => coversBy(root, commit, (file) => ledgerFiles.some((each) => file === each || file.startsWith(`${each}/`)), ["-m"]);
 }
 
 /** The ledger, its closed file, and the closed details folder, which a review or deferral writes. */
@@ -276,17 +300,20 @@ export function runCovers(ledger, head, depth, onlyLedgerAfter = () => false) {
 }
 
 /**
- * Whether a commit is on HEAD's history and nothing after it needs a review: every file the commits after it
- * change, not counting the commits `base` holds, is one `ignored` passes. A merge counts only for what it
- * changes beyond its parents (--cc), so a clean merge of the base adds nothing, and a conflict's fix does.
+ * Whether a commit covers HEAD with nothing after it that needs a review. On HEAD's history: every file the
+ * commits after it change, not counting the commits `base` holds, is one `ignored` passes. A merge counts only
+ * for what it changes beyond its parents (--cc), so a clean merge of the base adds nothing, and a conflict's fix
+ * does. Off HEAD's history, after a squash merge or a rebase: every file HEAD's tree differs from it in is one
+ * `ignored` passes. The base's own commits then show in that difference, so a base that moved on fails it.
  */
 export function onlyIgnoredAfter(root, ignored, base = null) {
-  return (commit) => {
-    const run = (...args) => spawnSync(gitProgram(), args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-    if (run("merge-base", "--is-ancestor", commit, "HEAD").status !== 0) return false;
-    const log = run("log", "--cc", "--no-renames", "--format=", "--name-only", `${commit}..HEAD`, ...(base ? ["--not", base] : []));
-    return log.status === 0 && log.stdout.split("\n").filter(Boolean).every(ignored);
-  };
+  return (commit) => coversBy(root, commit, ignored, ["--cc"], base);
+}
+
+/** Whether every file the commits on HEAD and not on `base` change, merges counted as `onlyIgnoredAfter` counts them, is one `ignored` passes. */
+export function onlyIgnoredSince(root, ignored, base) {
+  const log = gitIn(root)("log", "-z", "--cc", "--no-renames", "--format=", "--name-only", "HEAD", "--not", base);
+  return log.status === 0 && names(log.stdout).every(ignored);
 }
 
 /** The project's config as the commit `base` holds it, on the defaults, or null when it holds none git can read. */
@@ -317,21 +344,35 @@ export function runReviewCheck(root, config, log = console.log, { depth = null, 
   }
   const head = git(root, ["rev-parse", "HEAD"]).trim();
   const ledger = settings.logs.ledger;
+  const files = ledgerFiles(settings);
+  const excluded = matcher(settings.review.diffExclude ?? []);
+  const ignored = (each) => files.some((own) => each === own || each.startsWith(`${own}/`)) || excluded(each);
+  // A branch that changes no code needs no review, whatever its ledger says, as a docs change after a squash merge.
+  if (base && onlyIgnoredSince(root, ignored, base)) {
+    log(`ok   the branch changes only the ledger and what the review leaves out since ${base.slice(0, 7)}: no review is needed.`);
+    return 0;
+  }
   const file = path.join(root, ledger);
   if (!existsSync(file)) {
     log(`FAIL ${ledger.replace(/[^\w./ -]/g, "?")} is not here, so no review covers ${head.slice(0, 7)}: run the code-review-ledger skill, a ${depth} run, and commit its ledger.`);
     return 1;
   }
-  const files = ledgerFiles(settings);
-  const excluded = matcher(settings.review.diffExclude ?? []);
-  const ignored = (each) => files.some((own) => each === own || each.startsWith(`${own}/`)) || excluded(each);
   const { commit, covers } = runCovers(readFileSync(file, "utf8"), head, depth, onlyIgnoredAfter(root, ignored, base));
+  const at = commit && !head.startsWith(commit) ? reviewedAt(root, commit) : "head";
   if (covers) {
-    log(`ok   a ${depth === "deep" ? "deep" : "review"} run at ${commit} covers ${head.slice(0, 7)}${head.startsWith(commit) ? "" : ", and the commits after it change only the ledger and what the review leaves out"}.`);
+    const after = { head: "", ancestor: ", and the commits after it change only the ledger and what the review leaves out", off: ", which is not on this history, perhaps after a squash merge or a rebase, and the head differs from it only in the ledger and what the review leaves out" }[at];
+    log(`ok   a ${depth === "deep" ? "deep" : "review"} run at ${commit} covers ${head.slice(0, 7)}${after}.`);
     return 0;
   }
   const line = depth === "deep" ? "Deep reviewed" : "Last reviewed";
-  log(`FAIL the review gate is ${depth}, and no ${depth === "deep" ? "deep " : ""}run covers ${head.slice(0, 7)}: the ledger's ${line} ${commit ? `is ${commit}, and a commit after it changes code, or it is not on this branch's history` : "names no commit"}. Commit the code, run the code-review-ledger skill${depth === "deep" ? ", a deep or full run," : ""} at this head, and commit its ledger; a deferral does not pass.`);
+  const why = !commit
+    ? "names no commit"
+    : {
+        ancestor: `is ${commit}, and a commit after it changes code`,
+        off: `is ${commit}, which is not on this history, perhaps after a squash merge or a rebase, and the head's code differs from it`,
+        missing: `is ${commit}, which is not on this history, perhaps after a squash merge or a rebase, and git here does not hold it, as in a clone made after its branch was deleted`,
+      }[at];
+  log(`FAIL the review gate is ${depth}, and no ${depth === "deep" ? "deep " : ""}run covers ${head.slice(0, 7)}: the ledger's ${line} ${why}. Commit the code, run the code-review-ledger skill${depth === "deep" ? ", a deep or full run," : ""} at this head, and commit its ledger; a deferral does not pass.`);
   return 1;
 }
 
