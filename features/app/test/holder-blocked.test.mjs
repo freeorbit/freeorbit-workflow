@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { statSync } from "node:fs";
 import { test } from "node:test";
 
-import { acquireLock } from "../lib/start.mjs";
+import { acquireLock } from "../lib/units/start.mjs";
 import { TIMES, sleep, place, holder } from "./fixtures/holder.mjs";
 
 const BLOCKS = {

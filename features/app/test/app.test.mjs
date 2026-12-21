@@ -7,10 +7,10 @@ import { createServer } from "node:net";
 
 import { agentBase, appPage, appSettings, chromiumArgs, databasePath, headlessFor, projectSh, psqlCall, reducedFor, shotPath, viewport } from "../lib/appsettings.mjs";
 import { REDUCED_MOTION } from "../../../shared/browser/flags.mjs";
-import { BACK_SCRIPT, goBack, goScript } from "../lib/inspector.mjs";
-import { acquireLock, starter, startShared, withLock } from "../lib/start.mjs";
-import { clickTarget, groupName } from "../lib/clickTarget.mjs";
-import { evalSource, words } from "../lib/page.mjs";
+import { BACK_SCRIPT, goBack, goScript } from "../lib/page/inspector.mjs";
+import { acquireLock, starter, startShared, withLock } from "../lib/units/start.mjs";
+import { clickTarget, groupName } from "../lib/page/clickTarget.mjs";
+import { evalSource, words } from "../lib/page/page.mjs";
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 

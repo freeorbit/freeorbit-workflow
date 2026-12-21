@@ -1,0 +1,21 @@
+// tsc's config for the kit's type check, which dev/lint.mjs runs, and the program ESLint's promise rules read types from.
+{
+  "compilerOptions": {
+    "target": "es2024",
+    // The DOM's names too, for the functions the design checks and the browser helpers run in a page.
+    "lib": ["es2024", "dom"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
+    "typeRoots": ["./node_modules/@types"],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    // Off: with no JSDoc types, strict reads each untyped parameter as an implicit any and each optional value as a
+    // possible undefined, hundreds of errors that say only that the kit is JavaScript.
+    "strict": false
+  },
+  "include": ["../../bin/**/*.mjs", "../../shared/**/*.mjs", "../../features/**/*.mjs", "../../dev/**/*.mjs", "../../test/**/*.mjs"],
+  "exclude": ["./node_modules", "./.venv"]
+}

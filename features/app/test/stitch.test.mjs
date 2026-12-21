@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { BESIDE, LEAVE, SCROLLER, STILL } from "../lib/page.mjs";
-import { runSteps } from "../lib/steps.mjs";
-import { stitchPage } from "../lib/stitch.mjs";
+import { BESIDE, LEAVE, SCROLLER, STILL } from "../lib/page/page.mjs";
+import { runSteps } from "../lib/page/steps.mjs";
+import { stitchPage } from "../lib/page/stitch.mjs";
 import { sh } from "../../../shared/process.mjs";
 
 const magick = sh("magick", ["-version"]).ok;

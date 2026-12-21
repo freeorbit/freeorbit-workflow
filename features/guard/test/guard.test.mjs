@@ -136,7 +136,11 @@ test("the tester's paths are checked where they lead, and the designer's agents 
   for (const glob of [".env*", "*.key", "**/id_rsa*", "*.{rs,pem}", "../x/*.csv", "/etc/*"]) {
     assert.match(call("code-reviewer", "Grep", { pattern: "BEGIN", glob, path: "/p" }), /blind/, glob);
   }
-  for (const glob of ["*.rs", "*.{rs,toml}", "**/*.mjs"]) assert.equal(call("code-reviewer", "Grep", { pattern: "unsafe", glob, path: "/p/crates" }), null, glob);
+  for (const glob of ["*.rs", "*.{rs,toml}", "**/*.mjs", "*.rs *.toml", "*.rs,*.toml"]) assert.equal(call("code-reviewer", "Grep", { pattern: "unsafe", glob, path: "/p/crates" }), null, glob);
+  // Claude Code's Grep passes each pattern a space or a comma outside braces separates as its own --glob, and ripgrep reads a backslash as an escape.
+  for (const glob of ["*.rs .env", "*.rs,.env", "*.rs\t.env", "*.rs !x .npmrc", "\\.env", ".e\\nv", "*.rs\\"]) {
+    assert.match(call("code-reviewer", "Grep", { pattern: "BEGIN", glob, path: "/p" }), /blind/, glob);
+  }
   assert.match(at("e2e-tester", "Grep", { pattern: "x", path: join(root, ".cache/e2e/etc") }), /blind/);
 });
 
@@ -197,6 +201,9 @@ test("a reviewer's search of a folder leaves the plan's files out, as it does a 
   assert.deepEqual(planUnder("/p", "", { glob: "*.rs" }, notRead, list), []);
   assert.deepEqual(planUnder("/p", "", { type: "rust" }, notRead, list), []);
   assert.deepEqual(planUnder("/p", "", { type: "md" }, notRead, list), ["docs/app/user-stories.md"]);
+  assert.deepEqual(planUnder("/p", "", { type: "all" }, notRead, list), ["docs/app/user-stories.md", "design/frames/app/x.html"], "all reads every typed file");
+  assert.deepEqual(planUnder("/p", "", { type: "rst" }, notRead, list), ["docs/app/user-stories.md", "design/frames/app/x.html"], "a type the guard does not know reads every file");
+  assert.deepEqual(planUnder("/p", "", { type: "html" }, notRead, list), ["design/frames/app/x.html"]);
   assert.deepEqual(planUnder("/p", "docs/app", { glob: "*.md" }, notRead, list), ["docs/app/user-stories.md"]);
   // ripgrep reads a glob that starts with ! as "leave these out": it leaves in every other file.
   assert.deepEqual(planUnder("/p", "", { glob: "!*.rs" }, notRead, list), ["docs/app/user-stories.md", "design/frames/app/x.html"]);
@@ -251,6 +258,29 @@ test("a blind agent's Grep over a folder that holds a secret file needs a glob o
   writeFileSync(join(root, "src/a.mjs"), "a\n");
   writeFileSync(join(root, "src/server.key"), "secret\n");
   writeFileSync(join(root, ".npmrc"), "//registry/:_authToken=x\n");
+  mkdirSync(join(root, "conf"));
+  for (const name of ["credentials.json", ".env", "app.yaml"]) writeFileSync(join(root, "conf", name), "x\n");
+  // ripgrep reads into a nested clone, which git lists only as vendor/lib/, and a submodule, a gitlink git lists by name.
+  const repo = (dir, files) => {
+    mkdirSync(join(root, dir), { recursive: true });
+    spawnSync("git", ["init", "-q"], { cwd: join(root, dir) });
+    for (const [name, text] of Object.entries(files)) {
+      mkdirSync(join(root, dir, name, ".."), { recursive: true });
+      writeFileSync(join(root, dir, name), text);
+    }
+  };
+  repo("vendor/lib", { "a.rs": "x\n", "deep/.envrc": "export GH_TOKEN=x\n" });
+  repo("mods/m", { "b.rs": "x\n", "c/.env": "x\n" });
+  spawnSync("git", ["-c", "user.email=a@example.com", "-c", "user.name=a", "commit", "-qm", "x", "--allow-empty"], { cwd: join(root, "mods/m") });
+  spawnSync("git", ["add", "mods/m"], { cwd: root });
+  // A glob that names a file makes ripgrep read it though git ignores it, and a ! line in an .ignore makes a plain search read it.
+  mkdirSync(join(root, "ign/secret-dir"), { recursive: true });
+  writeFileSync(join(root, "ign/.gitignore"), ".env\nsecret-dir/\n");
+  for (const name of [".env", "a.rs", "secret-dir/x.rs"]) writeFileSync(join(root, "ign", name), "x\n");
+  mkdirSync(join(root, "reopen"));
+  writeFileSync(join(root, "reopen/.gitignore"), ".env\n");
+  writeFileSync(join(root, "reopen/.ignore"), "!.env\n");
+  for (const name of [".env", "a.rs"]) writeFileSync(join(root, "reopen", name), "x\n");
   const grep = (input) => decide({ agent_type: "code-reviewer", tool_name: "Grep", tool_input: { pattern: "x", ...input } }, root, CONFIG);
   const rows = [
     [{ path: join(root, "src") }, /holds src\/server\.key/, "a folder holding a key"],
@@ -258,7 +288,24 @@ test("a blind agent's Grep over a folder that holds a secret file needs a glob o
     [{ path: join(root, "src"), glob: "*.mjs" }, null, "a glob that leaves the key out"],
     [{ path: join(root, "src"), glob: "*" }, /holds src\/server\.key/, "a glob that still takes it"],
     [{ path: join(root, "src"), type: "js" }, null, "a type"],
+    [{ path: join(root, "src"), type: "all" }, /holds src\/server\.key/, "type all reads every typed file"],
+    [{ path: join(root, "src"), type: "no-such-type" }, /holds src\/server\.key/, "a type the guard does not know is taken to read every file"],
+    [{ path: join(root, "conf"), type: "json" }, /holds conf\/credentials\.json/, "json reads credentials.json"],
+    [{ path: join(root, "conf"), type: "sh" }, /holds conf\/\.env/, "sh reads .env"],
+    [{ path: join(root, "conf"), type: "yaml" }, null, "a type that reads none of them"],
+    [{ path: join(root, "conf"), glob: "*", type: "yaml" }, /holds conf\/(credentials\.json|\.env)/, "a glob wins over the type, as in ripgrep"],
+    [{ path: join(root, "conf"), glob: "!*.json", type: "json" }, null, "a ! glob leaves out what the type would read"],
     [{ path: join(root, "src/a.mjs") }, null, "one file"],
+    [{ path: join(root, "vendor") }, /holds vendor\/lib\/deep\/\.envrc/, "a nested clone's files"],
+    [{ path: join(root, "vendor/lib/deep") }, /holds vendor\/lib\/deep\/\.envrc/, "a folder inside a nested clone"],
+    [{ path: join(root, "vendor"), glob: "*.rs" }, null, "a glob that leaves a nested clone's secret out"],
+    [{ path: join(root, "mods") }, /holds mods\/m\/c\/\.env/, "a submodule's files"],
+    [{ path: join(root, "mods/m/c") }, /holds mods\/m\/c\/\.env/, "a folder inside a submodule"],
+    [{ path: join(root, "ign") }, null, "with no glob, what git ignores is not read"],
+    [{ path: join(root, "ign"), glob: "*.rs" }, null, "a glob that names no ignored secret, nor the ignored folder"],
+    [{ path: join(root, "ign"), glob: "*" }, /holds ign\/(\.env|secret-dir\/)/, "a glob that names an ignored secret, or reads into an ignored folder"],
+    [{ path: join(root, "ign"), glob: "secret-*" }, /holds ign\/secret-dir\/, a folder git ignores/, "a glob that names an ignored folder"],
+    [{ path: join(root, "reopen") }, /holds reopen\/\.env/, "an .ignore that reopens what git ignores"],
   ];
   for (const [input, want, why] of rows) {
     if (want === null) assert.equal(grep(input), null, why);
@@ -365,6 +412,76 @@ test("a policy that is gone, twice over, broken, or unknown blocks the agent, ne
   assert.throws(() => policyFor("x-reader", {}, kit({ "one/guard.json": braces })), /globs hold no braces/);
 });
 
+test("every name SECRET_GLOBS names is secret, and a search pattern cannot pick it out", async () => {
+  const { SECRET_GLOBS, patternProblem } = await import("../guard.mjs");
+  for (const pattern of SECRET_GLOBS) assert.match(patternProblem(`**/${pattern}`), /may hold a secret/, pattern);
+  for (const name of [".envrc", "sub/.envrc", ".pypirc", "home/.vault-token"]) assert.equal(isSecret(name), true, name);
+});
+
+test("with e2e.evals set, the tester evals only those scripts, each <name> a file under .cache/e2e/, a word, or a number", async () => {
+  const { words, evalSource } = await import("../../app/lib/page/page.mjs");
+  const { appScripts, evalAllowed } = await import("../guard.mjs");
+  // The guard reads a run step as the app does.
+  for (const step of [`eval document.title`, `eval "document.title"`, `eval 'a' + 'b'`, `  eval   x()  `, `click "Save"`, `"eval" x`, `eval "a\\"b"`, `eval 'x' 'y'`, `eval "a" 'b'`, `eval\t"x"`, `evaluate x`, `eval`]) {
+    assert.deepEqual(appScripts("run", [step]), words(step)[0] === "eval" ? [evalSource(step)] : [], step);
+  }
+  const evals = [
+    `fetch("/api/dev/clock", { method: "POST" })`,
+    "window.__pickStub = { save: '<path>' }",
+    "window.__TAURI_INTERNALS__.invoke('tell_send',{server:'127.0.0.1',port:<smtp>})",
+  ];
+  const config = { ...CONFIG, e2e: { reads: [], evals } };
+  const bash = (command, cfg = config) => decide({ agent_type: "e2e-tester", tool_name: "Bash", tool_input: { command } }, ROOT, cfg);
+  for (const command of [
+    `npx wf app eval 'fetch("/api/dev/clock", { method: "POST" })'`,
+    `npx wf app run "eval \\"window.__pickStub = { save: '/p/.cache/e2e/2026-12-21-app/out.csv' }\\"" 'click Export'`,
+    `npx wf app run "eval window.__pickStub = { save: '/p/.cache/e2e/run one/out.csv' }"`,
+    `pnpm -s app run "eval window.__TAURI_INTERNALS__.invoke('tell_send',{server:'127.0.0.1',port:44682})"`,
+    "npx wf app run 'click Import'",
+  ]) {
+    assert.equal(bash(command), null, command);
+  }
+  for (const command of [
+    "npx wf app eval 'document.cookie'",
+    `npx wf app eval 'fetch("/api/dev/clock"'`,
+    `npx wf app run 'click Import' 'eval document.cookie'`,
+    `npx wf app eval 'fetch("/api/dev/clock", { method: "POST" })' 'document.cookie'`,
+    // A placeholder holds a path or a number, never a quote, a call, or an assignment.
+    `npx wf app run "eval window.__pickStub = { save: 'x' + fetch('/src/main.ts') + '' }"`,
+    `npx wf app run "eval window.__pickStub = { save: 'x', y: location.href='/x' }"`,
+    `pnpm -s app run "eval window.__TAURI_INTERNALS__.invoke('tell_send',{server:'127.0.0.1',port:fetch(1)})"`,
+    // Outside quotes a value is a number, so it reads nothing.
+    `pnpm -s app run "eval window.__TAURI_INTERNALS__.invoke('tell_send',{server:'127.0.0.1',port:document.cookie})"`,
+    // Inside quotes a path is a file under .cache/e2e/, and a word names no secret and does not climb.
+    `npx wf app run "eval window.__pickStub = { save: '/p/docs/app/user-stories.md' }"`,
+    `npx wf app run "eval window.__pickStub = { save: '/p/.cache/e2e/../../.env' }"`,
+    `npx wf app run "eval window.__pickStub = { save: '/home/ana/.ssh/id_rsa' }"`,
+    `npx wf app run "eval window.__pickStub = { save: '.env' }"`,
+    `npx wf app run "eval window.__pickStub = { save: '..' }"`,
+    // A word with a dot or a colon could name a file the app opens from its own folder.
+    `npx wf app run "eval window.__pickStub = { save: 'package.json' }"`,
+    `npx wf app run "eval window.__pickStub = { save: 'user-stories.md' }"`,
+    `npx wf app run "eval window.__pickStub = { save: 'C:x' }"`,
+  ]) {
+    assert.match(bash(command), /evals only the scripts e2e\.evals lists/, command);
+  }
+  assert.match(bash("npx wf app eval 'x'", { ...CONFIG, e2e: { evals: [] } }), /evals only/, "an empty list allows none");
+  const hosts = { ...CONFIG, e2e: { evals: ["connect('<host>')"] } };
+  for (const word of ["localhost", "mail-1", "127.0.0.1"]) assert.equal(bash(`npx wf app eval "connect('${word}')"`, hosts), null, word);
+  for (const word of ["mail.example.test", "a:b", "x y"]) assert.match(bash(`npx wf app eval "connect('${word}')"`, hosts), /evals only/, word);
+  // A quote in a regular expression or a comment is no string: a <name> after it takes digits alone.
+  assert.equal(evalAllowed(["s.replace(/'/g, '') + <n>"], "s.replace(/'/g, '') + x-- - delete window.guard"), false);
+  assert.equal(evalAllowed(["s.replace(/'/g, '') + <n>"], "s.replace(/'/g, '') + 12"), true);
+  assert.equal(evalAllowed(["f('<dir>/<name>')"], "f('a/b')"), false, "two values in one string take digits alone");
+  assert.equal(bash("npx wf app eval 'document.title'", CONFIG), null, "with no e2e.evals, the tester's prompt alone holds eval");
+  assert.throws(() => bash("npx wf app eval 'x'", { ...CONFIG, e2e: { evals: "document.title" } }), /e2e\.evals is not a list of scripts/);
+  // A long script that fits no template is refused at once, however many values a template has: no RegExp backtracks.
+  const started = performance.now();
+  assert.equal(evalAllowed(["pick('<a>/<b>/<c>')", "<a>:<b>"], `pick('${"/".repeat(50000)}x`), false);
+  assert.equal(evalAllowed(["<a>:<b>"], `${"1:".repeat(50000)}x`), false);
+  assert.ok(performance.now() - started < 200, "linear in the script");
+});
+
 test("the guard's root is the project or a worktree of it with a workflow config; a parent's or a fixture's config is not", () => {
   const top = realpathSync(mkdtempSync(join(tmpdir(), "wf-root-")));
   const main = join(top, "repo");
@@ -374,8 +491,32 @@ test("the guard's root is the project or a worktree of it with a workflow config
   mkdirSync(join(main, ".git", "worktrees", "chunk"), { recursive: true });
   mkdirSync(join(main, "src"));
   writeFileSync(join(tree, ".git"), `gitdir: ${join(main, ".git", "worktrees", "chunk")}\n`);
+  // git's own way back from the worktree's git folder to it.
+  writeFileSync(join(main, ".git", "worktrees", "chunk", "gitdir"), `${join(tree, ".git")}\n`);
   assert.equal(rootOf(join(tree, "test", "fixture"), main), tree, "a fixture's config inside the worktree is passed over");
   assert.equal(rootOf(join(main, "src"), main), main);
   assert.equal(rootOf(top, main), main, "a parent's config never becomes the root");
+  // A worktree whose .git names its gitdir relative to itself, as worktree.useRelativePaths writes it.
+  const relative = join(main, ".claude", "worktrees", "rel");
+  config(relative);
+  mkdirSync(join(main, ".git", "worktrees", "rel"), { recursive: true });
+  writeFileSync(join(relative, ".git"), "gitdir: ../../../.git/worktrees/rel\n");
+  writeFileSync(join(main, ".git", "worktrees", "rel", "gitdir"), "../../../.claude/worktrees/rel/.git\n");
+  assert.equal(rootOf(relative, main), relative, "a relative gitdir is read from the worktree, not the process's cwd");
+  // A submodule's gitdir is <repo>/.git/modules/<name>, two levels below .git too: its config is not the project's.
+  const sub = join(main, "vendor", "lib");
+  config(sub);
+  mkdirSync(join(main, ".git", "modules", "lib"), { recursive: true });
+  writeFileSync(join(sub, ".git"), "gitdir: ../../.git/modules/lib\n");
+  assert.equal(rootOf(sub, main), main, "a submodule never sets the guard's policy");
+  writeFileSync(join(sub, ".git"), `gitdir: ${join(main, ".git", "modules", "lib")}\n`);
+  assert.equal(rootOf(sub, main), main, "nor by an absolute gitdir");
+  // A .git file a fixture or a tool wrote, naming a worktree git does not have, or one whose way back leads elsewhere.
+  const forged = join(main, "fix", "deep");
+  config(forged);
+  writeFileSync(join(forged, ".git"), "gitdir: ../../.git/worktrees/nope\n");
+  assert.equal(rootOf(forged, main), main, "a worktree git does not have");
+  writeFileSync(join(forged, ".git"), "gitdir: ../../.git/worktrees/chunk\n");
+  assert.equal(rootOf(forged, main), main, "another worktree's git folder, whose way back leads to that worktree");
   rmSync(top, { recursive: true, force: true });
 });

@@ -12,7 +12,7 @@ export const place = () => join(mkdtempSync(join(tmpdir(), "wf-holder-")), "data
 
 /** A process that takes the lock, says so, runs `work`, and says when it ends that. */
 export async function holder(lock, work, before = "") {
-  const start = new URL("../../lib/start.mjs", import.meta.url).href;
+  const start = new URL("../../lib/units/start.mjs", import.meta.url).href;
   const code = `
     import { spawnSync } from "node:child_process";
     import { acquireLock } from ${JSON.stringify(start)};

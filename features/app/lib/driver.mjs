@@ -27,14 +27,14 @@ import { pathToFileURL } from "node:url";
 import { askServer, ownFolder, reachable, sh, sleep } from "../../../shared/process.mjs";
 import { program } from "../../../shared/shell.mjs";
 import { appSettings, databasePath, PROFILE_GONE, psqlCall, shotPath } from "./appsettings.mjs";
-import { clickTarget } from "./clickTarget.mjs";
-import { goBack, pages } from "./inspector.mjs";
-import { pressClick, pressType } from "./input.mjs";
-import { pressKeys } from "./keys.mjs";
-import { PAGE_TEXT } from "./page.mjs";
-import { runnerFor } from "./runner.mjs";
-import { starter } from "./start.mjs";
-import { runSteps, USAGE } from "./steps.mjs";
+import { clickTarget } from "./page/clickTarget.mjs";
+import { goBack, pages } from "./page/inspector.mjs";
+import { pressClick, pressType } from "./page/input.mjs";
+import { pressKeys } from "./page/keys.mjs";
+import { PAGE_TEXT } from "./page/page.mjs";
+import { runnerFor } from "./units/runner.mjs";
+import { starter } from "./units/start.mjs";
+import { runSteps, USAGE } from "./page/steps.mjs";
 
 /**
  * A page's exception, from Chromium's Runtime.exceptionThrown, as a console
@@ -53,16 +53,8 @@ function printMessages(messages) {
   for (const m of messages) console.log(`[${m.level}] ${m.text}${m.url ? `  (${m.url}${m.line === undefined ? "" : `:${m.line}`})` : ""}`);
 }
 
-/**
- * The driver's commands for one app and instance. This wires the runner, the
- * state file, the page tools (inspector.mjs), the starts (start.mjs), and the
- * run interpreter (steps.mjs) together; each command is short.
- */
-export function driver(s, hooks = {}, runner = runnerFor({ app: s.app }, s.runnerDir ?? s.state)) {
-  const unitActive = (unit) => runner.active(unit);
-  const stopUnit = (unit) => runner.stop(unit);
-  const runUnit = (unit, args, { env = {}, cwd = s.root, limits = [], shown = false } = {}) => runner.run(unit, args, { env, cwd, limits, shown });
-  const journal = (unit, lines = 40) => runner.log(unit, lines);
+/** The state file in the instance's state folder: what a start saved, for later calls to read. */
+function stateFile(s) {
   const saveState = (state) => {
     // The state folder sits in /tmp, so it is made this user's alone first.
     ownFolder(s.state);
@@ -75,24 +67,33 @@ export function driver(s, hooks = {}, runner = runnerFor({ app: s.app }, s.runne
     const file = join(s.state, "state.json");
     return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
   };
-  const viteUp = async () => (await askServer(s.viteUrl, { ok: true })) === "up";
+  return { saveState, loadState };
+}
+
+/** The runner's units for this app: running, stopping, and reading them, with the caps a start puts on the app. */
+function unitTools(s, runner) {
+  const unitActive = (unit) => runner.active(unit);
+  const stopUnit = (unit) => runner.stop(unit);
+  const runUnit = (unit, args, { env = {}, cwd = s.root, limits = [], shown = false } = {}) => runner.run(unit, args, { env, cwd, limits, shown });
+  const journal = (unit, lines = 40) => runner.log(unit, lines);
   const webProcessRssMb = () => {
     // The web kind's browser is the unit's own processes; another Chromium on the machine is not ours.
     if (s.web || runner.kind === "process") return runner.memoryMb(s.units.app);
     const out = sh("ps", ["-C", "WebKitWebProcess", "-o", "rss="]).out;
     return Math.round(out.split(/\s+/).filter(Boolean).reduce((sum, n) => sum + Number(n), 0) / 1024);
   };
-
-  const { connect, withPage, capture, settle, navigate } = pages(s, loadState);
-  const printPage = (page) => console.log(`url: ${page.url}\n---\n${page.text}`);
   const caps = ["-p", `MemoryMax=${s.app.memoryMax}`, "-p", "MemorySwapMax=0", "-p", `RuntimeMaxSec=${s.app.runtimeMaxSec}`];
   const serverUnits = () => Object.entries(s.units).filter(([name]) => name.startsWith("server:")).map(([, unit]) => unit);
+  return { runUnit, stopUnit, unitActive, journal, webProcessRssMb, caps, serverUnits };
+}
 
-  const d = { s, hooks, runner, runUnit, stopUnit, unitActive, journal, saveState, loadState, webProcessRssMb, connect, withPage, capture, settle, navigate, printPage, caps, serverUnits };
-  const { vite, startWeb, startTauri, context } = starter(d);
-  const STATE = s.state;
+/** The memory line `status` and `mem` print: the web process's size, and its cap when there is one. */
+const memoryLine = ({ s, runner, webProcessRssMb }) => `web process memory: ${webProcessRssMb()} MB (${runner.kind === "process" ? "no cap without systemd" : `cap ${s.app.memoryMax}`})`;
 
-  const commands = {
+/** The commands that start, report on, and stop the app's units. */
+function unitCommands(d, { vite, startWeb, startTauri, context }) {
+  const { s, hooks, stopUnit, unitActive, journal, loadState, serverUnits } = d;
+  return {
     /** Start the shared Vite if it is not up, so parallel instances do not each start it. A web app has none. */
     async vite() {
       if (s.web) throw new Error("vite is for a tauri app's shared Vite; a web app's servers are app.web.servers, which start starts");
@@ -114,21 +115,83 @@ export function driver(s, hooks = {}, runner = runnerFor({ app: s.app }, s.runne
     async status() {
       for (const [name, unit] of Object.entries(s.units)) console.log(`${name}: ${unitActive(unit) ? "running" : "stopped"}`);
       if (s.web) console.log(`app reachable at ${s.app.web.url}: ${await reachable(s.app.web.url)}`);
-      else console.log(`vite reachable: ${await viteUp()}`);
-      console.log(`web process memory: ${webProcessRssMb()} MB (${runner.kind === "process" ? "no cap without systemd" : `cap ${s.app.memoryMax}`})`);
+      else console.log(`vite reachable: ${(await askServer(s.viteUrl, { ok: true })) === "up"}`);
+      console.log(memoryLine(d));
       console.log(`state: ${JSON.stringify(loadState())}`);
     },
 
+    async mem() {
+      console.log(memoryLine(d));
+    },
+
+    async logs([lines = "60"]) {
+      if (s.web) {
+        for (const server of s.app.web.servers) console.log(`--- ${server.name}\n${journal(s.units[`server:${server.name}`], Number(lines)) || "no output"}`);
+        return;
+      }
+      console.log(journal(s.units.app, Number(lines)) || "no app output");
+    },
+
+    async reset() {
+      stopUnit(s.units.app);
+      if (s.web) {
+        rmSync(s.profile, PROFILE_GONE);
+        console.log(`removed ${s.profile}; the project's prepare hook resets the app's own data on start --fresh`);
+        return;
+      }
+      rmSync(s.data, { recursive: true, force: true });
+      console.log(`removed ${s.data}; start again to get a fresh install`);
+    },
+  };
+}
+
+/** Collects a web page's console for half a second: its console calls, log entries, and exceptions nobody caught. */
+async function webConsole(p) {
+  const messages = [];
+  p.on((msg) => {
+    if (msg.method === "Runtime.consoleAPICalled") messages.push({ level: msg.params.type, text: msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ") });
+    if (msg.method === "Log.entryAdded") messages.push({ level: msg.params.entry.level, text: msg.params.entry.text, url: msg.params.entry.url, line: msg.params.entry.lineNumber });
+    // A throw nobody caught and a rejection nobody handled come only as exceptions, never as console calls.
+    if (msg.method === "Runtime.exceptionThrown") messages.push({ ...exceptionMessage(msg.params.exceptionDetails), exceptionId: msg.params.exceptionDetails.exceptionId });
+    // A rejection the page handled after all is taken back, as DevTools takes it off its list.
+    if (msg.method === "Runtime.exceptionRevoked") {
+      const at = messages.findIndex((m) => m.exceptionId === msg.params.exceptionId);
+      if (at >= 0) messages.splice(at, 1);
+    }
+  });
+  await p.call("Runtime.enable");
+  await p.call("Log.enable");
+  await sleep(500);
+  return messages;
+}
+
+/** Collects a WebKit page's console for half a second, as its Console domain sends it. */
+async function webkitConsole(p) {
+  const messages = [];
+  p.on((msg) => {
+    if (msg.method === "Console.messageAdded") messages.push(msg.params.message);
+  });
+  await p.call("Console.enable");
+  await sleep(500);
+  return messages;
+}
+
+/** The commands that read and act on the app's page, each on its own connection, then print what the page shows. */
+function pageCommands(d) {
+  const { s, withPage, capture, settle, navigate, printPage } = d;
+  /** Acts on the page, waits for it to settle, and prints it. */
+  const actThenPrint = (act) => withPage(async (p) => {
+    await act(p);
+    return settle(p);
+  }).then(printPage);
+  return {
     async text() {
       printPage(await withPage((p) => p.evaluate(PAGE_TEXT).then(JSON.parse)));
     },
 
     async go([hash]) {
       if (!hash) throw new Error('usage: go "#/catalog"');
-      printPage(await withPage(async (p) => {
-        await navigate(p, hash);
-        return settle(p);
-      }));
+      await actThenPrint((p) => navigate(p, hash));
     },
 
     async back() {
@@ -138,26 +201,17 @@ export function driver(s, hooks = {}, runner = runnerFor({ app: s.app }, s.runne
     async click(args) {
       const { label, within } = clickTarget(args);
       if (!label) throw new Error('usage: click "Continue to the catalog" [in <group>]');
-      printPage(await withPage(async (p) => {
-        await pressClick(p, label, within, s.web);
-        return settle(p);
-      }));
+      await actThenPrint((p) => pressClick(p, label, within, s.web));
     },
 
     async type([label, value]) {
       if (!label || value === undefined) throw new Error('usage: type "New address" "me@example.com"');
-      printPage(await withPage(async (p) => {
-        await pressType(p, label, value, s.web);
-        return settle(p);
-      }));
+      await actThenPrint((p) => pressType(p, label, value, s.web));
     },
 
     async press([keys]) {
       if (!keys) throw new Error("usage: press Enter, press Shift+Tab, or press Control+A");
-      printPage(await withPage(async (p) => {
-        await pressKeys(p, keys, s.web);
-        return settle(p);
-      }));
+      await actThenPrint((p) => pressKeys(p, keys, s.web));
     },
 
     // Several steps in one call, on one connection. Each step is one argument:
@@ -176,39 +230,10 @@ export function driver(s, hooks = {}, runner = runnerFor({ app: s.app }, s.runne
     },
 
     async console() {
-      if (s.web) {
-        await withPage(async (p) => {
-          const messages = [];
-          p.on((msg) => {
-            if (msg.method === "Runtime.consoleAPICalled") messages.push({ level: msg.params.type, text: msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ") });
-            if (msg.method === "Log.entryAdded") messages.push({ level: msg.params.entry.level, text: msg.params.entry.text, url: msg.params.entry.url, line: msg.params.entry.lineNumber });
-            // A throw nobody caught and a rejection nobody handled come only as exceptions, never as console calls.
-            if (msg.method === "Runtime.exceptionThrown") messages.push({ ...exceptionMessage(msg.params.exceptionDetails), exceptionId: msg.params.exceptionDetails.exceptionId });
-            // A rejection the page handled after all is taken back, as DevTools takes it off its list.
-            if (msg.method === "Runtime.exceptionRevoked") {
-              const at = messages.findIndex((m) => m.exceptionId === msg.params.exceptionId);
-              if (at >= 0) messages.splice(at, 1);
-            }
-          });
-          await p.call("Runtime.enable");
-          await p.call("Log.enable");
-          await sleep(500);
-          printMessages(messages);
-        });
-        return;
-      }
-      await withPage(async (p) => {
-        const messages = [];
-        p.on((msg) => {
-          if (msg.method === "Console.messageAdded") messages.push(msg.params.message);
-        });
-        await p.call("Console.enable");
-        await sleep(500);
-        printMessages(messages);
-      });
+      await withPage(async (p) => printMessages(await (s.web ? webConsole(p) : webkitConsole(p))));
     },
 
-    async screenshot([path = join(STATE, "screenshot.png")]) {
+    async screenshot([path = join(s.state, "screenshot.png")]) {
       const out = shotPath(s, path);
       await withPage(async (p) => {
         const size = await p.evaluate("JSON.stringify([innerWidth, innerHeight])").then(JSON.parse);
@@ -216,54 +241,48 @@ export function driver(s, hooks = {}, runner = runnerFor({ app: s.app }, s.runne
         console.log(`saved ${out} (${size[0]}x${size[1]})`);
       });
     },
-
-    async mem() {
-      console.log(`web process memory: ${webProcessRssMb()} MB (${runner.kind === "process" ? "no cap without systemd" : `cap ${s.app.memoryMax}`})`);
-    },
-
-    async logs([lines = "60"]) {
-      if (s.web) {
-        for (const server of s.app.web.servers) console.log(`--- ${server.name}\n${journal(s.units[`server:${server.name}`], Number(lines)) || "no output"}`);
-        return;
-      }
-      console.log(journal(s.units.app, Number(lines)) || "no app output");
-    },
-
-    async db([which, sql]) {
-      if (s.web) {
-        // A web app's database is a server: each app.databases value is a connection address psql reads.
-        const names = Object.keys(s.app.databases);
-        if (!names.length) throw new Error("app.databases names no database");
-        const url = s.app.databases[which ?? names[0]];
-        if (!url) throw new Error(`no database named ${which} in app.databases (${names.join(", ")})`);
-        const call = psqlCall(url, sql);
-        // Found on PATH by its full path on Windows, never in the project's folder.
-        const psql = program("psql");
-        if (!psql) throw new Error("psql is not installed, or not on the PATH");
-        console.log(execFileSync(psql, call.args, { encoding: "utf8", env: { ...process.env, ...call.env } }).trim());
-        return;
-      }
-      const { dataHome } = loadState();
-      // The only data a start writes is the throwaway folder; a state that names another is not one this driver wrote.
-      if (dataHome !== s.data) throw new Error("db only reads the throwaway data folder; start without --real");
-      const file = databasePath(s.app.databases, s.appData(dataHome), which);
-      if (!existsSync(file)) throw new Error(`no database at ${file}`);
-      const query = sql ?? "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name";
-      console.log(execFileSync(program("sqlite3") ?? "sqlite3", ["-header", "-column", file, query], { encoding: "utf8" }).trim() || "(no rows)");
-    },
-
-    async reset() {
-      stopUnit(s.units.app);
-      if (s.web) {
-        rmSync(s.profile, PROFILE_GONE);
-        console.log(`removed ${s.profile}; the project's prepare hook resets the app's own data on start --fresh`);
-        return;
-      }
-      rmSync(s.data, { recursive: true, force: true });
-      console.log(`removed ${s.data}; start again to get a fresh install`);
-    },
   };
-  return commands;
+}
+
+/** `db [name] [sql]`: a query on the app's database, a server's through psql for the web kind, the throwaway SQLite file for tauri. */
+function dbCommand(s, loadState) {
+  return async ([which, sql]) => {
+    if (s.web) {
+      // A web app's database is a server: each app.databases value is a connection address psql reads.
+      const names = Object.keys(s.app.databases);
+      if (!names.length) throw new Error("app.databases names no database");
+      const url = s.app.databases[which ?? names[0]];
+      if (!url) throw new Error(`no database named ${which} in app.databases (${names.join(", ")})`);
+      const call = psqlCall(url, sql);
+      // Found on PATH by its full path on Windows, never in the project's folder.
+      const psql = program("psql");
+      if (!psql) throw new Error("psql is not installed, or not on the PATH");
+      console.log(execFileSync(psql, call.args, { encoding: "utf8", env: { ...process.env, ...call.env } }).trim());
+      return;
+    }
+    const { dataHome } = loadState();
+    // The only data a start writes is the throwaway folder; a state that names another is not one this driver wrote.
+    if (dataHome !== s.data) throw new Error("db only reads the throwaway data folder; start without --real");
+    const file = databasePath(s.app.databases, s.appData(dataHome), which);
+    if (!existsSync(file)) throw new Error(`no database at ${file}`);
+    const query = sql ?? "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name";
+    console.log(execFileSync(program("sqlite3") ?? "sqlite3", ["-header", "-column", file, query], { encoding: "utf8" }).trim() || "(no rows)");
+  };
+}
+
+/**
+ * The driver's commands for one app and instance. This wires the runner and
+ * its units, the state file, the page tools (inspector.mjs), the starts
+ * (start.mjs), and the run interpreter (steps.mjs) together, then the
+ * commands of each group, in the order the usage line lists them.
+ */
+export function driver(s, hooks = {}, runner = runnerFor({ app: s.app }, s.runnerDir ?? s.state)) {
+  const { saveState, loadState } = stateFile(s);
+  const { connect, withPage, capture, settle, navigate } = pages(s, loadState);
+  const printPage = (page) => console.log(`url: ${page.url}\n---\n${page.text}`);
+  const d = { s, hooks, runner, ...unitTools(s, runner), saveState, loadState, connect, withPage, capture, settle, navigate, printPage };
+  const { vite, start, stop, status, mem, logs, reset } = unitCommands(d, starter(d));
+  return { vite, start, stop, status, ...pageCommands(d), mem, logs, db: dbCommand(s, loadState), reset };
 }
 
 /** `wf app <command> [args]`; resolves to the exit code. */

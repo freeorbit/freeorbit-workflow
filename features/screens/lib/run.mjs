@@ -74,7 +74,7 @@ import { writeBriefs } from "./briefs.mjs";
 import { areasOf, chunkEnd, inAreas, readAccepted, REVIEW_MODES, runContext, screensHere, why } from "./context.mjs";
 import { narrows } from "./due.mjs";
 import { coverage, gateProblems, parseReach, reachCounts, reachLine } from "../../docs/lib/screens.mjs";
-import { app, jobsFor, kwinFound, picturePaths, runKind, shootAll, shotsFor, shotsProblem, showFor, worker } from "./shoot.mjs";
+import { jobsFor, kwinFound, picturePaths, runKind, shootAll, shotsFor, shotsProblem, showFor, wfApp, worker } from "./shoot.mjs";
 import { checkedSample, sampleFile, sampleWords } from "./sample.mjs";
 import { currentLists, NO_TARGETED, scope } from "./scope.mjs";
 import { afterDefer, baseRef, headCommit, readState, shotCommit, SNAPSHOT_FILE_MAX, writeState } from "./state.mjs";
@@ -225,7 +225,12 @@ function trackedFiles(root) {
   return git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).split("\0").filter(Boolean);
 }
 
-async function run(ctx, args) {
+/**
+ * What a run shoots, from its arguments: its mode, areas, and lists, the
+ * screens picked, and the pictures ticked. Throws when the arguments name
+ * nothing, or when a review or an unaccepted run stands in the way.
+ */
+async function chosenRun(ctx, args) {
   const screens = screensHere(ctx);
   // The widest list asked for is the run: deep holds the targeted list, which holds the light one.
   const mode = REVIEW_MODES.find((each) => args.includes(`--${each}`)) ?? null;
@@ -252,6 +257,16 @@ async function run(ctx, args) {
     const open = unacceptedReview(ctx);
     if (open && !(mode === "sample" && open.mode === "sample")) throw new Error(`the last run is a ${open.mode} run with ${open.count} screens not yet accepted; accept what was read first (npx wf screens --accept, or --accept --except <screen> ... to keep some back to shoot again), then shoot; --replace drops it`);
   }
+  return { screens, mode, areas, lists, picked, shots };
+}
+
+/**
+ * Everything before the first picture: the app built, where the apps show,
+ * the frames in scope rendered, the accepted pictures read, the project's
+ * tools built, and the commit the run is shot at. Resolves to where it runs,
+ * that commit, and the accepted pictures.
+ */
+async function readyToShoot(ctx, args, mode, picked) {
   // The app is built, or found up to date, before anything is shot, since an old build fails every screen.
   if (picked.length) {
     const stale = appBuild(ctx, args);
@@ -268,17 +283,9 @@ async function run(ctx, args) {
     const lines = [];
     if ((await renderFrames(designPaths(ctx.root, ctx.config), framed, (line) => lines.push(line))) !== 0) console.log(`FAILED render: ${lines.filter((line) => /: failed: |^No frame/.test(line)).join("; ")}`);
   }
-
+  // Read before the project's tools are built and the snapshot taken, so a damaged record stops the run before them.
   const accepted = readAccepted(ctx);
-  // Only this run's screens can be accepted, so an accept covers only what was read.
-  // Other screens' pictures stay, so a small rerun does not lose a big run's.
-  const latest = {};
   mkdirSync(ctx.latest, { recursive: true });
-  const toRead = [];
-  const failed = [];
-  const failedNames = [];
-  const notReached = [];
-  const unreached = [];
   // The project's tools are built once, such as a test-data tool each start calls.
   if (ctx.config.screens.build) {
     const built = spawnSync(shell(), ["-c", ctx.config.screens.build], { cwd: ctx.root, encoding: "utf8" });
@@ -290,23 +297,21 @@ async function run(ctx, args) {
   if (shotAt.problem) console.log(`Shooting with uncommitted changes, and ${shotAt.problem}; an accept marks HEAD, so the screens those changes reach show due again once they are committed.`);
   else if (shotAt.snapshot) console.log(`Shooting with uncommitted changes, kept as snapshot ${shotAt.at.slice(0, 7)}: an accept marks it, so committing them as they are leaves these screens accepted.`);
   if (shotAt.left.length) console.log(`Left out of the snapshot, as secret-shaped or over ${SNAPSHOT_FILE_MAX / 1e6} MB: ${shotAt.left.join(", ")}; a screen they reach shows due until they are committed or ignored.`);
-  // Each scenario is built once for the run, and copied for each start.
-  const cache = join(ctx.out, "scenarios");
-  rmSync(cache, { recursive: true, force: true });
-  mkdirSync(cache, { recursive: true });
-  app(ctx, "stop");
-  const reached = [];
-  for (const screen of picked) {
-    if (parseReach(screen.reach)) reached.push(screen);
-    else {
-      notReached.push(`${screen.name} (${screen.reach})`);
-      unreached.push(screen.name);
-    }
-  }
-  const started = Date.now();
-  const problems = await shootAll(ctx, reached, shots, cache, where.jobs);
-  // How long a chunk-end run took here, so the next is estimated from it; a run with a failed screen is no measure, nor is a sample, mostly the apps starting.
-  if (chunkEnd(mode)) keepTime(ctx.root, { screens: reached.length, failed: reached.filter((screen) => problems[screen.name]).length, shots, ms: Date.now() - started, jobs: where.jobs, show: where.show });
+  return { where, shotAt, accepted };
+}
+
+/**
+ * Each shot screen's pictures against its last accept: the hashes to keep,
+ * the screens to read with their pictures, the default wide one beside its
+ * frame, and the screens that failed.
+ */
+function compareShots(ctx, reached, shots, problems, accepted) {
+  // Only this run's screens can be accepted, so an accept covers only what was read.
+  // Other screens' pictures stay, so a small rerun does not lose a big run's.
+  const latest = {};
+  const toRead = [];
+  const failed = [];
+  const failedNames = [];
   for (const screen of reached) {
     const paths = picturePaths(ctx, screen.name, shots);
     const problem = problems[screen.name];
@@ -330,13 +335,11 @@ async function run(ctx, args) {
     });
     toRead.push({ name: screen.name, why: reason, pictures, framed: Boolean(frame) });
   }
-  app(ctx, "stop");
-  rmSync(cache, { recursive: true, force: true });
-  writeFileSync(join(ctx.latest, "hashes.json"), JSON.stringify(latest, null, 1));
-  writeFileSync(ctx.toRead, JSON.stringify(toRead, null, 1));
-  // Where the run was shot, so an accept later marks the commit its pictures show, not the one it is made at.
-  writeFileSync(ctx.run, JSON.stringify({ mode, shots, at: shotAt.at, dirty: shotAt.dirty, snapshot: shotAt.snapshot, failed: failed.length, failedNames, unreached, ...(areas ? { areas } : {}) }, null, 1));
+  return { latest, toRead, failed, failedNames };
+}
 
+/** What the run says at its end: the counts, each screen to read with its pictures, what was not reached or failed, and a sample's words. */
+function printRun({ screens, mode, lists, picked, reached, notReached, toRead, failed }) {
   console.log(`${picked.length} screens: ${toRead.length} to read, ${picked.length - toRead.length - failed.length - notReached.length} unchanged.`);
   console.log(reachLine(reachCounts(screens)));
   for (const item of toRead) {
@@ -351,6 +354,33 @@ async function run(ctx, args) {
     const shot = reached.length - failed.length;
     console.log(sampleWords({ picked: picked.length, shot, changed: toRead.length, left: deep.size - shot, targeted: narrows(light.size, deep.size, targeted?.size ?? null) }));
   }
+}
+
+/** A shooting run: choose the screens, get ready, shoot them, compare each with its accept, and keep and say what changed. */
+async function run(ctx, args) {
+  const chosen = await chosenRun(ctx, args);
+  const { mode, areas, picked, shots } = chosen;
+  const { where, shotAt, accepted } = await readyToShoot(ctx, args, mode, picked);
+  // Each scenario is built once for the run, and copied for each start.
+  const cache = join(ctx.out, "scenarios");
+  rmSync(cache, { recursive: true, force: true });
+  mkdirSync(cache, { recursive: true });
+  wfApp(ctx, "stop");
+  const reached = picked.filter((screen) => parseReach(screen.reach));
+  const unreached = picked.filter((screen) => !parseReach(screen.reach));
+  const notReached = unreached.map((screen) => `${screen.name} (${screen.reach})`);
+  const started = Date.now();
+  const problems = await shootAll(ctx, reached, shots, cache, where.jobs);
+  // How long a chunk-end run took here, so the next is estimated from it; a run with a failed screen is no measure, nor is a sample, mostly the apps starting.
+  if (chunkEnd(mode)) keepTime(ctx.root, { screens: reached.length, failed: reached.filter((screen) => problems[screen.name]).length, shots, ms: Date.now() - started, jobs: where.jobs, show: where.show });
+  const { latest, toRead, failed, failedNames } = compareShots(ctx, reached, shots, problems, accepted);
+  wfApp(ctx, "stop");
+  rmSync(cache, { recursive: true, force: true });
+  writeFileSync(join(ctx.latest, "hashes.json"), JSON.stringify(latest, null, 1));
+  writeFileSync(ctx.toRead, JSON.stringify(toRead, null, 1));
+  // Where the run was shot, so an accept later marks the commit its pictures show, not the one it is made at.
+  writeFileSync(ctx.run, JSON.stringify({ mode, shots, at: shotAt.at, dirty: shotAt.dirty, snapshot: shotAt.snapshot, failed: failed.length, failedNames, unreached: unreached.map((screen) => screen.name), ...(areas ? { areas } : {}) }, null, 1));
+  printRun({ ...chosen, reached, notReached, toRead, failed });
   return failed.length ? 1 : 0;
 }
 

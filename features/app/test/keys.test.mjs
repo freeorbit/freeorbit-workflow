@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { keyEvents, pressKeys } from "../lib/keys.mjs";
+import { keyEvents, pressKeys } from "../lib/page/keys.mjs";
 
 const brief = (events) => events.map((e) => `${e.type} ${e.key}${e.modifiers ? ` +${e.modifiers}` : ""}${e.text ? ` "${e.text}"` : ""}${e.commands ? ` [${e.commands}]` : ""}`);
 

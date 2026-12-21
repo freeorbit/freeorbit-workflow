@@ -264,7 +264,7 @@ function bodySections(config, found, groups, pr) {
     ["Raised and fixed", fixedTable("Raised and fixed in this pull request", fixedNow.filter((each) => each.raised))],
     ["Older findings fixed", fixedTable("Older findings fixed in this pull request", fixedNow.filter((each) => !each.raised))],
     ["Superseded", superseded.length ? `Superseded in this pull request, each replaced by another finding: ${list(superseded)}.\n` : null],
-    ["Not kept", dropped.length ? `Verified or superseded in this pull request, and not kept${config.logs.ledgerKeep === "archive" ? "" : ', as \`logs.ledgerKeep\` is "drop"'}: ${list(dropped)}.\n` : null],
+    ["Not kept", dropped.length ? `Verified or superseded in this pull request, and not kept${config.logs.ledgerKeep === "archive" ? "" : ', as `logs.ledgerKeep` is "drop"'}: ${list(dropped)}.\n` : null],
     ["Closed by a decision", decided.length ? table("Closed by a decision in this pull request", OPEN_COLUMNS, shown(decided, openCells)) : null],
     ["Raised outside its files", raisedOutside.length ? table("Open, raised during this pull request outside the files it changes", OPEN_COLUMNS, shown(raisedOutside, openCells)) : null],
     ["Already open in its files", touched.length ? table("Already open, in files this pull request changes", OPEN_COLUMNS, shown(touched, openCells)) : null],

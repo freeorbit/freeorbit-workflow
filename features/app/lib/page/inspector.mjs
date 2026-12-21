@@ -4,9 +4,9 @@
 // close }; pages(s, loadState) gives the connection and what every command
 // does with it: capture, settle, navigate.
 
-import { channel, evaluate, openSocket, within } from "../../../shared/browser/cdp.mjs";
-import { sleep } from "../../../shared/process.mjs";
-import { appPage } from "./appsettings.mjs";
+import { channel, evaluate, openSocket, within } from "../../../../shared/browser/cdp.mjs";
+import { sleep } from "../../../../shared/process.mjs";
+import { appPage } from "../appsettings.mjs";
 import { PAGE_TEXT, QUIET } from "./page.mjs";
 
 /** The script that sends the page to an address: a hash change in place, or a path that loads. */
