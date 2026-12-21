@@ -23,7 +23,8 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ledger import Closed, add_detail, block_at, details_file, field, period_of, problems, relative  # noqa: E402
+from ledger import Closed, details_file, period_of, problems, relative  # noqa: E402
+from ledger_md import add_detail, block_at, field  # noqa: E402
 from scanlib import git  # noqa: E402
 
 LINK = re.compile(r"\]\(([^)\s]+)\)")

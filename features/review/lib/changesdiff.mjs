@@ -1,10 +1,8 @@
 // Writes changes.diff, the diff a light review run's reviewer starts from: the change since a commit, each text file's lines shown whatever .gitattributes says.
-import { spawnSync } from "node:child_process";
 import { lstatSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { git } from "../../../shared/process.mjs";
-import { gitProgram } from "../../../shared/shell.mjs";
+import { git, gitRun, zPaths } from "../../../shared/process.mjs";
 
 /** The flags every diff a reviewer reads is made with: no colour, and no external diff or text conversion a config names. */
 export const DIFF_FLAGS = ["--no-color", "--no-ext-diff", "--no-textconv"];
@@ -21,7 +19,8 @@ export const TEXT_CAP = 256 * 1024;
 /** How many characters of paths one `git diff --text` takes, so its command line stays inside Windows' 32,767. */
 const BATCH_CHARS = 8000;
 
-const run = (root, args, options = {}) => spawnSync(gitProgram(), args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 30, ...options });
+// A diff of many files can pass git()'s 64 MiB; changes.diff takes up to 1 GiB of it.
+const run = (root, args, options = {}) => gitRun(root, args, { maxBuffer: 1 << 30, ...options });
 
 /**
  * The changes `git diff -z --raw --numstat --no-abbrev` shows as binary, each { was, now, oid }: a rename's two
@@ -186,7 +185,7 @@ export function writeChangesDiff(root, file, { since, scope, exclude }) {
   };
   let diff = trackedDiff(root, since, [".", ...exclude.map((glob) => `:(exclude,glob)${glob}`)], budget);
   // -z: each name as it is, as scope.txt has it, not quoted as git quotes a name with a letter outside ASCII.
-  const untracked = new Set(git(root, ["ls-files", "-z", "--others", "--exclude-standard"]).split("\0").filter(Boolean));
+  const untracked = new Set(zPaths(git(root, ["ls-files", "-z", "--others", "--exclude-standard"])));
   for (const name of scope.filter((each) => untracked.has(each))) diff += untrackedDiff(root, name, budget);
   writeFileSync(file, binaryNote(diff) + diff);
 }

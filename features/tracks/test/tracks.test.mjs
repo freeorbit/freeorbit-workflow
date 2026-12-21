@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { ledgerOnlyAfter } from "../../review/lib/review.mjs";
+import { reviewedAfter } from "../../review/lib/gate.mjs";
 import { chunkRow, outsideQuick, runTrack, steps } from "../lib/tracks.mjs";
 
 const LEDGER = "Last reviewed: abc1234 on 2026-11-09\n";
@@ -19,7 +19,7 @@ function io({ branch = "core/x", head = "abc1234", files = [], failing = [], tex
     ran.push(cmd);
     return { status: failing.some((part) => cmd.includes(part)) ? 1 : 0 };
   };
-  return { ran, sh: result, wf: (args) => result(`npx wf ${args.join(" ")}`), read: (path) => texts[path] ?? "", branch: () => branch, head: () => head, files: () => files, ledgerOnlyAfter: () => false };
+  return { ran, sh: result, wf: (args) => result(`npx wf ${args.join(" ")}`), read: (path) => texts[path] ?? "", branch: () => branch, head: () => head, files: () => files, reviewedAfter: () => false };
 }
 
 function run(config, phase, args, stub) {
@@ -135,7 +135,8 @@ test("the area track asks its questions and checks the docs when done", () => {
 test("the review gate passes at a commit followed only by ledger edits, on HEAD's history", () => {
   const root = mkdtempSync(join(tmpdir(), "wf-tracks-"));
   const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: root, encoding: "utf8", stdio: "pipe" }).trim();
-  const config = merge(DEFAULTS, {});
+  // With nothing left out of the review, only the ledger's own files may follow the run.
+  const config = merge(DEFAULTS, { review: { diffExclude: [] } });
   const ledgerPath = config.logs.ledger;
   const commit = (file, text, message) => {
     mkdirSync(join(root, dirname(file)), { recursive: true });
@@ -172,7 +173,7 @@ test("the review gate passes at a commit followed only by ledger edits, on HEAD'
   git("checkout", "-q", "main");
   commit(ledgerPath, `Last reviewed: ${side} on 2026-11-13, diff.\nDeferred: none.\n`, "review elsewhere");
   assert.match(gate(), /^FAIL/);
-  assert.equal(ledgerOnlyAfter(root, [ledgerPath])("0000000"), false);
+  assert.equal(reviewedAfter(root, config)("0000000"), false);
 });
 
 test("a detached HEAD is not a work branch", () => {

@@ -38,6 +38,10 @@ from dataclasses import dataclass, field as fields
 from datetime import date, timedelta
 from pathlib import Path
 
+# Run with python3 -I, which leaves the script's own folder off the path; its Markdown helpers sit beside it.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ledger_md import ROWS, add_detail, add_row, block_at, cell, drop_field, drop_row, field, fill_group, next_number, none_if_empty, row_of, section, set_field  # noqa: E402
+
 LEDGER = "docs/log/review/findings.md"
 CLOSED = "docs/log/review/closed.md"
 DETAILS = "docs/log/review/closed"
@@ -58,8 +62,6 @@ KEEP_FOR = re.compile(r"^([1-9]\d{0,3})([dw])$")
 FIXED_IN = re.compile(r"^[0-9a-f]{7,40}(?: plus uncommitted changes)?$")
 # A summary row: its ID, link, severity, and status.
 SUMMARY_ROW = re.compile(rf"^\| \[({ID})\]\(([^)]*)\) \| \w+ \| ([\w-]+) \|", re.M)
-HEAD = "| ID | Severity | Status | Title | Where |\n| --- | --- | --- | --- | --- |\n"
-ROWS = ["Status", "Severity", "Confidence", "Rule", "Note", "Found", "Fixed in", "Closed", "Evidence", "Why it matters", "Suggestion", "Decision"]
 
 
 DAY = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
@@ -159,104 +161,6 @@ def group_of(status):
     sys.exit(f"No status {status!r}.")
 
 
-def cell(text):
-    """Text as one table cell."""
-    return text.replace("\n", " ").replace("|", "\\|")
-
-
-def block_at(text, finding):
-    """Where a finding's detail section starts and ends, or None."""
-    start = re.search(rf"^### {re.escape(finding)}\n", text, re.M)
-    if not start:
-        return None
-    end = re.compile(r"^#{2,3} ", re.M).search(text, start.end())
-    return start.start(), end.start() if end else len(text)
-
-
-def drop_field(block, name):
-    """Take a detail row out, if it is there."""
-    return re.sub(rf"^\| {name} \| .* \|\n", "", block, count=1, flags=re.M)
-
-
-def field(block, name):
-    """One row of a detail table."""
-    match = re.search(rf"^\| {name} \| (.*) \|$", block, re.M)
-    return match.group(1) if match else None
-
-
-def set_field(block, name, value):
-    """Set a detail row, adding it in its place when it is missing."""
-    if field(block, name) is not None:
-        return re.sub(rf"^\| {name} \| .* \|$", lambda _: f"| {name} | {cell(value)} |", block, flags=re.M)
-    later = ROWS[ROWS.index(name) + 1 :]
-    for other in later:
-        found = re.search(rf"^\| {other} \|", block, re.M)
-        if found:
-            return f"{block[: found.start()]}| {name} | {cell(value)} |\n{block[found.start() :]}"
-    return block.rstrip("\n") + f"\n| {name} | {cell(value)} |\n\n"
-
-
-def section(text, level, name):
-    """Where a heading's body starts and ends."""
-    head = re.search(rf"^{level} {re.escape(name)}\n", text, re.M)
-    if not head:
-        sys.exit(f"No heading {level} {name}.")
-    end = re.compile(rf"^#{{1,{len(level)}}} ", re.M).search(text, head.end())
-    return head.end(), end.start() if end else len(text)
-
-
-def row_of(text, finding):
-    """A finding's summary row."""
-    match = re.search(rf"^\| \[{finding}\]\(.*\n", text, re.M)
-    return match.group(0) if match else None
-
-
-def add_row(text, group, row, level="###"):
-    """Put a summary row at the top of its group."""
-    start, end = section(text, level, group)
-    body = text[start:end]
-    if HEAD in body:
-        return text[:start] + body.replace(HEAD, HEAD + row, 1) + text[end:]
-    return f"{text[:start]}\n{HEAD}{row}\n{text[end:]}"
-
-
-def drop_row(text, group, row, level="###"):
-    """Take a summary row out, and say "None." if its table is left empty."""
-    return none_if_empty(text.replace(row, "", 1), group, level)
-
-
-def none_if_empty(text, group, level="###"):
-    """Say "None." under a group whose summary table has no rows left."""
-    start, end = section(text, level, group)
-    if HEAD in text[start:end] and "| [" not in text[start:end]:
-        text = f"{text[:start]}\nNone.\n\n{text[end:]}"
-    return text
-
-
-def add_detail(text, group, block):
-    """Put a detail section at the top of its group in the ledger."""
-    start, end = section(text, "##", group)
-    body = text[start:end].lstrip("\n")
-    if body.startswith("None."):
-        body = body[len("None.") :].lstrip("\n")
-    return f"{text[:start]}\n{block}{body}{text[end:]}"
-
-
-def fill_group(text, group):
-    """Say "None." under a ledger group left with no details."""
-    start, end = section(text, "##", group)
-    if not text[start:end].strip():
-        return f"{text[:start]}\nNone.\n\n{text[end:]}"
-    return text
-
-
-def next_number(prefix, *texts):
-    """The next free number for a prefix."""
-    # Not inside another ID, such as D-UI-145 for the prefix UI.
-    used = [int(n) for text in texts for n in re.findall(rf"(?<![\w-]){re.escape(prefix)}-(\d{{3,}})\b", text)]
-    return max(used, default=0) + 1
-
-
 def remember(summary, findings, *texts, sentence=NOT_KEPT):
     """
     The closed summary with its Highest IDs line raised to cover the dropped
@@ -285,8 +189,14 @@ def remember(summary, findings, *texts, sentence=NOT_KEPT):
 def add(args, ledger, closed):
     """Add new findings under Open."""
     today = args.date or date.today().isoformat()
+    texts = (ledger, closed.summary, *closed.files.values())
+    # Each prefix's last number, read from the files once, then counted on for each finding.
+    last = {}
+    summary_rows, blocks = [], []
     for item in json.loads(Path(args.file).read_text(encoding="utf-8")):
-        finding = f"{item['prefix']}-{next_number(item['prefix'], ledger, closed.summary, *closed.files.values()):03d}"
+        prefix = item["prefix"]
+        last[prefix] = last[prefix] + 1 if prefix in last else next_number(prefix, *texts)
+        finding = f"{prefix}-{last[prefix]:03d}"
         rows = {
             "Status": "proposed",
             "Severity": item["severity"],
@@ -302,8 +212,12 @@ def add(args, ledger, closed):
         table = "".join(f"| {name} | {cell(rows[name])} |\n" for name in ROWS if rows.get(name) is not None)
         block = f"### {finding}\n\n**{item['title']}**\n\n| Field | Value |\n| --- | --- |\n{table}\n"
         row = f"| [{finding}](#{finding.lower()}) | {item['severity']} | proposed | {cell(item['title'])} | {item['where']} |\n"
-        ledger = add_detail(add_row(ledger, "Open", row), "Open", block)
+        summary_rows.append(row)
+        blocks.append(block)
         print(finding)
+    # Each new finding goes at the top of its group, so the last added is first, as one at a time puts them.
+    if summary_rows:
+        ledger = add_detail(add_row(ledger, "Open", "".join(reversed(summary_rows))), "Open", "".join(reversed(blocks)))
     return ledger, closed
 
 
@@ -551,6 +465,7 @@ def relative(path, start):
 
 
 def main():
+    """Read the ledger's files, run the command, and write them back only when they stay in step."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--ledger", default=LEDGER)
     parser.add_argument("--closed", default=CLOSED)

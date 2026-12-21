@@ -18,7 +18,7 @@ import { displayApart, jobsFor, lookStep, sessionSteps, showFor, shotsFor, shots
 import { words } from "../../app/lib/page/page.mjs";
 import { recordDir, statePath } from "../lib/state.mjs";
 import { retiredRuns } from "../../config/lib/config.mjs";
-import { reviewCovers } from "../../review/lib/review.mjs";
+import { reviewCovers } from "../../review/lib/gate.mjs";
 import { markedRepo } from "./fixtures/marked.mjs";
 
 const STRESS = { appearance: "light", corners: "round", density: "compact", textSize: "large" };

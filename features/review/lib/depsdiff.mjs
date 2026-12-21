@@ -1,10 +1,9 @@
 // Writes deps.diff, for the review's security pass: the change to each lockfile review.diffExclude leaves out of changes.diff, with what to look at first.
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { matcher } from "../../config/lib/config.mjs";
-import { gitProgram } from "../../../shared/shell.mjs";
+import { gitRun, zPaths } from "../../../shared/process.mjs";
 import { DIFF_FLAGS, literal } from "./changesdiff.mjs";
 
 /** How much of the change deps.diff holds, after its Look first part; the rest is counted, not shown. */
@@ -240,28 +239,27 @@ export function entryReasons(before, after) {
   return reasons;
 }
 
-const gitRun = (root, args) => spawnSync(gitProgram(), args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 30 });
+// A lockfile can pass git()'s 64 MiB; deps.diff reads up to 1 GiB of one.
+const gitBig = (root, args) => gitRun(root, args, { maxBuffer: 1 << 30 });
 
 /** git's output, or a thrown error that says which command failed: deps.diff is never written from a git that failed. */
 function gitOut(root, args, ok = [0]) {
-  const res = gitRun(root, args);
+  const res = gitBig(root, args);
   if (ok.includes(res.status)) return res.stdout;
   throw new Error(`git ${args[0]} failed while writing deps.diff: ${String(res.stderr || res.error?.message || `exit ${res.status}`).trim()}`);
 }
 
-const names = (out) => out.split("\0").filter(Boolean);
-
 /** A file's text at `rev`, or in the work tree when `rev` is null; null when it is not there. */
 function textAt(root, rev, file) {
   if (rev == null) return existsSync(path.join(root, file)) ? readFileSync(path.join(root, file), "utf8") : null;
-  const res = gitRun(root, ["show", `${rev}:${file}`]);
+  const res = gitBig(root, ["show", `${rev}:${file}`]);
   return res.status === 0 ? res.stdout : null;
 }
 
 /** The changed files of `from` to `to` (the work tree when null) among `files`, each { was, now }, a move's two paths in one. */
 function pairs(root, from, to, files) {
   if (!files.length) return [];
-  const parts = names(gitOut(root, ["diff", "-z", "--name-status", "-M", from, ...(to ? [to] : []), "--", ...literal(files)]));
+  const parts = zPaths(gitOut(root, ["diff", "-z", "--name-status", "-M", from, ...(to ? [to] : []), "--", ...literal(files)]));
   const out = [];
   for (let i = 0; i < parts.length; i++) {
     const status = parts[i];
@@ -375,10 +373,10 @@ class Report {
 export function writeDepsDiff(root, dir, since, review, changed) {
   const excluded = matcher(review.diffExclude);
   const ours = (file) => excluded(file) && review.depFiles.includes(path.basename(file));
-  const committed = names(gitOut(root, ["diff", "-z", "--name-only", "--no-renames", since, "HEAD"])).filter(ours);
-  const working = names(gitOut(root, ["diff", "-z", "--name-only", "--no-renames", "HEAD"])).filter(ours);
+  const committed = zPaths(gitOut(root, ["diff", "-z", "--name-only", "--no-renames", since, "HEAD"])).filter(ours);
+  const working = zPaths(gitOut(root, ["diff", "-z", "--name-only", "--no-renames", "HEAD"])).filter(ours);
   const candidates = [...new Set(changed)].filter((file) => file && ours(file));
-  const untracked = candidates.length ? names(gitOut(root, ["ls-files", "-z", "--others", "--exclude-standard", "--", ...literal(candidates)])) : [];
+  const untracked = candidates.length ? zPaths(gitOut(root, ["ls-files", "-z", "--others", "--exclude-standard", "--", ...literal(candidates)])) : [];
   if (!committed.length && !working.length && !untracked.length) return false;
   const report = new Report();
   section(root, report, { label: `Committed since ${since}`, from: since, to: "HEAD", changes: pairs(root, since, "HEAD", committed) });
