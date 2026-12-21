@@ -67,7 +67,7 @@ test("drafts must cover each fetched issue once, in the shape and words the scri
 });
 
 test("triage prints only checked drafts, retries once with the problems, and then sends Ken to GitHub", () => {
-  const run = (args) => JSON.stringify([[issue(1, ["needs-triage"])]]);
+  const run = () => JSON.stringify([[issue(1, ["needs-triage"])]]);
   const quiet = { save: () => {}, keep: () => {} };
   const out = [];
   const asked = [];

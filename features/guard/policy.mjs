@@ -100,7 +100,7 @@ export function policyFor(name, config, featuresDir = FEATURES_DIR) {
     try {
       policies = JSON.parse(readFileSync(file, "utf8"));
     } catch (error) {
-      throw new Error(`features/${entry.name}/guard.json is not valid JSON (${error.message}); update or reinstall the wf plugin`);
+      throw new Error(`features/${entry.name}/guard.json is not valid JSON (${error.message}); update or reinstall the wf plugin`, { cause: error });
     }
     if (Object.hasOwn(policies, name)) found.push([`features/${entry.name}/guard.json`, policies[name]]);
   }

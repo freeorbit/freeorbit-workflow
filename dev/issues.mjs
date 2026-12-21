@@ -327,7 +327,7 @@ export function applyPlan(plan, { run = gh, log = console.log } = {}) {
         run(["issue", "edit", String(call.splitDone), "--repo", REPO, "--remove-label", "needs-triage"]);
       } else run(call.args, call.input);
     } catch (error) {
-      throw new Error(`step ${i + 1} failed, ${call.label}: ${error.message}. The steps printed above it landed; take them out of the plan before running it again.`);
+      throw new Error(`step ${i + 1} failed, ${call.label}: ${error.message}. The steps printed above it landed; take them out of the plan before running it again.`, { cause: error });
     }
     log(`done: ${call.label}`);
   }

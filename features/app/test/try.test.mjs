@@ -248,7 +248,7 @@ test("a web app's servers start with the scenario's settings, are waited for, an
   const launch = (cmd, args, opts) => {
     if (cmd !== BROWSER) return spawn(cmd, args, opts);
     // The browser opens once the server answers; read what the server was given.
-    fetch(url).then((r) => r.text()).then((text) => (seen = text));
+    void fetch(url).then((r) => r.text()).then((text) => (seen = text));
     return fake(cmd, args, opts);
   };
   const home = mkdtempSync(join(tmpdir(), "wf-try-web-"));

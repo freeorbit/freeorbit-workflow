@@ -101,7 +101,7 @@ class StructureScan(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmp.cleanup()
 
-    def scan(self, keep=None, exclude=EXCLUDE):
+    def scan(self, keep=None, exclude: str | None = EXCLUDE):
         out = Path(self.tmp.name) / "out"
         out.mkdir(exist_ok=True)
         args = [sys.executable, "-I", str(STRUCTURE), str(out)]

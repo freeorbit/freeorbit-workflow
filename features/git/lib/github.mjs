@@ -27,12 +27,12 @@ const CHECK_FILE = ".github/workflows/check.yml";
 /** Where the track workflow is written: the pull request's Track: line, checked on each change to it. */
 const TRACK_FILE = ".github/workflows/track.yml";
 
-/** Who holds a role, as GitHub handles with @. */
+/** Who holds a role, as GitHub handles with a leading `@`. */
 export function holders(config, role) {
   return (config.people ?? []).filter((person) => (person.roles ?? []).some((held) => held === role || held.startsWith(`${role}:`))).map((person) => `@${person.handle}`).filter((handle) => handle !== "@undefined");
 }
 
-function prTemplate(config) {
+function prTemplate() {
   return `<!-- ${MARK} -->
 <!-- The title is the commit subject: "<scope>: <what changed>". The body is the commit body: one bullet per ID, ID first. -->
 
@@ -361,7 +361,7 @@ export function trackWorkflowState(root, config) {
 export function githubFiles(root, config, on = featuresOn(config, root)) {
   const github = config.github;
   return [
-    [".github/pull_request_template.md", github.prTemplate, () => prTemplate(config)],
+    [".github/pull_request_template.md", github.prTemplate, () => prTemplate()],
     [".github/ISSUE_TEMPLATE/story.yml", github.issueTemplates, () => storyForm(config)],
     [".github/ISSUE_TEMPLATE/bug.yml", github.issueTemplates, () => bugForm(config)],
     // A chooser config the project wrote itself is its own: it may hold links the kit does not know.

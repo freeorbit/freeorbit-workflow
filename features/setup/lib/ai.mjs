@@ -326,7 +326,7 @@ async function moveToOnePlugin(root, write) {
     settings = parseJson(await readOr(settingsPath, "{}"));
   } catch (error) {
     // A typo must not quietly turn every plugin on, nor be moved.
-    throw new Error(`.claude/settings.json is not valid JSON (${error.message})`);
+    throw new Error(`.claude/settings.json is not valid JSON (${error.message})`, { cause: error });
   }
   const enabled = settings.enabledPlugins ?? {};
   const old = Object.keys(enabled).filter((key) => OLD_PLUGINS.some((name) => key === `${name}@${MARKETPLACE}`));
@@ -371,7 +371,7 @@ async function moveScanPaths(root, write) {
     text = await readFile(configPath, "utf8");
     raw = parseJson(text);
   } catch (error) {
-    throw new Error(`.workflow/config.json is not valid JSON (${error.message}); fix it, then run the command again`);
+    throw new Error(`.workflow/config.json is not valid JSON (${error.message}); fix it, then run the command again`, { cause: error });
   }
   const scans = raw.review?.scans;
   if (!scans || typeof scans !== "object") return { changed: false };

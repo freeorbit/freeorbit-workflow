@@ -220,7 +220,7 @@ test("wf review comment reads the base through git, and posting finds the job's 
   assert.match(said, /### Open, from this pull request \(1\)\n\n.*\n.*\n\| MOD-002 \|/, "in a file the pull request changes");
   assert.match(said, /### Open, raised during this pull request outside the files it changes \(1\)\n\n.*\n.*\n\| MOD-003 \| Low \| proposed \| New, outside \| `b\.js:2` \|/, "no link without GITHUB_REPOSITORY");
   const calls = [];
-  const gh = (args, input) => {
+  const gh = (args) => {
     calls.push(args);
     return args.includes("--paginate") ? { status: 0, stdout: `${JSON.stringify({ id: 5, body: "a" })}\n${JSON.stringify({ id: 9, body: "b" })}\n` } : { status: 0, stdout: "{}" };
   };

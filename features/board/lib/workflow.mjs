@@ -73,7 +73,7 @@ jobs:
           node-version: 24
 ${runs(setup)}      - name: Sync the stories to the board
         env:
-          ${tokenEnv}: \${{ secrets.${tokenEnv} }}${pulls ? "\n          GH_TOKEN: \${{ github.token }}" : ""}
+          ${tokenEnv}: \${{ secrets.${tokenEnv} }}${pulls ? "\n          GH_TOKEN: ${{ github.token }}" : ""}
         run: |
           test -n "$${tokenEnv}" || { echo "::error::${missing}"; exit 1; }
           npx --no wf board sync

@@ -708,11 +708,11 @@ async function main() {
   if (!name || !GUARDED.includes(name)) return;
   const root = rootOf(input.cwd, process.env.CLAUDE_PROJECT_DIR);
   const file = join(root, ".workflow", "config.json");
-  let config = {};
+  let config;
   try {
     config = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
   } catch (error) {
-    throw new Error(`.workflow/config.json is not valid JSON (${error.message}); fix it, and the guard reads it again`);
+    throw new Error(`.workflow/config.json is not valid JSON (${error.message}); fix it, and the guard reads it again`, { cause: error });
   }
   const why = decide(input, root, config);
   if (why) {

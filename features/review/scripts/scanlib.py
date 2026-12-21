@@ -48,7 +48,8 @@ def program(name, env=None, windows=os.name == "nt", exists=os.path.isfile):
 def utf8_stdin():
     """Read stdin as UTF-8, as cargo and git write it: on Windows Python reads a
     pipe in the code page, and -I keeps PYTHONUTF8 from changing that."""
-    sys.stdin.reconfigure(encoding="utf-8")
+    # typeshed types stdin as TextIO, which has no reconfigure; at run time it is the TextIOWrapper that has it.
+    sys.stdin.reconfigure(encoding="utf-8")  # pyright: ignore[reportAttributeAccessIssue]
 
 
 def excluded(env=None):
