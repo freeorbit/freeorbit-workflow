@@ -23,6 +23,10 @@ import { writeWhole } from "../../../shared/files.mjs";
 import { specProblem } from "./check.mjs";
 import { originProblem } from "./origin.mjs";
 
+/** Where a page's questions left for later stand in the asker's log, beside the page: brought in, or resolved. */
+export const LATER_STATE = "later-state.json";
+export const LATER_STATES = ["pulled", "resolved"];
+
 /** The most a page's pictures weigh together, in bytes. */
 export const PICTURES = 24 * 1024 * 1024;
 const PICTURE = /^p\/\d{1,3}\.(png|jpe?g|gif|webp|svg)$/;
@@ -80,11 +84,11 @@ export function publishPage(project, id, body, { who, before, collab }) {
   }
   if (before?.hash !== spec.hash) {
     // Where a question left for later stood is about the words it asked: a question reworded since starts again.
-    const stood = readJson(join(next, "later-state.json"));
+    const stood = readJson(join(next, LATER_STATE));
     if (stood) {
       const has = (later, q) => Boolean(later?.questions) && Object.hasOwn(later.questions, q);
       const kept = Object.fromEntries(Object.entries(stood).filter(([q]) => has(spec.later, q) && has(before?.later, q) && before.later.questions[q].text === spec.later.questions[q].text));
-      writeWhole(join(next, "later-state.json"), `${JSON.stringify(kept)}\n`);
+      writeWhole(join(next, LATER_STATE), `${JSON.stringify(kept)}\n`);
     }
     // The answers being made come along to the changed page, where it still asks for them, so no one picks them again.
     // The agent's replies under the questions still asked stay, for the same people only, and a person's reply to one stays with them.

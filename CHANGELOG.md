@@ -4,6 +4,31 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.18.1: the team server finds a sign-in by its hash, and its ask pages' polls read no file that did not change
+
+A team server checked each browser request's session by hashing its cookie once for every session kept, and copied every member and session on each check: about 2.5 ms a request at 2,000 sessions. Its inbox walked every page ever published, its open ask pages read and parsed their live status and replies on each poll, and `wf question` opened one request for each page at once. Now a request's secret is hashed once and found by that hash, answered pages past 30 days leave the inbox walk, a page's poll reads a file only when it changed, and `wf question` sends six at a time. The server's routes, the local hub's, and the team's records are split into files by what each owns, each check kept as it was and in its order.
+
+### Upgrading
+
+1. Pin `v2.18.1` in `package.json` and `.claude/settings.json`, and run the package install. Nothing else changes.
+   - A team server runs it as before, `npx wf team serve`, from the same data folder; nothing in it is rewritten.
+
+### Security
+
+- **A sign-in with a name that is not there takes a member's time.** Its decoy scrypt ran at the first version's cost (p=1), about a fifth of a member's (p=5), so how long `POST /__team/login` took told which names exist. It now runs at today's cost. A member whose password was kept at an older cost still answers at that cost until a new invite link sets a new one.
+- **The team's records kept in memory are frozen**, as each request's sign-in check now shares them, so no request can change what another sees.
+
+### Changed
+
+- **A sign-in check costs one hash and a lookup.** A browser's session and a kit's token are found by their SHA-256 in a map kept with the records, rebuilt on each write, and only the member found is copied: 4 µs at 2,000 sessions, where it took 2.2 to 4.5 ms.
+- **The inbox walk leaves out pages answered more than 30 days ago.** Each stays served at its address and in the agent's wait; a write to it brings it back into the inbox. The page answered long ago is no longer copied before it is skipped.
+- **An ask page's polls read memory.** On a team server, `/__ask/<key>/live/<id>` stats the page's status and replies, and reads one only when it changed, as the asks for more already were: 8 µs, where reading a large status and its replies took 555 µs. The local hub reads them as before.
+- **An inbox page's short list** is split by state, not by a search of the waiting ones for each other item: 0.1 ms for 2,000 items, where it took 0.7 ms.
+- **`wf question inbox`, `pull`, and `publish`** send at most six requests to the team server at once.
+- **The hot-paths doc** prices the sign-in check, a password's sign-in (one scrypt, about 175 ms), and an ask page's own polls, and says how many members and sessions a team server holds.
+- **A live poll's kept files** are at most 500 and 32 MB, and a file over 3.2 MB is read each time.
+- **The code** of the team server (`teamServe`, 501 lines) is in `features/team/lib/server/`: the pages in memory, who a request is, and the account, admin, kit, and working-together routes. The local hub's `serve` keeps its router, with its files, writes, archive, and inbox list in `features/ask/lib/view/serve/`. The team's records, its working-together state (`features/team/lib/collab/`), and `wf question` are split the same way. No route, check, or message changed.
+
 ## v2.18.0: every review gate reads one rule after the run, a crashed scan keeps its traceback, and the structure scan measures JavaScript and Python
 
 The review gates disagreed on what may follow the reviewed commit: `npx wf review check`, the commit's and the pull request's gate, allowed the ledger and what `review.diffExclude` leaves out, such as docs, while the chunk track's `reviewed` gate and the screen review's wait allowed only the ledger. So a docs commit after a run passed `wf review check` and failed `wf done chunk`. Now every gate uses the one rule `wf review check` uses. A scan that crashed lost its traceback, and `wf scan` called its exit "often means found something"; now its errors are kept and its last error line printed. The structure scan counted only `.rs`, `.ts`, and `.tsx` files, so for a JavaScript or Python project every count read 0 as if measured; now it measures those too, and says "not measured" where a project has no files of a kind.

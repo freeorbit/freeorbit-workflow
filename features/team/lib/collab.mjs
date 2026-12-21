@@ -12,16 +12,16 @@
 // more than COLLAB_LIMITS.pages are. Its files are written a second after a
 // change, all of a second's changes at once. Each open page holds one event
 // stream (Server-Sent Events); a save names the connection it came from,
-// which is not told it back. The server runs as one process, so the streams
-// are kept here.
-
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+// which is not told it back.
+//
+// Its state is in two parts, in collab/: pages.mjs, each page's kept state
+// and its files; and streams.mjs, the open streams and who is where.
 
 import { checkAnswers } from "../../ask/lib/answers.mjs";
 import { RULES } from "../../ask/lib/rules.mjs";
-import { answersPath, askDir, samePeople } from "../../ask/lib/store.mjs";
-import { writeWhole } from "../../../shared/files.mjs";
+import { samePeople } from "../../ask/lib/store.mjs";
+import { collabPages } from "./collab/pages.mjs";
+import { collabStreams } from "./collab/streams.mjs";
 
 export const COLLAB_LIMITS = {
   thread: 2000, // characters in a line
@@ -36,143 +36,14 @@ export const COLLAB_LIMITS = {
   backlog: 1_000_000, // bytes a stream that does not read may hold before it is closed
 };
 const QID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
-const CONN = /^[A-Za-z0-9_-]{1,40}$/;
-const FLUSH_MS = 1000;
-
-const readJson = (file, fallback) => {
-  try {
-    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : fallback;
-  } catch {
-    return fallback;
-  }
-};
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** The working and collab state of each page, its open streams, and who is where. `viewOf(key)` is a project's folder. */
 export function openCollab(viewOf) {
-  const pages = new Map(); // key/id → { working, collab, fresh }, oldest used first
-  const streams = new Map(); // key/id → Map(conn → { res, who, question, typing, seen, still, checked })
-  const brief = new Map(); // key/id → { assigned: [names], sentBy }, for the inbox, without the page in memory
-  const dirty = new Map(); // key/id → Set of file names to write
-  let flushTimer = null;
-  const k = (key, id) => `${key}/${id}`;
-  const dir = (key, id) => askDir(viewOf(key), id);
-
-  function load(key, id, spec = null) {
-    const at = k(key, id);
-    let page = pages.get(at);
-    if (page) {
-      pages.delete(at);
-      pages.set(at, page);
-    } else {
-      const kept = readJson(join(dir(key, id), "working.json"), null);
-      const collab = { threads: {}, assign: {}, done: {}, sent: null, activity: [], ...readJson(join(dir(key, id), "collab.json"), {}) };
-      page = { working: kept ?? { answers: {}, by: {}, at: {} }, collab, fresh: !kept };
-      pages.set(at, page);
-      evict();
-    }
-    // A page answered before the shared answers (v1.22 and before) starts from its last sent answers, for the same questions.
-    if (page.fresh && spec) {
-      page.fresh = false;
-      const sent = readJson(answersPath(viewOf(key), id), null);
-      if (sent?.hash === spec.hash && sent.answers && typeof sent.answers === "object") page.working = { answers: sent.answers, by: sent.by && typeof sent.by === "object" ? sent.by : {}, at: {} };
-    }
-    return page;
-  }
-  /** Keep at most COLLAB_LIMITS.pages pages that no one has open; their changes are written first. */
-  function evict() {
-    const idle = [...pages.keys()].filter((at) => !streams.has(at));
-    while (idle.length > COLLAB_LIMITS.pages) {
-      const at = idle.shift();
-      write(at);
-      pages.delete(at);
-    }
-  }
-
-  /** Write a page's changed files. */
-  function write(at) {
-    const names = dirty.get(at);
-    const page = pages.get(at);
-    dirty.delete(at);
-    if (!names || !page) return;
-    const [key, id] = at.split("/");
-    for (const name of names) writeWhole(join(dir(key, id), `${name}.json`), `${JSON.stringify(page[name])}\n`);
-  }
-  function flush() {
-    clearTimeout(flushTimer);
-    flushTimer = null;
-    for (const at of [...dirty.keys()]) write(at);
-  }
-  /** Mark a page's file to be written, with the second's other changes. */
-  function save(key, id, name) {
-    const at = k(key, id);
-    dirty.set(at, (dirty.get(at) ?? new Set()).add(name));
-    if (!flushTimer) {
-      flushTimer = setTimeout(flush, FLUSH_MS);
-      flushTimer.unref?.();
-    }
-  }
-  /** Note what happened. */
-  function happened(key, id, who, what, more = {}) {
-    const { collab } = load(key, id);
-    const at = new Date().toISOString();
-    const last = collab.activity.at(-1);
-    // One person's changes to one question within a minute, such as a note saved as it is typed, are one line.
-    if (last && last.who === who && last.what === what && last.question === more.question && Date.parse(at) - Date.parse(last.at) < 60_000) { last.at = at; return; }
-    collab.activity.push({ at, who, what, ...more });
-    if (collab.activity.length > COLLAB_LIMITS.activity) collab.activity.splice(0, collab.activity.length - COLLAB_LIMITS.activity);
-  }
-  const summarize = (key, id, collab) => brief.set(k(key, id), { assigned: Object.values(collab.assign).map((a) => a.name), sentBy: collab.sent?.by ?? null, sentAt: collab.sent?.at ?? null });
-
-  /** Close one stream. */
-  function drop(key, id, conn) {
-    const page = streams.get(k(key, id));
-    const s = page?.get(conn);
-    if (!s) return;
-    page.delete(conn);
-    if (!page.size) streams.delete(k(key, id));
-    try {
-      s.res.end();
-    } catch {
-      // Closed already.
-    }
-  }
-  /**
-   * Send an event to a page's open streams, but the connection it came from.
-   * A stream whose session has ended, or whose person may no longer see the
-   * page, is closed instead, as is one that has stopped reading.
-   */
-  function tell(key, id, type, data, except = "") {
-    const page = streams.get(k(key, id));
-    if (!page) return;
-    const line = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
-    const now = Date.now();
-    let gone = false;
-    for (const [conn, s] of [...page]) {
-      if (conn === except) continue;
-      if (now - s.checked > COLLAB_LIMITS.recheckMs) {
-        s.checked = now;
-        if (!s.still()) { drop(key, id, conn); gone = true; continue; }
-      }
-      if (s.res.writableLength > COLLAB_LIMITS.backlog) { drop(key, id, conn); gone = true; continue; }
-      try {
-        s.res.write(line);
-      } catch {
-        // A stream that cannot take it is closed by its own close event.
-      }
-    }
-    if (gone) tellPeople(key, id);
-  }
-  /** Who is on a page: each person once, where they last were, and whether they type. */
-  function people(key, id) {
-    const seen = new Map();
-    for (const s of (streams.get(k(key, id)) ?? new Map()).values()) {
-      const was = seen.get(s.who.name);
-      if (!was || s.seen > was.seen) seen.set(s.who.name, { name: s.who.name, role: s.who.client ? "client" : s.who.role, question: s.question, typing: s.typing, seen: s.seen });
-    }
-    return [...seen.values()].map(({ seen: _, ...p }) => p).sort((a, b) => a.name.localeCompare(b.name));
-  }
-  const tellPeople = (key, id) => tell(key, id, "presence", { people: people(key, id) });
+  const live = collabStreams(COLLAB_LIMITS, (key, id) => kept.load(key, id));
+  const kept = collabPages(viewOf, live.isOpen, COLLAB_LIMITS);
+  const { load, save, happened, summarize } = kept;
+  const { tell } = live;
 
   /**
    * Save answers to some questions, each a value or null to clear it: checked
@@ -226,13 +97,7 @@ export function openCollab(viewOf) {
     },
 
     /** Whom a page's questions are assigned to, and who sent it, for the inbox: from memory, or its file once. */
-    brief(key, id) {
-      if (!brief.has(k(key, id))) {
-        const page = pages.get(k(key, id));
-        summarize(key, id, page?.collab ?? { assign: {}, sent: null, ...readJson(join(dir(key, id), "collab.json"), {}) });
-      }
-      return brief.get(k(key, id));
-    },
+    brief: kept.brief,
 
     /**
      * The shared answers a page published again with other questions starts
@@ -264,10 +129,8 @@ export function openCollab(viewOf) {
      */
     forget(key, id, { removed = false } = {}) {
       tell(key, id, removed ? "removed" : "replaced", {});
-      for (const conn of [...(streams.get(k(key, id))?.keys() ?? [])]) drop(key, id, conn);
-      dirty.delete(k(key, id));
-      pages.delete(k(key, id));
-      brief.delete(k(key, id));
+      live.closeAll(key, id);
+      kept.forget(key, id);
     },
 
     /** Save one question's answer, or clear it with null. */
@@ -336,55 +199,9 @@ export function openCollab(viewOf) {
       return collab.sent;
     },
 
-    /**
-     * Open a page's event stream for a person: tells them the page's state
-     * at once, then each change; a comment every 20 s keeps proxies from
-     * closing it. `still()` says whether their session and their right to the
-     * page hold yet, checked again as events go. `extra` goes with the first
-     * event. Closing it takes the person off the page.
-     */
-    open(req, res, key, id, who, conn, still = () => true, extra = {}) {
-      if (!CONN.test(String(conn))) conn = Math.random().toString(36).slice(2, 12);
-      const page = streams.get(k(key, id)) ?? new Map();
-      const mine = (p) => [...p.values()].filter((s) => s.who.name === who.name).length;
-      const theirsAll = [...streams.values()].reduce((n, p) => n + mine(p), 0);
-      if (!page.has(conn) && (page.size >= COLLAB_LIMITS.conns || mine(page) >= COLLAB_LIMITS.connsPerson || theirsAll >= COLLAB_LIMITS.connsPersonAll)) {
-        return res.writeHead(503, { "Content-Type": "text/plain" }).end("too many open pages; close one\n");
-      }
-      if (page.has(conn)) drop(key, id, conn);
-      if (!streams.has(k(key, id))) streams.set(k(key, id), page);
-      res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", Connection: "keep-alive", "X-Accel-Buffering": "no", "X-Content-Type-Options": "nosniff" });
-      const entry = { res, who, question: null, typing: false, seen: Date.now(), still, checked: Date.now() };
-      streams.get(k(key, id)).set(conn, entry);
-      const { working, collab } = load(key, id);
-      res.write(`event: hello\ndata: ${JSON.stringify({ working, collab, people: people(key, id), conn, ...extra })}\n\n`);
-      tellPeople(key, id);
-      const beat = setInterval(() => { try { res.write(": ping\n\n"); } catch { /* closed */ } }, 20_000);
-      beat.unref?.();
-      req.on("close", () => {
-        clearInterval(beat);
-        const now = streams.get(k(key, id));
-        // A stream opened again with the same connection is not this one.
-        if (now?.get(conn) !== entry) return;
-        now.delete(conn);
-        if (!now.size) streams.delete(k(key, id));
-        tellPeople(key, id);
-      });
-    },
-
-    /** Where a person is on the page, and whether they type, from their open stream's connection. Told only when it changes. */
-    presence(key, id, who, conn, question, typing) {
-      const s = streams.get(k(key, id))?.get(conn);
-      if (!s || s.who.name !== who.name) throw new Error("open the page first");
-      const where = question == null ? null : String(question).slice(0, 64);
-      const changed = s.question !== where || s.typing !== Boolean(typing);
-      s.question = where;
-      s.typing = Boolean(typing);
-      s.seen = Date.now();
-      if (changed) tellPeople(key, id);
-    },
-
-    people,
-    flush,
+    open: live.open,
+    presence: live.presence,
+    people: live.people,
+    flush: kept.flush,
   };
 }
