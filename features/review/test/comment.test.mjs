@@ -177,7 +177,7 @@ test("a ledger file that links out of the project is not read", { skip: process.
   mkdirSync(join(root, "docs/log/review"), { recursive: true });
   symlinkSync(join(outside, "secret.md"), join(root, L));
   const out = [];
-  runReviewComment(root, config, { base: "0".repeat(40) }, { log: (line) => out.push(line) });
+  runReviewComment(root, config, { base: "0".repeat(40) }, { env: {}, log: (line) => out.push(line) });
   assert.doesNotMatch(out.join("\n"), /LEAKED/);
   assert.match(out.join("\n"), /### Open, from this pull request \(0\)/);
 });
@@ -212,7 +212,7 @@ test("wf review comment reads the base through git, and posting finds the job's 
   git("add", "a.js", L);
   git("-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "head");
   const out = [];
-  assert.equal(runReviewComment(root, config, { base: baseCommit }, { log: (line) => out.push(line) }), 0);
+  assert.equal(runReviewComment(root, config, { base: baseCommit }, { env: {}, log: (line) => out.push(line) }), 0);
   const said = out.join("\n");
   assert.match(said, /\*\*Review gate:\*\* off, as `review\.gates\.pr` is at the base\./);
   assert.match(said, new RegExp(`Base \`${baseCommit.slice(0, 7)}\` → head \`${git("rev-parse", "--short=7", "HEAD")}\``));
