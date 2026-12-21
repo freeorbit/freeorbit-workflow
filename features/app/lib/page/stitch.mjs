@@ -17,7 +17,7 @@ export async function stitchPage(p, out, capture) {
   // Only the windows after the first need it, read once a dialog's backdrop is gone.
   let beside = null;
   const parts = [];
-  let overlap = 0;
+  let overlap;
   try {
     for (let top = 0, i = 0; ; i++) {
       const at = Math.min(top, box.max);

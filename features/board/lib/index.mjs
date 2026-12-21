@@ -405,7 +405,7 @@ export async function runBoard(context, [sub, ...args], { env = process.env, fet
     try {
       left = await apply(client, config, board, result, log, me.id);
     } catch (error) {
-      throw new Error(`${error.message}. The changes before it are written; run npx --no wf board sync again to finish (TB-12)`);
+      throw new Error(`${error.message}. The changes before it are written; run npx --no wf board sync again to finish (TB-12)`, { cause: error });
     }
     // An edit monday ignored, or kept another way, is a problem: the next sync would only plan it again.
     if (left?.length) {

@@ -245,11 +245,11 @@ async function chosenRun(ctx, args) {
   if (mode === "sample" && areas) throw new Error("a sample is its own list of screens, so --area does not go with --sample; name the area's screens in the file");
   // The lists are read once for a review run. The project's module is asked for its trace only by the runs that read it:
   // a targeted run for its list, and a sample for what to say next.
-  const lists = mode ? await currentLists(ctx, shotsFor(args, mode), { trace: mode === "targeted" || mode === "sample" }) : null;
+  const lists = mode ? await currentLists(ctx, shotsFor(args), { trace: mode === "targeted" || mode === "sample" }) : null;
   const chosen = pick(ctx, args, screens, mode, lists);
   if (!chosen && !areas) throw new Error("say --light, --targeted, --deep, --sample @<file>, --defer, --chunk N, --all, --area A, or screen names; wf screens scope shows the lists");
   const picked = inAreas(chosen ?? screens, areas, ctx.root, ctx.config);
-  const shots = shotsFor(args, mode);
+  const shots = shotsFor(args);
   const unset = shotsProblem(shots, ctx.config);
   if (unset) throw new Error(unset);
   // A review run not yet accepted is not shot over by a run by name, nor a chunk-end one by a sample, which would leave only its screens to accept.

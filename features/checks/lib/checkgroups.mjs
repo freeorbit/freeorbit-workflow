@@ -71,7 +71,7 @@ const KEYS = ["setup", "apt", "aptCache", "cache", "timeout"];
 // The build caches a group can keep, each saved by a push to the base branch.
 export const CACHES = ["cargo"];
 // A branch name a push trigger reads as that one branch, with no pattern in it.
-const BRANCH = /^[A-Za-z0-9._\/-]+$/;
+const BRANCH = /^[A-Za-z0-9._/-]+$/;
 
 /** Whether a group keeps a build cache, which a push to the base branch saves. */
 export const cachesOn = (config) => groupsOf(config).some((group) => group.settings.cache?.length);

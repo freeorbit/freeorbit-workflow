@@ -238,9 +238,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/ask/lib/command/
 
+- `answers.mjs`: `wf ask answers`, `import`, `export`, and `history`: the answers to a page, shown, brought back from an exported page, written out as one file, and every round kept.
 - `build.mjs`: `wf ask templates`, `example`, `fields`, `page`, `open`, and `model-check`: what a page is built from, the page built and opened, and whether the migrations build the data model it approved.
 - `context.mjs`: What every `wf ask` subcommand starts from: the project, its own templates and parts, the page asked about, and the team server it went to, if any.
 - `record.mjs`: `wf ask record`, and `wf question ask`: the answers recorded to the logs, each question left for later sent to the team server, and the open questions asked again on a page of their own.
+- `remove.mjs`: `wf ask remove` and `prune`: the pages done with, removed here and on the team server they went to.
 - `talk.mjs`: `wf ask live`, `reply`, and `more`: what the agent says on a page still open, a live page's status, a reply under a question, and more where the person asked for it, each drawn in place.
 - `wait.mjs`: `wf ask wait`: block until a page's answers are sent, or the person asks for more, telling them on the desktop that an agent waits.
 
@@ -829,7 +831,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## shared/test/
 
-- Tests: `cdp.test.mjs`, `envfile.test.mjs`, `kinds.test.mjs`, `lock.test.mjs`, `platform.test.mjs`, `reachable.test.mjs`, `within.test.mjs`
+- Tests: `cdp.test.mjs`, `envfile.test.mjs`, `json.test.mjs`, `kinds.test.mjs`, `lock.test.mjs`, `platform.test.mjs`, `reachable.test.mjs`, `within.test.mjs`
 
 ## shared/test/fixtures/
 

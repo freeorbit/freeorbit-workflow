@@ -60,13 +60,11 @@ test("a screen is read again when a picture taken now or its frame changed", () 
 });
 
 test("each ticked viewport is shot as a new install shows it, and stressed when ticked", () => {
-  assert.deepEqual(shotsFor([], "light"), ["wide-default"]);
-  assert.deepEqual(shotsFor([], "deep"), ["wide-default"], "Default only, unless asked");
-  assert.deepEqual(shotsFor([], null), ["wide-default"]);
-  assert.deepEqual(shotsFor(["--wide"], "deep"), ["wide-default"], "no stress, only what a new install shows");
-  assert.deepEqual(shotsFor(["--narrow", "--stress"], "light"), ["narrow-default", "narrow-stress"]);
-  assert.deepEqual(shotsFor(["--wide", "--narrow", "--stress"], "light").length, 4);
-  assert.throws(() => shotsFor(["--stress"], "deep"), /needs a viewport/);
+  assert.deepEqual(shotsFor([]), ["wide-default"], "Default only, unless asked");
+  assert.deepEqual(shotsFor(["--wide"]), ["wide-default"], "no stress, only what a new install shows");
+  assert.deepEqual(shotsFor(["--narrow", "--stress"]), ["narrow-default", "narrow-stress"]);
+  assert.deepEqual(shotsFor(["--wide", "--narrow", "--stress"]).length, 4);
+  assert.throws(() => shotsFor(["--stress"]), /needs a viewport/);
 });
 
 test("one session walks the Reach once and shoots each look", () => {
@@ -195,10 +193,10 @@ test("narrow and stress are a project's own: off until set, and asking for them 
   assert.equal(plain.screens.narrow, "");
   assert.deepEqual(plain.screens.stress, {});
   assert.equal(shotsProblem(["wide-default"], plain), null, "Default needs nothing set");
-  assert.match(shotsProblem(shotsFor(["--narrow"], "deep"), plain), /set screens\.narrow/);
-  assert.match(shotsProblem(shotsFor(["--wide", "--stress"], null), plain), /set screens\.stress/);
+  assert.match(shotsProblem(shotsFor(["--narrow"]), plain), /set screens\.narrow/);
+  assert.match(shotsProblem(shotsFor(["--wide", "--stress"]), plain), /set screens\.stress/);
   const set = merge(DEFAULTS, { screens: { narrow: "800x560", stress: { appearance: "light" } } });
-  assert.equal(shotsProblem(shotsFor(["--wide", "--narrow", "--stress"], "deep"), set), null);
+  assert.equal(shotsProblem(shotsFor(["--wide", "--narrow", "--stress"]), set), null);
 });
 
 test("a virtual display keeps apart from the person's desktop: no KWin scripts, its own D-Bus", () => {

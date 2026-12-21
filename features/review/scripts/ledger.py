@@ -226,16 +226,20 @@ def set_finding(args, ledger, closed):
     finding = args.id
     today = args.date or date.today().isoformat()
     in_ledger = block_at(ledger, finding)
-    found = None if in_ledger else closed.find(finding)
-    if not in_ledger and not found:
+    if in_ledger:
+        name, place = None, in_ledger
+    elif found := closed.find(finding):
+        name, place = found
+    else:
         sys.exit(f"No finding {finding}.")
-    name, place = (None, in_ledger) if in_ledger else found
     block = (ledger if in_ledger else closed.files[name])[place[0] : place[1]]
     row = row_of(ledger if in_ledger else closed.summary, finding)
     if row is None:
         where = "the ledger's summary" if in_ledger else "the closed file's summary"
         sys.exit(f"{finding} has details but no row in {where}; add its row, then run this again.")
     was = field(block, "Status")
+    if was is None:
+        sys.exit(f"{finding}'s details have no Status row; add it, then run this again.")
     status = args.status or was
     if args.severity:
         block = set_field(block, "Severity", args.severity)
@@ -385,9 +389,17 @@ def prune(ledger, closed, keep="drop", keep_for="", today=None):
     return ledger, closed
 
 
+def open_heading(ledger):
+    """Where the ledger's ## Open heading starts, which ends its summary and starts its details."""
+    head = re.search(r"^## Open$", ledger, re.M)
+    if not head:
+        sys.exit("The ledger has no ## Open heading; add it above the open findings' details, then run this again.")
+    return head.start()
+
+
 def summary_of(ledger, closed):
     """Each group's summary rows, and where its details live."""
-    head = re.search(r"^## Open$", ledger, re.M).start()
+    head = open_heading(ledger)
     groups = {}
     for name in ["Open", "Fixed, waiting for review"]:
         start, end = section(ledger[:head] + "\n## End\n", "###", name)
@@ -424,18 +436,19 @@ def problems(ledger, closed):
                 found.append(f"{finding}: status {status} under {name}")
             if name == "Closed":
                 hit = closed_index.get(finding)
-                home, at = (closed.files[hit[0]], hit[1]) if hit else (None, None)
+                where = (closed.files[hit[0]], hit[1], closed.link(hit[0], finding)) if hit else None
             else:
-                home, at = open_home, open_index.get(finding)
-            if not at:
+                at = open_index.get(finding)
+                where = (open_home, at, f"#{finding.lower()}") if at else None
+            if not where:
                 found.append(f"{finding}: no details")
                 continue
+            home, at, want = where
             if field(home[at[0] : at[1]], "Status") != status:
                 found.append(f"{finding}: row says {status}, details say {field(home[at[0] : at[1]], 'Status')}")
-            want = closed.link(hit[0], finding) if name == "Closed" else f"#{finding.lower()}"
             if link != want:
                 found.append(f"{finding}: link points at the wrong place")
-    summaries = ledger[: re.search(r"^## Open$", ledger, re.M).start()] + closed.summary
+    summaries = ledger[: open_heading(ledger)] + closed.summary
     found += [f"{finding}: details in the summary" for finding in re.findall(rf"^### ({ID})$", summaries, re.M)]
     ids = Counter(re.findall(rf"^\| \[({ID})\]", "".join(rows for rows, _ in groups.values()), re.M))
     found += [f"{finding}: two rows" for finding in sorted(i for i, n in ids.items() if n > 1)]
