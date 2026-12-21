@@ -23,6 +23,7 @@ The prompt names:
 - **Mode:** `security`, `structure`, `performance`, or `verify`.
 - **Scope:** `full`, or a list of files changed since the last review.
 - **Diff:** a file holding the changes in scope, on a light diff run.
+- **Dependency diff:** in security mode, and in verify mode when a draft cites it, the change to the dependency files the scope and the diff leave out, such as lockfiles, under a list of what to look at first.
 - **Scanner output:** a folder of JSON and text files, in security, structure, and performance mode.
 - **Drafts:** the draft findings to check, in verify mode.
 - **Ledger**, **Closed**, **Closed details**, **Decisions:** the findings ledger, its closed summary, the folder of closed findings' details, and the decisions folder.
@@ -39,7 +40,7 @@ Only what the prompt names, and:
 - The decisions log, the files under the Decisions folder, one per area and topic. Search them for a draft finding's topic, and never read one in full.
 - The ledger. Read its Summary, which ends at the `## Open` heading. Search for one ID when you need a finding's details, and never read the file in full. Verify mode does not read the ledger.
 - The closed summary: one row per finding closed as rejected, accepted-risk, or accepted-cost, each linking to its details in a file of the closed details folder. Verified and superseded findings are not kept, unless its intro says they are archived there. Search the summary for a file path or a few title words, then search the linked file for that one ID. Never read either in full.
-- The diff file, the scope list, and the scanner output folder the prompt names, including any files copied into that folder for review.
+- The diff file, the dependency diff, the scope list, and the scanner output folder the prompt names, including any files copied into that folder for review.
 - On the web, only the sources Web names. A search names them in `allowed_domains`; the guard refuses one that does not.
 
 ## What you must not read
@@ -64,6 +65,7 @@ In diff scope with no diff file, read the changed files and what they call or ar
 
 1. Read the threat model. It says what is protected, from whom, and at which boundaries. With no threat model, walk the rubric's security rules instead and say so.
 2. Read every file in the scanner output folder. Each advisory at a version in a lockfile is a `DEP-` finding. Use the advisory's ID, its severity, the dependency path, and the first fixed version. One finding per advisory, not one per crate that pulls it in. An outdated package with no advisory is Info, and only in full scope. A secret scanner's record is a `SEC-` finding against the rubric's rule for stored secrets, and a fuzzer output that ends in a crash is a `SEC-` finding against its rule for untrusted input.
+   With a dependency diff, read its **Look at these first** list whole: the scan found each item by parsing both sides of the lockfile, so none is a guess, and an empty list means only that no check matched. A package whose source moves to another host or off the registry, whose registry tarball names another package, whose hash changes while its version does not, or an address, key, or field the list says could make the parse differ from the package manager's, is a `SEC-` finding against the rubric's rule for pinned bytes, unless the manifest or a decision names that source; a committed change and one not committed yet are both findings. Then read **The change** as far as you need, from each hunk's header to the lockfile's lines. A new package or version from the registry it came from, under its own name, is not a finding unless an advisory names it. When either part says it was cut, say in your summary that the run did not see the whole change.
 3. Walk each boundary in the threat model that the code in scope touches, and check that what must hold there does. Follow a value across files: from where it enters to where it is used. Check the `SEC-` rules as you go, and any permission or content-security config when it is in scope.
 4. A code finding is a `SEC-` finding. A real risk at no listed boundary, or under no rule, is an `STD-` finding that names what the threat model or rubric should add. Do not stretch a rule to fit.
 5. A gap the threat model lists under "Known gaps" is not a finding, unless you have evidence it has grown. Say so under "Still present".

@@ -466,9 +466,11 @@ test("a docs-only branch with a linked lockfile fails before the no-code pass, a
   assert.equal(linkedDeps(mkdtempSync(join(tmpdir(), "wf-no-git-")), ["package-lock.json"]), null);
 });
 
-test("wf scan diff says when a dependency file changed and no deps scan checks it", () => {
+test("wf scan diff says when a dependency file changed, whether a deps scan ran, and where deps.diff is", () => {
+  const audit = [{ name: "audit", run: "npm audit" }];
   assert.equal(depsLine(false, [], false), "");
-  assert.equal(depsLine(true, [{ name: "audit", run: "npm audit" }], true), " A dependency file changed, so the deps scans ran.");
-  assert.match(depsLine(true, [], true), /review\.scans\.deps lists no scan, so nothing checks the ones the review's diff leaves out, such as lockfiles\.$/);
+  assert.equal(depsLine(true, audit, false), " A dependency file changed, so the deps scans ran.");
+  assert.match(depsLine(true, audit, true), /so the deps scans ran; the change to the ones the review's diff leaves out, such as a lockfile, is in \.cache\/review-scan\/deps\.diff, with what to look at first, for the security pass\.$/);
+  assert.match(depsLine(true, [], true), /review\.scans\.deps lists no scan; the change .* is in \.cache\/review-scan\/deps\.diff, with what to look at first, for the security pass\.$/);
   assert.match(depsLine(true, [], false), /so the review's diff is all that checks it\.$/, "a package.json the diff shows");
 });

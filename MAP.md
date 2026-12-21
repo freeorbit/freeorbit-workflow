@@ -547,6 +547,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## features/review/lib/
 
 - `comment.mjs`: The pull request's review comment: what the code review found and what was done with it, its own findings first, read from the committed ledger at the head against the base's, as Markdown tables.
+- `depsdiff.mjs`: Writes deps.diff, for the review's security pass: the change to each lockfile review.diffExclude leaves out of changes.diff, with what to look at first.
 - `languages.mjs`: The languages a project's code is in, each with its own rubric: rules that sharpen the generic code, performance, and data standards for that language.
 - `review.mjs`: The review module's scripts.
 - `threatmodel.mjs`: Whether a project past Step 3 has drafted its threat model and its hot-paths doc, the two docs the code review reads: doc:check's line for each still missing or still the kit's empty template.
@@ -575,7 +576,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/review/test/
 
-- Tests: `choose.test.mjs`, `cli.test.mjs`, `comment.test.mjs`, `gate.test.mjs`, `languages.test.mjs`, `review.test.mjs`, `threat-model.test.mjs`
+- Tests: `choose.test.mjs`, `cli.test.mjs`, `comment.test.mjs`, `depsdiff.test.mjs`, `gate.test.mjs`, `languages.test.mjs`, `review.test.mjs`, `threat-model.test.mjs`
 
 ## features/screens/
 

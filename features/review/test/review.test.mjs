@@ -57,6 +57,8 @@ test("a diff scan writes the scope, runs the scans in order, and writes the diff
   assert.match(diff, /\+new/);
   assert.match(diff, /package\.json/);
   assert.doesNotMatch(diff, /pnpm-lock/);
+  assert.equal(result.depsDiff, true, "the untracked pnpm-lock.yaml");
+  assert.match(readFileSync(out("deps.diff"), "utf8"), /### Not committed yet: "pnpm-lock\.yaml"\nnew file mode \d+\n@@ -0,0 \+1 @@\n\+lock\n/);
 });
 
 /** A throwaway git repo with one commit. */

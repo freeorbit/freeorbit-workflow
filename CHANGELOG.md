@@ -4,6 +4,29 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.16.3: the code review that a lockfile change asks for reads the lockfile's change
+
+Since v2.16.2 a change to a lockfile needs a review run, but `review.diffExclude` still leaves lockfiles out of the reviewer's scope and diff, and only the scans under `review.scans.deps`, none by default, read them. So a run on a lockfile that only swapped a `resolved` address or an `integrity` hash at the same version saw nothing, reported no new findings, and passed the gate. Now `npx wf scan diff` writes the change to such a file to `.cache/review-scan/deps.diff`, with what to look at first, and the security pass reads it.
+
+### Upgrading
+
+1. Pin `v2.16.3` in `package.json` and `.claude/settings.json`, and run the package install; the review skill and the `code-reviewer` agent come with the plugin.
+   - A light or deep run whose change reaches a `review.depFiles` file that `review.diffExclude` leaves out writes `deps.diff`, and its `Scope:` line names it. The review skill names it on the security pass's prompt as `Dependency diff:`, and on the verify pass's when a draft cites it, and runs the security pass alone when it is all the run has to read.
+   - Its **Look at these first** list is what its checks found, comparing each side of the lockfile by entry: a host the lockfile did not use, a source other than a registry, a registry tarball whose path names another package, and a source or hash that changes at the same version. npm's `package-lock.json` and `npm-shrinkwrap.json`, and Bun's `bun.lock`, are compared as `JSON.parse` reads them; Yarn's `yarn.lock` and pnpm's `pnpm-lock.yaml` by indentation, each entry's fields in any order. **The change** below it is the `-U0` diff, leaving out only a dependency's range lines, cut at 256 KiB with a line that says so; the checks run on the whole change. Bun's binary `bun.lockb` shows only as changed: commit `bun.lock` for a change the pass can read.
+   - Nothing changes in the gate, which still cannot tell that the security pass ran, as it cannot tell any run did. A deps scan under `review.scans.deps`, such as `npm audit`, still finds advisories, which `deps.diff` does not.
+
+### Security
+
+- **The security pass reads a lockfile's change.** A package whose source moves to another host, or whose hash changes at the same version, is a `SEC-` finding against the rubric's rule for pinned bytes, `SEC-SUPPLY` in the kit's rubric.
+- **An escaped or repeated key cannot hide it in npm's or Bun's lockfile**, since `deps.diff` compares what `JSON.parse` reads, as the package manager does. In Yarn's and pnpm's, a reorder or a comment changes nothing, and a field given twice, a key no quote rule reads, an escape, or a YAML anchor, alias, or tag is listed first.
+- **A host is the one `URL` reads**, as npm's and Yarn's fetchers read it, so `https://evil.example?@registry.npmjs.org/...` counts as `evil.example`; an address with a user part, or one `URL` cannot read, is listed.
+- **The committed change and the one not committed yet are apart**, so a work tree that undoes a committed swap cannot hide it from the run that marks the commit reviewed, and a moved lockfile is compared with its old path.
+- **A `.gitattributes` cannot hide it.** `deps.diff`, and now the review's `changes.diff`, are made with no text conversion or external diff driver, and `deps.diff` with `--text`, so a lockfile marked `binary` or `-diff` shows its lines. A failed git command fails the scan, rather than reading as no change.
+
+### Fixes
+
+- **The light run's diff** lists an untracked file whose name has a letter outside ASCII, which git quoted, so it was left out.
+
 ## v2.16.2: the review gate counts a change to a lockfile or a dependency manifest as code
 
 `review.diffExclude` leaves `package-lock.json`, `pnpm-lock.yaml`, and `yarn.lock` out of the review's diff by default, for the dependency scans to judge. The review gates took that list as what needs no review too. So a pull request that only changed a lockfile's `resolved` or `integrity` passed with no review needed, though the lockfile decides what `npm ci` installs and runs. Now a file `review.depFiles` names is code to the gates, wherever `review.diffExclude` matches it.
