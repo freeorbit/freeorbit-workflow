@@ -4,6 +4,22 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.18.2: blind agents keep out of git's own folder
+
+A blind agent could read `.git/config`, which can hold a token in a remote URL: the code reviewer may read every file, and the guard let a Read, a Grep, or a Glob name git's own folder. Claude Code's Grep leaves `.git` out of a folder search, but a glob that names it, such as `*` or `**`, reads it again. Now the guard keeps every blind agent out of git's own folder.
+
+### Upgrading
+
+1. Pin `v2.18.2` in `package.json` and `.claude/settings.json`, and run the package install. Nothing in the project changes.
+
+### Security
+
+- **No blind agent reads git's own folder.** A Read, Grep, or Glob of a path in `.git`, in any repository in the project, whatever its case and through any link, is refused. A Grep over a folder that holds a repository's `.git` is refused when its glob could name `.git`, such as `*`, `**`, or `**/*`; a glob that names files, such as `*.rs`, passes as before.
+
+### Fixed
+
+- **`ledger.py set` and `check`** stop with a sentence that says what to add when a finding's details have no Status row, or the ledger has no `## Open` heading, not a Python traceback.
+
 ## v2.18.1: the team server finds a sign-in by its hash, and its ask pages' polls read no file that did not change
 
 A team server checked each browser request's session by hashing its cookie once for every session kept, and copied every member and session on each check: about 2.5 ms a request at 2,000 sessions. Its inbox walked every page ever published, its open ask pages read and parsed their live status and replies on each poll, and `wf question` opened one request for each page at once. Now a request's secret is hashed once and found by that hash, answered pages past 30 days leave the inbox walk, a page's poll reads a file only when it changed, and `wf question` sends six at a time. The server's routes, the local hub's, and the team's records are split into files by what each owns, each check kept as it was and in its order.
