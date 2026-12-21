@@ -21,7 +21,7 @@ import { viewEntry } from "../../ask/lib/view/view.mjs";
 import { retiredRuns } from "../../config/lib/config.mjs";
 import { report, toolFinder, toolRows, onPath, pathExtensions } from "./tools.mjs";
 import { hook } from "../../index.mjs";
-import { checkWorkflowState, reviewWorkflowState, trackWorkflowState } from "../../git/lib/github.mjs";
+import { checkWorkflowState, trackWorkflowState } from "../../git/lib/github.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 
 const ok = (note = "", lines = []) => ({ status: "OK", note, lines });
@@ -36,16 +36,8 @@ export function pinnedTag(pkg) {
   return kitSpec(pkg)?.match(/#(v[\w.-]+)$/)?.[1] ?? null;
 }
 
-/** Each check as [label, run]; `io` swaps the outside calls for tests. */
-export function doctorSteps(root, project, io = {}) {
-  const { config } = project;
-  // A stalled connection ends in 15 seconds, as a SKIP, never a doctor that waits on it.
-  const gh = io.gh ?? ((args) => spawnProgram("gh", args, { cwd: root, encoding: "utf8", timeout: 15000 }));
-  const unanswered = (run) => (run.error?.code === "ETIMEDOUT" ? "gh did not answer in 15 seconds" : run.error ? "gh is not installed" : null);
-  const kitVersion = io.kitVersion ?? (() => json(root, "node_modules/freeorbit-workflow/package.json")?.version ?? null);
-  const pkg = json(root, "package.json");
-  const settings = json(root, ".claude/settings.json");
-  const tag = pinnedTag(pkg);
+/** The config: its keys, its features and what they require, and its roles. */
+function configSteps(root, { config }) {
   return [
     ["the config names only known keys", () => {
       const raw = json(root, ".workflow/config.json");
@@ -73,6 +65,12 @@ export function doctorSteps(root, project, io = {}) {
       const found = roleProblems(config);
       return found.length ? fail(found.join("; ")) : ok();
     }],
+  ];
+}
+
+/** The kit: its pin, the installed kit, and Claude Code's settings and plugin at the same tag. */
+function kitSteps(root, { config, io, kitVersion, settings, tag }) {
+  return [
     ["package.json pins the kit at a tag", () => (tag ? ok(tag) : fail(`add freeorbit-workflow as git+https://github.com/${KIT_REPO}.git#<tag> to devDependencies`))],
     ["the installed kit is the pinned one", () => {
       const version = kitVersion();
@@ -96,6 +94,12 @@ export function doctorSteps(root, project, io = {}) {
       if (report.problems.length) return fail(`${report.problems.filter((line) => !line.startsWith("first,")).length} to install or update`, lines);
       return ok(report.notes.length ? `${tag}, but the marketplace is not` : tag, lines);
     }],
+  ];
+}
+
+/** What the kit keeps in the project: the docs, the agent settings, the review's rubrics and ledger, the tools, the screen runs, and the ask-pages server. */
+function projectSteps(root, { config, io, project }) {
+  return [
     ["docs are in step", async () => {
       const found = await docProblems(project);
       return found.length ? fail(`${found.length} problems; run npx wf doc:check`) : ok();
@@ -146,6 +150,12 @@ export function doctorSteps(root, project, io = {}) {
       if (kind === "untidy") return fail("wf view serve is in .claude/launch.json under another name, or more than once; run npx wf view setup to keep one ask-pages entry");
       return fail("the ask-pages entry in .claude/launch.json runs something of the project's own; rename it, or make it run wf view serve");
     }],
+  ];
+}
+
+/** GitHub: the generated workflows, the branch hooks, the repository through gh, and its squash setting. */
+function githubSteps(root, { config, gh, io, unanswered }) {
+  return [
     ["the check workflow is in step", () => {
       const { level, note } = checkWorkflowState(root, config);
       return { ok: () => ok(), fail: () => fail(note), warn: () => warn(note), skip: () => skip(note) }[level]();
@@ -176,10 +186,24 @@ export function doctorSteps(root, project, io = {}) {
       return { ok: () => ok(), fail: () => fail(note), skip: () => skip(note) }[level]();
     }],
     ["the review workflow is in step", () => {
-      const { level, note } = reviewWorkflowState(root, config);
+      const review = hook("review", "files", featuresOn(config, root));
+      const { level, note } = review ? review.workflowState(root, config) : { level: "skip", note: "review is off; npx wf features says why" };
       return { ok: () => ok(), fail: () => fail(note), skip: () => skip(note) }[level]();
     }],
   ];
+}
+
+/** Each check as [label, run]; `io` swaps the outside calls for tests. */
+export function doctorSteps(root, project, io = {}) {
+  const { config } = project;
+  // A stalled connection ends in 15 seconds, as a SKIP, never a doctor that waits on it.
+  const gh = io.gh ?? ((args) => spawnProgram("gh", args, { cwd: root, encoding: "utf8", timeout: 15000 }));
+  const unanswered = (run) => (run.error?.code === "ETIMEDOUT" ? "gh did not answer in 15 seconds" : run.error ? "gh is not installed" : null);
+  const kitVersion = io.kitVersion ?? (() => json(root, "node_modules/freeorbit-workflow/package.json")?.version ?? null);
+  const settings = json(root, ".claude/settings.json");
+  const tag = pinnedTag(json(root, "package.json"));
+  const context = { config, gh, io, kitVersion, project, settings, tag, unanswered };
+  return [...configSteps(root, context), ...kitSteps(root, context), ...projectSteps(root, context), ...githubSteps(root, context)];
 }
 
 /** Run the checks and print them; returns the exit code. */

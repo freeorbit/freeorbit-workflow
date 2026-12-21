@@ -56,9 +56,20 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `hooks-timing.mjs`: Times the git hooks' path on this computer, as git runs it: a new Node process for `wf hooks pre-commit` on every commit and `wf hooks pre-push` on every push, each against Node's own start.
 - `issue-reader.md`: You read the issues people opened on the freeorbit-workflow repository, and draft how each should be triaged.
 - `issues.mjs`: This repository's own issue process, for the `issues` skill in .claude/skills.
+- `lint.mjs`: The kit's lint and type check, as CI runs them: tsc and ESLint's promise rules on the JavaScript, ruff and pyright on the Python.
 - `map.mjs`: `npm run map`: writes MAP.md, every tracked file of the kit by folder, each with what it is for, so a person or an agent finds the right file without opening many.
 - `move.mjs`: `node dev/move.mjs <from> <to> [<from> <to> ...] [--write]`: moves kit files or folders with git mv, and rewrites every relative import, dynamic import, and `new URL("…", import.meta.url)` that point…
 - `smoke.mjs`: A new project's first hour on this computer, end to end, with the kit from this checkout: init, the docs check and the doctor, the branch hooks, the tracks, a question sheet, the web driver against a…
+
+## dev/lint/
+
+- `eslint.config.mjs`: ESLint's config for the kit's lint, which dev/lint.mjs runs: the recommended rules and typescript-eslint's promise rules.
+- `package-lock.json`: The lint's tools' lockfile, which pins every package they need, with its hash.
+- `package.json`: The lint's tools, for CI and dev/lint.mjs only: tsc, ESLint with typescript-eslint, and pyright, at pinned versions.
+- `pyrightconfig.json`: pyright's config for the type check of the Python scripts.
+- `requirements.txt`: ruff for the lint, pinned with the hash of each of its wheels.
+- `ruff.toml`: ruff's config for the lint of the Python scripts: the rules it selects, and why each it leaves out is off.
+- `tsconfig.json`: tsc's config for the type check of the JavaScript, and the program ESLint's promise rules read types from.
 
 ## docs/adoption/
 
@@ -102,28 +113,34 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## features/app/lib/
 
 - `appsettings.mjs`: What `wf app` knows about the app before it starts anything: its settings from the config and the instance number, Chromium's arguments, the page among Chromium's targets, the psql and database paths…
-- `beat.mjs`: The thread that beats for a lock's holder (holder.mjs), in a file of its own so it needs neither the process's environment nor its flags.
-- `cause.mjs`: Why an app or a server stopped, in one line, from its log: the driver puts it first in a failed start's error, and wf screens reports it per screen, so a panic is named even under a long backtrace an…
-- `clickTarget.mjs`: What a click step names: `click Sage` or `click Sage in Scheme`, where the second names the group the element sits in, such as a form row's label.
 - `disk.mjs`: `wf disk [--dry-run] [minimum GB]`: check free disk space, and clean only leftovers named in `disk` in the config, cheapest first.
 - `driver.mjs`: `wf app`: drives the project's app for an agent.
-- `holder.mjs`: A holder of one of the app's locks that is still working: it beats, and a waiter tells it from one that died.
+
+## features/app/lib/page/
+
+- `clickTarget.mjs`: What a click step names: `click Sage` or `click Sage in Scheme`, where the second names the group the element sits in, such as a form row's label.
 - `input.mjs`: How `wf app` clicks and types: only what a person could.
 - `inspector.mjs`: How `wf app` reaches the app's page: WebKit's remote inspector for the tauri kind, Chromium's debugging protocol for web, both through the one DevTools client in shared/browser/cdp.mjs.
 - `keys.mjs`: `wf app press <keys>`: one key, or a combination, sent to whatever has the focus, as a person's keyboard sends it (#219):
 - `page.mjs`: The scripts a driver runs in the app's page, as strings for Runtime.evaluate, and how a run step splits into words.
-- `runner.mjs`: How `wf app` starts the project's servers and the app, and stops them.
 - `settle.mjs`: Waiting for a page that has rendered and stays, after an app starts: a debug build may rewrite generated code at launch, which makes the dev server reload the page once.
-- `start.mjs`: How `wf app` starts the app safely: the web kind's shared servers and this instance's Chromium, or the tauri kind's shared Vite and debug binary, each as a unit under the memory cap and time limit, t…
 - `steps.mjs`: `wf app run`: several steps in one call, on one connection.
 - `stitch.mjs`: `page <file>` for the tauri kind: WebKit shoots only the window, so the whole page is the window's tallest scrolling box, shot a window at a time and joined with ImageMagick, so what is below the fol…
-- `supervisor.mjs`: What starts one unit for the Windows process runner (runner.mjs), and stays while it runs.
 
 ## features/app/lib/try/
 
 - `index.mjs`: `wf try`: open the project's app for a person, at a test-data scenario, in a throwaway data folder, so their real data is never touched.
 - `open.mjs`: How `wf try` opens the app for a person, by `app.kind`, in the foreground, until they close it:
 - `picker.mjs`: A live picker for `wf try`: arrow keys move, typing filters, Enter picks.
+
+## features/app/lib/units/
+
+- `beat.mjs`: The thread that beats for a lock's holder (holder.mjs), in a file of its own so it needs neither the process's environment nor its flags.
+- `cause.mjs`: Why an app or a server stopped, in one line, from its log: the driver puts it first in a failed start's error, and wf screens reports it per screen, so a panic is named even under a long backtrace an…
+- `holder.mjs`: A holder of one of the app's locks that is still working: it beats, and a waiter tells it from one that died.
+- `runner.mjs`: How `wf app` starts the project's servers and the app, and stops them.
+- `start.mjs`: How `wf app` starts the app safely: the web kind's shared servers and this instance's Chromium, or the tauri kind's shared Vite and debug binary, each as a unit under the memory cap and time limit, t…
+- `supervisor.mjs`: What starts one unit for the Windows process runner (runner.mjs), and stays while it runs.
 
 ## features/app/skills/app-testing/
 
@@ -302,6 +319,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `commands.mjs`: The wf commands the board feature adds: `wf board <setup | plan | sync | feedback | drafts | reply>`, the client's board on monday.com.
 - `docchecks.mjs`: What the board adds to doc:check: its settings, while a board is set, as the board-sync workflow and its shell step would carry them.
 - `feature.json`
+- `files.mjs`: The files the board writes into a project: the board-sync workflow, which `wf github sync` writes while a board is set and the board is on.
 - `guard.json`
 
 ## features/board/agents/
@@ -323,6 +341,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `voice.mjs`: Everything the board's bot says, in one place.
 - `wanted.mjs`: What the board should hold, from the repo: each story's values and its acceptance comment, and the client's open questions.
 - `work.mjs`: Work items on the board: the work of an area that is not a story, from its plan doc (docs/features/board-sync.md#work-items).
+- `workflow.mjs`: The board-sync workflow, which `wf github sync` writes through the board's files.mjs, and the steps that install a project's packages in it.
 
 ## features/board/skills/board-feedback/
 
@@ -361,12 +380,13 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `descriptions.mjs`: What each setting in .workflow/config.json does, one sentence a key.
 - `doc.mjs`: The config's schema and its reference doc, both made from the defaults, the reasons, and the one-line descriptions in descriptions.mjs.
 - `featurespage.mjs`: `wf features --ask`: an ask page with one choice per feature, auto, on, or off, each saying what it does now and what turning it off removes; and `wf features --from <ask id> [--write]`, which reads…
+- `refs.mjs`: A project's own names: its branch pattern, and how a commit subject starts.
 - `roles.mjs`: Who decides what.
 - `switches.mjs`: Which features are on in a project: its switches in .workflow/config.json, and under "auto" whether its .claude/settings.json enables the wf plugin.
 
 ## features/config/test/
 
-- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `roles.test.mjs`
+- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `refs.test.mjs`, `roles.test.mjs`
 
 ## features/design/
 
@@ -475,9 +495,9 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `changes.mjs`: The files a branch changes from its base: its commits and untracked files on a computer, and on a pull request in CI the merge commit's, as the check workflow's changes job reads them.
 - `github-issues.mjs`: The issue side of `wf github`: the story and bug forms and the issue chooser's config.yml, which `wf github sync` writes while github.issueTemplates is on, and the labels `wf github labels` compares…
 - `github-text.mjs`: What every file wf github sync writes shares: the mark that tells the kit's files from the project's own, and how a value goes into YAML safely.
+- `github-workflows.mjs`: What the generated workflows share, git's and each feature's: the pinned actions, the checkout and run steps, the kit a workflow installs at the lockfile's commit, and how a generated file stands aga…
 - `github.mjs`: `wf github sync | check | track | ruleset | labels`: the project's GitHub files, from the `github` key in its config (audit W-12).
 - `hooks.mjs`: The git hooks that hold branches.md: nothing is committed or pushed to a protected branch (the base, or a release line), and a pushed branch is named <scope>/<slug>, with its scope from `scopes` or a…
-- `refs.mjs`: A project's own names: its branch pattern, and how a commit subject starts.
 - `remote.mjs`: The repository's web address, for a link to its pull requests and commits: from CI's own variables, else the origin remote, with any token in its URL left out.
 - `track.mjs`: A pull request's track, from the `Track:` line of its body: `quick`, `area <id>`, or `chunk <id>`, several chunks with commas, and `(follow-up)` after each chunk already done.
 
@@ -500,7 +520,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/git/test/
 
-- Tests: `changes.test.mjs`, `cli.test.mjs`, `github.test.mjs`, `hooks.test.mjs`, `refs.test.mjs`, `remote.test.mjs`, `track.test.mjs`, `workflow-changes.test.mjs`
+- Tests: `changes.test.mjs`, `cli.test.mjs`, `github.test.mjs`, `hooks.test.mjs`, `remote.test.mjs`, `track.test.mjs`, `workflow-changes.test.mjs`, `workflow-golden.test.mjs`
+
+## features/git/test/fixtures/workflows/
+
+- Fixtures: `board-npm.yml`, `board-own.yml`, `board-pnpm.yml`, `board-pulls.yml`, `check-groups.yml`, `check-plain.yml`, `review-both.yml`, `review-comment.yml`, `review-gate.yml`, `track.yml`
 
 ## features/guard/
 
@@ -539,6 +563,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `docchecks.mjs`: What review adds to doc:check: its threat model and hot-paths doc, drafted once an area is past Step 3.
 - `doctor.mjs`: What review adds to wf doctor: whether the review ledger is in its folder.
 - `feature.json`
+- `files.mjs`: The files the review writes into a project: the review workflow, which `wf github sync` writes while review.gates.pr or review.prComment is on, and the threat model's and hot paths doc's starters, wh…
 - `gates.mjs`: The track gates review adds, and the one question the screen review asks of it: whether the code review covers HEAD.
 - `guard.json`
 
@@ -615,7 +640,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/screens/test/
 
-- Tests: `due.test.mjs`, `pictures.test.mjs`, `reviewed.test.mjs`, `sample.test.mjs`, `screens.test.mjs`, `snapshot.test.mjs`
+- Tests: `accept.test.mjs`, `due.test.mjs`, `lock.test.mjs`, `pictures.test.mjs`, `reviewed.test.mjs`, `sample.test.mjs`, `scope.test.mjs`, `screens.test.mjs`, `snapshot.test.mjs`
+
+## features/screens/test/fixtures/
+
+- Fixtures: `marked.mjs`
 
 ## features/setup/
 
@@ -801,7 +830,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `bump.test.mjs`, `guard-timing.test.mjs`, `layout.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `scripts.test.mjs`, `shell.test.mjs`, `temp.mjs`, `text-and-paths.test.mjs`, `windows.test.mjs`
+- Tests: `bump.test.mjs`, `guard-timing.test.mjs`, `layout.test.mjs`, `lint.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `scripts.test.mjs`, `shell.test.mjs`, `temp.mjs`, `text-and-paths.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 

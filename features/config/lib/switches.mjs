@@ -1,6 +1,13 @@
 // Which features are on in a project: its switches in .workflow/config.json,
 // and under "auto" whether its .claude/settings.json enables the wf plugin. The registry,
 // features/index.mjs, imports nothing, so the reading of those files lives here.
+//
+// projectStates is the one rule for which features are on: wf refuses a command by it (bin/wf.mjs), hook()'s `on` comes
+// from it through featuresOn, and wf github sync writes a feature's workflow, and the ruleset requires its check, by it.
+// CI reads it the same way, from the .claude/settings.json the project commits: a generated workflow runs wf there,
+// which refuses a command whose feature is off, so a workflow written by any other rule would fail every pull request.
+// A project that keeps .claude/settings.json out of git turns a feature off here and not in CI, and that errs on the
+// side of no workflow, never on one that cannot pass.
 
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";

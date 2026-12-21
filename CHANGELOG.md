@@ -37,6 +37,25 @@ A deep review of the guard found ways past it. A blind agent's Grep with any `ty
 - **`wf` loads less on each start.** `shared/shell.mjs` takes git's PATH lookup from `features/guard/program.mjs`, which imports only Node, so a `wf` run, a git hook's included, no longer loads the guard and its policy loader.
 - **The guard tests a file's name against every secret glob at once**, one RegExp rather than one per glob, and reads its ripgrep table only on a Grep with a type.
 
+## v2.16.5: wf github sync writes a feature's workflow only while wf runs its command, and wf init writes the review's docs only with the review
+
+With `review.gates.pr` set and the wf plugin turned off in `.claude/settings.json`, `npx wf github sync` still wrote `.github/workflows/review.yml`, whose `wf review check` then refused in CI as "review is off" and failed every pull request. Sync, the ruleset, and `wf doctor` now read which features are on the way `wf` does, from `features` and `.claude/settings.json`. And `npx wf init` wrote the threat model and the hot paths doc into a project that started without the review; it no longer does.
+
+### Upgrading
+
+1. Pin `v2.16.5` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf github check`. A project that turns the wf plugin off in its committed `.claude/settings.json` while `review.gates.pr` or `review.prComment` is set sees `review.yml: review is off, as npx wf features says`: run `npx wf github sync` to remove it, and `npx wf github ruleset` no longer requires the `review` check, so apply the ruleset again. Every other project's generated files are byte for byte the same.
+
+### Fixed
+
+- **One rule says which features are on.** `wf github sync`, `wf github check`, `wf github ruleset`, and `wf doctor`'s review workflow line read `features` and `.claude/settings.json` as `wf` does when it refuses a command, so no workflow is written for a command CI would refuse. A project that keeps `.claude/settings.json` out of git turns a feature off for sync and not in CI, which writes no workflow rather than one that cannot pass.
+- **The board-sync workflow's package install is checked only while the board is on.** A pnpm project without `packageManager` and with the board switched off no longer stops `wf github sync`.
+- **`wf init` writes `review.threatModel`, `review.hotPaths`, and their starter docs only while the review is picked**, as design's screen lists come only with design; the docs index names them only then.
+
+### Changed
+
+- **`npx wf choose` lists chunk start first, then each feature's choice point in the registry's order**: chunk, review, screens, e2e, release. A new feature's point is listed with no list to change.
+
 ## v2.16.4: the review's diff shows a code file's change that .gitattributes marks binary
 
 A committed `.gitattributes` that marks a code file `-diff` or `binary`, such as `*.mjs -diff`, made `.cache/review-scan/changes.diff`, the diff a light run's reviewer starts from, show its change as `Binary files a/x and b/x differ`, so the reviewer never saw the code. Now each change git shows as binary is made again as text, and shown so when git's text holds no NUL byte; a real binary, such as an image, still shows only as changed.

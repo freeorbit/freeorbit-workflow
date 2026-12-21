@@ -108,10 +108,15 @@ export function agentFiles(root) {
     });
 }
 
-/** The whole survey, with a recommended answer for each question. `git` runs a git command in the root. */
 /** The remote's default branch, such as origin/master, from a git that gives "" when it fails; "" with no remote. */
 export const remoteBase = (git) => git(["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]).trim();
 
+/**
+ * What an existing repository already does, read from git and its files, with what init would set for each: its base
+ * branch, the forms its last 50 branches take, how its last 50 commit subjects start, its agent files, and its hook
+ * runner. `git` runs a git command in the root; one that fails reads as "", so a repository with no remote, no
+ * branches, or no commits is still surveyed. Changes nothing.
+ */
 export function survey(root, git = (args) => execFileSync(gitProgram(), args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })) {
   const tryGit = (args) => {
     try {

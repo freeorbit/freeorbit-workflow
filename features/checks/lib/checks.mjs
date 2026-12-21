@@ -153,47 +153,51 @@ function streamed(root, file) {
 }
 
 /**
- * Run the checks; `run` swaps the shell for tests, `changes` the git lookup of
- * the branch's changed files, and `files` the git listing of the project's
- * files that a remembered pass hashes. Returns the exit code.
+ * The steps a check runs and where its logs go, from the arguments and the
+ * config: { steps, flags, logs }, or { code } when it ends before any step,
+ * having said why or listed the groups.
  */
-export function runChecks(root, config, args, log = console.log, run = null, changes = null, env = process.env, files = projectFiles) {
+function checkPlan(root, config, args, log) {
   const usage = usageFor(args);
   if (usage) {
     log(usage.text);
-    return usage.code;
+    return { code: usage.code };
   }
   const flags = parseArgs(args);
   let { steps } = config.check;
   if (!steps.length) {
     log("No checks: list them in check.steps in .workflow/config.json, each { name, command, slow?, paths?, group? }.");
-    return 2;
+    return { code: 2 };
   }
   const logs = resolve(root, config.check.logs);
   if (!below(resolve(root), logs)) {
     log(`check.logs is ${config.check.logs}, which is not a folder inside the project.`);
-    return 2;
+    return { code: 2 };
   }
   if (flags.list) {
     for (const each of groupLines(config, lastTimes(logs))) log(each);
-    return 0;
+    return { code: 0 };
   }
   if (flags.group) {
     try {
       steps = stepsIn(config, flags.group);
     } catch (error) {
       log(error.message);
-      return 2;
+      return { code: 2 };
     }
   }
-  mkdirSync(logs, { recursive: true });
+  return { steps, flags, logs };
+}
+
+/**
+ * What every step of one check reads: how a step runs, the branch's changes,
+ * looked up once and only when a path step needs them, and the remembered
+ * passes with the hash of a step's inputs.
+ */
+function stepContext(root, config, { flags, logs }, { log, run, changes, env, files }) {
   const stream = flags.stream;
-  // On GitHub, each step's output folds under its name.
-  const actions = stream && onGitHub();
   // The project's own shell everywhere, so a step means the same on Windows as on Linux, not what cmd.exe makes of it.
   const plain = (command) => spawnSync(command, { cwd: root, shell: shell(), encoding: "utf8", maxBuffer: 1 << 30 });
-  const failed = [];
-  const times = lastTimes(logs);
   // Looked up once, and only when a path step needs it; the base is the branch the work merges into.
   // With a build cache, the check workflow runs on a push to the base branch to save it, and every step runs there.
   const pushed = env.GITHUB_EVENT_NAME === "push" && cachesOn(config);
@@ -208,56 +212,100 @@ export function runChecks(root, config, args, log = console.log, run = null, cha
   // A pass is remembered for a step with paths, by a hash of its inputs, taken before it runs and again after it passes.
   // A fresh run reuses none, but still keeps what it learns; CI does neither.
   const remember = !inCI(env);
-  const reuse = remember && !flags.fresh && !on(env.WF_CHECK_FRESH);
-  const passes = remember ? readPasses(logs) : {};
   const base = remember ? salt() : null;
   let listed;
   const seen = new Map();
-  const hashOf = (step) => {
-    if (listed === undefined) listed = files(root);
-    return listed ? inputsHash(root, step, listed, base, seen) : null;
+  return {
+    root,
+    config,
+    flags,
+    logs,
+    log,
+    stream,
+    // On GitHub, each step's output folds under its name.
+    actions: stream && onGitHub(),
+    runCommand: (step, file) => (run ?? (stream ? streamed(root, file) : plain))(step.command),
+    pushed,
+    deploying,
+    changedNow,
+    remember,
+    reuse: remember && !flags.fresh && !on(env.WF_CHECK_FRESH),
+    passes: remember ? readPasses(logs) : {},
+    times: lastTimes(logs),
+    hashOf: (step) => {
+      if (listed === undefined) listed = files(root);
+      return listed ? inputsHash(root, step, listed, base, seen) : null;
+    },
+    // A step may write files, so what the next step reads is listed again.
+    relist: () => {
+      listed = undefined;
+    },
   };
-  for (const step of chosen(steps, flags.all || flags.slow)) {
-    const needs = step.paths?.length && !flags.all;
-    const reason = needs ? skipReason(step, flags.all, changedNow()) : null;
-    if (reason) {
-      log(`SKIP ${step.name}: ${reason}`);
-      continue;
-    }
-    const before = remember && step.paths?.length ? hashOf(step) : null;
-    if (before && reuse && passes[step.name] === before) {
-      log(`ok   ${step.name} (passed before with these inputs; --fresh runs it)`);
-      continue;
-    }
-    if (needs && pushed) log(`${step.name}: runs, since a push to the base branch runs every step, so each group's cache is saved whole`);
-    else if (needs && deploying) log(`${step.name}: runs, since --slow in CI outside a pull request runs every step`);
-    else if (needs && changed === null) log(`${step.name}: runs, since the base ${config.design.base} cannot be found to tell what changed, as in a shallow clone`);
-    else if (needs && setsEveryStep(changed) && !changed.some(matcher(step.paths))) log(`${step.name}: runs, since ${setsEveryStep(changed)} changed, which can change what every step runs`);
-    const file = join(logs, logName(step.name));
-    if (stream) log(actions ? `::group::${step.name}` : `running ${step.name}`);
-    const started = Date.now();
-    const result = (run ?? (stream ? streamed(root, file) : plain))(step.command);
-    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
-    if (actions) log("::endgroup::");
-    // A streamed step's output is in its log already, written by tee as it ran.
-    if (!result.streamed) writeFileSync(file, output);
-    const seconds = Math.round((Date.now() - started) / 1000);
-    times[step.name] = seconds;
-    const ok = result.status === 0;
-    // A step may write files, so what the next step reads is listed again; a pass is kept only when the step left its own inputs as they were.
-    listed = undefined;
-    if (before) {
-      const after = ok ? hashOf(step) : null;
-      keepPass(logs, step.name, after === before ? before : null);
-    }
-    log(line(step.name, ok, seconds, passed(output)));
-    if (!ok) {
-      failed.push(step.name);
-      // Output already shown as it ran is not shown again.
-      if (!result.streamed) log(output.trimEnd().split("\n").slice(-TAIL_LINES).join("\n"));
-    }
+}
+
+/** Why a path step runs though its paths may not have changed, when the reason is not plain, as a line to say before it. */
+function runsAnyway(c, step) {
+  const changed = c.changedNow();
+  if (c.pushed) return `${step.name}: runs, since a push to the base branch runs every step, so each group's cache is saved whole`;
+  if (c.deploying) return `${step.name}: runs, since --slow in CI outside a pull request runs every step`;
+  if (changed === null) return `${step.name}: runs, since the base ${c.config.design.base} cannot be found to tell what changed, as in a shallow clone`;
+  if (setsEveryStep(changed) && !changed.some(matcher(step.paths))) return `${step.name}: runs, since ${setsEveryStep(changed)} changed, which can change what every step runs`;
+  return null;
+}
+
+/** Run one step, or skip it when its paths did not change or it passed before with these inputs. Whether it failed. */
+function checkStep(c, step) {
+  const { flags, log, logs } = c;
+  const needs = step.paths?.length && !flags.all;
+  const reason = needs ? skipReason(step, flags.all, c.changedNow()) : null;
+  if (reason) {
+    log(`SKIP ${step.name}: ${reason}`);
+    return false;
   }
-  writeFileSync(join(logs, TIMES), `${JSON.stringify(times, null, 2)}\n`);
+  const before = c.remember && step.paths?.length ? c.hashOf(step) : null;
+  if (before && c.reuse && c.passes[step.name] === before) {
+    log(`ok   ${step.name} (passed before with these inputs; --fresh runs it)`);
+    return false;
+  }
+  const anyway = needs ? runsAnyway(c, step) : null;
+  if (anyway) log(anyway);
+  const file = join(logs, logName(step.name));
+  if (c.stream) log(c.actions ? `::group::${step.name}` : `running ${step.name}`);
+  const started = Date.now();
+  const result = c.runCommand(step, file);
+  const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+  if (c.actions) log("::endgroup::");
+  // A streamed step's output is in its log already, written by tee as it ran.
+  if (!result.streamed) writeFileSync(file, output);
+  const seconds = Math.round((Date.now() - started) / 1000);
+  c.times[step.name] = seconds;
+  const ok = result.status === 0;
+  // A pass is kept only when the step left its own inputs as they were.
+  c.relist();
+  if (before) {
+    const after = ok ? c.hashOf(step) : null;
+    keepPass(logs, step.name, after === before ? before : null);
+  }
+  log(line(step.name, ok, seconds, passed(output)));
+  // Output already shown as it ran is not shown again.
+  if (!ok && !result.streamed) log(output.trimEnd().split("\n").slice(-TAIL_LINES).join("\n"));
+  return !ok;
+}
+
+/**
+ * Run the checks; `run` swaps the shell for tests, `changes` the git lookup of
+ * the branch's changed files, and `files` the git listing of the project's
+ * files that a remembered pass hashes. Returns the exit code.
+ */
+export function runChecks(root, config, args, log = console.log, run = null, changes = null, env = process.env, files = projectFiles) {
+  const plan = checkPlan(root, config, args, log);
+  if (plan.code !== undefined) return plan.code;
+  const { steps, flags, logs } = plan;
+  mkdirSync(logs, { recursive: true });
+  const c = stepContext(root, config, plan, { log, run, changes, env, files });
+  const failed = [];
+  for (const step of chosen(steps, flags.all || flags.slow)) if (checkStep(c, step)) failed.push(step.name);
+  writeFileSync(join(logs, TIMES), `${JSON.stringify(c.times, null, 2)}\n`);
   const all = flags.all;
   const skipped = steps.filter((step) => step.slow).map((step) => step.name);
   if (!all && !flags.slow && skipped.length) log(`skip ${skipped.join(", ")}: run npx wf check --all at chunk end`);

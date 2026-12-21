@@ -135,11 +135,11 @@ test("init gives a docs check step, turns on the admin bypass for a sole reviewe
   const two = configFrom({ ...ANSWERS, people: [...ANSWERS.people, { name: "Rae", handle: "rae", email: "rae@example.com", roles: ["reviewer"] }] });
   assert.equal(two.github, undefined);
   const { ruleset } = await import("../../git/lib/github.mjs");
-  const set = ruleset(merge(DEFAULTS, config));
+  const set = ruleset(merge(DEFAULTS, config), new Set());
   assert.deepEqual(set.bypass_actors, [{ actor_id: 1, actor_type: "OrganizationAdmin", bypass_mode: "pull_request" }]);
   assert.equal(configFrom({ ...ANSWERS, team: "solo" }).github, undefined);
   assert.deepEqual(set.rules.find((rule) => rule.type === "pull_request").parameters.allowed_merge_methods, ["squash"]);
-  assert.equal(ruleset(merge(DEFAULTS, {})).bypass_actors, undefined);
+  assert.equal(ruleset(merge(DEFAULTS, {}), new Set()).bypass_actors, undefined);
   const root = mkdtempSync(join(tmpdir(), "wf-init-gh-"));
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
   writeFileSync(join(root, "answers.json"), JSON.stringify({ ...ANSWERS, config: { ...ANSWERS.config, github: { prTemplate: true } } }));
@@ -227,4 +227,21 @@ test("the doctor does not want review's rubrics, nor its ledger moved, while rev
   const ledger = (features) => doctorSteps(root, { config: merge(DEFAULTS, { features }) }).find(([label]) => label === "the review ledger is in its folder")[1]();
   assert.deepEqual(ledger({ review: "off" }), { status: "SKIP", note: "review is off; npx wf features says why" });
   assert.equal(ledger({ review: "on" }).status, "OK", "on, a ledger in place passes");
+});
+
+test("the threat model and the hot paths doc start with the review: from its own starters while it is picked, and not at all while it starts off", () => {
+  const picked = mkdtempSync(join(tmpdir(), "wf-init-review-"));
+  writeStarter(picked, ANSWERS);
+  const config = JSON.parse(readFileSync(join(picked, ".workflow/config.json"), "utf8"));
+  assert.equal(config.$schema, "./config.schema.json");
+  assert.match(readFileSync(join(picked, config.review.threatModel), "utf8"), /^<!-- wf:template threat-model:/, "the review's own starter, read through its hook");
+  assert.ok(existsSync(join(picked, config.review.hotPaths)));
+  const off = mkdtempSync(join(tmpdir(), "wf-init-noreview-"));
+  const answers = { ...ANSWERS, plugins: ["core"] };
+  const report = writeStarter(off, answers);
+  const written = JSON.parse(readFileSync(join(off, ".workflow/config.json"), "utf8"));
+  assert.equal(written.features.review, "off");
+  assert.equal(written.review, undefined, "no review settings name its docs");
+  assert.deepEqual(report.map(([file]) => file).filter((file) => /threat-model|hot-paths/.test(file)), []);
+  assert.doesNotMatch(readFileSync(join(off, merge(DEFAULTS, written).docs.index), "utf8"), /threat-model|hot-paths/, "the docs index names neither");
 });

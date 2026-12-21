@@ -23,8 +23,8 @@ import { agentBase } from "./appsettings.mjs";
 import { onTeamServer, prunable } from "../../ask/lib/prune.mjs";
 import { ASK_STORE, askPaths } from "../../ask/lib/store.mjs";
 import { VIEW_DIR } from "../../ask/lib/view/view.mjs";
-import { heldLately } from "./holder.mjs";
-import { processRunner } from "./runner.mjs";
+import { heldLately } from "./units/holder.mjs";
+import { processRunner } from "./units/runner.mjs";
 import { below, relativeInside } from "../../../shared/files.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
 import { imageRunning } from "../../../shared/windows.mjs";
@@ -216,12 +216,11 @@ const appActive = (name, state) => {
 const whyNotRemoved = (error) => (process.platform === "win32" && ["EBUSY", "EPERM"].includes(error.code) ? "another program has a file in it open" : error.code ?? error.message);
 
 /**
- * Run the check. `io` holds what touches the machine, so a test can stand in
- * for it: free(), busy(), ignored(path), appRunning(), remove(path).
- * Resolves to the exit code: 0 when enough is free, 1 when still short or a
- * build was running.
+ * What every step of the check shares: the config, the options, the machine's
+ * parts from `io` or the real ones, and the helpers that measure, say, and
+ * clear a path.
  */
-export function diskCheck(root, config, { dryRun = false, minimum = config.disk.minimumGb, log = console.log, io = {} } = {}) {
+function diskTools(root, config, { dryRun, minimum, log, io }) {
   const { disk, app } = config;
   const free = io.free ?? (() => freeGb(root));
   const busy = io.busy ?? (() => running(disk.busy));
@@ -234,73 +233,75 @@ export function diskCheck(root, config, { dryRun = false, minimum = config.disk.
   const enough = () => minimum > 0 && free() >= minimum;
   const report = () => log(minimum > 0 ? `${free()} GB free, need ${minimum} GB.` : `${free()} GB free.`);
   const at = (path) => (isAbsolute(path) ? path : join(root, path));
-
-  const asks = askStore(root);
-  const clear = (path) => {
-    if (!existsSync(at(path))) return;
-    const full = realpathSync.native(at(path));
-    if (asks.includes(full)) return;
-    if (!isIgnored(path)) {
-      log(`skip ${path}: not ignored by git`);
-      return;
-    }
-    const found = leftoverParts(full, asks);
-    const { keeping, bytes } = found;
-    // The real path is for knowing what it holds; a whole leftover goes by the path it was given, as before.
-    const parts = keeping ? found.parts : [at(path)];
-    const size = human(bytes);
-    const but = keeping ? ", but the ask pages" : "";
-    if (dryRun) log(`would remove ${path}${but} (${size})`);
-    else {
-      try {
-        for (const part of parts) remove(part);
-        log(`removed ${path}${but} (${size})`);
-      } catch (error) {
-        log(`skip ${path}: ${whyNotRemoved(error)}`);
-      }
-    }
-  };
-  const done = () => {
+  const c = { root, config, disk, app, dryRun, minimum, log, free, busy, isIgnored, appRunning, building, remove, enough, report, at, asks: askStore(root) };
+  c.clear = (path) => clearPath(c, path);
+  c.done = () => {
     if (dryRun || !enough()) return false;
     report();
     return true;
   };
+  return c;
+}
 
-  report();
-  if (enough()) return 0;
+/** Remove one path the config names, when git ignores it, keeping the ask pages inside it; or say what it would do. */
+function clearPath({ asks, at, isIgnored, dryRun, remove, log }, path) {
+  if (!existsSync(at(path))) return;
+  const full = realpathSync.native(at(path));
+  if (asks.includes(full)) return;
+  if (!isIgnored(path)) {
+    log(`skip ${path}: not ignored by git`);
+    return;
+  }
+  const found = leftoverParts(full, asks);
+  const { keeping, bytes } = found;
+  // The real path is for knowing what it holds; a whole leftover goes by the path it was given, as before.
+  const parts = keeping ? found.parts : [at(path)];
+  const size = human(bytes);
+  const but = keeping ? ", but the ask pages" : "";
+  if (dryRun) log(`would remove ${path}${but} (${size})`);
+  else {
+    try {
+      for (const part of parts) remove(part);
+      log(`removed ${path}${but} (${size})`);
+    } catch (error) {
+      log(`skip ${path}: ${whyNotRemoved(error)}`);
+    }
+  }
+}
 
-  // Step 1: leftovers from testing. Nothing uses these again.
-  for (const path of disk.leftovers) clear(path);
+/** Step 1: leftovers from testing, which nothing uses again, and the app driver's state while its app is stopped. */
+function clearLeftovers(c) {
+  const { root, config, disk, app, dryRun, log, remove, isIgnored, at } = c;
+  for (const path of disk.leftovers) c.clear(path);
   pruneAsks(root, config, { dryRun, log, remove, isIgnored });
   if (!dryRun) for (const path of disk.recreate) mkdirSync(at(path), { recursive: true });
   // The app driver's state folders, outside the repo, only while its app is stopped.
-  if (app.name && !appRunning()) {
-    const state = agentBase(app.name);
-    if (existsSync(state)) {
-      if (building(state)) log(`skip ${state}: a start is building its data there`);
-      else if (dryRun) log(`would remove ${state}`);
-      else {
-        try {
-          remove(state);
-          log(`removed ${state}`);
-        } catch (error) {
-          log(`skip ${state}: ${whyNotRemoved(error)}`);
-        }
-      }
+  if (!app.name || c.appRunning()) return;
+  const state = agentBase(app.name);
+  if (!existsSync(state)) return;
+  if (c.building(state)) log(`skip ${state}: a start is building its data there`);
+  else if (dryRun) log(`would remove ${state}`);
+  else {
+    try {
+      remove(state);
+      log(`removed ${state}`);
+    } catch (error) {
+      log(`skip ${state}: ${whyNotRemoved(error)}`);
     }
   }
-  if (done()) return 0;
+}
 
-  // The next steps change what a running build needs, so wait for it to finish.
-  if (busy()) {
-    log("A build is running, so build output was left alone. Run this again when it ends.");
-    report();
-    return 1;
-  }
+/** A count and its word, with an s when it is not one. */
+const each = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-  // Step 2: build output untouched for a while, mostly from old dependency versions.
+/**
+ * Step 2: build output untouched for a while, mostly from old dependency
+ * versions: whole unit folders, then loose files. Whether a build started
+ * meanwhile, which stops the check.
+ */
+function clearStale(c) {
+  const { root, disk, dryRun, log, remove, isIgnored, at } = c;
   const { days } = disk.stale;
-  const each = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   // Whole unit folders, as cargo 1.100 lays them out.
   for (const pattern of disk.stale.units ?? []) {
     const problem = unitPatternProblem(pattern);
@@ -315,10 +316,10 @@ export function diskCheck(root, config, { dryRun = false, minimum = config.disk.
       continue;
     }
     // A build that started since the check began needs its units: they stay.
-    if (busy()) {
+    if (c.busy()) {
       log("A build started, so the rest of the build output was left alone. Run this again when it ends.");
-      report();
-      return 1;
+      c.report();
+      return true;
     }
     const units = staleUnits(root, pattern, days);
     if (dryRun) log(`would remove ${each(units.length, "stale build unit")} from ${pattern}`);
@@ -340,23 +341,56 @@ export function diskCheck(root, config, { dryRun = false, minimum = config.disk.
       log(`removed ${each(files.length, "stale file")} from ${dir}`);
     }
   }
-  if (done()) return 0;
+  return false;
+}
 
-  // Step 3: incremental build data, only when space is short, since the next build is slower without it; nothing downloads.
+/**
+ * Step 3: incremental build data, only when space is short, since the next
+ * build is slower without it; nothing downloads. Whether a build started
+ * meanwhile, which stops the check.
+ */
+function clearIncremental(c) {
+  const { disk, minimum, free } = c;
   const short = minimum > 0 ? free() < minimum : free() < (disk.incrementalBelowGb ?? 10);
-  if (short) {
-    if (busy()) {
-      log("A build started, so its incremental data was left alone. Run this again when it ends.");
-      report();
-      return 1;
-    }
-    for (const path of disk.incremental) clear(path);
+  if (!short) return false;
+  if (c.busy()) {
+    c.log("A build started, so its incremental data was left alone. Run this again when it ends.");
+    c.report();
+    return true;
+  }
+  for (const path of disk.incremental) c.clear(path);
+  return false;
+}
+
+/**
+ * Run the check. `io` holds what touches the machine, so a test can stand in
+ * for it: free(), busy(), ignored(path), appRunning(), remove(path).
+ * Resolves to the exit code: 0 when enough is free, 1 when still short or a
+ * build was running.
+ */
+export function diskCheck(root, config, { dryRun = false, minimum = config.disk.minimumGb, log = console.log, io = {} } = {}) {
+  const c = diskTools(root, config, { dryRun, minimum, log, io });
+  c.report();
+  if (c.enough()) return 0;
+
+  clearLeftovers(c);
+  if (c.done()) return 0;
+
+  // The next steps change what a running build needs, so wait for it to finish.
+  if (c.busy()) {
+    log("A build is running, so build output was left alone. Run this again when it ends.");
+    c.report();
+    return 1;
   }
 
-  report();
-  if (!dryRun && minimum > 0 && !enough()) {
+  if (clearStale(c)) return 1;
+  if (c.done()) return 0;
+  if (clearIncremental(c)) return 1;
+
+  c.report();
+  if (!dryRun && minimum > 0 && !c.enough()) {
     log("Still short. What is left is in use, so ask the owner. Largest here:");
-    const sizes = disk.report.filter((path) => existsSync(at(path))).map((path) => [sizeOf(at(path)), path]);
+    const sizes = config.disk.report.filter((path) => existsSync(c.at(path))).map((path) => [sizeOf(c.at(path)), path]);
     for (const [bytes, path] of sizes.sort((a, b) => b[0] - a[0])) log(`${human(bytes)}\t${path}`);
     return 1;
   }

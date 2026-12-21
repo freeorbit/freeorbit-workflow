@@ -419,7 +419,7 @@ test("every name SECRET_GLOBS names is secret, and a search pattern cannot pick 
 });
 
 test("with e2e.evals set, the tester evals only those scripts, each <name> a file under .cache/e2e/, a word, or a number", async () => {
-  const { words, evalSource } = await import("../../app/lib/page.mjs");
+  const { words, evalSource } = await import("../../app/lib/page/page.mjs");
   const { appScripts, evalAllowed } = await import("../guard.mjs");
   // The guard reads a run step as the app does.
   for (const step of [`eval document.title`, `eval "document.title"`, `eval 'a' + 'b'`, `  eval   x()  `, `click "Save"`, `"eval" x`, `eval "a\\"b"`, `eval 'x' 'y'`, `eval "a" 'b'`, `eval\t"x"`, `evaluate x`, `eval`]) {

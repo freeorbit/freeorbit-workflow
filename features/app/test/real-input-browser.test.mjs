@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
-import { pages } from "../lib/inspector.mjs";
-import { pressClick, pressType } from "../lib/input.mjs";
+import { pages } from "../lib/page/inspector.mjs";
+import { pressClick, pressType } from "../lib/page/input.mjs";
 import { said, webApp } from "./fixtures/web-app.mjs";
 
 const PAGE = `<!doctype html><title>input</title>

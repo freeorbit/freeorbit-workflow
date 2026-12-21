@@ -11,14 +11,8 @@
 //     out, or the test when proving that row was all it did.
 
 import { bare, cellsOf, isSeparator } from "../../docs/lib/table.mjs";
-import { tableRows } from "./index.mjs";
 
 export const DROPPED_HEADER = ["ID", "What", "Why", "Dropped"];
-
-/** The area's dropped rows, from its README's Dropped table: `{ id, what, why, date }`. */
-export function droppedRows(text) {
-  return tableRows(text, ["ID", "What", "Why", "Dropped"]).map(({ cells }) => ({ id: bare(cells.ID), what: cells.What, why: cells.Why, date: bare(cells.Dropped) }));
-}
 
 const rowOf = (cells) => `|${cells.map((c) => (c ? ` ${c} ` : " ")).join("|")}|`;
 const plain = (text) => String(text ?? "").replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();

@@ -2,7 +2,7 @@
 // debug build may rewrite generated code at launch, which makes the dev
 // server reload the page once.
 
-import { sleep } from "../../../shared/process.mjs";
+import { sleep } from "../../../../shared/process.mjs";
 
 /**
  * Read the page every `every` ms, up to `tries` times, until it has text and

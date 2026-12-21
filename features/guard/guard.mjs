@@ -307,7 +307,7 @@ const FLAGS = {
   file: /^-[bi]+$/,
 };
 
-// A run step split into words, and an eval step's script, as the app reads them (features/app/lib/page.mjs's words
+// A run step split into words, and an eval step's script, as the app reads them (features/app/lib/page/page.mjs's words
 // and evalSource): the guard runs from the plugin alone, so it keeps its own copy, which a test holds to the app's.
 const stepWords = (step) => [...step.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)].map((m) => (m[1] !== undefined ? m[1].replace(/\\"/g, '"') : m[2] ?? m[3]));
 function stepScript(step) {
