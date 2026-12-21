@@ -9,16 +9,12 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `.gitleaks.toml`: The secret scanner's rules for the kit's own repository.
 - `AGENTS.md`: How to work on the kit: where a file goes, what it may import, and what to run before a pull request.
 - `CHANGELOG.md`: What each kit version changed, newest first, and what a project does to upgrade to it.
-- `CHANGELOG.md`: What each kit version changed, newest first, and what a project does to upgrade to it.
-- `CHANGELOG.md`: What each kit version changed, newest first, and what a project does to upgrade to it.
 - `CLAUDE.md`: Points Claude Code at AGENTS.md.
 - `CODE_OF_CONDUCT.md`: The Freeorbit workflow adopts the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/), as its code of conduct, as Freeorbit does.
 - `CONTRIBUTING.md`: How to report a bug, propose a change, build and test, and sign commits.
 - `LICENSE`
 - `README.md`: The Freeorbit agent workflow as one installable Claude Code plugin, `wf`, the scripts it runs, and the same skills for OpenCode.
 - `ROADMAP.md`: What the kit means to build, with no dates.
-- `SECURITY.md`: The kit runs inside your project as you: its scripts read your files, and its hooks can allow or block an agent's actions.
-- `SECURITY.md`: The kit runs inside your project as you: its scripts read your files, and its hooks can allow or block an agent's actions.
 - `SECURITY.md`: The kit runs inside your project as you: its scripts read your files, and its hooks can allow or block an agent's actions.
 - `package-lock.json`: The lockfile, at the package's version; the package has no dependencies.
 - `package.json`: The package: its wf command, the files it ships, and the kit's npm scripts.
@@ -648,7 +644,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/screens/test/
 
-- Tests: `accept.test.mjs`, `due.test.mjs`, `lock.test.mjs`, `pictures.test.mjs`, `reviewed.test.mjs`, `sample.test.mjs`, `scope.test.mjs`, `screens.test.mjs`, `screens.test.mjs`, `screens.test.mjs`, `snapshot.test.mjs`
+- Tests: `accept.test.mjs`, `due.test.mjs`, `lock.test.mjs`, `pictures.test.mjs`, `reviewed.test.mjs`, `sample.test.mjs`, `scope.test.mjs`, `screens.test.mjs`, `snapshot.test.mjs`
 
 ## features/screens/test/fixtures/
 
