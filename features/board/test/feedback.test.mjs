@@ -306,8 +306,12 @@ test("a team member's comment counts when it answers the bot's question or start
   assert.equal(replyFor(config(), feedback(config(), board(), ME), "u1", ["Q-020"], open).body, loggedReply("Orbit", ["Q-020"], { short: true }), "a guest's wording is unchanged");
 });
 
-test("a comment is addressed to the bot by its name and a colon, in any case, at the start only", () => {
+test("a comment is addressed to the bot by its name and a colon or a comma, in any case, at the start only", () => {
   assert.equal(addressed("orbit: the client said yes", "Orbit"), "the client said yes");
+  // Rumblings' founders write "Orbit, please…", which a colon alone missed (2026-12-21).
+  assert.equal(addressed("Orbit, please add these sources.", "Orbit"), "please add these sources.");
+  assert.equal(addressed("  ORBIT ,  x", "Orbit"), "x");
+  assert.equal(addressed("Orbit; x", "Orbit"), null);
   assert.equal(addressed("  ORBIT :  x", "Orbit"), "x");
   assert.equal(addressed("Orbit posted this", "Orbit"), null);
   assert.equal(addressed("orbital: no", "Orbit"), null);
@@ -315,6 +319,77 @@ test("a comment is addressed to the bot by its name and a colon, in any case, at
   assert.equal(addressed("Ask the team: orbit: later", "Orbit"), null);
   assert.equal(addressed("R2.D2: hi", "R2.D2"), "hi", "a name with a dot matches only itself");
   assert.equal(addressed("R2xD2: hi", "R2.D2"), null);
+});
+
+test("every comment of a person board.readFrom lists is read, by the email monday gives, until the bot replies", () => {
+  const founder = (id, text, minute, email = "Founder@Client.com") => ({ ...member(id, text, minute), creator: { name: "Fay Founder", kind: "member", email } });
+  const team = {
+    name: "Client board", columns: [], groups: [], views: [],
+    items: [
+      item("1", "APP-01", [
+        founder("f1", "Please confirm the source list.", 1),
+        founder("f2", "Orbit, please add the two partners.", 2),
+        { ...founder("f3", "Already answered.", 3), replies: [bot("b1", Q("🤖 Orbit: noted."), 4)] },
+        // A name is the person's own to set, so only the email counts.
+        { ...member("m1", "Not listed.", 5), creator: { name: "founder@client.com", kind: "member", email: "other@client.com" } },
+        { ...member("m2", "No email read.", 6), creator: { name: "Fay Founder", kind: "member" } },
+        { ...bot("u2", `🤖 ${pinnedNote("Orbit")}\n\n${HEADING}`, 0), replies: [founder("f4", "Line 2 is out of date.", 7)] },
+      ]),
+    ],
+  };
+  const listed = config({ readFrom: [" founder@client.com "] });
+  const by = Object.fromEntries(feedback(listed, team, ME).pending.map((entry) => [entry.id, entry]));
+  assert.deepEqual(Object.keys(by).sort(), ["f1", "f2", "f4"], "f3 has a bot reply after it; m1 and m2 are not listed by email");
+  assert.deepEqual([by.f1.from, by.f1.text], ["team", "Please confirm the source list."]);
+  assert.equal(by.f2.text, "please add the two partners.", "the bot's name and comma are cut");
+  assert.equal(by.f4.where, "reply to the acceptance comment");
+  assert.ok(!JSON.stringify(by).includes("client.com"), "the email is matched, never passed on");
+  // Listing no one reads only what is addressed to the bot.
+  assert.deepEqual(feedback(config(), team, ME).pending.map((entry) => entry.id), ["f2"]);
+  assert.deepEqual(boardProblems(listed), []);
+  for (const wrong of ["founder@client.com", ["founder"], [""], [3]]) assert.match(boardProblems(config({ readFrom: wrong })).join("\n"), /board\.readFrom is a list of emails/);
+  // A problem names the entry's place, never an email, which would reach a CI log.
+  const problem = boardProblems(config({ readFrom: ["ok@client.com", "typo.client.com", "two@client.com"] })).join("\n");
+  assert.match(problem, /entry 1 \(counted from 0\) is not one/);
+  assert.doesNotMatch(problem, /ok@|typo|two@/, "no listed entry is printed");
+  assert.doesNotMatch(boardProblems(config({ readFrom: "a@b.c" })).join("\n"), /a@b/);
+});
+
+test("the board read asks for an author's email only for feedback and reply while board.readFrom lists someone", async () => {
+  const queries = [];
+  const posted = [];
+  // A multi-level board with a work item's phase, so its steps are read as subitems.
+  const phase = { id: "9", name: "Phase 1", group: { title: "App · Behind the scenes" }, column_values: [{ id: "work_id", text: "W-APP-P1" }], updates: [] };
+  const founder = { ...member("f1", "Please confirm the list.", 1), creator: { name: "Fay Founder", kind: "member", email: "founder@client.com" } };
+  const items = [item("1", "APP-01", [founder]), phase];
+  const fetch = async (url, init) => {
+    const { query, variables } = JSON.parse(init.body);
+    queries.push(query);
+    const data = query.includes("me {")
+      ? { me: { id: ME, name: "Owner" } }
+      : query.includes("create_update")
+        ? (posted.push(variables), { create_update: { id: "new" } })
+        : query.includes("subitems")
+          ? { items: [{ id: "9", subitems: [] }] }
+          : { boards: [{ name: "Client board", columns: [], groups: [], views: [], id: "42", board_kind: "share", hierarchy_type: "multi_level", items_page: { cursor: null, items } }] };
+    return { status: 200, text: async () => JSON.stringify({ data }) };
+  };
+  const run = async (readFrom, args) => {
+    queries.length = 0;
+    const context = { root: "/project", config: config({ readFrom, workItems: { plans: { app: "docs/app/plan.md" } } }), tracked: [], files: () => "" };
+    await runBoard(context, args, { env: { MONDAY_API_TOKEN: "t" }, fetch, log: () => {}, git: () => "", writeFile: () => {} });
+    return { board: queries.find((query) => query.includes("items_page")), subitems: queries.find((query) => query.includes("subitems")) };
+  };
+  const none = await run([], ["feedback", "--json"]);
+  assert.doesNotMatch(none.board, /email/);
+  assert.doesNotMatch(none.subitems, /email/);
+  const listed = await run(["founder@client.com"], ["feedback", "--json"]);
+  assert.match(listed.board, /creator \{ name kind email \}/);
+  assert.match(listed.subitems, /creator \{ name kind email \}/, "a step's comments are matched too");
+  // reply rebuilds the feedback from its own read, so the founder's comment is still new there.
+  assert.match((await run(["founder@client.com"], ["reply", "f1", "--noted"])).board, /creator \{ name kind email \}/);
+  assert.deepEqual(posted.map((each) => each.p), ["f1"]);
+  assert.doesNotMatch((await run(["founder@client.com"], ["plan"])).board, /email/, "sync and plan never read it");
 });
 
 /** The brief for board(), with an answer to Q-012 from the team added. */

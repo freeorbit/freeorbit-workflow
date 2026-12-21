@@ -487,6 +487,8 @@ export const DEFAULTS = {
     retiredGroup: "Retired",
     // The bot posts with the owner's token, so it signs as a helper of its own name.
     bot: { name: "Orbit" },
+    // The emails of the people whose every board comment feedback reads, not only one addressed to the bot.
+    readFrom: [],
     // pullRequests: every pull request of a story's chunks in its pinned comment; off, as a client may not care for them.
     show: { deliveryNotes: true, frames: true, screenshots: true, clientQuestions: true, pullRequests: false },
     // How each acceptance line was checked, from the proof files, in the pinned comment: "off", "summary", or "steps".
@@ -509,6 +511,8 @@ export const REASONS = {
   "board.titles.status": "Build sits beside the client's Client review, so neither is a bare Status.",
   "teamServer.tokenEnv": "The token is a person's own, from their invite link, so it lives in an environment variable or a gitignored .env, never in a committed file.",
   "board.tokenEnv": "The token is a person's own monday API token, so it lives in an environment variable, a gitignored .env, or a CI secret, never in a committed file.",
+  "board.readFrom":
+    "A client's founder who is a member on monday, not a guest, writes to the bot without its name first; listing them by the email monday gives, never the name a person sets, reads each of their comments (the owner's call, 2026-12-21).",
   "board.bot.name":
     "The bot posts with the owner's own token, so a name of its own tells the client its friendly, automated replies from the owner's (the owner's call, 2026-11-11).",
   "board.environment":

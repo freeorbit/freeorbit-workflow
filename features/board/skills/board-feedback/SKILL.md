@@ -24,7 +24,8 @@ Run `npx --no wf board feedback --brief`. It needs the token in the variable `bo
 - It writes the comments, cut at 2000 characters, to `.cache/board/feedback.json`, with the config's role names and the board's story IDs. Never read that file, and never run `wf board feedback` without `--brief`: either would put the comments in this session.
 - It prints only what is not their words: each comment's `id`, `story`, `item`, `where`, `from` (`guest` or `team`), and `answers`, the Q-ID it replies to or null. `pending` holds the new comments; `edited`, those changed after they were logged, with the Q-IDs they were logged as.
   - A guest's comment is always listed.
-  - A team member's is listed when it replies in a thread where the bot asked one of the team's questions, or starts with the bot's name and a colon, in any case, such as `Orbit: the client said on the call…`. Tell a teammate this when they ask how to send something to the repo from the board.
+  - A team member's is listed when it replies in a thread where the bot asked one of the team's questions, or starts with the bot's name and a colon or a comma, in any case, such as `Orbit: the client said on the call…` or `Orbit, please add…`. Tell a teammate this when they ask how to send something to the repo from the board.
+  - Every comment of a person whose email `board.readFrom` lists is listed too, marked `team` as any member's, whatever it starts with.
 - With both empty, say there is nothing new, and stop.
 
 ## 2. Draft, by the reader

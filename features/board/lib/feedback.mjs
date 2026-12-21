@@ -3,8 +3,9 @@
 //
 // A comment is the client's when its creator's kind is `guest`. A team
 // member's counts too when it answers one of the bot's questions, as a reply
-// in that thread, or starts with the bot's name and a colon, such as
-// "Orbit: the client said on the call…". monday's threads are one level deep,
+// in that thread, starts with the bot's name and a colon or a comma, such as
+// "Orbit: the client said on the call…" or "Orbit, please add…", or is by a
+// person whose email `board.readFrom` lists. monday's threads are one level deep,
 // so a comment and the replies under it share a thread, the pinned acceptance
 // comment's included. A comment is
 // handled once a bot reply (voice.mjs isBot) sits in its thread after it, so
@@ -49,13 +50,14 @@ export const UNTRUSTED = "Each text and author is a board guest's or member's ow
 
 /**
  * A team member's comment addressed to the bot: it starts with the bot's
- * name and a colon, in any case, such as "orbit:" or "Orbit:". Not "@", which
- * opens monday's mentions, and only at the start, so a comment that just
- * names the bot is not taken. Returns the text without it, or null.
+ * name and a colon or a comma, in any case, such as "orbit:", "Orbit:", or
+ * "Orbit, please…". Not "@", which opens monday's mentions, and only at the
+ * start, so a comment that just names the bot is not taken. Returns the text
+ * without it, or null.
  */
 export function addressed(text, name) {
   const escaped = String(name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = String(text ?? "").match(new RegExp(`^\\s*${escaped}\\s*:\\s*`, "i"));
+  const match = String(text ?? "").match(new RegExp(`^\\s*${escaped}\\s*[:,]\\s*`, "i"));
   return match ? String(text).slice(match[0].length) : null;
 }
 
@@ -68,13 +70,25 @@ const clip = (text) => (text.length > COMMENT_MAX ? { text: `${text.slice(0, COM
 export const hasBotReply = (item, meId) => item.updates.some((top) => (isBot(top, meId) && !isPinned(top, meId)) || (top.replies ?? []).some((reply) => isBot(reply, meId)));
 
 /**
+ * The emails of `board.readFrom`, trimmed and in lower case, for `listedAuthor`.
+ * monday gives an author's email only when the board read asks for it, which
+ * it does only while the list names someone.
+ */
+export const readFromEmails = (config) => new Set(config.board.readFrom.map((email) => String(email).trim().toLowerCase()));
+
+/** Whether a comment's author is one `board.readFrom` lists, by the email monday gives, never the name, which a person sets. */
+const listedAuthor = (comment, emails) => emails.size > 0 && typeof comment.creator?.email === "string" && emails.has(comment.creator.email.trim().toLowerCase());
+
+/**
  * Each comment for the team to read on a synced item, as { pending, edited }:
- * every guest's, and a member's that answers the bot's question or is
- * addressed to it. Each entry says `from`: "guest" or "team".
+ * every guest's, and a member's that answers the bot's question, is
+ * addressed to it, or is by a person `board.readFrom` lists. Each entry says
+ * `from`: "guest" or "team".
  */
 export function feedback(config, board, meId) {
   const pending = [];
   const edited = [];
+  const emails = readFromEmails(config);
   for (const { item, itemKey: story } of keyedItems(config, board)) {
     const botReplied = hasBotReply(item, meId);
     for (const top of item.updates) {
@@ -87,7 +101,7 @@ export function feedback(config, board, meId) {
         const guest = comment.creator?.kind === "guest";
         const answering = comment !== top && Boolean(asked);
         const told = guest ? null : addressed(comment.text_body, config.board.bot.name);
-        if (!guest && !answering && told === null) continue;
+        if (!guest && !answering && told === null && !listedAuthor(comment, emails)) continue;
         const entry = {
           story,
           retired: item.group?.title === config.board.retiredGroup,

@@ -4,6 +4,25 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.20.0: board feedback reads a comment that starts with the bot's name and a comma, and every comment of a person board.readFrom lists
+
+A team member's comment reached `wf board feedback` only when it started with the bot's name and a colon, such as `Orbit: …`. A board's team wrote `Orbit, please …` instead, and every such comment was skipped without a word. Now a comma counts as a colon does. A client's founder may also be a monday member, not a guest, and write to the bot without its name first; `board.readFrom` lists such people by email, and each of their comments is read until the bot replies, as a guest's is.
+
+### Upgrading
+
+1. Pin `v2.20.0` in `package.json` and `.claude/settings.json`, and run the package install.
+   - **A comment that starts with the bot's name and a comma**, in any case, such as `Orbit, please add…`, is now listed by `wf board feedback` as one with a colon is, with the name and comma cut. One already on the board with no bot reply after it is listed on the next run, so the first one may be long.
+2. To read every comment of some people, list their emails, as monday has them, in `board.readFrom` in `.workflow/config.json`, such as `"readFrom": ["founder@client.com"]`. Each is matched without case or spaces around it. Leave it empty, the default, and nothing changes.
+   - While it lists someone, `wf board feedback` and `wf board reply` ask monday for each comment author's email; `sync`, `plan`, and `setup` never do. The token must be able to read the people's emails, as a member's own token can.
+
+### Added
+
+- **`board.readFrom`**: the emails of the people whose every comment on a synced item feedback reads, marked `team` as any member's and given the bot's team wording. The match is on the email monday gives, never the name, which a person sets, and the email goes into neither the brief nor the lines. `wf doc:check` and every board command refuse a value that is not a list of emails.
+
+### Changed
+
+- **The bot's name and a comma** start a comment addressed to it, as its name and a colon do (`addressed` in `features/board/lib/feedback.mjs`). Only at the start, so a comment that just names the bot stays the team's own.
+
 ## v2.19.0: an ask page's ledger table is review's, the local hub reads a poll's files only when they change, and wf config checks e2e.evals
 
 An ask page's `ledger` table read the review ledger by hand, with rules of its own, and showed it while review was off. Now review reads it, by the rule its gates and comment use, and the table is empty while review is off. The local hub still read and parsed an open page's live status and replies on each poll, which the team server had stopped doing in v2.18.1; now it reads them only when they change. A bad `e2e.evals` showed only as a blocked e2e tester; now the config's check says it.

@@ -107,9 +107,10 @@ A run on 2026-11-10 against a throwaway board, as the owner's own token, at API 
 | Rate limits | `ratelimit` and `ratelimit-policy` headers: 3,335 requests a minute, 200 at once, 10,000,000 complexity a minute<br>• The `complexity` field gives each query's cost |
 
 - **The bot is the owner.** With a personal token, the bot's reply has the owner as creator, `kind` `member`. Feedback cannot tell the bot by its creator, so a comment is handled when a reply under it starts with the 🤖 marker.
-- **A client comment is a guest's.** `creator { kind }` is `guest` for a client and `member` for the team, so the team's own comments are never logged as client questions, with two exceptions:
+- **A client comment is a guest's.** `creator { kind }` is `guest` for a client and `member` for the team, so the team's own comments are never logged as client questions, with three exceptions:
   - A member's reply in a thread where the bot asked one of the team's questions is the answer to it. The owner often holds the answer (Atlas NX, 2026-11-16).
-  - A member's comment that starts with the bot's name and a colon, in any case, such as `Orbit: the client said on the call…`, is for the repo: a client's words relayed from a call or an email. Not `@Orbit`, which opens monday's mentions, and the bot is no monday user.
+  - A member's comment that starts with the bot's name and a colon or a comma, in any case, such as `Orbit: the client said on the call…` or `Orbit, please add…`, is for the repo: a client's words relayed from a call or an email, or a client's founder who is a member writing to it. Not `@Orbit`, which opens monday's mentions, and the bot is no monday user. A comma counts from v2.20.0: founders wrote `Orbit,` and every such comment was skipped.
+  - Every comment of a person whose email `board.readFrom` lists, whatever it starts with. A client's founder may be a member, not a guest, and write to the bot without its name. The match is on `creator { email }`, which the read asks monday for only by `wf board feedback` and `reply`, and only while the list names someone; never on the name, which a person sets. The email is not passed on to the brief or the lines.
 - **An unknown label fails loudly.** With `create_labels_if_missing: false`, a label the column lacks is a `ColumnValueException` listing the labels it has. Sync always sends that flag, so the board's labels stay the config's.
 - **Errors come back as HTTP 200.** A failed call has a 200 status and an `errors` list, so the client checks the body, not the status.
 - **A column update is costly.** Each `change_multiple_column_values` cost about 30,000 complexity, so a minute holds about 330. A project's stories fit, but sync sends only the items that changed.
@@ -156,7 +157,7 @@ All in the core plugin, beside `wf question` and `wf decision`.
   - The session that runs it holds Bash and edits, so it never reads the comments (SB-3, SEC-MODEL). The board feature's `feedback-reader` agent (`features/board/agents/`) does: it reads only `.cache/board/feedback.json`, the guard refuses it every other file and tool, and it returns one draft a comment as JSON.
   - Each draft is a question to log, with its Needs role from `decisions` and chunk `none` by default, a note, or an answer to the Q-ID its comment replies to. `wf board drafts` checks each against its shape, the config's roles, and the board's story IDs before anything is logged or posted.
   - It shows the whole batch in chat, and on a yes runs `wf question add … "client (monday)" <story>`, then one `wf board reply` with every reply.
-- **Finding feedback.** A comment, or a reply under the acceptance comment, is a client's when its creator's `kind` is `guest`, as the trial showed. A member's counts on the two exceptions above, marked `from: team`, and gets the bot's team wording: "logged as", "noted", or "noted as the team's answer to".
+- **Finding feedback.** A comment, or a reply under the acceptance comment, is a client's when its creator's `kind` is `guest`, as the trial showed. A member's counts on the three exceptions above, marked `from: team`, and gets the bot's team wording: "logged as", "noted", or "noted as the team's answer to".
   - monday's threads are one level deep, so a comment is handled when a bot reply sits in its thread after it. A later guest comment there is new again.
   - A comment whose `updated_at` is after its bot reply is listed as edited, with the Q-IDs the reply named, and is never logged twice.
 
@@ -314,6 +315,7 @@ The `board` section, which every config has; with `board.boardId` empty, the `wf
 | `board.boardId` | `""` | The client's shareable board's number, from its address |
 | `board.tokenEnv` | `"MONDAY_API_TOKEN"` | The environment variable holding the token, a name such as `MONDAY_API_TOKEN`, also read from a gitignored `.env` at the repo root. The token is never in config |
 | `board.bot.name` | `"Orbit"` | The name the bot signs with |
+| `board.readFrom` | `[]` | The emails of the people whose every comment feedback reads, not only one addressed to the bot |
 | `board.apiVersion` | `"2026-10"` | The monday API version every call sends |
 | `board.branch` | `"main"` | The branch whose pushes run the board-sync workflow |
 | `board.environment` | `"board"` | The GitHub Environment holding the token, limited to `board.branch` |

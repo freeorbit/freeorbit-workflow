@@ -17,6 +17,12 @@ export function boardProblems(config) {
   if (!/^[^\n<>]{1,40}$/.test(board.bot?.name ?? "")) problems.push(`board.bot.name "${board.bot?.name}" is 1 to 40 characters, with no line break or angle bracket`);
   if (!["all", "framed"].includes(board.screenshots?.rows)) problems.push(`board.screenshots.rows "${board.screenshots?.rows}" is "all" or "framed"`);
   if (!PROOF_MODES.includes(board.proof)) problems.push(`board.proof "${board.proof}" is "off", "summary", or "steps"`);
+  // Each entry is a person's email, so a problem names its place, never the list, which would put every email in a CI log.
+  if (!Array.isArray(board.readFrom)) problems.push(`board.readFrom is a list of emails, such as ["founder@client.com"], not a ${board.readFrom === null ? "null" : typeof board.readFrom}`);
+  else {
+    const bad = board.readFrom.flatMap((email, at) => (typeof email === "string" && /^[^\s@]+@[^\s@]+$/.test(email.trim()) ? [] : [at]));
+    if (bad.length) problems.push(`board.readFrom is a list of emails, such as ["founder@client.com"]; entry ${bad.join(", ")} (counted from 0) is not one`);
+  }
   return [...problems, ...workItemProblems(config)];
 }
 
