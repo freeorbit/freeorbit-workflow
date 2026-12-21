@@ -17,7 +17,7 @@ What the workflow kit's own commands call. A feature the project has off needs n
 | Tool | What it is for | Need | Runs on | Without it |
 | --- | --- | --- | --- | --- |
 | `node` | Node 24 or later: every `wf` command. | required | all | Nothing in the kit runs. |
-| `git` | The repo. `wf doc:check` reads its file list, and the hooks and reviews read its history. On Windows, Git for Windows, whose `sh` runs the project's commands and the hooks. | required | all | The docs check stops. |
+| `git` | The repo.<br>• `wf doc:check` reads its file list, and the hooks and reviews read its history.<br>• `wf review check` needs 2.38 or later with `--base` or after a merge.<br>• On Windows, Git for Windows, whose `sh` runs the project's commands and the hooks. | required | all | The docs check stops. |
 | `python3` | Python 3.10 or later: the review ledger and its scans, and their tests. On Windows it is the `py` launcher. | required | all | `wf ledger` and `wf scan` stop. <!-- wf:feature review --> |
 | `gh` | Pull requests, squash merges, `wf github`, and `wf signoffs` reading a pull request and confirming an admin's bypass. | optional | all | Open and merge pull requests on the website. |
 | `chromium` | Design frames and the web driver: draws frames to PNG, checks them, and runs the web app. Chrome counts, in macOS's Applications too, and on Windows Chrome or Edge. | required | all | No frame renders; set `design.browser` to a browser's program. <!-- wf:feature design|app --> |

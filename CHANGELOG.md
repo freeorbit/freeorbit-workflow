@@ -4,6 +4,23 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.15.3: the pull request's review gate fails a merge after the review that is not git's own merge of its parents
+
+v2.15.2 left a gap open: after a review, a merge of the base that kept the branch's side, such as `git merge -s ours`, put the base's older code back with no new review, since such a merge lists no file under `git log --cc`. The gate now holds each merge after the review to the merge git itself would make.
+
+### Upgrading
+
+1. Pin `v2.15.3` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track and review workflows install the new commit.
+   - The sync also has `review.yml`'s check fetch what each file holds, not only the history (`filter: blob:none` is gone), since the check now merges. Without it, a private repository's check fails once it must merge, as for a docs-only pull request or a merge after the run; `npx wf doctor` names the file until it is synced.
+
+### Security
+
+- **`npx wf review check`**, after the reviewed commit, holds each merge to git's own merge of its parents, `git merge-tree --write-tree`: it passes when that merge has no conflict outside the ledger and what `review.diffExclude` leaves out, and the merge commit's tree differs from it only there. A merge that keeps one side, or a conflict resolved by hand, fails until a run at or after it; a clean merge of the base still adds nothing. A conflict whose file reads as one side, such as a file the base deleted and the branch changed, counts too. A merge of more than two parents, which `merge-tree` cannot make, must differ from each parent only there, so in practice it needs a run at or after it.
+- **`npx wf review check --base <commit>`** judges a branch that changes no code by what merging it into the base changes, git's own merge of the two, not by `git diff <base>...HEAD`. That diff starts from one merge base, so after a criss-cross merge a head could show no code there and still take back the base's code once merged, and pass with no review, from v2.15.2 on.
+- **A reviewed commit off HEAD's history**, after a squash merge or a rebase, covers HEAD with `--base` only when HEAD is also git's own merge of it with the base HEAD holds, so a head that keeps the reviewed tree over the base's newer code fails. Without `--base`, as at a commit or a chunk end, the head's code being the code reviewed is enough, as before.
+- **`review.yml`** checks out the head with what each file holds, which the merges read.
+- The check needs git 2.38 or later with `--base`, as CI runs it, and when a merge follows the reviewed commit. With an older git, a branch that changes no code no longer passes without a review, and a merge after the run, or a head off the reviewed commit's history, fails the check, which says it needs 2.38. GitHub's runners have a newer git.
+
 ## v2.15.2: the pull request's review gate passes a branch that changes no code, and a review survives a squash merge or a rebase
 
 A project that squash-merges its pull requests found v2.13.0's gate failed every pull request after one: the ledger's `Last reviewed` names a commit from the merged branch, which `main`'s history does not hold, so even a docs change failed until someone ran a review at `main`. A rebased branch failed the same way. Now a pull request that changes no code passes, and a reviewed commit off the history still covers a head whose code is the same.

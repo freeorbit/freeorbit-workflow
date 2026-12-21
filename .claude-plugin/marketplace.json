@@ -8,7 +8,7 @@
       "name": "wf",
       "source": "./",
       "description": "The Freeorbit agent workflow: commit, pull request, handoff, ask pages, the code review, test data, design frames and the screen check, the app driver, end-to-end tests, releases, and the client board, each a feature a project switches in .workflow/config.json; and the guard that keeps the blind agents blind.",
-      "version": "2.15.2"
+      "version": "2.15.3"
     }
   ]
 }

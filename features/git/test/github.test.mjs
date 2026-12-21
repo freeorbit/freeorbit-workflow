@@ -378,7 +378,8 @@ test("the review workflow checks the pull request's own head with all its histor
   syncGithub(root, gated("deep"), { write: true });
   const review = readFileSync(join(root, ".github/workflows/review.yml"), "utf8");
   assert.match(review, /types: \[opened, synchronize, reopened\]/);
-  assert.match(review, /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}\n(?:.*\n)*? {10}fetch-depth: 0\n {10}filter: blob:none\n/, "the head itself, with its history's commits and trees");
+  assert.match(review, /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}\n {10}fetch-depth: 0\n/, "the head itself, with its whole history");
+  assert.doesNotMatch(review, /filter: blob:none/, "the check merges the head with the base, which reads what both sides' files hold");
   assert.match(review, /permissions:\n {2}contents: read\n/);
   assert.match(review, /if: github\.event\.pull_request\.user\.type != 'Bot'/);
   assert.match(review, /"github:freeorbit\/freeorbit-workflow#8941425a4ee228c84f202e9111efedb8f71988b2"/);
