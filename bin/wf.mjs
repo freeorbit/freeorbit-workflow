@@ -10,7 +10,7 @@
 //   wf ai:sync         OpenCode agents, commands, and skill paths from the project and the kit
 //   wf ai:check        fail if any of those is out of step
 //   wf scan full | diff <since> [--light] [--performance on|off] [--verify | --no-verify]   the review's scans into .cache/review-scan
-//   wf choose <review | screens | chunk | release | e2e>   a launch page's spec for a choice point, from the project's state, for wf ask page -
+//   wf choose <chunk | review | screens | e2e | release>   a launch page's spec for a choice point, from the project's state, for wf ask page -
 //   wf ledger <ledger.py arguments>         change the review ledger; migrate moves an older one
 //   wf docs sync       write the kit's workflow docs into the project, with its local parts
 //   wf docs languages  the review.languages this project's files suggest

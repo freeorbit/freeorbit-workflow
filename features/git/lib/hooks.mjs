@@ -12,7 +12,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { accessSync, chmodSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { branchPattern } from "./refs.mjs";
+import { branchPattern } from "../../config/lib/refs.mjs";
 import { gitProgram, onWindowsPath, shell } from "../../../shared/shell.mjs";
 
 export const HOOKS_PATH = ".workflow/hooks";

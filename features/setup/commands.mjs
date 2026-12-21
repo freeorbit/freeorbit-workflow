@@ -3,11 +3,7 @@
 // `wf ai:check`, OpenCode's and Codex's files kept in step with Claude Code's. bin/wf.mjs takes them in; each loads its
 // code only when run.
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { loadConfig, project, projectRoot } from "../config/lib/config.mjs";
-import { KIT_ROOT } from "../../shared/kit.mjs";
 import { strayArgs } from "../../shared/process.mjs";
 
 /** What ai:sync and ai:check say of OpenCode's and Codex's files: their counts, or that the project does not use them. */
@@ -67,8 +63,7 @@ export const commands = {
       for (const problem of found) console.error(problem);
       return 1;
     }
-    const templates = Object.fromEntries(["threat-model", "hot-paths"].map((name) => [name, readFileSync(join(KIT_ROOT, "features", "review", "templates", `${name}.md`), "utf8")]));
-    for (const [path, what] of writeStarter(root, answers, { templates })) console.log(`${path}: ${what}`);
+    for (const [path, what] of writeStarter(root, answers)) console.log(`${path}: ${what}`);
     const config = loadConfig(root);
     for (const path of syncDocs(root, config, undefined, { note: (line) => console.log(line) })) console.log(`${path}: written`);
     const { problems } = await reconcile(root, { write: true, tools: config.ai.tools });

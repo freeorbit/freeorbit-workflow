@@ -6,15 +6,19 @@
 // `ruleset` prints the ruleset to apply with gh, since a ruleset is a setting,
 // not a file. `track` checks a pull request's Track: line (track.mjs). `labels` compares the repository's labels with the ones the issue
 // forms and `github.labels` name, through gh, and with --write makes them so.
+// A feature's workflow, such as the review's and the board's, is in its features/<id>/files.mjs, which sync asks through
+// the registry; what the workflows share is in github-workflows.mjs.
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { cachesOn, groupProblems, groupsOf, prSteps, runsAll, SETS_EVERY_STEP } from "../../checks/lib/checkgroups.mjs";
-import { globRegex, parseJson, readText } from "../../config/lib/config.mjs";
-import { hook, switchedOff } from "../../index.mjs";
+import { globRegex, readText } from "../../config/lib/config.mjs";
+import { featuresOn } from "../../config/lib/switches.mjs";
+import { everyHook, hooks } from "../../index.mjs";
 import { bugForm, issueConfig, issueSettingsProblems, storyForm } from "./github-issues.mjs";
+import { ACTIONS, checkout, fileState, kitPin, onWorkflowState, runs } from "./github-workflows.mjs";
 import { MARK, quoted } from "./github-text.mjs";
 
 /** Where the check workflow is written. */
@@ -22,22 +26,6 @@ const CHECK_FILE = ".github/workflows/check.yml";
 
 /** Where the track workflow is written: the pull request's Track: line, checked on each change to it. */
 const TRACK_FILE = ".github/workflows/track.yml";
-const REVIEW_FILE = ".github/workflows/review.yml";
-
-/** Whether a file's text is one wf github sync wrote. */
-const isGenerated = (text) => text.includes(MARK);
-
-/**
- * The actions the generated workflows use, pinned by commit with the version
- * as a comment, as the kit's own check.yml is (SEC-080): a tag can be moved to
- * other code, a commit cannot. Bump both together, from the action's release.
- */
-export const ACTIONS = {
-  checkout: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
-  setupNode: "actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0",
-  cache: "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0",
-  rustCache: "Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3",
-};
 
 /** Who holds a role, as GitHub handles with @. */
 export function holders(config, role) {
@@ -83,19 +71,6 @@ function codeowners(config) {
     .join("\n");
 }
 
-const DEPTH = {
-  // The one-job workflow reads the history to the merge-base, as it always has.
-  all: "          # A check step with paths runs only when the branch changes them, found from its merge-base with the base.\n          fetch-depth: 0\n",
-  // A group's job reads the pull request's merge commit and the base it merges into, as the changes job does.
-  pr: "          # A check step with paths runs only when the pull request changes them, found from its merge commit and its base.\n          fetch-depth: 2\n",
-};
-
-/** The checkout step, with `depth` all, pr, or none: how much history a check step with paths reads. */
-const checkout = (depth) => `      - uses: ${ACTIONS.checkout}
-        with:
-${DEPTH[depth] ?? ""}          # No later step pushes, so the token is not kept in .git/config for them.
-          persist-credentials: false
-`;
 // Where apt keeps a group's downloaded packages, under the runner's home.
 const APT_DIR = ".cache/wf-apt";
 
@@ -159,9 +134,6 @@ const cacheSteps = (caches) =>
           cache-bin: false
 `
     : "";
-
-/** Shell steps, each a run line; `quote` writes each as a quoted scalar. */
-const runs = (steps, quote = false) => steps.map((step) => `      - run: ${quote ? quoted(step) : step}\n`).join("");
 
 /**
  * A glob as an extended regular expression for grep -E, matching what wf
@@ -302,78 +274,6 @@ ${checkout("all")}${runs(setup)}      - run: ${command}
 `;
 }
 
-/** The pnpm version package.json's packageManager names, such as "10.0.0", or null. */
-export function pnpmVersion(root) {
-  try {
-    const field = parseJson(readFileSync(join(root, "package.json"), "utf8")).packageManager;
-    return String(field ?? "").match(/^pnpm@(\d+\.\d+\.\d+)(?:[+-]|$)/)?.[1] ?? null;
-  } catch {
-    return null;
-  }
-}
-
-const NO_PNPM = 'package.json: a pnpm project needs packageManager, such as "pnpm@10.0.0", so the board-sync workflow installs that pnpm and no other';
-
-/**
- * The steps that install a project's packages, from its lockfile, for a
- * workflow with no `github.check.setup`: `npm ci` needs a package-lock.json,
- * which a pnpm project such as Atlas NX has none of (2026-11-11). pnpm is the
- * version packageManager names, never the newest (SEC-080).
- */
-export function installSteps(root) {
-  const has = (file) => existsSync(join(root, file));
-  if (has("pnpm-lock.yaml")) {
-    const version = pnpmVersion(root);
-    if (!version) throw new Error(NO_PNPM);
-    return [`npm install --global pnpm@${version}`, "pnpm install --frozen-lockfile"];
-  }
-  if (has("yarn.lock")) return ["corepack enable", "yarn install --frozen-lockfile"];
-  if (has("package-lock.json") || has("npm-shrinkwrap.json")) return ["npm ci"];
-  return ["npm install"];
-}
-
-/** The board-sync workflow: `wf board sync` on each push to board.branch, with the token only from the board environment, only in its step. */
-function boardWorkflow(config, root) {
-  const { branch, environment, tokenEnv } = config.board;
-  const pulls = config.board.show.pullRequests;
-  const setup = config.github.check.setup.length ? config.github.check.setup : installSteps(root);
-  const missing = `Add ${tokenEnv} to the ${environment} environment (Settings → Environments), with its deployment branches limited to ${branch}`;
-  return `# ${MARK}
-# Shows the stories on the client's board after each merge. The token is in the
-# ${environment} environment, which only ${branch} may use, so no other branch can read it.
-name: Board sync
-on:
-  push:
-    branches: [${JSON.stringify(branch)}]
-  workflow_dispatch:
-permissions:
-  contents: read
-${pulls ? "  # The pull requests merged before the Track: line, found by branch name.\n  pull-requests: read\n" : ""}concurrency:
-  group: board-sync
-  cancel-in-progress: false
-jobs:
-  sync:
-    runs-on: ubuntu-24.04
-    environment: ${environment}
-    steps:
-      - uses: ${ACTIONS.checkout}
-        with:
-          # The pull request links come from the done list's history.
-          fetch-depth: 0
-          # No later step pushes, so the token is not kept in .git/config for them.
-          persist-credentials: false
-      - uses: ${ACTIONS.setupNode}
-        with:
-          node-version: 24
-${runs(setup)}      - name: Sync the stories to the board
-        env:
-          ${tokenEnv}: \${{ secrets.${tokenEnv} }}${pulls ? "\n          GH_TOKEN: \${{ github.token }}" : ""}
-        run: |
-          test -n "$${tokenEnv}" || { echo "::error::${missing}"; exit 1; }
-          npx --no wf board sync
-`;
-}
-
 /** Dependabot's ecosystems, from the files the project holds. */
 export function ecosystems(root) {
   const found = [];
@@ -399,46 +299,11 @@ const REPLACED = [
 
 /** Whether the track workflow is written: with the template that holds the line, and the workflows on. */
 const trackOn = (config) => Boolean(config.github.prTemplate && config.github.checkWorkflow);
-/** Whether a pull request's head must be reviewed, checked in CI: review.gates.pr on, and the review feature on. */
-const reviewOn = (config) => ["light", "deep"].includes(config.review?.gates?.pr) && !switchedOff(config, "review");
-/** Whether the review workflow posts the review comment on each pull request: review.prComment, and the review feature on. */
-const commentOn = (config) => config.review?.prComment === true && !switchedOff(config, "review");
-/** Whether the review workflow is written: for its gate, its comment, or both. */
-const reviewFileOn = (config) => reviewOn(config) || commentOn(config);
 
-const LOCKS = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock"];
-// The kit's commit as a lockfile records it: npm's "github.com/<owner>/freeorbit-workflow.git#<sha>", pnpm's and yarn's
-// "codeload.github.com/<owner>/freeorbit-workflow/tar.gz/<sha>". The owner and commit go into a shell step, so both are plain.
-const LOCKED = /(?:github\.com[/:]|codeload\.github\.com\/)([A-Za-z0-9_.-]+)\/freeorbit-workflow(?:\.git)?(?:#|\/tar\.gz\/)([0-9a-f]{40})\b/;
-// The first kit with `wf github track`, and with `wf review check` and `wf review comment`.
+// The first kit with `wf github track`.
 const TRACK_SINCE = [2, 8, 0];
-const REVIEW_SINCE = [2, 13, 0];
-const COMMENT_SINCE = [2, 14, 0];
-
-const older = (version, than) => {
-  const parts = String(version).split(/[.+-]/).slice(0, 3).map(Number);
-  const at = parts.findIndex((part, i) => part !== than[i]);
-  return at !== -1 && parts[at] < than[at];
-};
-
-/**
- * The kit a workflow installs, as { spec } or { problem }: the commit the lockfile
- * holds, never a tag, which can be moved; and a kit that has the workflow's
- * `command`, from version `since` on.
- */
-export function kitPin(root, { since = TRACK_SINCE, name = "track", command = "wf github track" } = {}) {
-  const lock = LOCKS.map((file) => join(root, file)).find((file) => existsSync(file));
-  const match = lock ? readText(lock).match(LOCKED) : null;
-  if (!match) return { problem: `the ${name} workflow installs the kit at the commit the lockfile holds, and no lockfile names one: pin freeorbit-workflow to a tag of its repository in package.json, and run the package install` };
-  let version = null;
-  try {
-    version = parseJson(readText(join(root, "node_modules", "freeorbit-workflow", "package.json"))).version;
-  } catch {
-    version = null;
-  }
-  if (!version || older(version, since)) return { problem: `the ${name} workflow runs ${command}, which the kit installed here ${version ? `(${version}) does not have` : "cannot show, as none is installed"}; install v${since.join(".")} or later first` };
-  return { spec: `github:${match[1]}/freeorbit-workflow#${match[2]}` };
-}
+/** The kit the track workflow installs. */
+const trackPin = (root) => kitPin(root, { since: TRACK_SINCE, name: "track", command: "wf github track" });
 
 /**
  * The track workflow: `wf github track` on a pull request each time it opens,
@@ -449,7 +314,7 @@ export function kitPin(root, { since = TRACK_SINCE, name = "track", command = "w
  * install. A bot's pull request skips the job, which a required check counts as passed.
  */
 function trackWorkflow(root) {
-  const { spec, problem } = kitPin(root);
+  const { spec, problem } = trackPin(root);
   if (problem) throw new Error(problem);
   return `# ${MARK}
 # Each pull request says its track on a Track: line, so a chunk's pull requests can be read from main's history.
@@ -478,147 +343,36 @@ ${checkout()}      - uses: ${ACTIONS.setupNode}
 `;
 }
 
-/** The kit the review workflow installs: one with `wf review comment` while the comment is on, else `wf review check`. */
-const reviewPin = (root, config) => kitPin(root, commentOn(config) ? { since: COMMENT_SINCE, name: "review", command: "wf review comment" } : { since: REVIEW_SINCE, name: "review", command: "wf review check" });
-
-/**
- * The review workflow, on a pull request each time it opens, is edited, is pushed to, or
- * reopens, so a base changed by an edit is checked again. Its `review` job, while
- * review.gates.pr is on, runs `wf review check`, so a push after the review fails until a
- * run covers it. Its `comment` job, while review.prComment is, runs `wf review comment
- * --post`, the only job that may write pull requests, never required, and skipped for a
- * fork. Each checks out the pull request's own head, not GitHub's merge commit, with all
- * its history, and takes the base as the tip of the branch the pull request targets when
- * the job runs, never the event's base.sha, which GitHub does not move each time the base
- * branch moves. A step asks GitHub for that branch, so the `review` job may read pull
- * requests. No model runs, and only the kit is installed, at the lockfile's commit. A
- * bot's pull request skips both. No job is skipped for an edit that leaves the base alone: a skipped
- * required check counts as passed, and its run would cancel the one before it.
- */
-function reviewWorkflow(root, config) {
-  const { spec, problem } = reviewPin(root, config);
-  if (problem) throw new Error(problem);
-  const kit = `      - uses: ${ACTIONS.setupNode}
-        with:
-          node-version: 24
-      - name: Install the kit alone, at the lockfile's commit
-        run: npm install --prefix "$RUNNER_TEMP/kit" --no-save --ignore-scripts --no-audit --no-fund ${quoted(spec)}
-`;
-  const head = (why) => `      - uses: ${ACTIONS.checkout}
-        with:
-          # The pull request's own head, with the history back to the run its ledger names and the base, ${why}.
-          ref: \${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          # No later step pushes, so the token is not kept in .git/config for them.
-          persist-credentials: false
-`;
-  // The base as the pull request has it when the job runs, asked of GitHub, not the event's, which a run queued
-  // behind a later change of base would carry; then that branch's tip, which checkout fetched with every branch.
-  // Its own step, so of the steps written here only its gh gets the token; a failed call or an unknown branch fails the job.
-  const base = `      - name: The base branch's tip
-        id: base
-        env:
-          PR: \${{ github.event.pull_request.number }}
-          GH_TOKEN: \${{ github.token }}
-        run: |
-          BASE_REF=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .base.ref)
-          BASE=$(git rev-parse --verify "refs/remotes/origin/$BASE_REF^{commit}")
-          echo "sha=$BASE" >> "$GITHUB_OUTPUT"
-`;
-  const check = `  review:
-    if: github.event.pull_request.user.type != 'Bot'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-${head("files and all,\n          # since the check merges the head with the base, and each merge after the run with its parents, as git would")}${base}${kit}      - name: A review covers the head
-        # The gate's settings are the base's config, so a pull request that changes its own config does not change its check.
-        env:
-          BASE: \${{ steps.base.outputs.sha }}
-        run: node "$RUNNER_TEMP/kit/node_modules/freeorbit-workflow/bin/wf.mjs" review check --base "$BASE"
-`;
-  // Its own job, not required: a fork's pull request has a read-only token, so it is skipped, and a failed post fails no check.
-  const comment = `  comment:
-    if: github.event.pull_request.user.type != 'Bot' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-${head("whose ledger the comment compares")}${base}${kit}      - name: The review comment, posted or edited
-        env:
-          BASE: \${{ steps.base.outputs.sha }}
-          PR: \${{ github.event.pull_request.number }}
-          GH_TOKEN: \${{ github.token }}
-        run: node "$RUNNER_TEMP/kit/node_modules/freeorbit-workflow/bin/wf.mjs" review comment --base "$BASE" --post --pr "$PR"
-`;
-  return `# ${MARK}
-# ${[reviewOn(config) && "Each pull request's head is covered by a code review of review.gates.pr's depth, read from the committed ledger and the base's config.", commentOn(config) && "Each pull request has one comment with what the review found and what was done, from the ledger, edited on each push."].filter(Boolean).join("\n# ")}
-name: Review
-on:
-  pull_request:
-    types: [opened, edited, synchronize, reopened]
-permissions:
-  contents: read
-concurrency:
-  group: \${{ github.workflow }}-\${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-jobs:
-${reviewOn(config) ? check : ""}${commentOn(config) ? comment : ""}`;
-}
-
-/** The review workflow's state, for wf doctor, as { level, note }. */
-export function reviewWorkflowState(root, config) {
-  if (!reviewFileOn(config)) return { level: "skip", note: "review.gates.pr is off and review.prComment is false" };
-  const { problem } = reviewPin(root, config);
-  if (problem) return { level: "fail", note: problem };
-  const file = join(root, REVIEW_FILE);
-  const state = fileState(REVIEW_FILE, existsSync(file) ? readText(file) : null, true, () => reviewWorkflow(root, config));
-  return state ? { level: "fail", note: state.problem } : { level: "ok" };
-}
-
 /** The track workflow's state, for wf doctor, as { level, note }, so a kit upgrade's new commit is not left behind. */
 export function trackWorkflowState(root, config) {
   if (!trackOn(config)) return { level: "skip", note: "github.prTemplate or github.checkWorkflow is off" };
-  const { problem } = kitPin(root);
+  const { problem } = trackPin(root);
   if (problem) return { level: "fail", note: problem };
-  const file = join(root, TRACK_FILE);
-  const state = fileState(TRACK_FILE, existsSync(file) ? readText(file) : null, true, () => trackWorkflow(root));
-  return state ? { level: "fail", note: state.problem } : { level: "ok" };
+  return onWorkflowState(root, TRACK_FILE, () => trackWorkflow(root));
 }
 
-/** Every file the kit can generate, with its switch and its text. */
-export function githubFiles(root, config) {
-  const on = config.github;
+/**
+ * Every file the kit can generate, as [path, on, text, options]: git's own, by its github switch, then each feature's,
+ * from its files.mjs by its own settings, and on only while the feature is in `on`, the features on as wf reads them
+ * (config/lib/switches.mjs): so a workflow is written only for a feature whose wf command it runs is not refused, and
+ * a feature's file is asked for while it is off too, so sync removes it, saying so in the option `off`. The option
+ * `blocked`, asked only of a file that is on, says why the file waits, and nothing is written for it.
+ */
+export function githubFiles(root, config, on = featuresOn(config, root)) {
+  const github = config.github;
   return [
-    [".github/pull_request_template.md", on.prTemplate, () => prTemplate(config)],
-    [".github/ISSUE_TEMPLATE/story.yml", on.issueTemplates, () => storyForm(config)],
-    [".github/ISSUE_TEMPLATE/bug.yml", on.issueTemplates, () => bugForm(config)],
+    [".github/pull_request_template.md", github.prTemplate, () => prTemplate(config)],
+    [".github/ISSUE_TEMPLATE/story.yml", github.issueTemplates, () => storyForm(config)],
+    [".github/ISSUE_TEMPLATE/bug.yml", github.issueTemplates, () => bugForm(config)],
     // A chooser config the project wrote itself is its own: it may hold links the kit does not know.
-    [".github/ISSUE_TEMPLATE/config.yml", on.issueTemplates, () => issueConfig(config), { keepOwn: true }],
-    [".github/CODEOWNERS", on.codeowners, () => codeowners(config)],
-    [CHECK_FILE, on.checkWorkflow, () => checkWorkflow(config)],
-    [TRACK_FILE, trackOn(config), () => trackWorkflow(root)],
-    [REVIEW_FILE, reviewFileOn(config), () => reviewWorkflow(root, config)],
-    [".github/workflows/board-sync.yml", Boolean(config.board?.boardId) && !switchedOff(config, "board"), () => boardWorkflow(config, root)],
-    [".github/dependabot.yml", on.dependabot, () => dependabot(root)],
+    [".github/ISSUE_TEMPLATE/config.yml", github.issueTemplates, () => issueConfig(config), { keepOwn: true }],
+    [".github/CODEOWNERS", github.codeowners, () => codeowners(config)],
+    [CHECK_FILE, github.checkWorkflow, () => checkWorkflow(config)],
+    // With no commit to install, only the track workflow waits; every other file is written.
+    [TRACK_FILE, trackOn(config), () => trackWorkflow(root), { blocked: () => trackPin(root).problem }],
+    ...everyHook("files").flatMap(({ id, workflows }) => (workflows?.({ root, config }) ?? []).map(([path, enabled, text, options]) => (enabled && !on.has(id) ? [path, false, text, { ...options, off: `${id} is off, as npx wf features says` }] : [path, enabled, text, options]))),
+    [".github/dependabot.yml", github.dependabot, () => dependabot(root)],
   ];
-}
-
-/** How a generated file stands against the config: null when in step, else its problem and whether sync writes or removes it. */
-function fileState(path, current, enabled, want, { replacedBy, keepOwn } = {}) {
-  if (replacedBy) return current !== null && isGenerated(current) ? { problem: `${path}: replaced by ${replacedBy}, run wf github sync to remove it`, remove: true } : null;
-  const generated = current !== null && isGenerated(current);
-  if (enabled) {
-    if (current === want()) return null;
-    if (current !== null && !generated) return keepOwn ? null : { problem: `${path}: hand-written; delete it or turn its github switch off` };
-    return { problem: `${path}: ${current === null ? "missing" : "out of date"}, run wf github sync`, write: true };
-  }
-  // A hand-written file with its switch off is the project's own.
-  return generated ? { problem: `${path}: its github switch is off, run wf github sync to remove it`, remove: true } : null;
 }
 
 /**
@@ -658,26 +412,20 @@ export function syncGithub(root, config, { write = false } = {}) {
   // The repository's name goes into the issue forms' links, so with none they are not written.
   const settings = [...checkSettingsProblems(config, root), ...issueSettingsProblems(config)];
   if (settings.length) return { problems: settings, changed: 0 };
-  // The board's names go into the board-sync workflow and its shell step, so a bad one writes nothing.
-  // Board's names are checked while the board-sync workflow is written: not with board switched off.
-  const board = hook("board", "docchecks", new Set(switchedOff(config, "board") ? [] : ["board"]))?.problems({ config }) ?? [];
-  if (board.length) return { problems: board, changed: 0 };
-  if (config.board?.boardId && !config.github.check.setup.length) {
-    try {
-      installSteps(root);
-    } catch (error) {
-      return { problems: [error.message], changed: 0 };
-    }
+  // A feature that is on may hold its own settings that write nothing while wrong, as the board's names do.
+  const on = featuresOn(config, root);
+  for (const feature of hooks("files", on)) {
+    const found = feature.problems?.({ root, config }) ?? [];
+    if (found.length) return { problems: found, changed: 0 };
   }
   const problems = [];
   let changed = 0;
   // An old file is replaced while its successor's switch is on; with it off, it is removed as any switched-off file is.
   const replaced = REPLACED.map(([path, by]) => [path, false, null, { replacedBy: config.github.issueTemplates ? by : null }]);
-  // With no commit to install, only the track workflow waits; every other file is written.
-  const pins = { [TRACK_FILE]: trackOn(config) ? kitPin(root) : {}, [REVIEW_FILE]: reviewFileOn(config) ? reviewPin(root, config) : {} };
-  for (const [path, enabled, text, options] of [...githubFiles(root, config), ...replaced]) {
-    if (pins[path]?.problem) {
-      problems.push(`${path}: ${pins[path].problem}`);
+  for (const [path, enabled, text, options] of [...githubFiles(root, config, on), ...replaced]) {
+    const blocked = enabled && options?.blocked?.();
+    if (blocked) {
+      problems.push(`${path}: ${blocked}`);
       continue;
     }
     const file = join(root, path);
@@ -718,8 +466,8 @@ export function unpinnedActions(root) {
   return problems;
 }
 
-/** The ruleset for the default branch, for `gh api repos/{owner}/{repo}/rulesets -X POST --input -`. */
-export function ruleset(config) {
+/** The ruleset for the default branch, for `gh api repos/{owner}/{repo}/rulesets -X POST --input -`; `on` is the features on. */
+export function ruleset(config, on) {
   const approvals = config.team === "solo" ? 0 : 1;
   const rules = [
     { type: "deletion" },
@@ -727,8 +475,10 @@ export function ruleset(config) {
     // Squash only, as branches.md says, so main reads one commit per pull request.
     { type: "pull_request", parameters: { required_approving_review_count: approvals, dismiss_stale_reviews_on_push: true, require_code_owner_review: Boolean(config.github.codeowners), require_last_push_approval: approvals > 0, required_review_thread_resolution: false, allowed_merge_methods: ["squash"] } },
   ];
-  // The track and review workflows' jobs are required beside the check, so a pull request with no track, or no review at its head, cannot merge.
-  const required = [...(config.github.checkWorkflow ? [{ context: "check" }] : []), ...(trackOn(config) ? [{ context: "track" }] : []), ...(reviewOn(config) ? [{ context: "review" }] : [])];
+  // The track workflow's job, and each feature's that is on, such as the review's, are required beside the check, so a
+  // pull request with no track, or no review at its head, cannot merge.
+  const features = hooks("files", on).flatMap((feature) => feature.required?.({ config }) ?? []);
+  const required = [...(config.github.checkWorkflow ? ["check"] : []), ...(trackOn(config) ? ["track"] : []), ...features].map((context) => ({ context }));
   if (required.length) rules.push({ type: "required_status_checks", parameters: { strict_required_status_checks_policy: false, required_status_checks: required } });
   const set = { name: "main", target: "branch", enforcement: "active", conditions: { ref_name: { include: ["~DEFAULT_BRANCH"], exclude: [] } }, rules };
   // Organization admins may merge a pull request past the rules, such as a sole reviewer's own; they still cannot push to main.

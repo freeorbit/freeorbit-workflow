@@ -319,6 +319,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `commands.mjs`: The wf commands the board feature adds: `wf board <setup | plan | sync | feedback | drafts | reply>`, the client's board on monday.com.
 - `docchecks.mjs`: What the board adds to doc:check: its settings, while a board is set, as the board-sync workflow and its shell step would carry them.
 - `feature.json`
+- `files.mjs`: The files the board writes into a project: the board-sync workflow, which `wf github sync` writes while a board is set and the board is on.
 - `guard.json`
 
 ## features/board/agents/
@@ -340,6 +341,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `voice.mjs`: Everything the board's bot says, in one place.
 - `wanted.mjs`: What the board should hold, from the repo: each story's values and its acceptance comment, and the client's open questions.
 - `work.mjs`: Work items on the board: the work of an area that is not a story, from its plan doc (docs/features/board-sync.md#work-items).
+- `workflow.mjs`: The board-sync workflow, which `wf github sync` writes through the board's files.mjs, and the steps that install a project's packages in it.
 
 ## features/board/skills/board-feedback/
 
@@ -378,12 +380,13 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `descriptions.mjs`: What each setting in .workflow/config.json does, one sentence a key.
 - `doc.mjs`: The config's schema and its reference doc, both made from the defaults, the reasons, and the one-line descriptions in descriptions.mjs.
 - `featurespage.mjs`: `wf features --ask`: an ask page with one choice per feature, auto, on, or off, each saying what it does now and what turning it off removes; and `wf features --from <ask id> [--write]`, which reads…
+- `refs.mjs`: A project's own names: its branch pattern, and how a commit subject starts.
 - `roles.mjs`: Who decides what.
 - `switches.mjs`: Which features are on in a project: its switches in .workflow/config.json, and under "auto" whether its .claude/settings.json enables the wf plugin.
 
 ## features/config/test/
 
-- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `roles.test.mjs`
+- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `refs.test.mjs`, `roles.test.mjs`
 
 ## features/design/
 
@@ -492,9 +495,9 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `changes.mjs`: The files a branch changes from its base: its commits and untracked files on a computer, and on a pull request in CI the merge commit's, as the check workflow's changes job reads them.
 - `github-issues.mjs`: The issue side of `wf github`: the story and bug forms and the issue chooser's config.yml, which `wf github sync` writes while github.issueTemplates is on, and the labels `wf github labels` compares…
 - `github-text.mjs`: What every file wf github sync writes shares: the mark that tells the kit's files from the project's own, and how a value goes into YAML safely.
+- `github-workflows.mjs`: What the generated workflows share, git's and each feature's: the pinned actions, the checkout and run steps, the kit a workflow installs at the lockfile's commit, and how a generated file stands aga…
 - `github.mjs`: `wf github sync | check | track | ruleset | labels`: the project's GitHub files, from the `github` key in its config (audit W-12).
 - `hooks.mjs`: The git hooks that hold branches.md: nothing is committed or pushed to a protected branch (the base, or a release line), and a pushed branch is named <scope>/<slug>, with its scope from `scopes` or a…
-- `refs.mjs`: A project's own names: its branch pattern, and how a commit subject starts.
 - `remote.mjs`: The repository's web address, for a link to its pull requests and commits: from CI's own variables, else the origin remote, with any token in its URL left out.
 - `track.mjs`: A pull request's track, from the `Track:` line of its body: `quick`, `area <id>`, or `chunk <id>`, several chunks with commas, and `(follow-up)` after each chunk already done.
 
@@ -517,7 +520,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/git/test/
 
-- Tests: `changes.test.mjs`, `cli.test.mjs`, `github.test.mjs`, `hooks.test.mjs`, `refs.test.mjs`, `remote.test.mjs`, `track.test.mjs`, `workflow-changes.test.mjs`
+- Tests: `changes.test.mjs`, `cli.test.mjs`, `github.test.mjs`, `hooks.test.mjs`, `remote.test.mjs`, `track.test.mjs`, `workflow-changes.test.mjs`, `workflow-golden.test.mjs`
+
+## features/git/test/fixtures/workflows/
+
+- Fixtures: `board-npm.yml`, `board-own.yml`, `board-pnpm.yml`, `board-pulls.yml`, `check-groups.yml`, `check-plain.yml`, `review-both.yml`, `review-comment.yml`, `review-gate.yml`, `track.yml`
 
 ## features/guard/
 
@@ -554,6 +561,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `docchecks.mjs`: What review adds to doc:check: its threat model and hot-paths doc, drafted once an area is past Step 3.
 - `doctor.mjs`: What review adds to wf doctor: whether the review ledger is in its folder.
 - `feature.json`
+- `files.mjs`: The files the review writes into a project: the review workflow, which `wf github sync` writes while review.gates.pr or review.prComment is on, and the threat model's and hot paths doc's starters, wh…
 - `gates.mjs`: The track gates review adds, and the one question the screen review asks of it: whether the code review covers HEAD.
 - `guard.json`
 

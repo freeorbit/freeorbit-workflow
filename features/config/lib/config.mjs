@@ -9,8 +9,7 @@ import { dirname, isAbsolute, join } from "node:path";
 
 import { DEFAULTS } from "./defaults.mjs";
 import { git, readJsonFile } from "../../../shared/process.mjs";
-import { refProblems } from "../../git/lib/refs.mjs";
-import { OPEN_CHOICES } from "../../ask/lib/view/harness.mjs";
+import { refProblems } from "./refs.mjs";
 import { FEATURE_IDS, SWITCH } from "../../index.mjs";
 import { realWithinOf } from "../../../shared/files.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
@@ -44,6 +43,15 @@ const SHOW = {
   virtual: "each app on its own KWin virtual display, off the person's screen",
   headless: "a web app's browser with no window",
   auto: "headless for a web app, virtual for any other",
+};
+
+/** Where an ask page opens, ask.open: auto picks by the harness; the others force one. The ask's harness reads them here. */
+export const OPEN_CHOICES = {
+  auto: "Orca's browser tab in Orca, the browser pane in Claude's desktop app, else the system's browser",
+  pane: "the agent opens it in Claude's desktop app's browser pane",
+  orca: "a tab in Orca's built-in browser, for this worktree",
+  system: "the system's default browser",
+  print: "nothing opens, not even the browser pane; the address is printed for the person",
 };
 
 /** The values a setting takes, where it is one of a few words, each with what it means. */

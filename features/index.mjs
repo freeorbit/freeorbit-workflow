@@ -24,10 +24,13 @@ const load = createRequire(import.meta.url);
 /**
  * Each hook an always-on part calls a feature through, features/<id>/<name>.mjs, and the names it may export: doc:check
  * and doc:facts call docchecks.mjs; the tracks gates.mjs, its afterDone once wf done passes, and the screens its coversHead; wf doctor doctor.mjs; ask pages
- * and wf question asks.mjs. A feature's commands.mjs and choose.mjs are found by their own callers.
+ * and wf question asks.mjs; wf github sync, wf init, and wf doctor files.mjs, the files a feature writes into a project:
+ * its GitHub workflows, the checks they require, and its starter docs. A feature's commands.mjs and choose.mjs are found
+ * by their own callers.
  */
 export const HOOKS = {
   docchecks: ["problems", "warnings", "status"],
+  files: ["workflows", "problems", "required", "workflowState", "starterTemplates"],
   gates: ["gates", "coversHead", "afterDone"],
   doctor: ["ledgerLine"],
   asks: ["closeQuestion", "framePictures", "pageAddress", "publishPage", "publishRecorded", "removePage", "runTeamQuestion", "sendLive", "sendMore", "sendReply", "teamFor", "teamOf", "Unreachable", "waitTeam"],
@@ -63,6 +66,12 @@ export const hooks = (name, on) => ORDER.filter((id) => on.has(id)).flatMap((id)
   const found = loadHook(id, name);
   return found ? [{ id, ...found }] : [];
 });
+
+/**
+ * The hook `name` of every feature that has one, on or off, each with its id: for a hook a feature answers while off
+ * too, as files.mjs's workflows do, so wf github sync removes the file a feature wrote before it was switched off.
+ */
+export const everyHook = (name) => hooks(name, new Set(ORDER));
 
 /**
  * Each switchable feature's entry, from its features/<id>/feature.json. `auto.plugins` are the 1.x plugins that turned it
