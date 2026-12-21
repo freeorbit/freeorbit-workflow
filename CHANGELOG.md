@@ -4,13 +4,13 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
-## v2.16.1: the review gate counts a change to a lockfile or a dependency manifest as code
+## v2.16.2: the review gate counts a change to a lockfile or a dependency manifest as code
 
 `review.diffExclude` leaves `package-lock.json`, `pnpm-lock.yaml`, and `yarn.lock` out of the review's diff by default, for the dependency scans to judge. The review gates took that list as what needs no review too. So a pull request that only changed a lockfile's `resolved` or `integrity` passed with no review needed, though the lockfile decides what `npm ci` installs and runs. Now a file `review.depFiles` names is code to the gates, wherever `review.diffExclude` matches it.
 
 ### Upgrading
 
-1. Pin `v2.16.1` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track and review workflows install the new commit.
+1. Pin `v2.16.2` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track and review workflows install the new commit.
    - A pull request, or with `review.gates.commit` on a commit, that changes a lockfile now needs a review run, and so does one that changes a `package.json` or lockfile under `docs/**` or another `review.diffExclude` glob, such as a docs site's. `review.depFiles` matches by file name wherever the file is.
    - The run's diff still leaves lockfiles out. What reads them is `review.scans.deps`, which is empty by default: list a scan there, such as `npm audit`, or the run checks no lockfile's content. `npx wf scan diff` now says so when a dependency file changed and no deps scan is listed.
    - A lockfile or `package.json` committed as a symbolic link fails the gate until it is committed as a file, at the head or, with `--base`, in the tree the pull request would merge to.
@@ -21,6 +21,20 @@ To upgrade, pin the version's tag in the project, as [Install in a project](READ
 - **`npx wf review check`**, the pull request gate with `--base` and the commit gate with `--depth`, counts a file whose name `review.depFiles` lists as code, even when `review.diffExclude` matches it: a branch that changes only a lockfile is not one that changes no code, a commit to a lockfile after the reviewed commit needs a new run, and so does a merge whose lockfile conflict was resolved by hand. The ledger's own files are still left out.
 - **A dependency file that is a symbolic link** at the head fails the check, and with `--base` one in git's merge of the base and the head, so a link already on the base counts. The gate counts a lockfile by its name, so a lockfile that links to a file under `docs/**` would have let that file's later edits pass as docs, though the install reads them.
 - The gate sees only the superproject's own files by name: a submodule's files, and a lockfile a package manager's config renames, such as Yarn's `lockfileFilename`, are outside it.
+
+## v2.16.1: the pull request's review gate checks against the base branch's tip, and again when the base changes
+
+The review gate is sound only against the base it is given, and `review.yml` gave it the event's `base.sha`, which GitHub does not move each time the base branch moves, even on a push to the head. Checked against an older base, a head that merged the newer one with `git merge -s ours`, or that held the reviewed tree on top of it, passed, and squashing it took the newer base's code back. Changing a pull request's base ran nothing, so its green check stayed.
+
+### Upgrading
+
+1. Pin `v2.16.1` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync`, which rewrites `review.yml` as below; until then `npx wf doctor` names it as out of date. The track workflow installs the new commit too.
+
+### Security
+
+- **`review.yml`** gives `wf review check --base` the tip of the branch the pull request targets when the job runs, not `github.event.pull_request.base.sha`. A step of its own asks GitHub for the branch, so the `review` job now has `pull-requests: read`. With the kit's ruleset, which takes squash merges alone and no force push, a head holds only base commits pushed before it, so the tip the job fetches after the push holds them all. The comment job compares with the same tip.
+- **`review.yml`** runs when a pull request is edited too, so a changed base is checked again, with its own config. Editing the title or body reruns it as well: no job is skipped for an edit, since a skipped required check counts as passed. GitHub runs no workflow while a pull request has a merge conflict, so one moved to a base it conflicts with keeps its old check until a push or an edit; [SECURITY.md](SECURITY.md) lists it under Known risks, accepted.
+- The ruleset still does not require a branch to be up to date before it merges. A base that moves after the check, with no push to the head, is merged into by git's own merge, and the head holds none of its commits to take back.
 
 ## v2.16.0: the pull request's review comment puts its own findings first, with the gate's verdict and where each finding is
 
