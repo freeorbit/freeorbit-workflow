@@ -59,7 +59,7 @@ export function kitPin(root, { since, name, command }) {
   const lock = LOCKS.map((file) => join(root, file)).find((file) => existsSync(file));
   const match = lock ? readText(lock).match(LOCKED) : null;
   if (!match) return { problem: `the ${name} workflow installs the kit at the commit the lockfile holds, and no lockfile names one: pin freeorbit-workflow to a tag of its repository in package.json, and run the package install` };
-  let version = null;
+  let version;
   try {
     version = parseJson(readText(join(root, "node_modules", "freeorbit-workflow", "package.json"))).version;
   } catch {

@@ -38,7 +38,7 @@ export function beat(folder, token, every = BEAT_MS, startMs = BEAT_START_MS) {
   worker.on("error", () => {});
   worker.unref();
   if (Atomics.wait(new Int32Array(ready), 0, 0, startMs) === "timed-out") {
-    worker.terminate();
+    void worker.terminate();
     throw new Error(`${folder} cannot be kept fresh: its thread did not start, such as in a working folder since removed. The lock was let go; run this again from a folder that is there`);
   }
   return () => void worker.terminate();

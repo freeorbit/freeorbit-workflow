@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dueLists, leftByLight, LOST_WHY, NEVER_WHY, untilAccepted } from "../lib/due.mjs";
-import { screens } from "../lib/run.mjs";
 import { afterAccept, markOf, readState, recordDir, statePath, writeState } from "../lib/state.mjs";
 import { markedRepo } from "./fixtures/marked.mjs";
 

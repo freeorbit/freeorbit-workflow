@@ -13,7 +13,7 @@ import { currentState, listsFrom } from "./scope.mjs";
 import { afterAccept, baseRef, headCommit, markOf, onHistory, pinMarks, pruneSnapshots, readState, writeRecord, writeState } from "./state.mjs";
 
 /**
- * The names an accept was given, with each @<file> read as one name a line.
+ * The names an accept was given, with each `@<file>` read as one name a line.
  * `--except` and the flags are not names.
  */
 export function acceptNames(args, root) {

@@ -363,7 +363,7 @@ export function writeStarter(root, given, { templates } = {}) {
     try {
       return text === null ? null : (parseJson(text), text.replace(/^\uFEFF/, ""));
     } catch (error) {
-      throw new Error(`${file} is not valid JSON (${error.message}); fix it, then run init again`);
+      throw new Error(`${file} is not valid JSON (${error.message}); fix it, then run init again`, { cause: error });
     }
   };
   const kept = parsed(".workflow/config.json");

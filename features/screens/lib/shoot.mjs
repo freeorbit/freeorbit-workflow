@@ -23,7 +23,7 @@ const SIZES = ["wide", "narrow"];
  * With no viewport ticked, every run takes Default only: wide, as a new install
  * shows it. Narrow and the stress look are taken only when asked for.
  */
-export function shotsFor(args, mode) {
+export function shotsFor(args) {
   const sizes = SIZES.filter((size) => args.includes(`--${size}`));
   const stress = args.includes("--stress");
   if (sizes.length === 0) {

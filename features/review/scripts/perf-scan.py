@@ -17,7 +17,6 @@ leaves out, from WF_EXCLUDE.
 """
 
 import re
-import subprocess
 import sys
 from pathlib import Path
 

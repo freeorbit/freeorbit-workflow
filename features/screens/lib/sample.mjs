@@ -26,7 +26,7 @@ const FILE_MAX = 64 * 1024;
 const WHY_MAX = 200;
 const USAGE = "usage: --sample @<file>, a file in the project with one screen a line under # lines that say why";
 
-/** The file `--sample @<file>` names, or null without --sample. Throws on a path that is not a plain one inside the project. */
+/** The file `--sample` names, given as `@<file>`, or null without --sample. Throws on a path that is not a plain one inside the project. */
 export function sampleFile(args) {
   const at = args.indexOf("--sample");
   if (at < 0) return null;
@@ -67,7 +67,7 @@ export function readSample(root, file) {
     text = readWithin(root, join(root, file));
   } catch (err) {
     const why = { large: ": it is over 64 KB", outside: ": it is outside the project", "not a file": ": it is not a file" }[err.message] ?? "";
-    throw new Error(`the sample ${file} cannot be read${why}; ${USAGE}`);
+    throw new Error(`the sample ${file} cannot be read${why}; ${USAGE}`, { cause: err });
   }
   const groups = [];
   const seen = new Set();

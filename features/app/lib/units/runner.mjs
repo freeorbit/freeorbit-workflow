@@ -182,7 +182,7 @@ export function windowsRunner(dir, w = { alive, killTree, processTable, runs, bo
   const node = path.win32.basename(process.execPath);
   // "<supervisor pid> <unit pid>", written since the computer started; anything else is no process.
   const read = (file) => {
-    let text = "";
+    let text;
     try {
       if (statSync(file).mtimeMs < w.bootedAt()) return null;
       text = readFileSync(file, "utf8");

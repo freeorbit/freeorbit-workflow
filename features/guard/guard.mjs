@@ -534,15 +534,23 @@ export function planUnder(root, folder, args = {}, notRead = [], list = gitFiles
 }
 
 /**
+ * Whether a project path is in git's own folder, or is that folder: its config can hold a token in a remote URL, and
+ * no blind agent needs what git keeps. Whatever its case, as a volume that ignores case, such as macOS's, opens .GIT.
+ */
+export const inGit = (path) => String(path ?? "").split("/").some((part) => part.toLowerCase() === ".git");
+
+/**
  * Where a path a tool names leads, or why it is refused: outside the
- * project, out of it through a link, or a file that may hold a secret. The
- * one check Read, Grep, and Glob share (TB-10). Gives { path } or { why }.
+ * project, out of it through a link, git's own folder, or a file that may
+ * hold a secret. The one check Read, Grep, and Glob share (TB-10). Gives
+ * { path } or { why }.
  */
 function pathCheck(root, given) {
   if (inside(root, given) === null) return { why: `${given} is outside the project` };
   // Where the path leads, through any link, is what is read (SEC-082).
   const path = where(root, given);
   if (path === null) return { why: `${given} leads outside the project` };
+  if (inGit(path) || inGit(inside(root, given))) return { why: `${path} is git's own folder or in it, and its config can hold a token` };
   if (isSecret(path) || isSecret(inside(root, given))) return { why: `${path} may hold a secret` };
   return { path };
 }
@@ -568,10 +576,16 @@ function searchCall(tool, args, root, policy, deny) {
     const repos = [];
     const files = gitFiles(root)(path, repos);
     const naming = args.glob ? namingParts(args.glob) : [];
+    // A glob that ends in / names a folder, so .git/ names .git.
+    const named = naming.flatMap((part) => braces(part).map((alt) => searchGlob(alt.replace(/\/+$/, "").split("/").pop())));
+    // Claude Code's Grep leaves .git out with a glob of its own, but a glob that names it, such as * or **, reads it
+    // again, config and all: refused wherever the search reaches a repository's git folder.
+    if (named.some((name) => name.test(".git")) && repos.some((repo) => path === "" || repo.base === path || repo.base.startsWith(`${path}/`))) {
+      return deny(`${path || "the project"} holds git's own folder, which the glob ${args.glob} would read, and its config can hold a token; search it with a glob that names files, such as *.rs`);
+    }
     const unignores = reopensIgnored(root, path, files);
     if (naming.length || unignores) {
       const ignored = ignoredIn(root, repos);
-      const named = naming.flatMap((part) => braces(part).map((alt) => searchGlob(alt.split("/").pop())));
       const shut = ignored.find((each) => each.endsWith("/") && (unignores || named.some((name) => name.test(each.slice(0, -1).split("/").pop()))));
       if (shut) return deny(`${path || "the project"} holds ${shut}, a folder git ignores, which this search would read into and the guard cannot list; search it with a glob that names files, such as *.rs`);
       files.push(...ignored.filter((each) => !each.endsWith("/")));
@@ -596,6 +610,7 @@ function searchCall(tool, args, root, policy, deny) {
     const wild = parts.findIndex((part) => /[*?[{]/.test(part));
     const lead = (wild < 0 ? parts : parts.slice(0, wild)).join("/");
     const narrowed = lead ? where(root, join(args.path ?? root, lead)) : null;
+    if (inGit(narrowed)) return deny(`${narrowed} is git's own folder or in it, and its config can hold a token`);
     if (narrowed !== null && narrowed !== path && (path === "" || narrowed.startsWith(`${path}/`))) return check(narrowed);
   }
   return check(path);
@@ -708,11 +723,11 @@ async function main() {
   if (!name || !GUARDED.includes(name)) return;
   const root = rootOf(input.cwd, process.env.CLAUDE_PROJECT_DIR);
   const file = join(root, ".workflow", "config.json");
-  let config = {};
+  let config;
   try {
     config = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
   } catch (error) {
-    throw new Error(`.workflow/config.json is not valid JSON (${error.message}); fix it, and the guard reads it again`);
+    throw new Error(`.workflow/config.json is not valid JSON (${error.message}); fix it, and the guard reads it again`, { cause: error });
   }
   const why = decide(input, root, config);
   if (why) {

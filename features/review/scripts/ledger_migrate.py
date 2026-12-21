@@ -39,7 +39,9 @@ def split_closed(text):
     details = text[head.end() :]
     blocks = []
     for finding in re.findall(r"^### ([A-Z][A-Z0-9]*-\d+)$", details, re.M):
-        start, end = block_at(details, finding)
+        # Each ID is read from a heading block_at looks for; only a bare heading as the file's last line, with no line
+        # break, which the kit never writes, would leave it None.
+        start, end = block_at(details, finding)  # pyright: ignore[reportGeneralTypeIssues]
         blocks.append((finding, details[start:end].rstrip("\n") + "\n\n"))
     return text[: head.start()].rstrip("\n") + "\n", blocks
 

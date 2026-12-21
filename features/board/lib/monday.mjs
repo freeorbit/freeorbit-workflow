@@ -32,7 +32,7 @@ export async function retryNotFound(client, fn, waits = NOT_FOUND_WAITS) {
       return await fn();
     } catch (error) {
       if (!/\b(update|item|group|board) not found\b/i.test(error.message)) throw error;
-      if (attempt >= waits.length) throw new Error(`${error.message} (still, after waiting ${waits.reduce((sum, wait) => sum + wait, 0) / 1000}s for monday to catch up)`);
+      if (attempt >= waits.length) throw new Error(`${error.message} (still, after waiting ${waits.reduce((sum, wait) => sum + wait, 0) / 1000}s for monday to catch up)`, { cause: error });
       await client.sleep(waits[attempt]);
     }
   }
@@ -53,7 +53,7 @@ export function mondayClient({ token, apiVersion, fetch = globalThis.fetch, slee
         signal: AbortSignal.timeout(CALL_MS),
       });
     } catch (error) {
-      throw new Error(`monday did not answer: ${error.message}`);
+      throw new Error(`monday did not answer: ${error.message}`, { cause: error });
     }
     const text = await res.text();
     let body;
@@ -78,7 +78,7 @@ export function mondayClient({ token, apiVersion, fetch = globalThis.fetch, slee
     try {
       res = await fetch(FILE_ENDPOINT, { method: "POST", headers: { Authorization: token, "API-Version": apiVersion }, body: form, redirect: "error", signal: AbortSignal.timeout(UPLOAD_MS) });
     } catch (error) {
-      throw new Error(`monday did not answer: ${error.message}`);
+      throw new Error(`monday did not answer: ${error.message}`, { cause: error });
     }
     let body;
     try {

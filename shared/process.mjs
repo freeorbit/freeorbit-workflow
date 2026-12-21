@@ -83,7 +83,7 @@ export function readJsonFile(path, shown = path) {
     return JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));
   } catch (error) {
     if (error.code) throw error;
-    throw new Error(`${shown} is not valid JSON (${error.message}); fix it, then run the command again`);
+    throw new Error(`${shown} is not valid JSON (${error.message}); fix it, then run the command again`, { cause: error });
   }
 }
 

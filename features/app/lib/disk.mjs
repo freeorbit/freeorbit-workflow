@@ -203,7 +203,7 @@ const unitActive = (unit) => process.platform !== "win32" && spawnSync("systemct
 const appActive = (name, state) => {
   if (unitActive(`${name}-agent-app.service`)) return true;
   const runner = processRunner(state);
-  let pids = [];
+  let pids;
   try {
     pids = readdirSync(join(state, "units")).filter((file) => file.endsWith(".pid"));
   } catch {

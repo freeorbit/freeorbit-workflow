@@ -62,7 +62,7 @@ export const point = {
   takes: "--sample @<file>",
 };
 
-/** The screen review's launch spec, from the project at `root`; `args` may name the agent's sample, --sample @<file>. */
+/** The screen review's launch spec, from the project at `root`; `args` may name the agent's sample, as `--sample` then `@<file>`. */
 export async function screensSpec(root, config, args = []) {
   const { state, names, light, deep, targeted, untraced, deepOnly, waiting, shared, split, unaccepted, lostExtra, minutes, pace } = await scopeFacts(root, config);
   const { covers: reviewed, off: reviewOff } = reviewCoversHead(root, config);
