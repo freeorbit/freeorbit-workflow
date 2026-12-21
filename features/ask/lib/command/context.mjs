@@ -74,10 +74,13 @@ export const USAGE = `Usage: wf ask templates | example <template> | fields <par
        wf ask more <id> <question | --page> [--md <file | ->] [--text <words>] [--blocks <file | ->] [--option <json>]...
        wf ask model-check <id> | --chunk <chunk>`;
 
+/** Whether no shared server is started, as tests ask with WF_ASK_NO_SERVER=1. */
 export const noServer = () => process.env.WF_ASK_NO_SERVER === "1";
 
+/** A flag's value, or undefined when it is not given. */
 export const flag = (args, name) => flagValue(args, name) ?? undefined;
 
+/** What a subcommand in a project starts from: the root, its config, the served folder, the pin kinds, and its own templates. */
 export function context() {
   const root = projectRoot();
   const config = loadConfig(root);

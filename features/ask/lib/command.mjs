@@ -20,14 +20,17 @@
 //   wf ask history [<id>] [--json]     every ask with answers kept, or one page's rounds as Markdown
 //   wf ask remove <id> [--force]       remove a page, its answers, and its rounds, here and on the team server; --force for one still asked
 //   wf ask prune [--days <n>] [--dry-run]   remove the pages answered, archived, or finished, untouched for ask.keep days
+//   wf ask model-check <id> | --chunk <chunk>   whether the migrations build each data model the person approved
 //
-// Each subcommand is in features/ask/lib/command/: build.mjs, talk.mjs, wait.mjs, and record.mjs.
+// Each subcommand is in features/ask/lib/command/: build.mjs, talk.mjs, wait.mjs, answers.mjs, record.mjs, and remove.mjs.
 
 import { checkModels, example, fields, listTemplates, open, page } from "./command/build.mjs";
 import { context, USAGE } from "./command/context.mjs";
-import { prune, record, remove } from "./command/record.mjs";
+import { record } from "./command/record.mjs";
+import { prune, remove } from "./command/remove.mjs";
 import { live, more, reply } from "./command/talk.mjs";
-import { exportPage, history, importAnswers, showAnswers, wait } from "./command/wait.mjs";
+import { exportPage, history, importAnswers, showAnswers } from "./command/answers.mjs";
+import { wait } from "./command/wait.mjs";
 
 const IN_PROJECT = { page, open, wait, answers: showAnswers, record, export: exportPage, import: importAnswers, live, reply, more, history, remove, prune, "model-check": checkModels };
 

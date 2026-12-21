@@ -168,7 +168,7 @@ test("e2e.evals is null or a list of scripts, so a bad one is said when the conf
   const problems = (given) => valueProblems(merge(DEFAULTS, given), given).filter((line) => line.startsWith("e2e.evals"));
   assert.deepEqual(problems({}), []);
   assert.deepEqual(problems({ e2e: { evals: ["document.title", "window.scrollY"] } }), []);
-  for (const bad of ["document.title", [1], [""], { a: "x" }]) assert.deepEqual(problems({ e2e: { evals: bad } }), [`e2e.evals is null, or a list of the scripts the tester may eval, such as ["document.title"], not ${JSON.stringify(bad)}`]);
+  for (const bad of ["document.title", [1], [null], { a: "x" }]) assert.deepEqual(problems({ e2e: { evals: bad } }), [`e2e.evals is null, or a list of the scripts the tester may eval, such as ["document.title"], not ${JSON.stringify(bad)}`]);
 });
 
 test("a person's own config sets what the project leaves out of how they are told and how pages open, and nothing else", () => {

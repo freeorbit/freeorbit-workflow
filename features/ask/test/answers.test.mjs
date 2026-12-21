@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { answered, answersMarkdown, askState, checkAnswers, localTime, recordAnswers } from "../lib/life/answers.mjs";
 import { runAsk } from "../lib/command.mjs";
 import { EXAMPLES } from "../lib/command/build.mjs";
-import { answersFromText } from "../lib/command/wait.mjs";
+import { answersFromText } from "../lib/command/answers.mjs";
 import { buildPage, exportHtml } from "../lib/page.mjs";
 import { answersPath } from "../lib/life/store.mjs";
 import { normalize } from "../lib/spec.mjs";

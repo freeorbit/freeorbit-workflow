@@ -11,19 +11,19 @@ An ask page's `ledger` table read the review ledger by hand, with rules of its o
 ### Upgrading
 
 1. Pin `v2.19.0` in `package.json` and `.claude/settings.json`, and run the package install.
-   - **An ask page with a table block of the `ledger` source** shows "Review is off in this project." while the review feature is off, whatever the ledger holds; `wf doctor` still warns of open findings left while review is off. The table lists the rows `ledger.py` writes, each ID a link to its details, as the review gates read them; a row written by hand with a bare ID is no longer listed.
-   - **`e2e.evals`** that is set and is not a list of scripts, each a string that is not empty, is now a config problem, which `wf doctor` and every command that loads the config report. Set it to `null` or a list, such as `["document.title"]`.
+   - **An ask page with a table block of the `ledger` source** shows "Review is off in this project." while the review feature is off, whatever the ledger holds; `wf doctor` still warns of open findings left while review is off. The table lists the rows `ledger.py` writes, each ID a link to its details, as the review gates read them; a row written by hand with a bare ID is no longer listed, in the table or in `wf doctor`'s count of open findings left while review is off.
+   - **`e2e.evals`** that is set and is not a list of scripts, each a string, is now a config problem, which `wf doctor` and every command that loads the config report. Set it to `null` or a list, such as `["document.title"]`.
 
 ### Changed
 
 - **The local hub's polls read memory**, as the team server's do: `/__ask/<key>/live/<id>` stats the page's status and replies and parses one only once it changed. The live status, the replies, and the asks for more share one kept cache (`shared/json.mjs`), at most 1,000 files, four a page, and 32 MB, what it keeps frozen. The local inbox stats a page's spec and answers once each on a poll, not twice.
-- **A table row that ends in an escaped pipe**, `| a | b \|` with no closing pipe, keeps the pipe in its last cell, in the docs' table reader that the test data, the sign-offs, and the plan read.
+- **A table row that ends in an escaped pipe**, `| a | b \|` with no closing pipe, keeps the pipe in its last cell, in the docs' table reader, which the test data's tables, their Category column, and the long-cell check read.
 - **The code**, with no route, check, or message changed but the ledger table's:
-  - `wf ask` (`features/ask/lib/index.mjs`, 699 lines) is `features/ask/lib/command.mjs`, with each subcommand in `features/ask/lib/command/`: build, talk, wait, and record.
+  - `wf ask` (`features/ask/lib/index.mjs`, 699 lines) is `features/ask/lib/command.mjs`, with each subcommand in `features/ask/lib/command/`: build, talk, wait, answers, record, and remove.
   - The data model's files are in `features/ask/lib/erd/`, and a page's life (its store, live status, more, later, prune, and answers) in `features/ask/lib/life/`.
   - An answer's check is one step for each of its fields.
   - Today's date, as a person writes it, is in `shared/dates.mjs`, so the docs' checker and its sync no longer import each other.
-  - One JSON reader, `shared/json.mjs`, takes the place of four copies, and a page's build time, which an archive mark names, is worked out in one place (`builtAt`).
+  - One JSON reader with a fallback, `shared/json.mjs`, takes the place of four copies and reads past a byte-order mark, and a page's build time, which an archive mark names, is worked out in one place (`builtAt`).
   - `dev/map.mjs` lists a file in conflict mid-merge once, not once for each stage.
 - **The tests**: `features/ask/test/ask.test.mjs` (1,075 lines) is split by what it tests; a long body's cost in `wf github track` is held to its growth, not to a time a slow runner can pass.
 

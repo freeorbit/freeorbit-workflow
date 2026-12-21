@@ -12,7 +12,7 @@
 // A page published again as it was keeps what it said between builds; one
 // with other questions drops it (DROPPED_ON_CHANGE), and starts from the
 // shared answers it still asks (carried in collab.mjs) and the agent's
-// replies under the questions it still asks (keptReplies in ../ask/live.mjs).
+// replies under the questions it still asks (keptReplies in features/ask/lib/life/live.mjs).
 
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -42,6 +42,7 @@ export function listTemplates(args, log) {
   return custom.problems.length ? 1 : 0;
 }
 
+/** `wf ask example <template>`: an example spec, with stand-in pictures written in a project so it builds as printed. */
 export function example([name], log) {
   if (!TEMPLATES[name]) {
     log(name ? `No template ${name}; npx wf ask templates lists them.` : USAGE);

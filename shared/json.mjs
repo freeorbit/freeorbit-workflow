@@ -5,10 +5,10 @@
 
 import { readFileSync, statSync } from "node:fs";
 
-/** A JSON file, or `fallback` when it is not there or does not parse. */
+/** A JSON file, a byte-order mark before it or none, or `fallback` when it is not there or does not parse. */
 export function readJson(file, fallback = null) {
   try {
-    return JSON.parse(readFileSync(file, "utf8"));
+    return JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
   } catch {
     return fallback;
   }
@@ -66,7 +66,7 @@ export function keptJson(file, fallback = null, { fresh = false } = {}) {
   }
   let value;
   try {
-    value = frozen(JSON.parse(readFileSync(file, "utf8")));
+    value = frozen(JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, "")));
   } catch {
     return fallback;
   }

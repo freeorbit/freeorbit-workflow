@@ -240,9 +240,9 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `build.mjs`: `wf ask templates`, `example`, `fields`, `page`, `open`, and `model-check`: what a page is built from, the page built and opened, and whether the migrations build the data model it approved.
 - `context.mjs`: What every `wf ask` subcommand starts from: the project, its own templates and parts, the page asked about, and the team server it went to, if any.
-- `record.mjs`: `wf ask record`, `remove`, and `prune`, and `wf question ask`: the answers recorded to the logs, the open questions asked again, and the pages done with removed, here and on the team server.
+- `record.mjs`: `wf ask record`, and `wf question ask`: the answers recorded to the logs, each question left for later sent to the team server, and the open questions asked again on a page of their own.
 - `talk.mjs`: `wf ask live`, `reply`, and `more`: what the agent says on a page still open, a live page's status, a reply under a question, and more where the person asked for it, each drawn in place.
-- `wait.mjs`: `wf ask wait`, `answers`, `import`, `export`, and `history`: the answers to a page, waited for, shown, brought back from an exported page, written out, and every round kept.
+- `wait.mjs`: `wf ask wait`: block until a page's answers are sent, or the person asks for more, telling them on the desktop that an agent waits.
 
 ## features/ask/lib/erd/
 
@@ -579,7 +579,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/review/
 
-- `asks.mjs`: What review gives ask pages: the review ledger's open findings, for a table block's ledger source.
+- `asks.mjs`: What review gives ask pages: the review ledger's open findings, for a table block's ledger source, which finds this file through the registry's hook(), so it is empty while review is off; wf doctor f…
 - `choose.mjs`: The code review's choice page: light, deep, full, or defer, from the ledger's state and the changes since, with the performance and verify passes as options.
 - `commands.mjs`: The wf commands the review feature adds: `wf scan`, the scans a code review reads, `wf ledger`, its findings ledger, and `wf review check`, the pull request's review gate.
 - `docchecks.mjs`: What review adds to doc:check: its threat model and hot-paths doc, drafted once an area is past Step 3.
