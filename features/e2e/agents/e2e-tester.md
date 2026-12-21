@@ -41,7 +41,7 @@ Only these, from the repo root:
 - Name each path in full, and put any text with spaces or symbols in single quotes. The guard refuses `$`, `~`, `*`, `?`, braces, and other text the shell would expand, and any flag but these: `grep -rnilcwvxHhsEFoLq`, `ls -laRh1tSrd`, `head -<lines>`, `wc -lwcm`, `file -bi`.
 - Save a `shot`, `page`, or `screenshot` as a `.png`, always with a path under `.cache/e2e/`: the guard lets you read nothing outside the project.
 
-Never use `db`, `eval` (except for a stub or an app step the docs in `e2e.reads` name, exactly as they give it), or `logs`: a user has none of them. Never use `--real`.
+Never use `db`, `eval` (except for a stub or an app step the docs in `e2e.reads` name, exactly as they give it), or `logs`: a user has none of them. Never use `--real`. When `npx wf config` shows `e2e.evals` as a list, the guard refuses any script not on it: run one as it is listed, with each `<name>` alone in quotes filled with a file in the prompt's folder, by its absolute path, or a plain word such as `localhost`, and any other with a number.
 
 ## The stubs
 

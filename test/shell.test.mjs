@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { gitProgram as guardGit } from "../features/guard/guard.mjs";
+import { gitProgram as guardGit } from "../features/guard/program.mjs";
 import { gitProgram, gitSh, onWindowsPath, program, python, shell, spawnProgram } from "../shared/shell.mjs";
 import { codeFolders } from "./fixtures/kit.mjs";
 

@@ -211,6 +211,7 @@ export const DESCRIPTIONS = {
   "e2e.testerModel": "The model the e2e-tester runs on.",
   "e2e.journeysPerAgent": "Journeys one tester walks, so its context stays small; more go to further testers, one after another.",
   "e2e.reads": "Docs the tester may read besides its area's own, such as the app-testing doc for the commands, the stubs, and the project's own app steps, such as moving a dev-only clock.",
+  "e2e.evals": "The scripts the tester may run in the page, with wf app eval or a run's eval step, such as a picker stub. A <name> alone in quotes is filled with a file under .cache/e2e/, or a word of letters, digits, _ and -, or an IPv4 address; any other with a number. The guard refuses any other script; null leaves eval to the tester's prompt.",
 
   screens: "The screen review: which screens a change reaches, and how they are shot.",
   "screens.scope": "The project's module whose lists({ root, config, state, screens, trace }) gives the light and deep lists, and may give targeted, the deep screens the changed part of a shared file reaches, with untraced, the changed files it could not narrow; then wf screens --targeted takes those. trace is true when the kit will read the two. What changed since a mark includes the working tree and untracked files, as git diff --name-only <mark> and git ls-files --others --exclude-standard give.",

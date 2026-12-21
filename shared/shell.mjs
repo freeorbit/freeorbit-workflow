@@ -14,10 +14,10 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { gitProgram as findGit, onWindowsPath } from "../features/guard/guard.mjs";
+import { gitProgram as findGit, onWindowsPath } from "../features/guard/program.mjs";
 import { driveAbsolute } from "./windows.mjs";
 
-// The guard hook runs from the installed plugin alone, so the one PATH lookup lives there.
+// The guard hook runs from the installed plugin alone, so the one PATH lookup lives beside it, in a file of its own.
 export { onWindowsPath };
 
 /**

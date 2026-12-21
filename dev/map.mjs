@@ -94,6 +94,7 @@ const PURPOSES = {
   "sync/root/AGENTS.md": "The AGENTS.md a project gets, which wf docs sync writes into its root.",
   "sync/root/CLAUDE.md": "The CLAUDE.md a project gets, pointing Claude Code at its AGENTS.md.",
   "features/guard/hooks.json": "The guard's PreToolUse hook, for Claude Code.",
+  "features/guard/rg-types.json": "The file names each ripgrep type reads, from ripgrep 16's type list, for a blind agent's Grep with a type.",
   "shared/annotate-kinds.json": "The kinds of box an annotated picture draws, each with its colour and word.",
   "features/ask/lib/browser/themes.json": "The ask pages' colour themes.",
 };
