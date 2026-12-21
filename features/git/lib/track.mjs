@@ -6,7 +6,6 @@
 import { CHUNK_ID, chunkId } from "../../docs/lib/lanes.mjs";
 import { chunkRows } from "../../docs/lib/shape.mjs";
 
-const COMMENTS = /<!--[\s\S]*?-->/g;
 const LINE = /^[ \t]*Track:[ \t]*(.*)$/im;
 const FORMS = "Track: chunk CH-12, Track: chunk CH-12 (follow-up) once CH-12 is done, Track: quick, or Track: area GM";
 // A body longer than GitHub's own limit is cut there, and a track's line is short, so neither regex can run long.
@@ -19,9 +18,26 @@ const LINE_MAX = 200;
  */
 export const shown = (text) => `"${String(text).slice(0, 40).replace(/[^A-Za-z0-9 _.,()-]/g, "?")}${String(text).length > 40 ? "…" : ""}"`;
 
+/**
+ * A text without its HTML comments, each `<!--` to the first `-->` after it, in one pass: a regular expression's lazy
+ * match tried again from each `<!--` with no end reads the rest of the body each time, as its length squared. A
+ * `<!--` that nothing closes, and the text after it, are kept, as that expression kept them.
+ */
+export function withoutComments(text) {
+  let out = "";
+  let at = 0;
+  for (;;) {
+    const open = text.indexOf("<!--", at);
+    const close = open < 0 ? -1 : text.indexOf("-->", open + 4);
+    if (close < 0) return out + text.slice(at);
+    out += text.slice(at, open);
+    at = close + 3;
+  }
+}
+
 /** What the body's `Track:` line says, its comments left out, or null with no such line. */
 export function trackLine(body) {
-  const match = String(body ?? "").slice(0, BODY_MAX).replace(COMMENTS, "").match(LINE);
+  const match = withoutComments(String(body ?? "").slice(0, BODY_MAX)).match(LINE);
   return match ? match[1].trim() : null;
 }
 

@@ -17,6 +17,7 @@ An ask page's `ledger` table read the review ledger by hand, with rules of its o
 ### Changed
 
 - **The local hub's polls read memory**, as the team server's do: `/__ask/<key>/live/<id>` stats the page's status and replies and parses one only once it changed. The live status, the replies, and the asks for more share one kept cache (`shared/json.mjs`), at most 1,000 files, four a page, and 32 MB, what it keeps frozen. The local inbox stats a page's spec and answers once each on a poll, not twice.
+- **A pull request body's comments are read in one pass**, wherever its `Track:` line is read: `wf github track`, `wf signoffs`, and the board. A body of many `<!--` never closed took time that grew as its length squared, about 165 ms at GitHub's longest; now it grows with its length, under 1 ms. Each comment still runs from its `<!--` to the first `-->` after it.
 - **A table row that ends in an escaped pipe**, `| a | b \|` with no closing pipe, keeps the pipe in its last cell, in the docs' table reader, which the test data's tables, their Category column, and the long-cell check read.
 - **The code**, with no route, check, or message changed but the ledger table's:
   - `wf ask` (`features/ask/lib/index.mjs`, 699 lines) is `features/ask/lib/command.mjs`, with each subcommand in `features/ask/lib/command/`: build, talk, wait, answers, record, and remove.
@@ -25,11 +26,7 @@ An ask page's `ledger` table read the review ledger by hand, with rules of its o
   - Today's date, as a person writes it, is in `shared/dates.mjs`, so the docs' checker and its sync no longer import each other.
   - One JSON reader with a fallback, `shared/json.mjs`, takes the place of four copies and reads past a byte-order mark, and a page's build time, which an archive mark names, is worked out in one place (`builtAt`).
   - `dev/map.mjs` lists a file in conflict mid-merge once, not once for each stage.
-- **The tests**: `features/ask/test/ask.test.mjs` (1,075 lines) is split by what it tests; a long body's cost in `wf github track` is held to its growth, not to a time a slow runner can pass.
-
-### Known issues
-
-- **`wf github track` reads a body of many opened comments (`<!--`) in time that grows as its length squared**: GitHub's longest body costs about 165 ms. A test holds it to no worse.
+- **The tests**: `features/ask/test/ask.test.mjs` (1,075 lines) is split by what it tests; a long body's cost in `wf github track` is held to linear growth, each size timed long enough to measure, not to a time a slow runner can pass.
 
 ## v2.18.2: blind agents keep out of git's own folder
 
