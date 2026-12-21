@@ -317,6 +317,8 @@ export const DEFAULTS = {
     journeysPerAgent: 8,
     // Docs the tester may read besides its area's own, such as the project's app-testing doc for the commands, the stubs, and its own app steps.
     reads: [],
+    // The scripts the tester may run in the page, with wf app eval or a run's eval step, such as a picker stub, each <name> alone in quotes filled with a file under .cache/e2e/ or a plain word, any other with a number; the guard refuses any other. null leaves eval to the tester's prompt.
+    evals: null,
   },
   screens: {
     // The project's module whose lists({ root, config, state, screens, trace }) gives the light and deep lists, and may give targeted and untraced.

@@ -5,14 +5,18 @@
 //
 //   npx wf choose review | npx wf ask page -
 //   npx wf choose screens [--sample @<file>] | npx wf ask page -
-//   npx wf choose chunk | release | e2e | npx wf ask page -
+//   npx wf choose chunk | e2e | release | npx wf ask page -
 
 import { existsSync } from "node:fs";
 
 import { chunkSpec } from "./chunk.mjs";
+import { FEATURE_IDS } from "../../../index.mjs";
 
-/** The order the points are listed in: chunk start's, here, and each feature's, from its features/<id>/choose.mjs. */
-const ORDER = ["review", "screens", "chunk", "release", "e2e"];
+/**
+ * The order the points are listed in: chunk start's, here, first, then each feature's that has a
+ * features/<id>/choose.mjs, in the registry's order, so a new feature's point is offered with no list to change.
+ */
+const ORDER = ["chunk", ...FEATURE_IDS];
 
 /** Each choice point still here: what it chooses, and its spec from the project. */
 const HERE = {

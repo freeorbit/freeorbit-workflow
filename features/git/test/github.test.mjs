@@ -6,7 +6,9 @@ import { test } from "node:test";
 
 import { merge, valueProblems } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { ecosystems, holders, installSteps, reviewWorkflowState, ruleset, rulesetBlocked, syncGithub, trackWorkflowState } from "../lib/github.mjs";
+import { featuresOn } from "../../config/lib/switches.mjs";
+import { doctorSteps } from "../../setup/lib/doctor.mjs";
+import { ecosystems, holders, ruleset, rulesetBlocked, syncGithub, trackWorkflowState } from "../lib/github.mjs";
 import { syncLabels } from "../lib/github-issues.mjs";
 
 const PEOPLE = [
@@ -14,6 +16,14 @@ const PEOPLE = [
   { name: "Bo", handle: "bo", roles: ["designer", "developer:frontend"] },
 ];
 const config = (github = {}, more = {}) => merge(DEFAULTS, { people: PEOPLE, team: "team", github, ...more });
+/** The ruleset with the features on as a project with no .claude/settings.json has them. */
+const rulesetOf = (settings) => ruleset(settings, featuresOn(settings, "/nowhere"));
+/** wf doctor's review workflow line, as { level, note }. */
+function reviewWorkflowState(root, settings) {
+  const [, run] = doctorSteps(root, { config: settings }).find(([label]) => label === "the review workflow is in step");
+  const { status, note } = run();
+  return status === "OK" ? { level: "ok" } : { level: status.toLowerCase(), note };
+}
 
 test("sync writes only the files switched on, check finds drift, and a switch turned off removes its file", () => {
   const root = mkdtempSync(join(tmpdir(), "wf-github-"));
@@ -56,11 +66,11 @@ test("the ruleset follows the team and the switches, and a free private reposito
   assert.match(rulesetBlocked(config()), /no rulesets/);
   assert.equal(rulesetBlocked(config({ public: true })), null);
   assert.equal(rulesetBlocked(config({ plan: "team" })), null);
-  const team = ruleset(config({ plan: "team", codeowners: true, checkWorkflow: true }));
+  const team = rulesetOf(config({ plan: "team", codeowners: true, checkWorkflow: true }));
   assert.equal(team.rules.find((rule) => rule.type === "pull_request").parameters.required_approving_review_count, 1);
   assert.equal(team.rules.find((rule) => rule.type === "pull_request").parameters.require_code_owner_review, true);
   assert.ok(team.rules.some((rule) => rule.type === "required_status_checks"));
-  assert.equal(ruleset(config({}, { team: "solo" })).rules.find((rule) => rule.type === "pull_request").parameters.required_approving_review_count, 0);
+  assert.equal(rulesetOf(config({}, { team: "solo" })).rules.find((rule) => rule.type === "pull_request").parameters.required_approving_review_count, 0);
   assert.deepEqual(holders(config(), "developer"), ["@bo"]);
 });
 
@@ -90,12 +100,15 @@ test("a pnpm project's workflow installs the pnpm its packageManager names, and 
   const root = mkdtempSync(join(tmpdir(), "wf-github-pnpm-"));
   writeFileSync(join(root, "pnpm-lock.yaml"), "");
   writeFileSync(join(root, "package.json"), JSON.stringify({ packageManager: "pnpm@12.15.0+sha512.abc" }));
-  assert.deepEqual(installSteps(root), ["npm install --global pnpm@12.15.0", "pnpm install --frozen-lockfile"]);
   const board = config({}, { board: { boardId: "42" } });
   syncGithub(root, board, { write: true });
   assert.match(readFileSync(join(root, ".github/workflows/board-sync.yml"), "utf8"), /- run: npm install --global pnpm@12\.15\.0\n/);
   writeFileSync(join(root, "package.json"), "{}");
   assert.deepEqual(syncGithub(root, board, { write: true }).problems, ["package.json: a pnpm project needs packageManager, such as \"pnpm@10.0.0\", so the board-sync workflow installs that pnpm and no other"]);
+  // With the board switched off there is no workflow to install for, so nothing stops sync.
+  const off = merge(board, { features: { board: "off" } });
+  assert.deepEqual(syncGithub(root, off, { write: true }).problems, []);
+  assert.ok(!existsSync(join(root, ".github/workflows/board-sync.yml")), "the workflow written while the board was on is removed");
 });
 
 test("with no check groups, the check workflow is the one job it always was", () => {
@@ -342,11 +355,11 @@ test("the track workflow installs the kit at the lockfile's commit, skips a bot,
   assert.match(trackWorkflowState(root, both).note, /track\.yml: out of date, run wf github sync/);
   syncGithub(root, both, { write: true });
   assert.match(readFileSync(join(root, ".github/workflows/track.yml"), "utf8"), /#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"/);
-  assert.deepEqual(ruleset(merge(both, { github: { plan: "team" } })).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "check" }, { context: "track" }]);
+  assert.deepEqual(rulesetOf(merge(both, { github: { plan: "team" } })).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "check" }, { context: "track" }]);
   // With the template off, the workflow goes, and the ruleset asks only for the check.
   const noTemplate = config({ checkWorkflow: true, check: { command: "npx wf check" } });
   assert.deepEqual(syncGithub(root, noTemplate).problems.filter((p) => p.includes("track.yml")), [".github/workflows/track.yml: its github switch is off, run wf github sync to remove it"]);
-  assert.deepEqual(ruleset(noTemplate).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "check" }]);
+  assert.deepEqual(rulesetOf(noTemplate).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "check" }]);
   assert.equal(trackWorkflowState(root, noTemplate).level, "skip");
 });
 
@@ -392,13 +405,14 @@ test("the review workflow checks the pull request's own head with all its histor
   assert.doesNotMatch(review, /secrets\.|pull_request\.body/);
   assert.deepEqual(reviewWorkflowState(root, gated("deep")), { level: "ok" });
   assert.deepEqual(reviewWorkflowState(root, gated("light")), { level: "ok" }, "the depth is read from the base's config, not written into the file");
-  assert.deepEqual(ruleset(gated("light", { github: { checkWorkflow: true, check: { command: "npx wf check" } } })).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "check" }, { context: "review" }]);
-  assert.deepEqual(ruleset(gated("light")).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "review" }], "the review alone, with no check workflow");
-  assert.equal(ruleset(gated("off")).rules.find((rule) => rule.type === "required_status_checks"), undefined);
-  for (const off of [gated("off"), gated("deep", { features: { review: "off" } })]) {
-    assert.deepEqual(syncGithub(root, off).problems.filter((p) => p.includes("review.yml")), [".github/workflows/review.yml: its github switch is off, run wf github sync to remove it"]);
+  assert.deepEqual(rulesetOf(gated("light", { github: { checkWorkflow: true, check: { command: "npx wf check" } } })).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "check" }, { context: "review" }]);
+  assert.deepEqual(rulesetOf(gated("light")).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "review" }], "the review alone, with no check workflow");
+  assert.equal(rulesetOf(gated("off")).rules.find((rule) => rule.type === "required_status_checks"), undefined);
+  for (const [off, why] of [[gated("off"), "its github switch is off"], [gated("deep", { features: { review: "off" } }), "review is off, as npx wf features says"]]) {
+    assert.deepEqual(syncGithub(root, off).problems.filter((p) => p.includes("review.yml")), [`.github/workflows/review.yml: ${why}, run wf github sync to remove it`]);
     assert.equal(reviewWorkflowState(root, off).level, "skip");
   }
+  assert.equal(reviewWorkflowState(root, gated("deep", { features: { review: "off" } })).note, "review is off; npx wf features says why");
 });
 
 test("with review.prComment, the review workflow's comment job posts from the base's ledger, may write pull requests alone, and skips a fork", () => {
@@ -420,11 +434,30 @@ test("with review.prComment, the review workflow's comment job posts from the ba
   assert.match(comment, /BASE: \$\{\{ steps\.base\.outputs\.sha \}\}\n {10}PR: \$\{\{ github\.event\.pull_request\.number \}\}\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n {8}run: node "[^"]+" review comment --base "\$BASE" --post --pr "\$PR"\n$/);
   assert.doesNotMatch(comment, /filter: blob:none/, "the base's ledger is read, so its files are fetched");
   assert.match(file.slice(0, file.indexOf("  comment:")), /^ {2}review:\n/m);
-  assert.deepEqual(ruleset(both).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "review" }], "the comment is never required");
+  assert.deepEqual(rulesetOf(both).rules.find((rule) => rule.type === "required_status_checks").parameters.required_status_checks, [{ context: "review" }], "the comment is never required");
   const alone = config({}, { review: { prComment: true } });
   assert.match(syncGithub(root, alone).problems.join("\n"), /review\.yml: out of date/);
   syncGithub(root, alone, { write: true });
   assert.doesNotMatch(readFileSync(join(root, ".github/workflows/review.yml"), "utf8"), /^ {2}review:$/m, "the comment alone, with no gate");
-  assert.equal(ruleset(alone).rules.find((rule) => rule.type === "required_status_checks"), undefined);
+  assert.equal(rulesetOf(alone).rules.find((rule) => rule.type === "required_status_checks"), undefined);
   assert.match(valueProblems(config({}, { review: { prComment: "yes" } })).join("\n"), /review\.prComment is true or false/);
+});
+
+test("with the wf plugin off in .claude/settings.json, review is off as wf reads it, so sync writes no review workflow and the ruleset requires no review", () => {
+  // The workflow runs wf review check, which wf refuses while review is off, so a review.yml written then would fail every pull request.
+  const root = mkdtempSync(join(tmpdir(), "wf-github-plugin-off-"));
+  writeFileSync(join(root, "package-lock.json"), JSON.stringify({ packages: { "node_modules/freeorbit-workflow": { resolved: "git+ssh://git@github.com/freeorbit/freeorbit-workflow.git#8941425a4ee228c84f202e9111efedb8f71988b2" } } }));
+  mkdirSync(join(root, "node_modules/freeorbit-workflow"), { recursive: true });
+  writeFileSync(join(root, "node_modules/freeorbit-workflow/package.json"), JSON.stringify({ version: "2.14.0" }));
+  const gated = config({}, { review: { gates: { pr: "deep" } } });
+  syncGithub(root, gated, { write: true });
+  assert.ok(existsSync(join(root, ".github/workflows/review.yml")), "written while the plugin is on");
+  mkdirSync(join(root, ".claude"), { recursive: true });
+  writeFileSync(join(root, ".claude/settings.json"), JSON.stringify({ enabledPlugins: { "wf@freeorbit-workflow": false } }));
+  assert.equal(featuresOn(gated, root).has("review"), false);
+  assert.deepEqual(syncGithub(root, gated).problems, [".github/workflows/review.yml: review is off, as npx wf features says, run wf github sync to remove it"]);
+  syncGithub(root, gated, { write: true });
+  assert.ok(!existsSync(join(root, ".github/workflows/review.yml")), "removed once review is off");
+  assert.equal(ruleset(gated, featuresOn(gated, root)).rules.find((rule) => rule.type === "required_status_checks"), undefined);
+  assert.deepEqual(reviewWorkflowState(root, gated), { level: "skip", note: "review is off; npx wf features says why" });
 });

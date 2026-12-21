@@ -24,7 +24,8 @@ export const commands = {
         console.log(`No ruleset: ${blocked}.`);
         return 0;
       }
-      console.log(JSON.stringify(ruleset(config), null, 2));
+      const { featuresOn } = await import("../config/lib/switches.mjs");
+      console.log(JSON.stringify(ruleset(config, featuresOn(config, root)), null, 2));
       console.error("Apply it with: gh api repos/{owner}/{repo}/rulesets -X POST --input <file>");
       return 0;
     }

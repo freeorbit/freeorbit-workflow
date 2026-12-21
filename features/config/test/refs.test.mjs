@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { merge } from "../../config/lib/config.mjs";
-import { DEFAULTS } from "../../config/lib/defaults.mjs";
+import { merge } from "../lib/config.mjs";
+import { DEFAULTS } from "../lib/defaults.mjs";
 import { branchParts, refProblems } from "../lib/refs.mjs";
 
 test("a branch's parts come from the project's pattern, or <scope>/<slug>", () => {

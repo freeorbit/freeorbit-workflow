@@ -14,8 +14,8 @@ import { realWithin } from "../../../shared/files.mjs";
 import { SECRET_GLOBS } from "../../guard/guard.mjs";
 import { lf, loadConfig, parseJson } from "../../config/lib/config.mjs";
 import { KIT_ROOT } from "../../../shared/kit.mjs";
-import { featureOf, featureStates, FEATURES, MARKETPLACE, OLD_PLUGINS, PLUGIN } from "../../index.mjs";
-import { enabledPlugins } from "../../config/lib/switches.mjs";
+import { featureOf, FEATURES, MARKETPLACE, OLD_PLUGINS, PLUGIN } from "../../index.mjs";
+import { enabledPlugins, projectStates } from "../../config/lib/switches.mjs";
 
 /**
  * The review's scanners moved from the kit's plugins/review/scripts/ to features/review/scripts/ in v2.0.7, and a
@@ -191,9 +191,9 @@ export function renderStub(id, description, file) {
  * with no config yet takes the defaults, where the board, the team server, and the screen check are off until set;
  * one whose config cannot be read stops ai:sync, rather than lift a denial.
  */
-function offParts(root, plugins) {
+function offParts(root) {
   const config = loadConfig(root);
-  const off = new Set(featureStates(config, plugins).filter((state) => !state.on).map((state) => state.id));
+  const off = new Set(projectStates(config, root).filter((state) => !state.on).map((state) => state.id));
   const features = FEATURES.filter((feature) => off.has(feature.id));
   // The app driver drives one kind of app, so the other kind's skills are off too, as the 1.x stack plugins were.
   const otherStack = off.has("app") ? [] : Object.entries(STACK_SKILLS).filter(([kind]) => kind !== config.app?.kind).flatMap(([, skills]) => skills);
@@ -215,7 +215,7 @@ export async function plan(root, kitRoot = KIT_ROOT) {
   const skillPaths = [];
   // OpenCode gets only the plugins Claude Code has on, so both tools see the same skills.
   const on = enabledPlugins(root);
-  const off = offParts(root, on);
+  const off = offParts(root);
   const skillDeny = [];
   const offSkills = [];
   for (const [name, dir] of await kitPlugins(kitRoot)) {
@@ -399,103 +399,99 @@ async function moveScanPaths(root, write) {
 /** The 1.x kit plugin keys a settings object's enabledPlugins names. */
 export const oldKeysIn = (settings) => Object.keys(settings?.enabledPlugins ?? {}).filter((key) => OLD_PLUGINS.some((name) => key === `${name}@${MARKETPLACE}`));
 
-/** The differences between the planned files and the project, as problems; with `write`, fixes them instead. */
-export async function reconcile(root, { write = false, kitRoot = KIT_ROOT, tools = null } = {}) {
-  const problems = [];
-  let changed = 0;
-  // Before the plan, so it reads the project as the one wf plugin: the 1.x plugins' choices become switches first.
-  const move = await moveToOnePlugin(root, write);
-  if (move.problem) problems.push(move.problem);
-  if (move.changed) changed += 1;
-  const scans = await moveScanPaths(root, write);
-  if (scans.problem) problems.push(...[scans.problem].flat());
-  if (scans.changed) changed += 1;
-  const { agents, commands, stubs, skillPaths, kitRel, skillDeny, offSkills } = await plan(root, kitRoot);
-  // The deny rules ai:sync itself added, in Claude Code's settings and OpenCode's config, so it only ever takes out its own.
-  const recordPath = path.join(root, DENIED_FILE);
-  const recorded = JSON.parse(await readOr(recordPath, "{}"));
-  // A project on Claude Code alone gets no OpenCode files, only the shared settings below.
-  const opencode = (tools ?? toolsOf(root)).includes("opencode");
-  for (const [folder, expected] of opencode ? [["agents", agents], ["commands", commands]] : []) {
+/** A step of reconcile adds what is out of step to `problems`, or with `write` fixes it and counts it in `changed`. */
+const newTally = () => ({ problems: [], changed: 0 });
+
+/** OpenCode's agents and commands, each a generated file in .opencode/, written, or removed once its source is gone. */
+async function syncOpenCodeFolders(root, tally, { write, agents, commands }) {
+  for (const [folder, expected] of [["agents", agents], ["commands", commands]]) {
     const out = path.join(root, ".opencode", folder);
     // A link out of the project is neither written through nor read.
     if (linksOut(root, out)) {
-      problems.push(`.opencode/${folder}: a link that leads out of the project; nothing written there`);
+      tally.problems.push(`.opencode/${folder}: a link that leads out of the project; nothing written there`);
       continue;
     }
     if (write) await mkdir(out, { recursive: true });
     for (const [name, content] of expected) {
       if (linksOut(root, path.join(out, name))) {
-        problems.push(`.opencode/${folder}/${name}: a link that leads out of the project; not written`);
+        tally.problems.push(`.opencode/${folder}/${name}: a link that leads out of the project; not written`);
         continue;
       }
       const current = await readOr(path.join(out, name));
       if (current === content) continue;
       if (current !== null && !generated(current)) {
-        problems.push(`.opencode/${folder}/${name}: hand-written, and the kit would generate it; delete it`);
+        tally.problems.push(`.opencode/${folder}/${name}: hand-written, and the kit would generate it; delete it`);
       } else if (write) {
         await writeFile(path.join(out, name), content);
-        changed += 1;
-      } else problems.push(`.opencode/${folder}/${name}: ${current === null ? "missing" : "stale or edited directly"}`);
+        tally.changed += 1;
+      } else tally.problems.push(`.opencode/${folder}/${name}: ${current === null ? "missing" : "stale or edited directly"}`);
     }
     const present = existsSync(out) ? (await readdir(out)).filter((name) => name.endsWith(".md")) : [];
     for (const name of present.filter((n) => !expected.has(n))) {
       if (!generated(await readFile(path.join(out, name), "utf8"))) continue;
       if (write) {
         await rm(path.join(out, name));
-        changed += 1;
-      } else problems.push(`.opencode/${folder}/${name}: generated, but its source is gone`);
+        tally.changed += 1;
+      } else tally.problems.push(`.opencode/${folder}/${name}: generated, but its source is gone`);
     }
   }
-  // Codex's stubs: one folder per kit skill, beside any skills the project keeps there itself.
-  if ((tools ?? toolsOf(root)).includes("codex")) {
-    const out = path.join(root, ".agents", "skills");
-    const name = (id, rel) => `.agents/skills/${id}/${rel}`;
-    if (linksOut(root, out)) problems.push(".agents/skills: a link that leads out of the project; nothing written there");
-    else {
-      for (const [id, files] of stubs) {
-        // A project skill of the same name is the project's: no stub file is written into its folder.
-        const own = await readOr(path.join(out, id, "SKILL.md"));
-        if (own !== null && !generated(own)) {
-          problems.push(`${name(id, "SKILL.md")}: hand-written, and the kit would generate it; rename the project's skill`);
+}
+
+/** Codex's stubs: one folder per kit skill, beside any skills the project keeps there itself. */
+async function syncCodexStubs(root, tally, { write, stubs }) {
+  const out = path.join(root, ".agents", "skills");
+  const name = (id, rel) => `.agents/skills/${id}/${rel}`;
+  if (linksOut(root, out)) tally.problems.push(".agents/skills: a link that leads out of the project; nothing written there");
+  else {
+    for (const [id, files] of stubs) {
+      // A project skill of the same name is the project's: no stub file is written into its folder.
+      const own = await readOr(path.join(out, id, "SKILL.md"));
+      if (own !== null && !generated(own)) {
+        tally.problems.push(`${name(id, "SKILL.md")}: hand-written, and the kit would generate it; rename the project's skill`);
+        continue;
+      }
+      for (const [rel, content] of files) {
+        const file = path.join(out, id, rel);
+        if (linksOut(root, file)) {
+          tally.problems.push(`${name(id, rel)}: a link that leads out of the project; not written`);
           continue;
         }
-        for (const [rel, content] of files) {
-          const file = path.join(out, id, rel);
-          if (linksOut(root, file)) {
-            problems.push(`${name(id, rel)}: a link that leads out of the project; not written`);
-            continue;
-          }
-          const current = await readOr(file);
-          if (current === content) continue;
-          if (current !== null && !generated(current)) problems.push(`${name(id, rel)}: hand-written, and the kit would generate it; delete it`);
-          else if (write) {
-            await mkdir(path.dirname(file), { recursive: true });
-            await writeFile(file, content);
-            changed += 1;
-          } else problems.push(`${name(id, rel)}: ${current === null ? "missing" : "stale or edited directly"}`);
-        }
-        // A skill no longer manual drops its generated opt-out.
-        const policy = path.join(out, id, "agents/openai.yaml");
-        const kept = await readOr(policy);
-        if (!files.has("agents/openai.yaml") && kept !== null && generated(kept) && !linksOut(root, policy)) {
-          if (write) {
-            await rm(policy);
-            changed += 1;
-          } else problems.push(`${name(id, "agents/openai.yaml")}: generated, but the skill is no longer one only a person starts`);
-        }
+        const current = await readOr(file);
+        if (current === content) continue;
+        if (current !== null && !generated(current)) tally.problems.push(`${name(id, rel)}: hand-written, and the kit would generate it; delete it`);
+        else if (write) {
+          await mkdir(path.dirname(file), { recursive: true });
+          await writeFile(file, content);
+          tally.changed += 1;
+        } else tally.problems.push(`${name(id, rel)}: ${current === null ? "missing" : "stale or edited directly"}`);
       }
-      for (const id of await folders(out)) {
-        if (stubs.has(id) || linksOut(root, path.join(out, id))) continue;
-        const current = await readOr(path.join(out, id, "SKILL.md"));
-        if (current === null || !generated(current)) continue;
+      // A skill no longer manual drops its generated opt-out.
+      const policy = path.join(out, id, "agents/openai.yaml");
+      const kept = await readOr(policy);
+      if (!files.has("agents/openai.yaml") && kept !== null && generated(kept) && !linksOut(root, policy)) {
         if (write) {
-          await rm(path.join(out, id), { recursive: true });
-          changed += 1;
-        } else problems.push(`${name(id, "SKILL.md")}: generated, but its kit skill is gone or turned off`);
+          await rm(policy);
+          tally.changed += 1;
+        } else tally.problems.push(`${name(id, "agents/openai.yaml")}: generated, but the skill is no longer one only a person starts`);
       }
     }
+    for (const id of await folders(out)) {
+      if (stubs.has(id) || linksOut(root, path.join(out, id))) continue;
+      const current = await readOr(path.join(out, id, "SKILL.md"));
+      if (current === null || !generated(current)) continue;
+      if (write) {
+        await rm(path.join(out, id), { recursive: true });
+        tally.changed += 1;
+      } else tally.problems.push(`${name(id, "SKILL.md")}: generated, but its kit skill is gone or turned off`);
+    }
   }
+}
+
+/**
+ * opencode.json: the kit's skills folders listed, and a deny rule for each skill whose feature is off, taking out only
+ * the ones ai:sync added, from `recorded`. Returns the OpenCode deny rules to record, and the ones recorded before.
+ */
+async function syncOpenCodeConfig(root, tally, { write, opencode, skillPaths, kitRel, offSkills, recorded }) {
   const configPath = path.join(root, "opencode.json");
   const config = JSON.parse(await readOr(configPath, "{}"));
   const listed = config.skills ?? [];
@@ -519,14 +515,18 @@ export async function reconcile(root, { write = false, kitRoot = KIT_ROOT, tools
     if (missing.length || stale.length) config.skills = [...listed.filter((p) => !stale.includes(p)), ...missing];
     if (ocAbsent.length || ocStale.length) config.permissions = [...rules.filter((rule) => !ocStale.some((id) => isDeny(rule, id))), ...ocAbsent.map((id) => ({ action: "skill", resource: id, effect: "deny" }))];
     await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
-    changed += 1;
+    tally.changed += 1;
   } else {
-    for (const p of missing) problems.push(`opencode.json: skills does not list ${p}`);
-    for (const p of stale) problems.push(`opencode.json: skills lists ${p}, a kit plugin the project does not turn on`);
-    for (const id of ocAbsent) problems.push(`opencode.json: permissions does not deny the skill ${id}, whose feature is off`);
-    for (const id of ocStale) problems.push(`opencode.json: permissions denies the skill ${id}, which wf ai:sync added while its feature was off`);
+    for (const p of missing) tally.problems.push(`opencode.json: skills does not list ${p}`);
+    for (const p of stale) tally.problems.push(`opencode.json: skills lists ${p}, a kit plugin the project does not turn on`);
+    for (const id of ocAbsent) tally.problems.push(`opencode.json: permissions does not deny the skill ${id}, whose feature is off`);
+    for (const id of ocStale) tally.problems.push(`opencode.json: permissions denies the skill ${id}, which wf ai:sync added while its feature was off`);
   }
+  return { ocRecord, ownedOc };
+}
 
+/** Claude Code's settings: the secret files and the off features' skills denied, and the record of what ai:sync added. */
+async function syncClaudeSettings(root, tally, { write, skillDeny, recorded, recordPath, ocRecord, ownedOc }) {
   // Claude Code's committed settings deny every session the secret files, from the same list (W-11).
   const settingsPath = path.join(root, ".claude", "settings.json");
   const settings = JSON.parse(await readOr(settingsPath, "{}"));
@@ -547,10 +547,33 @@ export async function reconcile(root, { write = false, kitRoot = KIT_ROOT, tools
       const about = "The skill deny rules wf ai:sync added for features that are off: rules in .claude/settings.json, opencode by skill id in opencode.json; it takes out only these.";
       await writeFile(recordPath, `${JSON.stringify({ about, rules: record, ...(ocRecord.length ? { opencode: ocRecord } : {}) }, null, 2)}\n`);
     } else await rm(recordPath, { force: true });
-    changed += 1;
+    tally.changed += 1;
   } else {
-    for (const rule of absent) problems.push(`.claude/settings.json: permissions.deny does not have ${rule}`);
-    for (const rule of staleDeny) problems.push(`.claude/settings.json: permissions.deny has ${rule}, which wf ai:sync added while its feature was off`);
+    for (const rule of absent) tally.problems.push(`.claude/settings.json: permissions.deny does not have ${rule}`);
+    for (const rule of staleDeny) tally.problems.push(`.claude/settings.json: permissions.deny has ${rule}, which wf ai:sync added while its feature was off`);
   }
-  return { problems, changed, counts: { agents: agents.size, commands: commands.size, stubs: stubs.size } };
+}
+
+/** The differences between the planned files and the project, as problems; with `write`, fixes them instead. */
+export async function reconcile(root, { write = false, kitRoot = KIT_ROOT, tools = null } = {}) {
+  const tally = newTally();
+  // Before the plan, so it reads the project as the one wf plugin: the 1.x plugins' choices become switches first.
+  const move = await moveToOnePlugin(root, write);
+  if (move.problem) tally.problems.push(move.problem);
+  if (move.changed) tally.changed += 1;
+  const scans = await moveScanPaths(root, write);
+  if (scans.problem) tally.problems.push(...[scans.problem].flat());
+  if (scans.changed) tally.changed += 1;
+  const { agents, commands, stubs, skillPaths, kitRel, skillDeny, offSkills } = await plan(root, kitRoot);
+  // The deny rules ai:sync itself added, in Claude Code's settings and OpenCode's config, so it only ever takes out its own.
+  const recordPath = path.join(root, DENIED_FILE);
+  const recorded = JSON.parse(await readOr(recordPath, "{}"));
+  const using = tools ?? toolsOf(root);
+  // A project on Claude Code alone gets no OpenCode files, only the shared settings below.
+  const opencode = using.includes("opencode");
+  if (opencode) await syncOpenCodeFolders(root, tally, { write, agents, commands });
+  if (using.includes("codex")) await syncCodexStubs(root, tally, { write, stubs });
+  const { ocRecord, ownedOc } = await syncOpenCodeConfig(root, tally, { write, opencode, skillPaths, kitRel, offSkills, recorded });
+  await syncClaudeSettings(root, tally, { write, skillDeny, recorded, recordPath, ocRecord, ownedOc });
+  return { problems: tally.problems, changed: tally.changed, counts: { agents: agents.size, commands: commands.size, stubs: stubs.size } };
 }

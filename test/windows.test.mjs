@@ -11,8 +11,8 @@ import { basename, join } from "node:path";
 import { test } from "node:test";
 
 import { agentBase, appSettings } from "../features/app/lib/appsettings.mjs";
-import { processRunner, runnerKind, windowsRunner } from "../features/app/lib/runner.mjs";
-import { after } from "../features/app/lib/supervisor.mjs";
+import { processRunner, runnerKind, windowsRunner } from "../features/app/lib/units/runner.mjs";
+import { after } from "../features/app/lib/units/supervisor.mjs";
 import { claudePaths } from "../features/ask/lib/claudetheme.mjs";
 import { merge } from "../features/config/lib/config.mjs";
 import { DEFAULTS } from "../features/config/lib/defaults.mjs";

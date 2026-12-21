@@ -4,13 +4,13 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
-## v2.16.5: the team server finds a sign-in by its hash, and its ask pages' polls read no file that did not change
+## v2.18.1: the team server finds a sign-in by its hash, and its ask pages' polls read no file that did not change
 
 A team server checked each browser request's session by hashing its cookie once for every session kept, and copied every member and session on each check: about 2.5 ms a request at 2,000 sessions. Its inbox walked every page ever published, its open ask pages read and parsed their live status and replies on each poll, and `wf question` opened one request for each page at once. Now a request's secret is hashed once and found by that hash, answered pages past 30 days leave the inbox walk, a page's poll reads a file only when it changed, and `wf question` sends six at a time. The server's routes, the local hub's, and the team's records are split into files by what each owns, each check kept as it was and in its order.
 
 ### Upgrading
 
-1. Pin `v2.16.5` in `package.json` and `.claude/settings.json`, and run the package install. Nothing else changes.
+1. Pin `v2.18.1` in `package.json` and `.claude/settings.json`, and run the package install. Nothing else changes.
    - A team server runs it as before, `npx wf team serve`, from the same data folder; nothing in it is rewritten.
 
 ### Security
@@ -28,6 +28,89 @@ A team server checked each browser request's session by hashing its cookie once 
 - **The hot-paths doc** prices the sign-in check, a password's sign-in (one scrypt, about 175 ms), and an ask page's own polls, and says how many members and sessions a team server holds.
 - **A live poll's kept files** are at most 500 and 32 MB, and a file over 3.2 MB is read each time.
 - **The code** of the team server (`teamServe`, 501 lines) is in `features/team/lib/server/`: the pages in memory, who a request is, and the account, admin, kit, and working-together routes. The local hub's `serve` keeps its router, with its files, writes, archive, and inbox list in `features/ask/lib/view/serve/`. The team's records, its working-together state (`features/team/lib/collab/`), and `wf question` are split the same way. No route, check, or message changed.
+
+## v2.18.0: every review gate reads one rule after the run, a crashed scan keeps its traceback, and the structure scan measures JavaScript and Python
+
+The review gates disagreed on what may follow the reviewed commit: `npx wf review check`, the commit's and the pull request's gate, allowed the ledger and what `review.diffExclude` leaves out, such as docs, while the chunk track's `reviewed` gate and the screen review's wait allowed only the ledger. So a docs commit after a run passed `wf review check` and failed `wf done chunk`. Now every gate uses the one rule `wf review check` uses. A scan that crashed lost its traceback, and `wf scan` called its exit "often means found something"; now its errors are kept and its last error line printed. The structure scan counted only `.rs`, `.ts`, and `.tsx` files, so for a JavaScript or Python project every count read 0 as if measured; now it measures those too, and says "not measured" where a project has no files of a kind.
+
+### Upgrading
+
+1. Pin `v2.18.0` in `package.json` and `.claude/settings.json`, and run the package install. Nothing in the project changes.
+   - **The chunk's `reviewed` gate and the screen review** pass on a run followed by commits that change only the ledger and what `review.diffExclude` leaves out, but no file `review.depFiles` names, as `wf review check` without `--base` does. They hold each merge after the run to git's own merge of its parents, as that check does, so a clean merge of the base after the run no longer fails them, and one that resolves a conflict by hand or keeps one side still does. A `review.depFiles` file committed as a symbolic link leaves only a run at HEAD covering it.
+   - **`npx wf scan`** writes what each scan prints to stderr to `.cache/review-scan/<name>.err`, its last 256 KiB, after anything the scan wrote there itself. A scan that exits non-zero and leaves no file named for it in the folder adds `It left no file named for it, so it may have crashed; its last error, with the rest in .cache/review-scan/<name>.err: ...` to its line; a scan that writes its output under another name, such as `npm audit > $SCAN/npm-audit.json` named `audit`, reads the same, so its line still says to read its output. What the `.err` file holds has an address's user and password, and the value after a name such as `token` or `Authorization`, hidden, since the reviewer reads the folder. Each result in `scan()`'s `ran` list has the last error line third.
+   - **`structure-scan.py`** measures `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`, and `.py` files beside `.rs`, `.ts`, and `.tsx`. A JavaScript function is a `function` declaration or a `const` bound to an arrow function with a block body; a Python one is a `def`, held to a docstring or a `#` comment above it, and a public `class` is held to a docstring. Python tests are the `test` functions in `_test.py` files. `structure.txt` starts with a line naming the extensions it read and how many files of each it measured, and a section with no files of its kind, such as the Rust error sections in a project with no Rust, says `not measured, no Rust files in scope` instead of `0`. The comments section is now titled `Public functions and classes with no comment (CS-CMT)`.
+   - **`ledger.py add`** reads each prefix's last number once, and files the findings in one edit; what it writes is unchanged.
+
+### Security
+
+- **The structure scan reads no link.** A tracked symbolic link, which could lead to a file outside the project, is left out of every count, as `perf-scan.py` already left it out; the scan now reads six more kinds of file.
+- **A scan's errors are kept with credentials hidden.** The reviewer reads the scan folder, so the `.err` files hide an address's user and password and the value after a name such as `token`, `password`, `secret`, `api_key`, or `Authorization`. A secret printed in another shape is not hidden; `SECURITY.md` says so.
+- **The error line `wf scan` prints is plain text**: colour codes are dropped, and every other control character, the C1 ones included, and each mark that turns text's direction, shows as `?`.
+
+### Fixed
+
+- **One rule for what follows a run.** `reviewIgnored(config)` in `features/review/lib/gate.mjs` builds the files every gate ignores after a run; `wf review check`, the chunk's `reviewed` gate, and `reviewCoversHead`, which the screen review asks, use it.
+- **The review comment's git calls end in a minute, the check's included.** The comment's gate verdict ran `wf review check`'s merges and logs with no timeout; now each ends after one minute, and the verdict reads `git <command> did not answer within 60 seconds here, so the gate could not decide: run the check again`, rather than the job waiting or blaming the checkout or git's version.
+- **The choice page counts every light run waiting.** It counted only the Light runs table's rows that start with a backtick; it now reads the table as the review comment does.
+
+### Changed
+
+- `features/review/lib/review.mjs` is split into `scan.mjs` (`wf scan`), `ledgerrun.mjs` (`wf ledger`), and `gate.mjs` (the gates). `features/review/lib/ledger.mjs` is the one reader of the ledger's Markdown: its state lines, Light runs table, summary rows, open findings, and detail tables, for the gates, the choice page, and the comment. `features/ask/lib/sources.mjs` still reads it its own way until a later release moves it onto `openFindings`.
+- `shared/process.mjs` gives `gitRun(root, args, { timeout, maxBuffer, input })` and `zPaths`, which the review's git calls share in place of four wrappers of their own.
+- `reviewComment` is built by section. `ledger.py`'s Markdown helpers are in `ledger_md.py`, beside it.
+- `mergesOwn` still runs `git merge-tree` and `git diff` per merge after a run: `git log --remerge-diff`, one call for every merge, lists no file for a conflict that leaves no markers, such as a file one side deletes and the other changes, which the gate counts.
+
+## v2.17.0: the guard closes gaps in what the blind agents can reach
+
+A deep review of the guard found ways past it. A blind agent's Grep with any `type` skipped the secret and plan checks, though ripgrep's `sh` type reads `.env`, `json` reads `credentials.json`, and `all` reads every typed file. A Grep glob of two patterns, `*.rs .env` or `*.rs,.env`, or one with a backslash, `\.env`, named a secret file the guard did not see, and a folder's submodules and nested clones were never listed, though ripgrep reads into them. `SECRET_GLOBS` left out direnv's `.envrc`, which often exports a token. A submodule's `.workflow/config.json`, or one beside a `.git` file a fixture wrote, could set the guard's policy, `hooks.blindness: false` included, and a worktree's relative `gitdir` was read from the wrong folder. And the e2e tester could run any script in the page with `wf app eval`, held only by its prompt. A `wf` start also no longer loads the whole guard.
+
+### Upgrading
+
+1. Pin `v2.17.0` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf ai:sync`, which writes deny rules for the three new secret names; `npx wf ai:check` fails until then.
+3. To hold the e2e tester's `eval` to your stubs and app steps, list each script in `e2e.evals`, with `<name>` for a part that changes:
+
+   ```json
+   "e2e": { "evals": ["window.__pickStub = { save: '<path>' }", "invoke('send', { port: <port> })"] }
+   ```
+
+   A `<name>` alone in a quoted string takes a file under `.cache/e2e/`, through any link, or a word of letters, digits, `_` and `-`, or an IPv4 address, such as a host; one anywhere else, outside quotes or beside another `<name>` in one string, takes digits alone. Give a path one `<name>`. Left unset, as it is by default, the tester's prompt alone holds `eval`, as before.
+
+- A blind agent's Grep is refused where the folder holds a secret or plan file that its `type` reads, that its glob names though git ignores it, or where a nested clone or a submodule inside it holds one; the message says to narrow it with a glob or another type. A type the guard's table lacks, or `all`, is refused there too, as is a glob with a backslash.
+
+### Security
+
+- **A Grep's `type` is read as ripgrep reads it.** The guard holds ripgrep 16's file names for 49 common types, in `features/guard/rg-types.json`, and narrows the secret and plan files by them. A glob wins over a type, and a `!` glob leaves files out before the type narrows the rest, as in ripgrep.
+- **A Grep's glob is read as Claude Code passes it**: each pattern a space or a comma outside braces separates is checked alone, and the whole as well. A backslash, which ripgrep reads as an escape, is refused.
+- **A Grep's folder is listed as ripgrep reads it**, into each submodule and nested clone by its own git, four deep; a folder inside one is listed from it. With a glob that names files, or an `.ignore` or `.rgignore` line starting with `!`, the files git ignores count too, since ripgrep reads them then, and a folder git ignores whole that the glob names is refused, as the guard cannot list it.
+- **More secret names.** `SECRET_GLOBS` adds `.envrc`, direnv's, `.pypirc`, PyPI's upload token, and `.vault-token`, HashiCorp Vault's. The guard, `wf ai:sync`'s deny rules, and the ask pages' code check take them from that list.
+- **Only a worktree of the project sets the guard's policy.** A folder's config counts only when its `.git` names a gitdir under the project's `.git/worktrees/`, read from that folder when relative, and that gitdir's own `gitdir` file leads back to it, as git checks. A submodule's, under `.git/modules/`, and a `.git` file a fixture or a tool wrote do not.
+- **The e2e tester's eval can be held by the guard.** With `e2e.evals` set, `wf app eval` and each `eval` step of a `run` must be one of its scripts; the guard reads a step as the app does, and matches without a pattern that could backtrack.
+- **Outside it:** a later ripgrep that adds a secret's name to a type the guard's table holds would read it until the table is updated, and with `e2e.evals` unset the prompt alone holds `eval`; `SECURITY.md` lists both as accepted risks.
+
+### Performance
+
+- **`wf` loads less on each start.** `shared/shell.mjs` takes git's PATH lookup from `features/guard/program.mjs`, which imports only Node, so a `wf` run, a git hook's included, no longer loads the guard and its policy loader.
+- **The guard tests a file's name against every secret glob at once**, one RegExp rather than one per glob, and reads its ripgrep table only on a Grep with a type.
+
+## v2.16.5: wf github sync writes a feature's workflow only while wf runs its command, and wf init writes the review's docs only with the review
+
+With `review.gates.pr` set and the wf plugin turned off in `.claude/settings.json`, `npx wf github sync` still wrote `.github/workflows/review.yml`, whose `wf review check` then refused in CI as "review is off" and failed every pull request. Sync, the ruleset, and `wf doctor` now read which features are on the way `wf` does, from `features` and `.claude/settings.json`. And `npx wf init` wrote the threat model and the hot paths doc into a project that started without the review; it no longer does.
+
+### Upgrading
+
+1. Pin `v2.16.5` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf github check`. A project that turns the wf plugin off in its committed `.claude/settings.json` while `review.gates.pr` or `review.prComment` is set sees `review.yml: review is off, as npx wf features says`: run `npx wf github sync` to remove it, and `npx wf github ruleset` no longer requires the `review` check, so apply the ruleset again. Every other project's generated files are byte for byte the same.
+
+### Fixed
+
+- **One rule says which features are on.** `wf github sync`, `wf github check`, `wf github ruleset`, and `wf doctor`'s review workflow line read `features` and `.claude/settings.json` as `wf` does when it refuses a command, so no workflow is written for a command CI would refuse. A project that keeps `.claude/settings.json` out of git turns a feature off for sync and not in CI, which writes no workflow rather than one that cannot pass.
+- **The board-sync workflow's package install is checked only while the board is on.** A pnpm project without `packageManager` and with the board switched off no longer stops `wf github sync`.
+- **`wf init` writes `review.threatModel`, `review.hotPaths`, and their starter docs only while the review is picked**, as design's screen lists come only with design; the docs index names them only then.
+
+### Changed
+
+- **`npx wf choose` lists chunk start first, then each feature's choice point in the registry's order**: chunk, review, screens, e2e, release. A new feature's point is listed with no list to change.
 
 ## v2.16.4: the review's diff shows a code file's change that .gitattributes marks binary
 

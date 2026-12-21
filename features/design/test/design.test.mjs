@@ -115,24 +115,16 @@ test("a caption split with <br>• bullets reads as a lead and nested items", as
   assert.match(text, /^1\. \*\*d-x\*\* \(D-01\)\. Lead\.\n {3}- First\n {3}- Second$/m);
 });
 
-test("frames keep their order and the heading above them", () => {
-  assert.deepEqual(
-    frames(LIST).map((row) => [row.frame, row.section, row.caption]),
-    [
-      ["d-start", "Start", "Nothing yet."],
-      ["d-later", "Later", "A | B."],
-    ],
-  );
-});
-
-test("a Reach column between the stories and the caption is skipped", () => {
-  const list = "## Wait\n\n| Frame | Stories | Reach | What it shows |\n| --- | --- | --- | --- |\n| `d-wait` | D-02 | `d-scenario › go #/x` | Waiting. |\n";
-  assert.deepEqual(frames(list).map((row) => [row.frame, row.stories, row.caption]), [["d-wait", "D-02", "Waiting."]]);
-});
-
-test("a table of screens with no frame gives no pictures", () => {
-  const list = "## Wait\n\n| Frame | Stories | What it shows |\n| --- | --- | --- |\n| `d-wait` | D-02 | Waiting. |\n\n## Screens with no frame\n\n| Screen | Reach | Why no frame |\n| --- | --- | --- |\n| `d-fresh` | `d-fresh › go #/catalog` | Fresh. |\n";
-  assert.deepEqual(frames(list).map((row) => row.frame), ["d-wait"]);
+test("frames reads each frame's row under its heading, and skips what is no frame", () => {
+  const reach = "## Wait\n\n| Frame | Stories | Reach | What it shows |\n| --- | --- | --- | --- |\n| `d-wait` | D-02 | `d-scenario › go #/x` | Waiting. |\n";
+  const unframed = "## Wait\n\n| Frame | Stories | What it shows |\n| --- | --- | --- |\n| `d-wait` | D-02 | Waiting. |\n\n## Screens with no frame\n\n| Screen | Reach | Why no frame |\n| --- | --- | --- |\n| `d-fresh` | `d-fresh › go #/catalog` | Fresh. |\n";
+  const rows = [
+    // [what it shows, the list, what of each row, the rows]
+    ["frames keep their order and the heading above them", LIST, (row) => [row.frame, row.section, row.caption], [["d-start", "Start", "Nothing yet."], ["d-later", "Later", "A | B."]]],
+    ["a Reach column between the stories and the caption is skipped", reach, (row) => [row.frame, row.stories, row.caption], [["d-wait", "D-02", "Waiting."]]],
+    ["a table of screens with no frame gives no pictures", unframed, (row) => row.frame, ["d-wait"]],
+  ];
+  for (const [what, list, of, expected] of rows) assert.deepEqual(frames(list).map(of), expected, what);
 });
 
 test("a storyboard numbers the frames under their headings", () => {

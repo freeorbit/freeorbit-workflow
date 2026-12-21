@@ -1,0 +1,8 @@
+// pyright's config for the kit's type check of its Python scripts, which dev/lint.mjs runs on every Python file git tracks.
+{
+  // The review scripts import each other from their own folder, as Python puts a script's folder first on its path.
+  "extraPaths": ["../../features/review/scripts"],
+  // The oldest Python the scripts support.
+  "pythonVersion": "3.10",
+  "typeCheckingMode": "standard"
+}

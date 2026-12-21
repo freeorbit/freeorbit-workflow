@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { processRunner, runnerKind, timeLimit } from "../lib/runner.mjs";
+import { processRunner, runnerKind, timeLimit } from "../lib/units/runner.mjs";
 
 const config = (extra = {}) => merge(DEFAULTS, extra);
 

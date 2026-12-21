@@ -119,6 +119,7 @@ features/review/
 ├── docchecks.mjs       what it adds to doc:check
 ├── doctor.mjs          what it adds to wf doctor
 ├── asks.mjs            what it adds to ask pages
+├── files.mjs           the files it writes into a project: its GitHub workflow, its starter docs
 ├── choose.mjs          wf choose review
 ├── guard.json          its blind agents' policies, which the guard gathers
 ├── lib/                its code: scan.mjs, ledger.mjs, languages.mjs
@@ -151,7 +152,7 @@ features/review/
 - **Imports go one way.** `shared/` imports no feature. A feature imports `shared/`, the always-on features, and those in its `requires`. A test reads the imports.
 - **Every synced doc and block has one feature.** The registry test from feature-switches.md, now reading `feature.json`.
 - **Every file says what it does.** Its first comment line, which `MAP.md` collects; a test fails a missing line or a stale map.
-- **Hook points are files, not imports.** The tracks find `gates.mjs`, doc:check finds `docchecks.mjs`, wf doctor finds `doctor.mjs`, ask pages find `asks.mjs`, the guard finds `guard.json`; `hook(id, name, on)` in the registry gives none while the feature is off. A feature that is off is skipped at that one place.
+- **Hook points are files, not imports.** The tracks find `gates.mjs`, doc:check finds `docchecks.mjs`, wf doctor finds `doctor.mjs`, ask pages find `asks.mjs`, wf github sync and wf init find `files.mjs`, the guard finds `guard.json`; `hook(id, name, on)` in the registry gives none while the feature is off. A feature that is off is skipped at that one place; wf github sync alone asks every feature's `files.mjs`, through `everyHook`, and turns each file of a feature that is off off itself, so it removes what the feature wrote.
 
 ### Why synced docs stay in one tree
 

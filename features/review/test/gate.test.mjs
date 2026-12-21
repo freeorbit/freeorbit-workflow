@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { depsLine, ledgerOnlyAfter, linkedDeps, runCovers, runReviewCheck } from "../lib/review.mjs";
+import { depsLine } from "../lib/scan.mjs";
+import { linkedDeps, reviewCoversHead, reviewedAfter, runCovers, runReviewCheck } from "../lib/gate.mjs";
+import { gates } from "../gates.mjs";
 
 const LEDGER = "docs/log/review/findings.md";
 const ledger = (last, deep, deferred = "none.") => `# Review findings\n\nLast reviewed: ${last}\nDeep reviewed: ${deep}\nDeferred: ${deferred}\n\n## Summary\n`;
@@ -73,6 +75,28 @@ test("docs and the chunk's records after the run pass, as what the review leaves
   assert.equal(run(root, "light").code, 0);
 });
 
+test("every gate reads one rule after the run: a docs commit passes the commit's, the chunk's, and the screens' alike, and a lockfile or a linked one fails them all", () => {
+  const { root, commit } = repo();
+  const config = gate("light");
+  const head = () => execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const all = () => {
+    const chunk = gates.reviewed[1]({ config, root, io: {}, read: (file) => readFileSync(join(root, file), "utf8"), head }).status;
+    return { check: run(root, "light").code === 0, chunk: chunk === "OK", screens: reviewCoversHead(root, config).covers };
+  };
+  const reviewed = commit({ "src/a.js": "2\n" }, "code");
+  commit({ [LEDGER]: ledger(`${reviewed} on 2026-12-21, diff.`, "none.") }, "the ledger");
+  commit({ "docs/guide.md": "# Guide\n" }, "a docs commit after the run");
+  assert.deepEqual(all(), { check: true, chunk: true, screens: true });
+  commit({ "docs/package-lock.json": "{}\n" }, "a lockfile under docs, which review.depFiles names");
+  assert.deepEqual(all(), { check: false, chunk: false, screens: false });
+  execFileSync("git", ["reset", "-q", "--hard", "HEAD~1"], { cwd: root });
+  // A link made in git's index, as on Windows without symbolic links.
+  const target = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: root, input: "docs/guide.md", encoding: "utf8" }).trim();
+  execFileSync("git", ["update-index", "--add", "--cacheinfo", `120000,${target},package-lock.json`], { cwd: root });
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "a lockfile linked to docs"], { cwd: root });
+  assert.deepEqual(all(), { check: false, chunk: false, screens: false });
+});
+
 test("with the base given, its config sets the gate, and its commits merged in are not counted", () => {
   const { root, commit } = repo();
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
@@ -129,7 +153,7 @@ test("after a squash merge, the reviewed commit off main's history still covers 
   const local = run(root, "light");
   assert.equal(local.code, 0, local.out);
   assert.match(local.out, new RegExp(`^ok   a review run at ${reviewed} covers .*, which is not on this history, perhaps after a squash merge or a rebase, and the head differs from it only in the ledger and what the review leaves out\\.$`));
-  assert.equal(ledgerOnlyAfter(root, [LEDGER])(reviewed), true, "the chunk gate's ledger-only rule takes it too");
+  assert.equal(reviewedAfter(root, DEFAULTS)(reviewed), true, "the chunk gate's rule takes it too");
 });
 
 test("after a squash merge, the next pull request passes when it changes no code, and fails when it does", () => {
@@ -144,7 +168,7 @@ test("after a squash merge, the next pull request passes when it changes no code
   const code = run(root, "off", { base: squash });
   assert.equal(code.code, 1);
   assert.match(code.out, new RegExp(`the ledger's Last reviewed is ${reviewed}, which is not on this history, perhaps after a squash merge or a rebase, and the head's code differs from it\\. Commit the code, run the code-review-ledger skill`));
-  assert.equal(ledgerOnlyAfter(root, [LEDGER])(reviewed), false, "nor does the chunk gate take a head whose code moved on");
+  assert.equal(reviewedAfter(root, DEFAULTS)(reviewed), false, "nor does the chunk gate take a head whose code moved on");
 });
 
 test("a reviewed commit git does not hold fails, saying it may be gone after a squash merge or a rebase", () => {
@@ -473,4 +497,21 @@ test("wf scan diff says when a dependency file changed, whether a deps scan ran,
   assert.match(depsLine(true, audit, true), /so the deps scans ran; the change to the ones the review's diff leaves out, such as a lockfile, is in \.cache\/review-scan\/deps\.diff, with what to look at first, for the security pass\.$/);
   assert.match(depsLine(true, [], true), /review\.scans\.deps lists no scan; the change .* is in \.cache\/review-scan\/deps\.diff, with what to look at first, for the security pass\.$/);
   assert.match(depsLine(true, [], false), /so the review's diff is all that checks it\.$/, "a package.json the diff shows");
+});
+
+test("the check's git calls end at its timeout, as the review comment's do, and the gate says git did not answer", { skip: process.platform === "win32" && "no named pipe to stall git on" }, () => {
+  const { root } = repo();
+  // git reads its global config at every start; a named pipe with no writer holds it there until the timeout.
+  const stall = join(mkdtempSync(join(tmpdir(), "wf-review-stall-")), "config");
+  execFileSync("mkfifo", [stall]);
+  const was = process.env.GIT_CONFIG_GLOBAL;
+  process.env.GIT_CONFIG_GLOBAL = stall;
+  try {
+    const out = [];
+    assert.equal(runReviewCheck(root, gate("light"), (line) => out.push(line), { timeout: 300 }), 1);
+    assert.deepEqual(out, ["FAIL git rev-parse did not answer within 300 ms here, so the gate could not decide: run the check again."]);
+  } finally {
+    if (was === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+    else process.env.GIT_CONFIG_GLOBAL = was;
+  }
 });

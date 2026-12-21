@@ -11,15 +11,6 @@ import { delimiter, join } from "node:path";
 import { system32 } from "../../../../shared/windows.mjs";
 import { program } from "../../../../shared/shell.mjs";
 
-/** Where an ask page opens: auto picks by the harness; the others force one. */
-export const OPEN_CHOICES = {
-  auto: "Orca's browser tab in Orca, the browser pane in Claude's desktop app, else the system's browser",
-  pane: "the agent opens it in Claude's desktop app's browser pane",
-  orca: "a tab in Orca's built-in browser, for this worktree",
-  system: "the system's default browser",
-  print: "nothing opens, not even the browser pane; the address is printed for the person",
-};
-
 /** A program named by the environment: as it is when it has a folder, else found on PATH; null when none. */
 const cliProgram = (name, env, platform = process.platform) => (/[\\/]/.test(name) ? name : program(name, { env, platform }));
 
@@ -34,7 +25,8 @@ export function harness(env = process.env, platform = process.platform) {
 const onPath = (name, env) => (env.PATH ?? "").split(delimiter).filter(Boolean).some((dir) => existsSync(join(dir, name)));
 
 /**
- * How a page opens for `choice` in harness `h`: the way's name, and the command to run, or none when the agent or the person opens it.
+ * How a page opens for `choice`, one of ask.open's words (OPEN_CHOICES, in config/lib/config.mjs), in harness `h`: the
+ * way's name, and the command to run, or none when the agent or the person opens it.
  * "print" is the person's choice that nothing opens; "address" is a way with no opener here, so the address is printed to be opened.
  */
 export function openWay(choice, h, { platform = process.platform, env = process.env } = {}) {

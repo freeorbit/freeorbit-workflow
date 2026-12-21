@@ -139,6 +139,24 @@ class Ledger(unittest.TestCase):
         self.assertIn("Here \\| there.", self.ledger.read_text())
         self.assert_in_step()
 
+    def test_add_numbers_many_findings_from_one_read_and_files_them_as_one_at_a_time_does(self):
+        def item(prefix, title):
+            return dict(prefix=prefix, title=title, severity="Low", confidence="High", rule="CS-MOD",
+                        where="`a.rs:1`", evidence="E.", why="W.", suggestion="S.")
+        items = [item("SEC", "One"), item("MOD", "Two"), item("SEC", "Three")]
+        start = self.ledger.read_text()
+        for at, each in enumerate(items):
+            Path(self.folder.name, f"one{at}.json").write_text(json.dumps([each]))
+            self.run_tool("--date", "2026-02-02", "add", str(Path(self.folder.name, f"one{at}.json")))
+        one_at_a_time = self.ledger.read_text()
+        self.ledger.write_text(start)
+        path = Path(self.folder.name, "many.json")
+        path.write_text(json.dumps(items))
+        result = self.run_tool("--date", "2026-02-02", "add", str(path))
+        self.assertEqual(result.stdout.split(), ["SEC-002", "MOD-002", "SEC-003"])
+        self.assertEqual(self.ledger.read_text(), one_at_a_time)
+        self.assert_in_step()
+
     def test_fixed_moves_to_its_group_and_leaves_none_behind(self):
         self.assertEqual(self.run_tool("set", "MOD-001", "--status", "fixed", "--note", "Done in abc.").returncode, 0)
         text = self.ledger.read_text()
