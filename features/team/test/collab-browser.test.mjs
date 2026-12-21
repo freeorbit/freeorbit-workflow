@@ -153,6 +153,8 @@ test("two people on one page see each other's answers, places, threads, and send
 test("each page and the inbox say who asked it and the work it came from, and tell the asker when someone else sends it", async () => {
   const gimToken = await enroll(kenB, "gimyong", "developer");
   const andoxToken = await enroll(anaB, "andox", "designer");
+  // The project is this test's own too, so a browser that hangs in the test before does not fail this one as well.
+  await api("/__team/api/atlas", { method: "PUT", token: gimToken, body: { name: "Atlas", kinds: KIT_KINDS } });
   const root = mkdtempSync(join(scratch, "proj-"));
   const asker = { project: "atlas-nx", branch: "feat/login", worktree: "", session: "s1", commit: "1a2b3c4", repo: "https://github.com/acme/atlas-nx" };
   const publish = async (token, page, origin, from = asker) => {
