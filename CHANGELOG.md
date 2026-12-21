@@ -16,7 +16,7 @@ An ask page's `ledger` table read the review ledger by hand, with rules of its o
 
 ### Changed
 
-- **The local hub's polls read memory**, as the team server's do: `/__ask/<key>/live/<id>` stats the page's status and replies and parses one only once it changed. The live status, the replies, and the asks for more share one kept cache (`shared/json.mjs`), at most 500 files and 32 MB, what it keeps frozen.
+- **The local hub's polls read memory**, as the team server's do: `/__ask/<key>/live/<id>` stats the page's status and replies and parses one only once it changed. The live status, the replies, and the asks for more share one kept cache (`shared/json.mjs`), at most 1,000 files, four a page, and 32 MB, what it keeps frozen. The local inbox stats a page's spec and answers once each on a poll, not twice.
 - **A table row that ends in an escaped pipe**, `| a | b \|` with no closing pipe, keeps the pipe in its last cell, in the docs' table reader that the test data, the sign-offs, and the plan read.
 - **The code**, with no route, check, or message changed but the ledger table's:
   - `wf ask` (`features/ask/lib/index.mjs`, 699 lines) is `features/ask/lib/command.mjs`, with each subcommand in `features/ask/lib/command/`: build, talk, wait, and record.

@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { stampOf } from "../../../../../shared/json.mjs";
+import { stamped, stampOf } from "../../../../../shared/json.mjs";
 import { waitingSince } from "../waiting.mjs";
 import { answersPath, archivePath, askDir, isArchived, readSpec } from "../../life/store.mjs";
 
@@ -13,7 +13,6 @@ import { answersPath, archivePath, askDir, isArchived, readSpec } from "../../li
 // poll reads and parses again only the pages that changed since (P-1).
 // Kept for each state rule given, as a test may give another.
 const LINES = new WeakMap();
-const mtime = (file) => statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
 /** How many days an answered page stays in the inbox; its answers stay in wf ask history. */
 export const ANSWERED_DAYS = 30;
 /** Whether an inbox line has left the inbox: answered, and last changed (`last`, in ms) more than ANSWERED_DAYS before `now`. */
@@ -37,11 +36,14 @@ export function inbox(list, stateOf, liveOf = () => null, now = Date.now()) {
     if (!existsSync(dir)) continue;
     for (const id of readdirSync(dir)) {
       const page = askDir(project.view, id);
-      const specAt = mtime(join(page, "spec.json"));
-      if (!specAt) continue;
-      const answeredAt = mtime(answersPath(project.view, id));
+      // The spec's and the answers' stats give their times and their stamps, so each is read once.
+      const specSt = statSync(join(page, "spec.json"), { throwIfNoEntry: false });
+      if (!specSt) continue;
+      const answersSt = statSync(answersPath(project.view, id), { throwIfNoEntry: false });
+      const specAt = specSt.mtimeMs;
+      const answeredAt = answersSt?.mtimeMs ?? 0;
       // The agent's replies and its more ask again, so they are in the stamp too.
-      const stamp = [join(page, "spec.json"), answersPath(project.view, id), join(page, "live.json"), join(page, "replies.json"), join(page, "more.json"), archivePath(project.view, id)].map((file) => stampOf(file) ?? "-").join("|");
+      const stamp = [stamped(specSt), answersSt ? stamped(answersSt) : "-", ...[join(page, "live.json"), join(page, "replies.json"), join(page, "more.json"), archivePath(project.view, id)].map((file) => stampOf(file) ?? "-")].join("|");
       const cacheKey = `${project.view}\0${id}`;
       let line = lines.get(cacheKey);
       if (line?.stamp !== stamp) {

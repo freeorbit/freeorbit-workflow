@@ -15,7 +15,7 @@ export function readJson(file, fallback = null) {
 }
 
 /** A file's stamp from its stat: its time, inode, and size, since a file written whole twice in one millisecond keeps its time. */
-const stamped = (st) => `${st.mtimeMs}:${st.ino}:${st.size}`;
+export const stamped = (st) => `${st.mtimeMs}:${st.ino}:${st.size}`;
 
 /** A file as it is now, as its stamp, or null when it is not there. */
 export function stampOf(file) {
@@ -23,10 +23,11 @@ export function stampOf(file) {
   return st ? stamped(st) : null;
 }
 
-// The files a poll reads, as last parsed, by path, with the stamp they had. Each is written whole, by a rename, so a
-// new write is a new inode. What is kept is frozen, since every reader shares it. At most KEPT_FILES files and
-// KEPT_BYTES of them are kept, the least read going first; a file larger than a tenth of that is read each time.
-const KEPT_FILES = 500;
+// The files a poll reads, as last parsed, by path, with the stamp they had: up to four a page, its live status,
+// replies, asks, and more. Each is written whole, by a rename, so a new write is a new inode. What is kept is frozen,
+// since every reader shares it. At most KEPT_FILES files, 250 pages' worth, and KEPT_BYTES of them are kept, the
+// least read going first; a file larger than a tenth of that is read each time.
+const KEPT_FILES = 1000;
 const KEPT_BYTES = 32 * 1024 * 1024;
 const kept = new Map();
 let keptBytes = 0;
