@@ -16,7 +16,7 @@ async function reviewCommentCommand(args) {
     console.log(USAGE);
     return 2;
   }
-  const { configAt } = await import("./lib/review.mjs");
+  const { configAt } = await import("./lib/gate.mjs");
   const { runReviewComment } = await import("./lib/comment.mjs");
   const root = projectRoot();
   return runReviewComment(root, configAt(root, base) ?? loadConfig(root), { base, post, pr });
@@ -24,7 +24,7 @@ async function reviewCommentCommand(args) {
 
 export const commands = {
   async scan(args) {
-    const { depsLine, didNotRun, performanceLine, scan } = await import("./lib/review.mjs");
+    const { depsLine, didNotRun, performanceLine, scan, scanFile, SCAN_DIR } = await import("./lib/scan.mjs");
     const { languageLine } = await import("./lib/languages.mjs");
     const [mode, since] = args;
     const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
@@ -42,8 +42,11 @@ export const commands = {
     // The verify pass runs in the skill; the scan says whether this run asked for it, so the skill reads one line.
     const verify = args.includes("--verify") ? true : args.includes("--no-verify") ? false : config.review.verify;
     console.log(`Verify pass: ${verify ? "on" : "off"}${args.includes("--verify") || args.includes("--no-verify") ? ", asked for this run" : ", from review.verify"}.`);
-    for (const [name, code] of result.ran) {
-      const note = didNotRun(code) ? " DID NOT RUN: install or fix it before reviewing" : code ? " (read its output: non-zero often means found something)" : "";
+    for (const [name, code, last] of result.ran) {
+      // A scan that failed with no file named for it may have crashed, or written under another name: its last error says which.
+      const said = last ? `; its last error, with the rest in ${SCAN_DIR}/${scanFile(name)}.err: ${last}` : "";
+      const found = " (read its output: non-zero often means found something)";
+      const note = didNotRun(code) ? ` DID NOT RUN: install or fix it before reviewing${said}` : code ? (last ? `${found}. It left no file named for it, so it may have crashed${said}` : found) : "";
       console.log(`  ${name}: exit ${code}${note}`);
     }
     return result.ran.some(([, code]) => didNotRun(code)) ? 1 : 0;
@@ -59,13 +62,13 @@ export const commands = {
       console.log(USAGE);
       return 2;
     }
-    const { runReviewCheck } = await import("./lib/review.mjs");
+    const { runReviewCheck } = await import("./lib/gate.mjs");
     const root = projectRoot();
     return runReviewCheck(root, loadConfig(root), console.log, { depth: flags.get("--depth"), base: flags.get("--base") });
   },
 
   async ledger(args) {
-    const { ledger } = await import("./lib/review.mjs");
+    const { ledger } = await import("./lib/ledgerrun.mjs");
     const root = projectRoot();
     return ledger(root, loadConfig(root), args);
   },

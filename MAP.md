@@ -549,8 +549,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `changesdiff.mjs`: Writes changes.diff, the diff a light review run's reviewer starts from: the change since a commit, each text file's lines shown whatever .gitattributes says.
 - `comment.mjs`: The pull request's review comment: what the code review found and what was done with it, its own findings first, read from the committed ledger at the head against the base's, as Markdown tables.
 - `depsdiff.mjs`: Writes deps.diff, for the review's security pass: the change to each lockfile review.diffExclude leaves out of changes.diff, with what to look at first.
+- `gate.mjs`: The review gates: whether a review run covers HEAD, read from the committed ledger.
 - `languages.mjs`: The languages a project's code is in, each with its own rubric: rules that sharpen the generic code, performance, and data standards for that language.
-- `review.mjs`: The review module's scripts.
+- `ledger.mjs`: Reads the review ledger's Markdown, as ledger.py writes it: its state lines, its Light runs table, each finding's summary row, and each finding's detail table.
+- `ledgerrun.mjs`: `wf ledger`: runs ledger.py on the config's ledger files, and moves a ledger still in its older layout with ledger_migrate.py; doctor asks here whether one waits for that move.
+- `scan.mjs`: `wf scan`: runs the scanners a project lists in its config into .cache/review-scan, works out the files in scope, and writes the diff the reviewer starts from, each scan's errors beside its output.
 - `threatmodel.mjs`: Whether a project past Step 3 has drafted its threat model and its hot-paths doc, the two docs the code review reads: doc:check's line for each still missing or still the kit's empty template.
 
 ## features/review/scripts/
@@ -558,6 +561,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `bundle-size.py`: Measure what a web build ships, and what changed since the last measure.
 - `direct-outdated.py`: List direct deps of workspace crates that are behind the newest crates.io version.
 - `ledger.py`: Edit the review ledger, so a finding's rows stay in step and in the right group.
+- `ledger_md.py`: The review ledger's Markdown, as ledger.py edits it: a finding's summary row in its group's table, its detail block and the rows of its detail table, a heading's section, and the next free number for…
 - `ledger_migrate.py`: Move a project's review ledger into the review folder, once.
 - `perf-clippy.py`: Run Clippy's performance lints and list what they found, for the performance pass.
 - `perf-scan.py`: List the places a performance review should look first.
@@ -577,7 +581,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/review/test/
 
-- Tests: `choose.test.mjs`, `cli.test.mjs`, `comment.test.mjs`, `depsdiff.test.mjs`, `gate.test.mjs`, `languages.test.mjs`, `review.test.mjs`, `threat-model.test.mjs`
+- Tests: `choose.test.mjs`, `cli.test.mjs`, `comment.test.mjs`, `depsdiff.test.mjs`, `gate.test.mjs`, `languages.test.mjs`, `ledger.test.mjs`, `review.test.mjs`, `threat-model.test.mjs`
 
 ## features/screens/
 

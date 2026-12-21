@@ -22,7 +22,7 @@ import { words } from "../../app/lib/page.mjs";
 import { afterAccept, afterDefer, fromV1, markOf, readState, recordDir, statePath, writeState } from "../lib/state.mjs";
 import { withRecordLock } from "../lib/lock.mjs";
 import { retiredRuns } from "../../config/lib/config.mjs";
-import { reviewCovers } from "../../review/lib/review.mjs";
+import { reviewCovers } from "../../review/lib/gate.mjs";
 
 const STRESS = { appearance: "light", corners: "round", density: "compact", textSize: "large" };
 

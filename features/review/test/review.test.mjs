@@ -7,10 +7,15 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { didNotRun, excludePatterns, hotPaths, inScope, ledger, ledgerToMove, OLD_LEDGER, performanceLine, performancePass, scan, statusPaths, touchesDeps } from "../lib/review.mjs";
+import { touchesDeps } from "../lib/gate.mjs";
+import { ledger, ledgerToMove, OLD_LEDGER } from "../lib/ledgerrun.mjs";
+import { didNotRun, excludePatterns, hotPaths, inScope, lastLine, performanceLine, performancePass, redacted, scan, statusPaths } from "../lib/scan.mjs";
 import { binaryChanges, TEXT_CAP } from "../lib/changesdiff.mjs";
 import { doctorSteps } from "../../setup/lib/doctor.mjs";
 import { python } from "../../../shared/shell.mjs";
+
+/** Each scan's name and exit code, as `scan` gives them, without its last error line. */
+const codes = (ran) => ran.map(([name, code]) => [name, code]);
 
 test("scope leaves out excluded folders and files that are gone", () => {
   const exists = (p) => p !== "gone.ts";
@@ -50,7 +55,7 @@ test("a diff scan writes the scope, runs the scans in order, and writes the diff
   const result = await scan(root, config, { mode: "diff", since: "HEAD", light: true });
   const out = (f) => join(root, ".cache/review-scan", f);
   assert.deepEqual(result.scope, ["package.json", "src/a.ts", "src/new.ts"]);
-  assert.deepEqual(result.ran, [["every", 0], ["deps", 0], ["structure", 0]]);
+  assert.deepEqual(codes(result.ran), [["every", 0], ["deps", 0], ["structure", 0]]);
   assert.equal(existsSync(out("full.txt")), false);
   assert.equal(readFileSync(out("structure.txt"), "utf8"), "package.json\nsrc/a.ts\nsrc/new.ts\n");
   const diff = readFileSync(out("changes.diff"), "utf8");
@@ -179,7 +184,7 @@ test("a missing scanner is reported as one that did not run, and full mode runs 
     },
   });
   const { ran } = await scan(root, config, { mode: "full" });
-  assert.deepEqual(ran, [["missing", 127], ["found", 1], ["full", 0]]);
+  assert.deepEqual(codes(ran), [["missing", 127], ["found", 1], ["full", 0]]);
   assert.equal(didNotRun(127), true);
   assert.equal(didNotRun(1), false);
   assert.equal(didNotRun("SIGKILL"), true);
@@ -188,13 +193,42 @@ test("a missing scanner is reported as one that did not run, and full mode runs 
   assert.equal(readFileSync(join(root, ".cache/review-scan/exclude.txt"), "utf8"), excludePatterns(DEFAULTS.review.diffExclude));
 });
 
+test("a scan's errors go to its .err file, and one that failed and left no output gives its last error line, as a crashed scan's traceback ends", async () => {
+  const root = repo();
+  const config = merge(DEFAULTS, {
+    review: {
+      scans: {
+        every: [
+          { name: "crashed", run: 'printf "Traceback (most recent call last):\\n  File x\\n\\x1b[31mValueError: boom\\x1b[0m\\n\\n" >&2; exit 1' },
+          { name: "found", run: 'echo "a finding" > "$SCAN/found.txt"; echo "warning: slow" >&2; exit 1' },
+          { name: "quiet ok", run: "echo noted >&2" },
+        ],
+      },
+    },
+  });
+  const { ran } = await scan(root, config, { mode: "full" });
+  assert.deepEqual(ran, [["crashed", 1, "ValueError: boom"], ["found", 1, ""], ["quiet ok", 0, ""]]);
+  const err = (name) => readFileSync(join(root, ".cache/review-scan", `${name}.err`), "utf8");
+  assert.match(err("crashed"), /^Traceback \(most recent call last\):\n {2}File x\n/);
+  assert.equal(err("found"), "warning: slow\n");
+  assert.equal(err("quiet-ok"), "noted\n", "a name as a file name");
+  assert.equal(existsSync(join(root, ".cache/review-scan/full.err")), false);
+  assert.equal(lastLine("one\n\u0007two\r\n\n"), "?two");
+  assert.equal(lastLine(""), "");
+  assert.equal(lastLine("bad \u009b31m \u202eevil\u202c"), "bad ?31m ?evil?", "C1 controls and direction marks show as ?");
+  assert.equal(
+    redacted("GET https://bot:s3cret@registry.example/x failed\nAuthorization: Bearer abc.def\nNPM_TOKEN=npm_123 api_key: 'k1' password=hunter2\nplain line"),
+    "GET https://***@registry.example/x failed\nAuthorization: ***\nNPM_TOKEN=*** api_key: '***' password=***\nplain line",
+  );
+});
+
 test("a scan that names the kit's scanners in their old folder runs them from the new one, in every group", async () => {
   const root = repo();
   // Until ai:sync rewrites it, a project's scan may still name $KIT/plugins/review/scripts/; without the rewrite, test -f exits 1.
   const old = (name) => ({ name, run: 'test -f "$KIT/plugins/review/scripts/scanlib.py"' });
   const config = merge(DEFAULTS, { review: { performance: "always", scans: { every: [old("every")], full: [old("full")], structure: [old("structure")], perf: [old("perf")] } } });
   const { ran } = await scan(root, config, { mode: "full" });
-  assert.deepEqual(ran, [["every", 0], ["full", 0], ["structure", 0], ["perf", 0]]);
+  assert.deepEqual(codes(ran), [["every", 0], ["full", 0], ["structure", 0], ["perf", 0]]);
 });
 
 test("git status -z paths: a rename's new name, and names with spaces as they are", () => {
@@ -246,7 +280,7 @@ test("a run with the performance pass writes the paths it walks and runs the per
   writeFileSync(join(root, "src/sync/a.ts"), "a\n");
   const config = merge(DEFAULTS, { review: { hotPaths: "docs/hot-paths.md", scans: { perf: [{ name: "perf", run: 'echo perf > "$SCAN/perf.txt"' }] } } });
   const light = await scan(root, config, { mode: "diff", since: "HEAD", light: true });
-  assert.deepEqual(light.ran, [["perf", 0]]);
+  assert.deepEqual(codes(light.ran), [["perf", 0]]);
   assert.equal(readFileSync(join(root, ".cache/review-scan/hot-paths.txt"), "utf8"), "Sync\n");
   writeFileSync(join(root, "src/sync/a.ts"), "a\n");
   execFileSync("git", ["add", "."], { cwd: root });
@@ -293,7 +327,7 @@ test("a ledger from before v1.3.0 is moved once by wf ledger migrate, and until 
 });
 
 test("a scan's $PYTHON is python3, or on Windows the interpreter py -3 picks, by its full path; with none, a name no shell finds", async () => {
-  const { scanPython } = await import("../lib/review.mjs");
+  const { scanPython } = await import("../lib/scan.mjs");
   assert.equal(scanPython({ platform: "linux", find: () => ["python3", []] }), "python3");
   const py = () => ["C:\\Windows\\py.exe", ["-3"]];
   assert.equal(scanPython({ platform: "win32", find: py, run: () => ({ status: 0, stdout: "C:\\Python313\\python.exe\r\n" }) }), "C:\\Python313\\python.exe");

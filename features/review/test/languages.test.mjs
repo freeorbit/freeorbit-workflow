@@ -9,7 +9,7 @@ import { loadConfig, merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { KIT_DOCS, shipped } from "../../docs/lib/sync/sync.mjs";
 import { languageLine, languagesIn } from "../lib/languages.mjs";
-import { scan } from "../lib/review.mjs";
+import { scan } from "../lib/scan.mjs";
 
 const LANGUAGES = {
   rust: ["**/*.rs"],

@@ -67,7 +67,7 @@ test("review.gates.chunk light offers no deferral, and deep offers only deep and
 test("the reviewed gate holds a chunk end to review.gates.chunk's depth, and choose still passes a deferral", async () => {
   const { gates } = await import("../gates.mjs");
   const ledger = (last, deep, deferred = "none.") => `Last reviewed: ${last}\nDeep reviewed: ${deep}\nDeferred: ${deferred}\n`;
-  const gate = (chunk, text, head = "abc1234") => gates.reviewed[1]({ config: merge(DEFAULTS, { review: { gates: { chunk } } }), read: () => text, head: () => head, io: { ledgerOnlyAfter: () => false }, root: "/nowhere" }).status;
+  const gate = (chunk, text, head = "abc1234") => gates.reviewed[1]({ config: merge(DEFAULTS, { review: { gates: { chunk } } }), read: () => text, head: () => head, io: { reviewedAfter: () => false }, root: "/nowhere" }).status;
   const deferred = ledger("1111111 on 2026-12-01, diff.", "none.", "1 times, last at abc1234 on 2026-12-21.");
   assert.equal(gate("choose", deferred), "OK");
   assert.equal(gate("light", deferred), "FAIL", "a deferral does not pass");
@@ -75,6 +75,6 @@ test("the reviewed gate holds a chunk end to review.gates.chunk's depth, and cho
   assert.equal(gate("light", light), "OK", "the ledger's longer hash names the short head");
   assert.equal(gate("deep", light), "FAIL");
   assert.equal(gate("deep", ledger("abc1234 on 2026-12-21, full.", "abc1234 on 2026-12-21.")), "OK");
-  const after = gates.reviewed[1]({ config: merge(DEFAULTS, { review: { gates: { chunk: "deep" } } }), read: () => ledger("1111111 on 2026-12-21, full.", "1111111 on 2026-12-21."), head: () => "abc1234", io: { ledgerOnlyAfter: (commit) => commit === "1111111" }, root: "/nowhere" });
+  const after = gates.reviewed[1]({ config: merge(DEFAULTS, { review: { gates: { chunk: "deep" } } }), read: () => ledger("1111111 on 2026-12-21, full.", "1111111 on 2026-12-21."), head: () => "abc1234", io: { reviewedAfter: (commit) => commit === "1111111" }, root: "/nowhere" });
   assert.equal(after.status, "OK", "ledger edits after the deep run");
 });

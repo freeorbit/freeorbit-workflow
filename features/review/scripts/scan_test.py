@@ -16,7 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 STRUCTURE = HERE / "structure-scan.py"
 # What wf scan passes for review.diffExclude ["docs/**", "plugins/*/testdata/fixtures/**"]:
-# the kit's own matcher's regular expressions (features/review/lib/review.mjs excludePatterns).
+# the kit's own matcher's regular expressions (features/review/lib/scan.mjs excludePatterns).
 EXCLUDE = json.dumps(["^docs\\/.*$", "^plugins\\/[^/]*\\/testdata\\/fixtures\\/.*$"])
 OUTDATED = HERE / "direct-outdated.py"
 sys.path.insert(0, str(HERE))
@@ -154,7 +154,7 @@ class StructureScan(unittest.TestCase):
         functions = self.section(text, "Long functions")
         self.assertIn("src/long.rs:2 long_one: 106 lines, over 100", functions)
         self.assertRegex(functions, r"src/long.rs:\d+ medium_one: 66 lines\n")
-        comments = self.section(text, "Public functions with no comment")
+        comments = self.section(text, "Public functions and classes with no comment")
         self.assertRegex(comments, r"src/long.rs:\d+ medium_one")
         self.assertIn("web/view.tsx:1 View", comments)
         self.assertNotIn("long_one", comments)
@@ -182,6 +182,147 @@ class StructureScan(unittest.TestCase):
         self.assertIn("src/big.rs: 611 lines", text)
         self.assertNotIn("src/near.rs", text)
         self.assertNotIn("many:", text)
+
+    def test_the_first_line_counts_each_extension(self):
+        first = self.scan().split("\n")[0]
+        self.assertRegex(first, r"^Measured \d+ code files \(\.rs \d+, \.ts \d+, \.tsx 1, \.mjs 1\), of the extensions it reads: \.rs, .*, \.py\.$")
+
+
+def py_body(lines, indent="        "):
+    return "".join(f"{indent}x{i} = {i}\n" for i in range(lines))
+
+
+# A JavaScript and Python project, as the kit is: no Rust, no JSX, no CSS.
+JS_PY_TREE = {
+    "lib/big.mjs": "export const a = 1;\n" * 610,
+    "lib/long.mjs": (
+        "/** Said. */\nexport function longOne() {\n" + "  a();\n" * 105 + "}\n"
+        "export const arrow = (x) => {\n" + "  b(x);\n" * 65 + "};\n"
+        "export const short = (x) => x + 1;\n"
+        "function inner() {\n  return 1;\n  return 2;\n  return 3;\n}\n"
+    ),
+    "lib/old.cjs": "module.exports = 1;\n" * 420,
+    "tools/run.py": (
+        "import sys\n\n\n"
+        "class Runner:\n    def go(self):\n" + py_body(70) + "\n"
+        "    def _quiet(self):\n        return 1\n\n\n"
+        "def main():\n"
+        '    """Said, with a string that runs back to the margin:\n'
+        'this line is in it, not the end of main.\n    """\n' + py_body(110, "    ") + "\n\n"
+        "# Said above.\n@decorated\ndef helper(a,\n           b):\n" + py_body(5, "    ") + "\n\n"
+        'class Said:\n    """A class with a docstring."""\n\n    x = 1\n'
+        # Triple quotes inside an ordinary string, a comment, and a docstring of the other kind open no string.
+        'QUOTES = re.compile(r\'"""|\\\'\\\'\\\'\')  # and """ here\n\n\n'
+        'def after_quotes():\n    """It says \'\'\' inside."""\n' + py_body(65, "    ") + "\n\n"
+        "def last_one():\n" + py_body(5, "    ")
+    ),
+    "tools/run_test.py": (
+        "import unittest\n\n\nclass RunTest(unittest.TestCase):\n"
+        + "".join(f"    def test_case_{n}(self):\n        self.assertEqual(run(make({n})), name('{n}'))\n        check({n})\n\n" for n in range(3))
+    ),
+    # One-line heads: each is one line long, and thousands of them cost one pass.
+    "tools/small.py": "def f(x): return x\n\nclass E(Exception): pass\n\n" + "def h(): return {'a': 1}\n" * 3000 + "def g(a: dict[str, int] = {'k': 1}) -> int:\n" + py_body(70, "    "),
+    "lib/parts.test.mjs": "import { test } from 'node:test';\n" + "".join(f"test('t {n}', () => {{\n  assert.ok(f({n}));\n}});\n" for n in range(2)),
+}
+
+
+class StructureScanJsPython(unittest.TestCase):
+    """The scan on a project of .mjs, .cjs, and .py files: each measured, and what it has none of said so."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        root = Path(cls.tmp.name) / "repo"
+        root.mkdir()
+        git(root, "init", "-q")
+        git(root, "config", "user.email", "scan@example.test")
+        git(root, "config", "user.name", "Scan Test")
+        for path, text in JS_PY_TREE.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_text(text)
+        # A tracked link to a file outside the project, which the scan must not read.
+        outside = Path(cls.tmp.name) / "outside.py"
+        outside.write_text("def leaked_name():\n" + py_body(700, "    "))
+        try:
+            os.symlink(outside, root / "tools" / "link_test.py")
+            cls.linked = True
+        except OSError:
+            cls.linked = False
+        git(root, "add", ".")
+        git(root, "commit", "-q", "-m", "one")
+        cls.root = root
+        cls.text = cls.scan()
+
+    @classmethod
+    def scan(cls, keep=None):
+        out = Path(cls.tmp.name) / ("out" if keep is None else "kept")
+        out.mkdir(exist_ok=True)
+        args = [sys.executable, "-I", str(STRUCTURE), str(out)]
+        if keep is not None:
+            listed = Path(cls.tmp.name) / "keep.txt"
+            listed.write_text("\n".join(keep))
+            args.append(str(listed))
+        env = {key: value for key, value in os.environ.items() if key != "WF_EXCLUDE"}
+        subprocess.run(args, cwd=cls.root, check=True, capture_output=True, env=env)
+        return (out / "structure.txt").read_text()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def section(self, title):
+        return self.text.split(f"## {title}")[1].split("\n## ")[0]
+
+    def test_the_first_line_names_what_it_measured(self):
+        first = self.text.split("\n")[0]
+        self.assertEqual(first, "Measured 7 code files (.mjs 3, .cjs 1, .py 3), of the extensions it reads: .rs, .ts, .tsx, .mts, .cts, .js, .jsx, .mjs, .cjs, .py.")
+
+    def test_sizes_and_long_functions_in_javascript_and_python(self):
+        size = self.section("File size")
+        self.assertIn("lib/big.mjs: 611 lines, over 600", size)
+        self.assertIn("lib/old.cjs: 421 lines, near", size)
+        functions = self.section("Long functions")
+        self.assertIn("lib/long.mjs:2 longOne: 106 lines, over 100", functions)
+        self.assertRegex(functions, r"lib/long.mjs:\d+ arrow: 66 lines\n")
+        self.assertNotIn("short", functions)
+        self.assertIn("tools/run.py:5 go: 71 lines\n", functions)
+        self.assertRegex(functions, r"tools/run.py:\d+ main: 11\d lines, over 100\n")
+        self.assertRegex(functions, r"tools/small.py:\d+ g: 71 lines\n")
+        self.assertRegex(functions, r"tools/run.py:\d+ after_quotes: 67 lines\n")
+        self.assertNotRegex(functions, r"tools/small.py:\d+ [fhE]:")
+
+    def test_python_comments_are_docstrings_or_a_comment_above(self):
+        comments = self.section("Public functions and classes with no comment")
+        self.assertRegex(comments, r"lib/long.mjs:\d+ arrow\n")
+        self.assertIn("tools/run.py:4 Runner\n", comments)
+        self.assertIn("tools/run.py:5 go\n", comments)
+        self.assertRegex(comments, r"tools/run.py:\d+ last_one\n")
+        for said in ("longOne", "main", "helper", "Said", "_quiet", "inner"):
+            self.assertNotRegex(comments, rf" {said}\n", said)
+
+    def test_python_tests_of_one_shape(self):
+        same = self.section("Tests that differ only in their values")
+        self.assertIn("tools/run_test.py:5 3 tests differ only in their values: test_case_0, test_case_1, test_case_2\n", same)
+        self.assertIn("tools/run_test.py: 3 tests", self.section("Most tests in one file"))
+
+    def test_a_section_with_no_files_of_its_kind_says_not_measured(self):
+        self.assertIn("## Bare String errors (CS-ERR): not measured, no Rust files in scope\n", self.text)
+        self.assertIn("## unwrap, expect, and panic outside tests (CS-ERR): not measured, no Rust files in scope\n", self.text)
+        self.assertIn("## Inline styles and hard-coded colors (CS-UI): not measured, no .tsx, .jsx, or .css files in scope\n", self.text)
+        self.assertIn("## Folders past the line (CS-FOLDER): 0\n", self.text)
+        self.assertIn("lib/big.mjs: 1 of the last 40 commits", self.section("Most changed lately"))
+
+    def test_a_link_out_of_the_project_is_not_read(self):
+        if not self.linked:
+            self.skipTest("this system makes no symbolic links")
+        self.assertNotIn("leaked_name", self.text)
+        self.assertNotIn("link_test.py", self.text)
+
+    def test_a_scope_with_no_code_measures_nothing(self):
+        text = self.scan(keep=["README.md"])
+        self.assertTrue(text.startswith("Measured 0 code files (none), "), text)
+        self.assertNotRegex(text, r": \d+\n")
+        self.assertIn("## File size (CS-SIZE, Rust counted above its tests): not measured, no code files in scope\n", text)
 
 
 METADATA = {

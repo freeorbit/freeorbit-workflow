@@ -4,6 +4,37 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.17.0: every review gate reads one rule after the run, a crashed scan keeps its traceback, and the structure scan measures JavaScript and Python
+
+The review gates disagreed on what may follow the reviewed commit: `npx wf review check`, the commit's and the pull request's gate, allowed the ledger and what `review.diffExclude` leaves out, such as docs, while the chunk track's `reviewed` gate and the screen review's wait allowed only the ledger. So a docs commit after a run passed `wf review check` and failed `wf done chunk`. Now every gate uses the one rule `wf review check` uses. A scan that crashed lost its traceback, and `wf scan` called its exit "often means found something"; now its errors are kept and its last error line printed. The structure scan counted only `.rs`, `.ts`, and `.tsx` files, so for a JavaScript or Python project every count read 0 as if measured; now it measures those too, and says "not measured" where a project has no files of a kind.
+
+### Upgrading
+
+1. Pin `v2.17.0` in `package.json` and `.claude/settings.json`, and run the package install. Nothing in the project changes.
+   - **The chunk's `reviewed` gate and the screen review** pass on a run followed by commits that change only the ledger and what `review.diffExclude` leaves out, but no file `review.depFiles` names, as `wf review check` without `--base` does. They hold each merge after the run to git's own merge of its parents, as that check does, so a clean merge of the base after the run no longer fails them, and one that resolves a conflict by hand or keeps one side still does. A `review.depFiles` file committed as a symbolic link leaves only a run at HEAD covering it.
+   - **`npx wf scan`** writes what each scan prints to stderr to `.cache/review-scan/<name>.err`, its last 256 KiB, after anything the scan wrote there itself. A scan that exits non-zero and leaves no file named for it in the folder adds `It left no file named for it, so it may have crashed; its last error, with the rest in .cache/review-scan/<name>.err: ...` to its line; a scan that writes its output under another name, such as `npm audit > $SCAN/npm-audit.json` named `audit`, reads the same, so its line still says to read its output. What the `.err` file holds has an address's user and password, and the value after a name such as `token` or `Authorization`, hidden, since the reviewer reads the folder. Each result in `scan()`'s `ran` list has the last error line third.
+   - **`structure-scan.py`** measures `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`, and `.py` files beside `.rs`, `.ts`, and `.tsx`. A JavaScript function is a `function` declaration or a `const` bound to an arrow function with a block body; a Python one is a `def`, held to a docstring or a `#` comment above it, and a public `class` is held to a docstring. Python tests are the `test` functions in `_test.py` files. `structure.txt` starts with a line naming the extensions it read and how many files of each it measured, and a section with no files of its kind, such as the Rust error sections in a project with no Rust, says `not measured, no Rust files in scope` instead of `0`. The comments section is now titled `Public functions and classes with no comment (CS-CMT)`.
+   - **`ledger.py add`** reads each prefix's last number once, and files the findings in one edit; what it writes is unchanged.
+
+### Security
+
+- **The structure scan reads no link.** A tracked symbolic link, which could lead to a file outside the project, is left out of every count, as `perf-scan.py` already left it out; the scan now reads six more kinds of file.
+- **A scan's errors are kept with credentials hidden.** The reviewer reads the scan folder, so the `.err` files hide an address's user and password and the value after a name such as `token`, `password`, `secret`, `api_key`, or `Authorization`. A secret printed in another shape is not hidden; `SECURITY.md` says so.
+- **The error line `wf scan` prints is plain text**: colour codes are dropped, and every other control character, the C1 ones included, and each mark that turns text's direction, shows as `?`.
+
+### Fixed
+
+- **One rule for what follows a run.** `reviewIgnored(config)` in `features/review/lib/gate.mjs` builds the files every gate ignores after a run; `wf review check`, the chunk's `reviewed` gate, and `reviewCoversHead`, which the screen review asks, use it.
+- **The review comment's git calls end in a minute, the check's included.** The comment's gate verdict ran `wf review check`'s merges and logs with no timeout; now each ends after one minute, and the verdict reads `git <command> did not answer within 60 seconds here, so the gate could not decide: run the check again`, rather than the job waiting or blaming the checkout or git's version.
+- **The choice page counts every light run waiting.** It counted only the Light runs table's rows that start with a backtick; it now reads the table as the review comment does.
+
+### Changed
+
+- `features/review/lib/review.mjs` is split into `scan.mjs` (`wf scan`), `ledgerrun.mjs` (`wf ledger`), and `gate.mjs` (the gates). `features/review/lib/ledger.mjs` is the one reader of the ledger's Markdown: its state lines, Light runs table, summary rows, open findings, and detail tables, for the gates, the choice page, and the comment. `features/ask/lib/sources.mjs` still reads it its own way until a later release moves it onto `openFindings`.
+- `shared/process.mjs` gives `gitRun(root, args, { timeout, maxBuffer, input })` and `zPaths`, which the review's git calls share in place of four wrappers of their own.
+- `reviewComment` is built by section. `ledger.py`'s Markdown helpers are in `ledger_md.py`, beside it.
+- `mergesOwn` still runs `git merge-tree` and `git diff` per merge after a run: `git log --remerge-diff`, one call for every merge, lists no file for a conflict that leaves no markers, such as a file one side deletes and the other changes, which the gate counts.
+
 ## v2.16.4: the review's diff shows a code file's change that .gitattributes marks binary
 
 A committed `.gitattributes` that marks a code file `-diff` or `binary`, such as `*.mjs -diff`, made `.cache/review-scan/changes.diff`, the diff a light run's reviewer starts from, show its change as `Binary files a/x and b/x differ`, so the reviewer never saw the code. Now each change git shows as binary is made again as text, and shown so when git's text holds no NUL byte; a real binary, such as an image, still shows only as changed.

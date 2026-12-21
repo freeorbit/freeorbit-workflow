@@ -7,21 +7,16 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { git } from "../../shared/process.mjs";
-import { changedFiles, hotPaths, inScope, performancePass } from "./lib/review.mjs";
 import { plural } from "../../shared/words.mjs";
+import { deferral, lightRunCount, stateCommit } from "./lib/ledger.mjs";
+import { changedFiles, hotPaths, inScope, performancePass } from "./lib/scan.mjs";
 
 const gitText = (root, args) => git(root, args, { quiet: true }).trim();
 // The chunk-end depths that need a run, so the page offers no deferral.
 const GATED = new Set(["light", "deep"]);
 
 /** The ledger's state lines: the commit each names, or null for none; the deferrals; and the light runs waiting. */
-export function ledgerState(text) {
-  const commit = (name) => text.match(new RegExp(`^${name}: ([0-9a-f]{7,40})\\b`, "m"))?.[1] ?? null;
-  const deferred = Number(text.match(/^Deferred: (\d+) times?/m)?.[1] ?? 0);
-  const table = text.split(/^#+ Light runs[ \t]*$/m)[1]?.split(/^#/m)[0] ?? "";
-  const lightRuns = table.split("\n").filter((line) => /^\|\s*`/.test(line)).length;
-  return { last: commit("Last reviewed"), deep: commit("Deep reviewed"), deferred, lightRuns };
-}
+export const ledgerState = (text) => ({ last: stateCommit(text, "Last reviewed"), deep: stateCommit(text, "Deep reviewed"), deferred: deferral(text).count, lightRuns: lightRunCount(text) });
 
 /**
  * The run to recommend and why, by the skill's rule: full with no review yet,
