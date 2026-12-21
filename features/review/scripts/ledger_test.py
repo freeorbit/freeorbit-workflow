@@ -243,6 +243,20 @@ class Ledger(unittest.TestCase):
         self.assertIn("Nothing written", result.stderr)
         self.assertEqual(self.ledger.read_text(), LEDGER)
 
+    def test_a_finding_with_no_status_row_says_so(self):
+        self.ledger.write_text(LEDGER.replace("| Status | proposed |\n", "", 1))
+        result = self.run_tool("set", "MOD-001", "--decision", "Kept.")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("MOD-001's details have no Status row", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_a_ledger_with_no_open_heading_says_so(self):
+        self.ledger.write_text(LEDGER.replace("\n## Open\n", "\n## Opened\n", 1))
+        result = self.run_tool("check")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("The ledger has no ## Open heading", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_a_finding_with_no_summary_row_says_so(self):
         self.ledger.write_text(LEDGER.replace("| [MOD-001](#mod-001) | Low | proposed | One | `a.rs:1` |\n", ""))
         result = self.run_tool("set", "MOD-001", "--status", "accepted")

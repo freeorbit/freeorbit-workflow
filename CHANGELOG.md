@@ -14,7 +14,7 @@ A blind agent could read `.git/config`, which can hold a token in a remote URL: 
 
 ### Security
 
-- **No blind agent reads git's own folder.** A Read, Grep, or Glob of a path in `.git`, in any repository in the project, whatever its case and through any link, is refused. A Grep over a folder that holds a repository's `.git` is refused when its glob could name `.git`, such as `*`, `**`, or `**/*`; a glob that names files, such as `*.rs`, passes as before.
+- **No blind agent reads git's own folder.** A Read, Grep, or Glob of a path in `.git`, in any repository in the project, whatever its case and through any link, is refused. A Grep over a folder that holds a repository's `.git` is refused when its glob could name `.git`, such as `*`, `**`, `**/*`, or `.git/`; a glob that names files, such as `*.rs`, passes as before. A Glob that reaches `.git` past a wildcard may still list the names there, never what they hold.
 
 ### Fixed
 

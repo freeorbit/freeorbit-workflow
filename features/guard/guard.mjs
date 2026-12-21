@@ -576,7 +576,8 @@ function searchCall(tool, args, root, policy, deny) {
     const repos = [];
     const files = gitFiles(root)(path, repos);
     const naming = args.glob ? namingParts(args.glob) : [];
-    const named = naming.flatMap((part) => braces(part).map((alt) => searchGlob(alt.split("/").pop())));
+    // A glob that ends in / names a folder, so .git/ names .git.
+    const named = naming.flatMap((part) => braces(part).map((alt) => searchGlob(alt.replace(/\/+$/, "").split("/").pop())));
     // Claude Code's Grep leaves .git out with a glob of its own, but a glob that names it, such as * or **, reads it
     // again, config and all: refused wherever the search reaches a repository's git folder.
     if (named.some((name) => name.test(".git")) && repos.some((repo) => path === "" || repo.base === path || repo.base.startsWith(`${path}/`))) {
