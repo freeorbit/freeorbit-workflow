@@ -4,6 +4,39 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.17.0: the guard closes gaps in what the blind agents can reach
+
+A deep review of the guard found ways past it. A blind agent's Grep with any `type` skipped the secret and plan checks, though ripgrep's `sh` type reads `.env`, `json` reads `credentials.json`, and `all` reads every typed file. A Grep glob of two patterns, `*.rs .env` or `*.rs,.env`, or one with a backslash, `\.env`, named a secret file the guard did not see, and a folder's submodules and nested clones were never listed, though ripgrep reads into them. `SECRET_GLOBS` left out direnv's `.envrc`, which often exports a token. A submodule's `.workflow/config.json`, or one beside a `.git` file a fixture wrote, could set the guard's policy, `hooks.blindness: false` included, and a worktree's relative `gitdir` was read from the wrong folder. And the e2e tester could run any script in the page with `wf app eval`, held only by its prompt. A `wf` start also no longer loads the whole guard.
+
+### Upgrading
+
+1. Pin `v2.17.0` in `package.json` and `.claude/settings.json`, and run the package install.
+2. Run `npx wf ai:sync`, which writes deny rules for the three new secret names; `npx wf ai:check` fails until then.
+3. To hold the e2e tester's `eval` to your stubs and app steps, list each script in `e2e.evals`, with `<name>` for a part that changes:
+
+   ```json
+   "e2e": { "evals": ["window.__pickStub = { save: '<path>' }", "invoke('send', { port: <port> })"] }
+   ```
+
+   A `<name>` alone in a quoted string takes a file under `.cache/e2e/`, through any link, or a word of letters, digits, `_` and `-`, or an IPv4 address, such as a host; one anywhere else, outside quotes or beside another `<name>` in one string, takes digits alone. Give a path one `<name>`. Left unset, as it is by default, the tester's prompt alone holds `eval`, as before.
+
+- A blind agent's Grep is refused where the folder holds a secret or plan file that its `type` reads, that its glob names though git ignores it, or where a nested clone or a submodule inside it holds one; the message says to narrow it with a glob or another type. A type the guard's table lacks, or `all`, is refused there too, as is a glob with a backslash.
+
+### Security
+
+- **A Grep's `type` is read as ripgrep reads it.** The guard holds ripgrep 16's file names for 49 common types, in `features/guard/rg-types.json`, and narrows the secret and plan files by them. A glob wins over a type, and a `!` glob leaves files out before the type narrows the rest, as in ripgrep.
+- **A Grep's glob is read as Claude Code passes it**: each pattern a space or a comma outside braces separates is checked alone, and the whole as well. A backslash, which ripgrep reads as an escape, is refused.
+- **A Grep's folder is listed as ripgrep reads it**, into each submodule and nested clone by its own git, four deep; a folder inside one is listed from it. With a glob that names files, or an `.ignore` or `.rgignore` line starting with `!`, the files git ignores count too, since ripgrep reads them then, and a folder git ignores whole that the glob names is refused, as the guard cannot list it.
+- **More secret names.** `SECRET_GLOBS` adds `.envrc`, direnv's, `.pypirc`, PyPI's upload token, and `.vault-token`, HashiCorp Vault's. The guard, `wf ai:sync`'s deny rules, and the ask pages' code check take them from that list.
+- **Only a worktree of the project sets the guard's policy.** A folder's config counts only when its `.git` names a gitdir under the project's `.git/worktrees/`, read from that folder when relative, and that gitdir's own `gitdir` file leads back to it, as git checks. A submodule's, under `.git/modules/`, and a `.git` file a fixture or a tool wrote do not.
+- **The e2e tester's eval can be held by the guard.** With `e2e.evals` set, `wf app eval` and each `eval` step of a `run` must be one of its scripts; the guard reads a step as the app does, and matches without a pattern that could backtrack.
+- **Outside it:** a later ripgrep that adds a secret's name to a type the guard's table holds would read it until the table is updated, and with `e2e.evals` unset the prompt alone holds `eval`; `SECURITY.md` lists both as accepted risks.
+
+### Performance
+
+- **`wf` loads less on each start.** `shared/shell.mjs` takes git's PATH lookup from `features/guard/program.mjs`, which imports only Node, so a `wf` run, a git hook's included, no longer loads the guard and its policy loader.
+- **The guard tests a file's name against every secret glob at once**, one RegExp rather than one per glob, and reads its ripgrep table only on a Grep with a type.
+
 ## v2.16.5: wf github sync writes a feature's workflow only while wf runs its command, and wf init writes the review's docs only with the review
 
 With `review.gates.pr` set and the wf plugin turned off in `.claude/settings.json`, `npx wf github sync` still wrote `.github/workflows/review.yml`, whose `wf review check` then refused in CI as "review is off" and failed every pull request. Sync, the ruleset, and `wf doctor` now read which features are on the way `wf` does, from `features` and `.claude/settings.json`. And `npx wf init` wrote the threat model and the hot paths doc into a project that started without the review; it no longer does.

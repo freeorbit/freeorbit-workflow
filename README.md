@@ -31,7 +31,7 @@ For how the plugin, the `wf` command, the docs, GitHub, the app, and the client 
 
 5. Turn on the branch hooks: add `"prepare": "wf hooks install"` to the package's scripts, so each install runs it, and run `npx wf hooks install` once. `wf init` does both for a new project.
 
-6. `npx wf ai:sync` also writes deny rules for secret files into the committed `.claude/settings.json` and into each OpenCode agent, from the one list in the kit's guard (`SECRET_GLOBS`: `.env`, `.env.*`, keys, certificates, keystores, SSH keys, `.npmrc`, `.netrc`, `.git-credentials`, `.pgpass`, `credentials.json`, and Terraform's state and plan files), so no session or agent opens them with Read, Grep, or Glob (audit W-11). A main session's shell is not covered; SECURITY.md says what is. `npx wf ai:check` fails when one is missing.
+6. `npx wf ai:sync` also writes deny rules for secret files into the committed `.claude/settings.json` and into each OpenCode agent, from the one list in the kit's guard (`SECRET_GLOBS`: `.env`, `.env.*`, `.envrc`, keys, certificates, keystores, SSH keys, `.npmrc`, `.netrc`, `.git-credentials`, `.pgpass`, `.pypirc`, `.vault-token`, `credentials.json`, and Terraform's state and plan files), so no session or agent opens them with Read, Grep, or Glob (audit W-11). A main session's shell is not covered; SECURITY.md says what is. `npx wf ai:check` fails when one is missing.
 
 ## Guards
 

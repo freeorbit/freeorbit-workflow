@@ -20,12 +20,13 @@ test("MAP.md lists the kit's files as they are, so npm run map has run since the
   assert.equal(read(MAP_FILE), buildMap(files, read), "run npm run map");
 });
 
-test("shared/ imports only Node's own modules, other shared files, and the self-contained guard", () => {
+test("shared/ imports only Node's own modules, other shared files, and the guard's PATH lookup", () => {
   const allowed = (from, spec) => {
     if (spec.startsWith("node:")) return true;
     if (!spec.startsWith(".")) return false;
     const target = join(from, "..", spec).slice(KIT.length).split("\\").join("/");
-    return target.startsWith("shared/") || target === "features/guard/guard.mjs";
+    // Not guard.mjs itself: shared/shell.mjs loads on every wf start, and the whole guard would load with it.
+    return target.startsWith("shared/") || target === "features/guard/program.mjs";
   };
   const bad = files
     .filter((file) => file.startsWith("shared/") && /\.m?js$/.test(file))
@@ -73,9 +74,11 @@ test("a file's purpose is its leading comment's first sentence, a doc's lead, or
 const importsOf = (file) => [...read(file).matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+|new URL\(\s*)["']([^"']+)["']/gm)].map((match) => match[1]);
 
 test("the guard imports only Node's own modules, and the feature registry nothing at all", () => {
-  // shared/ may import the guard only because it is self-contained, and the config reads the registry at load.
-  // Its policy loader is its one import; it reads features/, its own parent, for each feature's guard.json, as data.
-  assert.deepEqual(importsOf("features/guard/guard.mjs").filter((spec) => !spec.startsWith("node:")), ["./policy.mjs"]);
+  // shared/ may import the guard's PATH lookup only because it is self-contained, and the config reads the registry at load.
+  // Its policy loader and its PATH lookup are its imports; the loader reads features/, its own parent, for each feature's guard.json, as data.
+  // It reads rg-types.json, beside it, as data.
+  assert.deepEqual(importsOf("features/guard/guard.mjs").filter((spec) => !spec.startsWith("node:") && spec !== "./rg-types.json"), ["./policy.mjs", "./program.mjs"]);
+  assert.deepEqual(importsOf("features/guard/program.mjs").filter((spec) => !spec.startsWith("node:")), []);
   assert.deepEqual(importsOf("features/guard/policy.mjs").filter((spec) => !spec.startsWith("node:") && spec !== "../"), []);
   // It reads features/ for each feature's feature.json, as data, and imports no kit code.
   assert.deepEqual(importsOf("features/index.mjs").filter((spec) => !spec.startsWith("node:") && spec !== "./"), []);

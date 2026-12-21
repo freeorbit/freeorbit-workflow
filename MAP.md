@@ -531,6 +531,8 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `guard.mjs`: The blind agents' guard (audit W-08), a PreToolUse hook.
 - `hooks.json`: The guard's PreToolUse hook, for Claude Code.
 - `policy.mjs`: The blind agents' policies, for the guard: each agent's from its feature's guard.json, with the project's config values put in where the policy names them.
+- `program.mjs`: How the guard, and the kit's shell helpers, find git and any program on Windows: on PATH alone, by its full path.
+- `rg-types.json`: The file names each ripgrep type reads, from ripgrep 16's type list, for a blind agent's Grep with a type.
 
 ## features/guard/test/
 

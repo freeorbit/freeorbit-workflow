@@ -68,6 +68,7 @@ The tester runs only `wf app` and reads only its area's docs and the docs in `e2
   npx wf app eval 'fetch("/api/dev/clock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ seconds: 86400 }) }).then((r) => r.json())'
   ```
 - Wrap the script in single quotes, so the double quotes inside it reach the page. The same script also runs as a `run` step, `'eval <script>'`.
+- List each script the tester may eval, the stubs' and the app steps', in `e2e.evals`, with `<name>` for a part that changes: in quotes, such as `'<path>'` for a stub's file in the run's folder, it takes a file under `.cache/e2e/`, or a word of letters, digits, `_` and `-`, or an IPv4 address; anywhere else, such as a port, digits alone. Give a path one `<name>`, not `<dir>/<file>`. The guard then refuses any other script; left unset, only the tester's prompt holds it to the docs.
 - Only steps that exist in the test build, never one that reaches a real service. Before the walk, list each journey whose "A passing run shows" lines need a step no doc offers, and ask the owner whether to add the step to the doc first, or leave those lines unchecked.
 
 ### Build and files
