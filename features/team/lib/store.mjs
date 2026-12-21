@@ -15,7 +15,7 @@ import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { costOf, newSalt, PASSWORD_LENGTH, passwordProblem, SCRYPT, scrypted } from "./passwords.mjs";
-import { fresh, hash, keptRecords, same } from "./records.mjs";
+import { hash, INVITES, keptRecords, MEMBERS, newSecret, sameHash } from "./records.mjs";
 import { teamSessions } from "./sessions.mjs";
 
 /** A person's name on the server: letters, digits, dots, dashes, and underscores. */
@@ -31,8 +31,6 @@ export const TEAM_LIMITS = { inviteDays: 7, clientDays: 30, members: 200, projec
 const NOT_RIGHT = "the name or password is not right";
 
 const days = (n, from = Date.now()) => new Date(from + n * 86_400_000).toISOString();
-const MEMBERS = ["members.json", "members"];
-const INVITES = ["invites.json", "invites"];
 
 /** Check what an invite asks for: `{ name, role, client, admin, projects, days }`, or throw why not. */
 function checked({ name, role = "member", client = false, admin: isAdmin = false, projects = [], days: valid } = {}) {
@@ -76,8 +74,15 @@ export function openTeam(dir, { adminToken = "", now = () => Date.now() } = {}) 
 
   return {
     log,
-    /** Every member, without their secrets' or passwords' hashes. */
-    members: () => records.read(...MEMBERS).map(shown),
+    /** Every member, without their secrets' or passwords' hashes: each a copy, its lists the kept ones, frozen. */
+    members: () => records.list(...MEMBERS).map(shown),
+    /** One member by name, without their hashes, as a copy; or null. */
+    member: (name) => {
+      const m = member(name);
+      return m ? shown(structuredClone(m)) : null;
+    },
+    /** The members who may sign in now and may see a project's page, without their hashes. */
+    seeing: (key, spec) => records.list(...MEMBERS).filter((m) => current(m) && maySee(m, key, spec)).map(shown),
     session: sessions.session,
     logout: sessions.logout,
     logoutAll: sessions.logoutAll,
@@ -89,7 +94,7 @@ export function openTeam(dir, { adminToken = "", now = () => Date.now() } = {}) 
     invite(what, by) {
       const want = checked(what);
       const invites = records.read(...INVITES).filter((i) => !i.used && Date.parse(i.expires) > now() && i.name !== want.name);
-      const code = fresh();
+      const code = newSecret();
       invites.push({ ...want, code: hash(code), expires: days(TEAM_LIMITS.inviteDays, now()), used: null });
       records.write(...INVITES, invites);
       log("invite", by, { name: want.name, role: want.role, client: want.client, projects: want.projects });
@@ -107,18 +112,18 @@ export function openTeam(dir, { adminToken = "", now = () => Date.now() } = {}) 
       const problem = passwordProblem(password);
       if (problem) throw new Error(problem);
       const invites = records.read(...INVITES);
-      const at = invites.findIndex((i) => same(i.code, hash(String(code))) && !i.used && Date.parse(i.expires) > now());
+      const at = invites.findIndex((i) => sameHash(i.code, hash(String(code))) && !i.used && Date.parse(i.expires) > now());
       if (at < 0) throw new Error("this link was used, or is out of date; ask for a new one");
       const salt = newSalt();
       const key = await scrypted(password, salt);
       // Read again after the wait, so a use of the same code meanwhile is seen.
       const again = records.read(...INVITES);
-      const now2 = again.findIndex((i) => same(i.code, hash(String(code))) && !i.used && Date.parse(i.expires) > now());
+      const now2 = again.findIndex((i) => sameHash(i.code, hash(String(code))) && !i.used && Date.parse(i.expires) > now());
       if (now2 < 0) throw new Error("this link was used, or is out of date; ask for a new one");
       const { code: _, used, expires, days: valid, ...who } = again[now2];
       again[now2].used = new Date(now()).toISOString();
       records.write(...INVITES, again);
-      const token = fresh();
+      const token = newSecret();
       const members = records.read(...MEMBERS).filter((m) => m.name !== who.name);
       if (members.length >= TEAM_LIMITS.members) throw new Error(`the team holds at most ${TEAM_LIMITS.members} people`);
       const joined = { ...who, secret: hash(token), password: { salt, key, ...SCRYPT }, created: new Date(now()).toISOString(), expires: valid ? days(valid, now()) : null, revoked: null };
@@ -153,7 +158,7 @@ export function openTeam(dir, { adminToken = "", now = () => Date.now() } = {}) 
       // A name with no password, or none at all, still takes scrypt's time, so the answer's speed tells nothing.
       const key = await scrypted(password, before?.password?.salt ?? "00", costOf(before?.password));
       const m = member(name);
-      const ok = current(m) && m.password && before?.password && m.password.salt === before.password.salt && same(key, m.password.key);
+      const ok = current(m) && m.password && before?.password && m.password.salt === before.password.salt && sameHash(key, m.password.key);
       return ok ? shown(structuredClone(m)) : null;
     },
 
@@ -162,7 +167,7 @@ export function openTeam(dir, { adminToken = "", now = () => Date.now() } = {}) 
       const members = records.read(...MEMBERS);
       const m = members.find((x) => x.name === name);
       if (!current(m) || m.client) throw new Error("only a member of the team has a kit token");
-      const token = fresh();
+      const token = newSecret();
       m.secret = hash(token);
       records.write(...MEMBERS, members);
       log("token", name);
@@ -173,9 +178,9 @@ export function openTeam(dir, { adminToken = "", now = () => Date.now() } = {}) 
     who(secret) {
       if (typeof secret !== "string" || secret.length < 32 || secret.length > 200) return null;
       const h = hash(secret);
-      if (admin && same(h, admin)) return { name: RESERVED[0], role: "owner", client: false, admin: true, projects: ["*"] };
+      if (admin && sameHash(h, admin)) return { name: RESERVED[0], role: "owner", client: false, admin: true, projects: ["*"] };
       const m = records.find(...MEMBERS, "secret", h);
-      return m && same(m.secret, h) && current(m) && !m.client ? shown(structuredClone(m)) : null;
+      return m && sameHash(m.secret, h) && current(m) && !m.client ? shown(structuredClone(m)) : null;
     },
 
     /** Take a member's access away, and any invite of theirs not used yet. */

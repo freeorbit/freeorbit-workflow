@@ -2,7 +2,6 @@
 // and a person's account. Each runs its own inline script, posting to the
 // server, under a CSP of its own (PAGES_CSP).
 
-// The team server's own small pages: each its own inline script, posting to the server, under a CSP of its own.
 export const PAGES_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'";
 const STYLE = `<style>body{font:16px system-ui;max-width:34em;margin:12vh auto;padding:0 16px}label{display:block;margin:12px 0 4px}input{font:inherit;width:100%;box-sizing:border-box;padding:6px 8px}button{font:inherit;padding:6px 16px;margin-top:16px}label.show{display:flex;gap:6px;align-items:center;margin-top:8px}label.show input{width:auto}pre{white-space:pre-wrap;background:#eee;padding:12px}#say{min-height:1.4em}</style>`;
 // A box that shows the page's passwords as text, so a person sees what they typed.

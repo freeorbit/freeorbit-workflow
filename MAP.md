@@ -235,14 +235,17 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `harness.mjs`: Which agent harness runs this command, so an ask page opens where the person looks: Claude's desktop app has its own browser pane, Orca has a browser tab per worktree, and a plain terminal has the sy…
 - `hub.mjs`: One ask-pages server for the whole machine, so several sessions, projects, and worktrees can ask at once.
 - `inbox.mjs`: The inbox at the shared server's front page: every ask from every project and session, waiting ones first, so a person answers them in one place.
-- `serve-archive.mjs`: Archiving an ask in the inbox, or taking it back: one ask, or the answered ones at once, from the server's own inbox with its token.
-- `serve-files.mjs`: What the ask-pages server serves from a project's .cache/view: a file the path names, inside the folder through no link; an ask page with its own token, the answers last sent to it, and the person's…
-- `serve-inbox.mjs`: The local hub's inbox: every ask page of the registered projects, each a line made from its files and kept until they change, waiting ones first; and the short list an open page polls.
-- `serve-writes.mjs`: The writes an ask page makes to the ask-pages server: its answers, an ask for more, a desktop notification, and the person's settings.
 - `serve.mjs`: `wf view serve`: the ask-pages server, one for the machine.
 - `settings.mjs`: The ask pages' settings, kept by the server for this user, so the look and the inbox's filters outlive a browser that forgets its storage, such as a new session's browser pane.
 - `view.mjs`: Where question sheets and ask pages are served from, so they open in a browser pane beside the question: the `ask-pages` preview server in .claude/launch.json, `wf view serve`, serving .cache/view on…
 - `waiting.mjs`: Whether an agent is waiting on an ask page right now, and telling the person so.
+
+## features/ask/lib/view/serve/
+
+- `archive.mjs`: Archiving an ask in the inbox, or taking it back: one ask, or the answered ones at once, from the server's own inbox with its token.
+- `files.mjs`: What the ask-pages server serves from a project's .cache/view: a file the path names, inside the folder through no link; an ask page with its own token, the answers last sent to it, and the person's…
+- `inbox-list.mjs`: The local hub's inbox: every ask page of the registered projects, each a line made from its files and kept until they change, waiting ones first; and the short list an open page polls.
+- `writes.mjs`: The writes an ask page makes to the ask-pages server: its answers, an ask for more, a desktop notification, and the person's settings.
 
 ## features/ask/skills/ask-page/
 
@@ -663,8 +666,6 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `check.mjs`: What a team server takes from a member's kit, checked before it is kept: a published page's spec, as the kit's own check made it (features/ask/lib/spec.mjs), and a project's comment kinds.
 - `client.mjs`: The kit's side of a team server: what `wf ask` sends to it and reads from it when the project's config names one (`teamServer`).
-- `collab-pages.mjs`: The working-together state of each page on a team server, kept in memory while it is used: the shared answers (working.json), and the threads, assignments, done, sent, and what happened (collab.json).
-- `collab-streams.mjs`: The open event streams of a team server's pages (Server-Sent Events): one for each open page, and who is on it, where, and typing.
 - `collab.mjs`: Working together on a team server's ask page: one shared answer per question, saved as it is made and pushed to every open page; who is on the page, where, and typing; threads under a question; who a…
 - `command.mjs`: `wf team`: the team server, and an admin's commands on it.
 - `digest.mjs`: A short digest of a question's words in the open questions log, which a page of questions left for later keeps for each question it was sent with: the inbox carries it in place of the words, and doc:…
@@ -672,7 +673,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `later.mjs`: The questions left for later on a team server: the page of them (features/ask/lib/later.mjs), published for the roles they need, the team's on one page and a client's on another, and a page's state t…
 - `origin.mjs`: Where an ask came from, as the kit knows it: the branch's pull request and its state, read from gh, for the team server's page and inbox.
 - `passwords.mjs`: A team member's password: how long it may be, and its scrypt hash, kept with a salt and the cost it was made at, so the cost can be raised later.
-- `pool.mjs`: Run an async step over a list a few at a time, so a run over many pages never opens a request for each at once to the team server (PERF-7).
+- `pool.mjs`: Run an async step over a list a few at a time, so a run over many pages never opens a request for each at once to the team server.
 - `publish.mjs`: Publishing a page to the team server: a member's kit sends the page's spec and its pictures, and the server keeps them in the project's folder, from which it draws the page itself (server.mjs).
 - `questions.mjs`: Open questions on a team server: the questions left for later on an ask page go there as one page for the roles they need (later.mjs), so they are answered while their asker's branch is still open, n…
 - `records.mjs`: The team server's record files in `<data>/team/`, each read once and kept in memory with an index by the key every request looks one up by: a session or a kit token by its hash, a member by name.
@@ -680,6 +681,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `sessions.mjs`: The team server's browser sessions, team/sessions.json: one for each browser signed in, kept as its secret's hash, with whose it is and when it ends.
 - `store.mjs`: The team server's own records: who may sign in, the invite links not yet used, and a log of who did what.
 - `wait.mjs`: The kit's side of `wf ask wait` on a team server, and which pages go to one: features/ask/lib/index.mjs calls these when the project's config names a team server and the page does not stay on this ma…
+
+## features/team/lib/collab/
+
+- `pages.mjs`: The working-together state of each page on a team server, kept in memory while it is used: the shared answers (working.json), and the threads, assignments, done, sent, and what happened (collab.json).
+- `streams.mjs`: The open event streams of a team server's pages (Server-Sent Events): one for each open page, and who is on it, where, and typing.
 
 ## features/team/lib/server/
 
@@ -698,7 +704,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/team/test/
 
-- Tests: `check.test.mjs`, `collab-browser.test.mjs`, `collab.test.mjs`, `kit.test.mjs`, `later.test.mjs`, `origin.test.mjs`, `perf.test.mjs`, `server.test.mjs`, `settings.test.mjs`
+- Tests: `cache.test.mjs`, `check.test.mjs`, `collab-browser.test.mjs`, `collab.test.mjs`, `kit.test.mjs`, `later.test.mjs`, `origin.test.mjs`, `pool.test.mjs`, `records.test.mjs`, `server.test.mjs`, `settings.test.mjs`
 
 ## features/testdata/
 

@@ -6,10 +6,10 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { extname, join, relative, resolve, sep } from "node:path";
 
-import { answersPath, ID } from "../store.mjs";
-import { realWithinOf, within } from "../../../../shared/files.mjs";
-import { jsonForScript } from "../../../../shared/html.mjs";
-import { SETTINGS_MARK, settingsScript } from "./settings.mjs";
+import { answersPath, ID } from "../../store.mjs";
+import { realWithinOf, within } from "../../../../../shared/files.mjs";
+import { jsonForScript } from "../../../../../shared/html.mjs";
+import { SETTINGS_MARK, settingsScript } from "../settings.mjs";
 
 export const TOKEN_MARK = "__WF_ASK_TOKEN__";
 /** Where a page's HTML takes the answers last sent to it, which the server fills each time it serves the page. */
@@ -60,11 +60,7 @@ export function servedFile(dir, urlPath) {
   return real;
 }
 
-/**
- * The static routes of a server, given its helpers and options as serve()
- * holds them: `serveStatic`, the route, and `sentScript`, which it fills a
- * page with.
- */
+/** A server's static route, `serveStatic`, given its helpers and options as serve() holds them. */
 export function staticFiles({ find, gate, may, settings, send, json, pageOf, pageToken }) {
   /**
    * The answers last sent to a page, for its HTML: what the person gave, so a page sent and opened again shows it
@@ -117,5 +113,5 @@ export function staticFiles({ find, gate, may, settings, send, json, pageOf, pag
     return send(res, 200, req.method === "HEAD" ? "" : body, type, FILE_CSP);
   }
 
-  return { serveStatic, sentScript };
+  return serveStatic;
 }

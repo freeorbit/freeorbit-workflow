@@ -40,8 +40,16 @@ export const readReplies = (view, id) => readJson(repliesFile(view, id), {});
 
 // The files a page's poll reads, as last parsed, by path, with the stamp they had, as more.mjs keeps its own: a page
 // polls every few seconds, and each file is parsed again only when it changes. Each is written whole, by a rename, so a
-// new write is a new inode. What is kept is frozen, since every poll shares it.
+// new write is a new inode. What is kept is frozen, since every poll shares it. At most POLL_KEPT files and
+// POLL_BYTES of them are kept, the least read going first; a file larger than a tenth of that is read each time.
+const POLL_KEPT = 500;
+const POLL_BYTES = 32 * 1024 * 1024;
 const polled = new Map();
+let polledBytes = 0;
+const unkeep = (file) => {
+  polledBytes -= polled.get(file)?.size ?? 0;
+  polled.delete(file);
+};
 const frozen = (value) => {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
     Object.freeze(value);
@@ -52,7 +60,7 @@ const frozen = (value) => {
 const pollJson = (file, fallback) => {
   const st = statSync(file, { throwIfNoEntry: false });
   if (!st) {
-    polled.delete(file);
+    unkeep(file);
     return fallback;
   }
   const stamp = `${st.mtimeMs}:${st.ino}:${st.size}`;
@@ -68,9 +76,11 @@ const pollJson = (file, fallback) => {
   } catch {
     return fallback;
   }
-  // At most a few hundred files kept; the least read go first.
-  polled.set(file, { stamp, value });
-  if (polled.size > 500) polled.delete(polled.keys().next().value);
+  unkeep(file);
+  if (st.size > POLL_BYTES / 10) return value;
+  polled.set(file, { stamp, value, size: st.size });
+  polledBytes += st.size;
+  while (polled.size > POLL_KEPT || polledBytes > POLL_BYTES) unkeep(polled.keys().next().value);
   return value;
 };
 /** A live page's status for a poll: as readLive, parsed again only when the file changed, and frozen, as it is shared. */

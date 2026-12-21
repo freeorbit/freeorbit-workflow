@@ -15,8 +15,12 @@ export const newSalt = () => randomBytes(16).toString("hex");
 /** A password's scrypt hash with `salt` (hex), at `cost`, as hex. */
 export const scrypted = (password, salt, cost = SCRYPT) => new Promise((done, fail) => scrypt(String(password), Buffer.from(salt, "hex"), 64, { ...cost, maxmem: 128 * cost.N * cost.r * 2 }, (err, key) => (err ? fail(err) : done(key.toString("hex")))));
 
-/** A password's stored cost: its own, or the first version's. */
-export const costOf = (stored) => ({ N: stored?.N ?? 16384, r: stored?.r ?? 8, p: stored?.p ?? 1 });
+/**
+ * A password's stored cost: its own, or the first version's for one kept
+ * before its cost was. With none, for a name with no password, today's
+ * cost, so a name that is not there takes a member's time.
+ */
+export const costOf = (stored) => (stored ? { N: stored.N ?? 16384, r: stored.r ?? 8, p: stored.p ?? 1 } : { ...SCRYPT });
 
 /** What is wrong with a password chosen, or "". */
 export const passwordProblem = (password) => {

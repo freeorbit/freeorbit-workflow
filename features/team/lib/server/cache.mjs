@@ -10,17 +10,15 @@ import { join } from "node:path";
 import { askState } from "../../../ask/lib/answers.mjs";
 import { readLive } from "../../../ask/lib/live.mjs";
 import { answersPath, askDir, ID, isArchived, readSpec } from "../../../ask/lib/store.mjs";
-import { ANSWERED_DAYS } from "../../../ask/lib/view/serve.mjs";
+import { answeredLongAgo, byInboxOrder } from "../../../ask/lib/view/serve/inbox-list.mjs";
 import { SEEN_MS } from "../../../ask/lib/view/waiting.mjs";
 import { cleanKinds, specProblem } from "../check.mjs";
 import { laterDigest } from "../digest.mjs";
+import { LATER_STATE } from "../publish.mjs";
 import { maySee, PROJECT, waitsOn } from "../store.mjs";
 
 /** The most questions left for later an inbox line names: a page's worth, so one page never weighs on every poll. */
 const LATER_LINE = 60;
-/** Where a page's questions left for later stand in the asker's log, beside the page: brought in, or resolved. */
-export const LATER_STATE = "later-state.json";
-export const LATER_STATES = ["pulled", "resolved"];
 
 /** A JSON file, or null when it is not there or does not parse. */
 export const readJson = (file) => {
@@ -44,7 +42,7 @@ export function pageCache(projectsDir, log) {
   const projects = new Map();
   const pages = new Map(); // key/id → { spec, asked, line, version }
   // The pages an inbox poll walks: every page but those answered more than ANSWERED_DAYS ago, which a poll moves out
-  // as it comes to them. A write to one refreshes it, which brings it back (PERF-2).
+  // as it comes to them. A write to one refreshes it, which brings it back.
   const listed = new Map(); // key/id → the same entry as pages'
   const waits = new Map(); // key/id → { since, seen, by }
   let version = 0;
@@ -128,7 +126,7 @@ export function pageCache(projectsDir, log) {
     const now = Date.now();
     for (const [k, page] of listed) {
       // An answered page past its days leaves the walk before anything is copied; a write to it brings it back.
-      if (page.line.state === "answered" && now - page.line.last > ANSWERED_DAYS * 86_400_000) {
+      if (answeredLongAgo(page.line.state, page.line.last, now)) {
         listed.delete(k);
         continue;
       }
@@ -143,9 +141,30 @@ export function pageCache(projectsDir, log) {
       const told = who.client ? { ...plain, asker: from ? { project: from.project ?? "" } : null } : { ...line, ...(waiting && waits.get(k)?.by ? { waitingBy: waits.get(k).by } : {}) };
       items.push({ key, project: p.name, ...told, waitingSince: waiting, mine: line.askedBy === who.name, forYou: waitsOn(who, page.spec) || assigned.includes(who.name), ...(sentBy ? { sentBy, sentAt } : {}), href: `/${key}/ask/${line.id}/` });
     }
-    const rank = { waiting: 0, partial: 1, status: 2, answered: 3 };
-    return items.sort((a, b) => rank[a.state] - rank[b.state] || b.asked.localeCompare(a.asked));
+    return items.sort(byInboxOrder);
   }
 
-  return { viewOf, keyOf, projects, pages, waits, loadProject, refresh, waitingSince, forget, inboxOf };
+  /** An agent's wait on a page begins, by `by` since `since`, or ends. */
+  function wait(key, id, on, { since, by } = {}) {
+    if (on) waits.set(keyOf(key, id), { since, seen: Date.now(), by });
+    else waits.delete(keyOf(key, id));
+  }
+  /** An agent's wait on a page polled again: it still waits. */
+  function renew(key, id) {
+    const w = waits.get(keyOf(key, id));
+    if (w) w.seen = Date.now();
+  }
+  /** Where a page came from, its pull request's state looked at again and unchanged: kept with no new version, so no inbox draws again. */
+  function lookedAt(key, id, origin) {
+    const entry = pages.get(keyOf(key, id));
+    if (entry) entry.origin = origin;
+  }
+  /** Who asked a page first, whose kit or an admin's may remove or archive it; or undefined before a publish said. */
+  const askerOf = (key, id) => {
+    const origin = pages.get(keyOf(key, id))?.origin;
+    return origin?.first ?? origin?.by;
+  };
+
+  // Read by the routes; written here alone.
+  return { viewOf, keyOf, projects, pages, loadProject, refresh, waitingSince, forget, inboxOf, wait, renew, lookedAt, askerOf };
 }

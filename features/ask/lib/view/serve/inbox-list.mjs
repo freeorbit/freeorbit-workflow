@@ -5,8 +5,8 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { waitingSince } from "./waiting.mjs";
-import { answersPath, archivePath, askDir, isArchived, readSpec } from "../store.mjs";
+import { waitingSince } from "../waiting.mjs";
+import { answersPath, archivePath, askDir, isArchived, readSpec } from "../../store.mjs";
 
 // Each page's inbox line, with the times of the files it was made from, so a
 // poll reads and parses again only the pages that changed since (P-1).
@@ -20,6 +20,11 @@ const stampOf = (file) => {
 };
 /** How many days an answered page stays in the inbox; its answers stay in wf ask history. */
 export const ANSWERED_DAYS = 30;
+/** Whether an inbox line has left the inbox: answered, and last changed (`last`, in ms) more than ANSWERED_DAYS before `now`. */
+export const answeredLongAgo = (state, last, now) => state === "answered" && now - last > ANSWERED_DAYS * 86_400_000;
+const RANK = { waiting: 0, partial: 1, status: 2, answered: 3 };
+/** The inbox's order: waiting first, then partly answered, status pages, and answered ones, each newest first. */
+export const byInboxOrder = (a, b) => RANK[a.state] - RANK[b.state] || b.asked.localeCompare(a.asked);
 
 /**
  * Every ask page of the projects, waiting ones first, then newest. `stateOf`
@@ -60,14 +65,13 @@ export function inbox(list, stateOf, liveOf = () => null, now = Date.now()) {
         lines.set(cacheKey, line);
       }
       const { item } = line;
-      if (item.state === "answered" && now - Math.max(specAt, answeredAt) > ANSWERED_DAYS * 86_400_000) continue;
+      if (answeredLongAgo(item.state, Math.max(specAt, answeredAt), now)) continue;
       // Whether an agent waits is read each time: its process can end with no file changing.
       const waiting = item.state === "waiting" || item.state === "partial" ? waitingSince(project.view, id) : null;
       items.push({ key: project.key, project: project.name, ...item, waitingSince: waiting, href: `/${project.key}/ask/${id}/` });
     }
   }
-  const rank = { waiting: 0, partial: 1, status: 2, answered: 3 };
-  return items.sort((a, b) => rank[a.state] - rank[b.state] || b.asked.localeCompare(a.asked));
+  return items.sort(byInboxOrder);
 }
 
 /**
@@ -76,7 +80,7 @@ export function inbox(list, stateOf, liveOf = () => null, now = Date.now()) {
  */
 export function inboxFor(items, limit) {
   if (!limit) return items;
-  // Split by state, in one pass each, so a long inbox costs no search of the waiting ones for each other item (PERF-3).
+  // Split by state, in one pass each, so a long inbox costs no search of the waiting ones for each other item.
   const waits = (i) => i.state === "waiting" || i.state === "partial";
   const waiting = items.filter(waits);
   return [...waiting, ...items.filter((i) => !waits(i)).slice(0, Math.max(0, limit - waiting.length))];

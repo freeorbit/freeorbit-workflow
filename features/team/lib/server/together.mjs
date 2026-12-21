@@ -6,9 +6,8 @@
 
 import { pageHtml } from "../../../ask/lib/page.mjs";
 import { withMore } from "../../../ask/lib/more.mjs";
-import { PAGE_CSP } from "../../../ask/lib/view/serve.mjs";
+import { PAGE_CSP } from "../../../ask/lib/view/serve/files.mjs";
 import { SETTINGS_MARK, settingsScript } from "../../../ask/lib/view/settings.mjs";
-import { maySee } from "../store.mjs";
 import { RATE, secretOf } from "./auth.mjs";
 
 /**
@@ -20,13 +19,13 @@ export function togetherRoutes({ team, auth, cache, collab, mySettings }) {
   const { allowed, cookie, pageWrite } = auth;
   const { keyOf, pages } = cache;
   /** Who can see a page: the people it can be assigned to, or a line can name. */
-  const peopleOf = (key, spec) => team.members().filter((m) => !m.revoked && !(m.expires && Date.parse(m.expires) <= Date.now()) && maySee(m, key, spec)).map((m) => ({ name: m.name, role: m.client ? "client" : m.role }));
+  const peopleOf = (key, spec) => team.seeing(key, spec).map((m) => ({ name: m.name, role: m.client ? "client" : m.role }));
   /** Who asked a page, with their role, and its pull request as their kit last saw it; or null before a publish said. */
   const originFor = (key, id, client = false) => {
     const o = pages.get(keyOf(key, id))?.origin;
     if (!o?.by) return null;
     if (client) return { by: o.by };
-    const m = team.members().find((x) => x.name === o.by);
+    const m = team.member(o.by);
     return { by: o.by, ...(m ? { role: m.client ? "client" : m.role } : {}), ...(o.pr ? { pr: o.pr, prState: o.prState, checked: o.checked } : {}) };
   };
   /** The people a page names for a person: all of them for the team; for a client, only themself and whom a question is assigned to. */

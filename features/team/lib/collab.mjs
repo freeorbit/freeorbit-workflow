@@ -14,14 +14,14 @@
 // stream (Server-Sent Events); a save names the connection it came from,
 // which is not told it back.
 //
-// Its state is in two parts: collab-pages.mjs, each page's kept state and its
-// files; and collab-streams.mjs, the open streams and who is where.
+// Its state is in two parts, in collab/: pages.mjs, each page's kept state
+// and its files; and streams.mjs, the open streams and who is where.
 
 import { checkAnswers } from "../../ask/lib/answers.mjs";
 import { RULES } from "../../ask/lib/rules.mjs";
 import { samePeople } from "../../ask/lib/store.mjs";
-import { collabPages } from "./collab-pages.mjs";
-import { collabStreams } from "./collab-streams.mjs";
+import { collabPages } from "./collab/pages.mjs";
+import { collabStreams } from "./collab/streams.mjs";
 
 export const COLLAB_LIMITS = {
   thread: 2000, // characters in a line

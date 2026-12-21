@@ -6,9 +6,9 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { answersPath } from "../store.mjs";
-import { writeWholeAsync } from "../../../../shared/files.mjs";
-import { cleanSettings, SETTINGS_MAX } from "./settings.mjs";
+import { answersPath } from "../../store.mjs";
+import { writeWholeAsync } from "../../../../../shared/files.mjs";
+import { cleanSettings, SETTINGS_MAX } from "../settings.mjs";
 
 const BODY_MAX = 1024 * 1024;
 const ASK_MAX = 16 * 1024;
@@ -30,25 +30,23 @@ export function pageWrites({ check, specOf, askMore, answersOf, onAnswers, onCha
     if (!project.kinds) return json(res, 500, { error: `the project's settings could not be read, so its answers cannot be checked: ${project.error}` });
     const raw = await jsonBody(req, res, BODY_MAX, "answers are at most 1 MB", "the answers are not JSON");
     if (raw === undefined) return;
-    {
+    try {
+      const { answers: sent, problems } = check(spec, raw, project.kinds);
+      if (problems) return json(res, 422, { error: problems.join("; ") });
+      const answers = answersOf(project.view, spec, sent, c, project.kinds);
+      mkdirSync(join(project.view, "answers"), { recursive: true, mode: 0o700 });
+      await writeWholeAsync(answersPath(project.view, id), `${JSON.stringify(answers, null, 2)}\n`);
       try {
-        const { answers: sent, problems } = check(spec, raw, project.kinds);
-        if (problems) return json(res, 422, { error: problems.join("; ") });
-        const answers = answersOf(project.view, spec, sent, c, project.kinds);
-        mkdirSync(join(project.view, "answers"), { recursive: true, mode: 0o700 });
-        await writeWholeAsync(answersPath(project.view, id), `${JSON.stringify(answers, null, 2)}\n`);
-        try {
-          onAnswers(project.view, spec, answers);
-        } catch (err) {
-          log(`answers for ${key}/${id}: not kept in the history: ${err.message}`);
-        }
-        onChange(project, id);
-        log(`answers for ${key}/${id}: ${answers.partial ? `${answers.open.length} of ${spec.questions.length} still open` : "every question answered"}`);
-        return json(res, 200, { ok: true, partial: answers.partial, open: answers.open });
+        onAnswers(project.view, spec, answers);
       } catch (err) {
-        log(`answers for ${key}/${id} not saved: ${err.message}`);
-        return json(res, 500, { error: `the answers could not be saved: ${err.message}` });
+        log(`answers for ${key}/${id}: not kept in the history: ${err.message}`);
       }
+      onChange(project, id);
+      log(`answers for ${key}/${id}: ${answers.partial ? `${answers.open.length} of ${spec.questions.length} still open` : "every question answered"}`);
+      return json(res, 200, { ok: true, partial: answers.partial, open: answers.open });
+    } catch (err) {
+      log(`answers for ${key}/${id} not saved: ${err.message}`);
+      return json(res, 500, { error: `the answers could not be saved: ${err.message}` });
     }
   }
 

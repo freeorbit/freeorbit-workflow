@@ -26,10 +26,11 @@
 // answer only itself. Every other file is served sandboxed, so a script in a
 // picture or a sheet runs in no origin and can read no page's token. Answers
 // go only to <project>/.cache/view/answers/<id>.json, for a page whose spec is
-// there, written for this user alone.//
-// Its parts, beside it: serve-files.mjs, the files a project's view serves;
-// serve-writes.mjs, a page's answers, asks, notifications, and settings;
-// serve-archive.mjs, the inbox's archive; serve-inbox.mjs, the inbox's list.
+// there, written for this user alone.
+//
+// Its parts, in serve/: files.mjs, the files a project's view serves;
+// writes.mjs, a page's answers, asks, notifications, and settings;
+// archive.mjs, the inbox's archive; inbox-list.mjs, the inbox's list.
 
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
@@ -38,13 +39,13 @@ import { inboxHtml } from "./inbox.mjs";
 import { pageToken as signPage } from "./waiting.mjs";
 import { ID, readSpec } from "../store.mjs";
 import { settingsScript } from "./settings.mjs";
-import { archiveRoute } from "./serve-archive.mjs";
-import { KEY, PAGE_CSP, staticFiles } from "./serve-files.mjs";
-import { inbox, inboxFor } from "./serve-inbox.mjs";
-import { pageWrites } from "./serve-writes.mjs";
+import { archiveRoute } from "./serve/archive.mjs";
+import { KEY, PAGE_CSP, staticFiles } from "./serve/files.mjs";
+import { inbox, inboxFor } from "./serve/inbox-list.mjs";
+import { pageWrites } from "./serve/writes.mjs";
 
-export { ANSWERS_MARK, answersTag, PAGE_CSP, servedFile, TOKEN_MARK } from "./serve-files.mjs";
-export { ANSWERED_DAYS, inbox, inboxFor } from "./serve-inbox.mjs";
+export { ANSWERS_MARK, answersTag, PAGE_CSP, servedFile, TOKEN_MARK } from "./serve/files.mjs";
+export { ANSWERED_DAYS, inbox, inboxFor } from "./serve/inbox-list.mjs";
 
 export const HUB_NAME = "freeorbit-workflow";
 /** What a team server shows someone not signed in. */
@@ -134,7 +135,7 @@ export function serve({ resolve: find, list, check, stateOf, liveOf = () => null
   const parts = { find, list, check, stateOf, specOf, askMore, answersOf, onAnswers, onChange, limit, desktop, settings, gate, may, mayArchive, onArchive, log, send, json, jsonBody, pageOf, pageToken };
   const { takeAnswers, takeAsk, takeNotify, takeSettings } = pageWrites(parts);
   const takeArchive = archiveRoute(parts);
-  const { serveStatic } = staticFiles(parts);
+  const serveStatic = staticFiles(parts);
 
   const routes = [
     ...extra,

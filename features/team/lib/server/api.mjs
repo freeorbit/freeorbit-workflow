@@ -15,9 +15,9 @@ import { archivePath, askDir, ID, removeAskAsync } from "../../../ask/lib/store.
 import { writeWhole } from "../../../../shared/files.mjs";
 import { cleanKinds, drawableBlocks } from "../check.mjs";
 import { originProblem } from "../origin.mjs";
-import { PICTURES, publishPage } from "../publish.mjs";
+import { LATER_STATE, LATER_STATES, PICTURES, publishPage } from "../publish.mjs";
 import { inProject, PROJECT } from "../store.mjs";
-import { LATER_STATE, LATER_STATES, readJson } from "./cache.mjs";
+import { readJson } from "./cache.mjs";
 
 /**
  * The kit's routes, as serve()'s `extra` takes them, on the pages of
@@ -26,7 +26,7 @@ import { LATER_STATE, LATER_STATES, readJson } from "./cache.mjs";
  */
 export function apiRoutes({ team, auth, cache, collab, origin, log }) {
   const { kit } = auth;
-  const { keyOf, loadProject, pages, projects, refresh, viewOf, waitingSince, waits } = cache;
+  const { askerOf, keyOf, loadProject, pages, projects, refresh, viewOf, waitingSince } = cache;
   const memberOf = (c, key) => !c.who.client && inProject(c.who, key);
   let publishing = false;
 
@@ -43,7 +43,7 @@ export function apiRoutes({ team, auth, cache, collab, origin, log }) {
     const k = keyOf(p.key, id);
     const page = pages.get(k);
     if (!page && !existsSync(askDir(p.view, id))) return c.json(res, 200, { ok: true, removed: false });
-    const asker = page?.origin?.first ?? page?.origin?.by;
+    const asker = askerOf(p.key, id);
     if (!c.who.admin && asker !== c.who.name) return c.json(res, 403, { error: `only ${asker ?? "the person who asked it"} or an admin removes ${id}` });
     if (waitingSince(k)) return c.json(res, 409, { error: `an agent waits on ${id}; stop its wf ask wait first` });
     const q = new URLSearchParams((req.url ?? "").split("?")[1] ?? "");
@@ -85,7 +85,7 @@ export function apiRoutes({ team, auth, cache, collab, origin, log }) {
     const page = pages.get(k);
     if (!page) return c.json(res, 404, { error: `no page ${id} in ${p.key} on this server; run npx wf ask page, which publishes it` });
     const q = new URLSearchParams((req.url ?? "").split("?")[1] ?? "");
-    if (q.get("waiting") === "1" && waits.has(k)) waits.get(k).seen = Date.now();
+    if (q.get("waiting") === "1") cache.renew(p.key, id);
     if (q.get("since") === String(page.version)) return c.json(res, 200, { unchanged: true, version: page.version });
     const { state, open, answers } = askState(p.view, id, page.spec);
     // With spec=1, a member's kit gets the page's questions too, as the page draws them for that member, so it can say an answer in words and send the page again; a client's never.
@@ -135,8 +135,7 @@ export function apiRoutes({ team, auth, cache, collab, origin, log }) {
         if (what === "waiting") {
           const k = keyOf(key, id);
           const was = waitingSince(k);
-          if (body?.on) waits.set(k, { since: typeof body.since === "string" ? body.since : new Date().toISOString(), seen: Date.now(), by: c.who.name });
-          else waits.delete(k);
+          cache.wait(key, id, Boolean(body?.on), { since: typeof body?.since === "string" ? body.since : new Date().toISOString(), by: c.who.name });
           // Its start and its end are logged, not each renewal.
           if (Boolean(was) !== Boolean(body?.on)) team.log(body?.on ? "wait" : "wait end", c.who.name, { project: key, page: id });
           return c.json(res, 200, { ok: true });
@@ -144,7 +143,7 @@ export function apiRoutes({ team, auth, cache, collab, origin, log }) {
         if (what === "later") {
           // Questions left for later brought into the asker's log, or resolved there, as their kit says, all of a page's at
           // once: the page shows each.
-          const asker = pages.get(keyOf(key, id))?.origin?.first ?? pages.get(keyOf(key, id))?.origin?.by;
+          const asker = askerOf(key, id);
           if (!c.who.admin && asker !== c.who.name) return c.json(res, 403, { error: `only ${asker ?? "the person who asked it"} or an admin says where ${id}'s questions stand` });
           const said = Array.isArray(body?.questions) ? body.questions : [];
           const own = (q) => Boolean(spec.later?.questions) && Object.hasOwn(spec.later.questions, q);
@@ -155,7 +154,7 @@ export function apiRoutes({ team, auth, cache, collab, origin, log }) {
         } else if (what === "archive") {
           // Out of everyone's inbox and kept, as the inbox's Archive does, from the kit of whoever asked it, or an admin's:
           // a question left for later, once resolved. Never one an agent waits on, which would hide what it waits for.
-          const asker = pages.get(keyOf(key, id))?.origin?.first ?? pages.get(keyOf(key, id))?.origin?.by;
+          const asker = askerOf(key, id);
           if (!c.who.admin && asker !== c.who.name) return c.json(res, 403, { error: `only ${asker ?? "the person who asked it"} or an admin archives ${id} from their kit` });
           if (waitingSince(keyOf(key, id))) return c.json(res, 409, { error: `an agent waits on ${id}; stop its wf ask wait first` });
           const asked = new Date(statSync(join(askDir(p.view, id), "spec.json")).mtimeMs).toISOString();
@@ -172,8 +171,7 @@ export function apiRoutes({ team, auth, cache, collab, origin, log }) {
           writeWhole(file, `${JSON.stringify(now)}\n`);
           // The same state again is only when it was looked at: the page says it, and no open inbox draws again.
           if (had.pr === now.pr && had.prState === now.prState) {
-            const entry = pages.get(keyOf(key, id));
-            if (entry) entry.origin = now;
+            cache.lookedAt(key, id, now);
             return c.json(res, 200, { ok: true });
           }
         } else if (what === "told") markTold(p.view, spec, untoldAsks(p.view, spec).filter((a) => (body?.asks ?? []).some((t) => t.question === a.question && t.n === a.n)));

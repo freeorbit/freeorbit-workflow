@@ -57,8 +57,8 @@ import { PAGES_CSP, SIGN_IN_PAGE } from "./server/forms.mjs";
 import { memberSettings } from "./server/settings.mjs";
 import { togetherRoutes } from "./server/together.mjs";
 
-export { cookieName, limiter, secretOf } from "./server/auth.mjs";
-export { PAGES_CSP, SIGN_IN_PAGE } from "./server/forms.mjs";
+// What the team's tests read of the parts, by the name it had here.
+export { cookieName, limiter } from "./server/auth.mjs";
 export { memberSettings } from "./server/settings.mjs";
 
 /**

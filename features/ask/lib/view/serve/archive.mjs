@@ -5,9 +5,9 @@
 import { rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { waitingSince } from "./waiting.mjs";
-import { archivedAsked, archivePath, askDir } from "../store.mjs";
-import { writeWholeAsync } from "../../../../shared/files.mjs";
+import { waitingSince } from "../waiting.mjs";
+import { archivedAsked, archivePath, askDir } from "../../store.mjs";
+import { writeWholeAsync } from "../../../../../shared/files.mjs";
 
 /** A server's archive route, given its helpers and options as serve() holds them. */
 export function archiveRoute({ stateOf, mayArchive, onArchive, onChange, limit, log, json, jsonBody, pageOf, pageToken }) {

@@ -7,12 +7,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { answersPath, askDir } from "../../ask/lib/store.mjs";
-import { writeWhole } from "../../../shared/files.mjs";
+import { answersPath, askDir } from "../../../ask/lib/store.mjs";
+import { writeWhole } from "../../../../shared/files.mjs";
 
 const FLUSH_MS = 1000;
 
-export const readJson = (file, fallback) => {
+const readJson = (file, fallback) => {
   try {
     return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : fallback;
   } catch {
