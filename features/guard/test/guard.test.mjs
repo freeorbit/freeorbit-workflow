@@ -306,6 +306,14 @@ test("a blind agent's Grep over a folder that holds a secret file needs a glob o
     [{ path: join(root, "ign"), glob: "*" }, /holds ign\/(\.env|secret-dir\/)/, "a glob that names an ignored secret, or reads into an ignored folder"],
     [{ path: join(root, "ign"), glob: "secret-*" }, /holds ign\/secret-dir\/, a folder git ignores/, "a glob that names an ignored folder"],
     [{ path: join(root, "reopen") }, /holds reopen\/\.env/, "an .ignore that reopens what git ignores"],
+    // Claude Code's Grep leaves .git out, but a glob that names it reads it again, config and all.
+    [{ glob: "*" }, /the project holds git's own folder, which the glob \* would read/, "* reads .git/config"],
+    [{ glob: "**" }, /holds git's own folder/, "** reads .git/config"],
+    [{ glob: "{*.mjs,*}" }, /holds git's own folder/, "one of its alternatives does"],
+    [{ path: join(root, "vendor"), glob: "*" }, /vendor holds git's own folder/, "a nested clone's git folder"],
+    [{ path: join(root, "mods/m"), glob: "**/*" }, /mods\/m holds git's own folder/, "a submodule's git file"],
+    [{ path: join(root, "vendor"), glob: "config" }, null, "a name, which does not reach into .git, as Claude Code's own glob still leaves it out"],
+    [{ path: join(root, "src"), glob: "*.mjs" }, null, "a folder with no git folder in it"],
   ];
   for (const [input, want, why] of rows) {
     if (want === null) assert.equal(grep(input), null, why);
@@ -322,6 +330,35 @@ test("on Windows a tool path is held to the guard's / patterns: a plan file and 
   assert.equal(isSecret("config\\.env"), true);
   assert.equal(isSecret("sub/.npmrc"), true);
   assert.equal(isSecret("docs\\a.md"), false);
+});
+
+test("no blind agent reads, searches, or lists git's own folder, whose config can hold a token in a remote URL", async () => {
+  const { inGit } = await import("../guard.mjs");
+  const git = /git's own folder or in it, and its config can hold a token/;
+  for (const file of ["/p/.git/config", "/p/.GIT/config", "/p/.git", "/p/vendor/lib/.git/config", "/p/.git/modules/lib/config"]) {
+    assert.match(call("code-reviewer", "Read", { file_path: file }), git, file);
+    assert.match(call("code-reviewer", "Grep", { pattern: "token", path: file }), git, file);
+  }
+  assert.match(call("code-reviewer", "Glob", { pattern: "*", path: "/p/.git" }), git);
+  assert.match(call("code-reviewer", "Glob", { pattern: ".git/**" }), git, "a Glob that names the folder in its pattern");
+  // Its neighbours are the project's own files.
+  for (const file of ["/p/.gitignore", "/p/.github/workflows/check.yml", "/p/.gitattributes", "/p/docs/.git-notes.md"]) assert.equal(call("code-reviewer", "Read", { file_path: file }), null, file);
+  // On Windows each part is as Windows opens it, so .git. is .git.
+  assert.equal(inGit(inside("C:\\p", "C:\\p\\.git.\\config", path.win32)), true);
+  assert.equal(inGit("src/digit/a.rs"), false);
+  // A link to it is held to where it leads.
+  if (process.platform !== "win32") {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "wf-guard-git-")));
+    mkdirSync(join(root, ".git"));
+    writeFileSync(join(root, ".git", "config"), "[core]\n");
+    symlinkSync(".git", join(root, "kept"));
+    try {
+      const reviewer = (input) => decide({ agent_type: "code-reviewer", tool_name: "Read", tool_input: input }, root, CONFIG);
+      assert.match(reviewer({ file_path: join(root, "kept", "config") }), git);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
 });
 
 test("Terraform's state and plan files are secret, and its code and values are not", async () => {
