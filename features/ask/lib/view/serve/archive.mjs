@@ -2,11 +2,10 @@
 // answered ones at once, from the server's own inbox with its token. The
 // mark holds the time the page was asked, so asking it again brings it back.
 
-import { rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { rmSync } from "node:fs";
 
 import { waitingSince } from "../waiting.mjs";
-import { archivedAsked, archivePath, askDir } from "../../store.mjs";
+import { archivedAsked, archivePath, builtAt } from "../../life/store.mjs";
 import { writeWholeAsync } from "../../../../../shared/files.mjs";
 
 /** A server's archive route, given its helpers and options as serve() holds them. */
@@ -72,7 +71,7 @@ export function archiveRoute({ stateOf, mayArchive, onArchive, onChange, limit, 
         }
         return {};
       }
-      const asked = new Date(statSync(join(askDir(project.view, spec.id), "spec.json")).mtimeMs).toISOString();
+      const asked = builtAt(project.view, spec.id);
       if (item.asked !== asked) return { status: 409, error: "it was asked again since; look at it first" };
       if (waitingSince(project.view, spec.id)) return { status: 409, error: "an agent is waiting on it; answer it, or stop the agent, first" };
       if (answeredOnly && stateOf(project.view, spec.id, spec).state !== "answered") return { status: 409, error: "it is not answered" };

@@ -7,13 +7,14 @@
 // started it.
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { KIT_ROOT } from "../../../../shared/kit.mjs";
 import { VIEW_DIR, VIEW_PORT, projectKey } from "./view.mjs";
 import { writeWhole } from "../../../../shared/files.mjs";
+import { stampOf } from "../../../../shared/json.mjs";
 import { HUB_NAME } from "./serve.mjs";
 import { git } from "../../../../shared/process.mjs";
 import { repoUrl } from "../../../git/lib/remote.mjs";
@@ -31,9 +32,8 @@ let kept = { file: "", at: "", raw: {} };
 /** The registered projects, by key, keeping only roots that are still a project. */
 export function projects(env = process.env) {
   const file = registryFile(env);
-  const st = statSync(file, { throwIfNoEntry: false });
-  if (!st) return {};
-  const at = `${st.mtimeMs}:${st.ino}:${st.size}`;
+  const at = stampOf(file);
+  if (!at) return {};
   if (kept.file !== file || kept.at !== at) {
     try {
       kept = { file, at, raw: JSON.parse(readFileSync(file, "utf8")) };

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { runAsk } from "../../ask/lib/index.mjs";
+import { runAsk } from "../../ask/lib/command.mjs";
 import { memberSettings, teamServe } from "../lib/server.mjs";
 
 process.env.WF_ASK_NO_SERVER = "1";

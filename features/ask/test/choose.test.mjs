@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { answersMarkdown } from "../lib/answers.mjs";
+import { answersMarkdown } from "../lib/life/answers.mjs";
 import { RULES as S } from "../lib/rules.mjs";
 import { normalize } from "../lib/spec.mjs";
 import { pictures } from "../lib/advice.mjs";

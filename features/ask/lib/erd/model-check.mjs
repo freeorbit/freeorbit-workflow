@@ -1,7 +1,7 @@
 // `wf ask model-check <id> | --chunk <chunk>`: at chunk end, whether the
 // project's migrations build the data model the person approved on a
 // datamodel page, with the deletes and links they chose there. Reads the
-// page's spec and answers, runs the migrations as they are now (features/ask/lib/erd.mjs),
+// page's spec and answers, runs the migrations as they are now (features/ask/lib/erd/erd.mjs),
 // and says each difference: a table or a column, its shape, and every
 // foreign key, its target and its ON DELETE. `wf done chunk` runs it for the
 // chunk's pages.
@@ -10,9 +10,9 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { askedLinks, columnShape, fitColumn, oneToOne, schemaOf } from "./erd.mjs";
-import { readAnswers } from "./page.mjs";
-import { sqlFolder } from "./sources.mjs";
-import { ID, readSpec } from "./store.mjs";
+import { readAnswers } from "../page.mjs";
+import { sqlFolder } from "../sources.mjs";
+import { ID, readSpec } from "../life/store.mjs";
 
 /** The ON DELETE each answer of the deletes question asks for. */
 const DELETES = { cascade: ["cascade"], "set-null": ["set null"], "set-default": ["set default"], restrict: ["restrict", "no action"] };

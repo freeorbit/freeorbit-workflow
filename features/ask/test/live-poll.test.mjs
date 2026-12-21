@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { liveNow, readLive, repliesFile, repliesNow, writeLive, writeReplies } from "../lib/live.mjs";
-import { askDir } from "../lib/store.mjs";
+import { liveNow, readLive, repliesFile, repliesNow, writeLive, writeReplies } from "../lib/life/live.mjs";
+import { askDir } from "../lib/life/store.mjs";
 
 test("a poll reads a page's status and replies again only when they changed, and shares a frozen copy", () => {
   const view = join(mkdtempSync(join(tmpdir(), "wf-ask-poll-")), ".cache/view");

@@ -12,12 +12,12 @@
 // each other. A reply answers every ask before it (`to`, the last ask's n);
 // `told` is how far `wf ask wait` has told the agent, so an ask wakes it once.
 
-import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { writeWhole } from "../../../shared/files.mjs";
-import { liveBlocks, list, str } from "./blocks.mjs";
-import { RULES } from "./rules.mjs";
+import { writeWhole } from "../../../../shared/files.mjs";
+import { keptJson } from "../../../../shared/json.mjs";
+import { liveBlocks, list, str } from "../blocks.mjs";
+import { RULES } from "../rules.mjs";
 import { askDir } from "./store.mjs";
 
 /** Where an ask about the whole page is kept, as the page reads it (features/ask/lib/browser/state.js). */
@@ -29,42 +29,21 @@ const QID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 export const asksFile = (view, id) => join(askDir(view, id), "asks.json");
 export const moreFile = (view, id) => join(askDir(view, id), "more.json");
 
-// The files as last parsed, by path, with the stamp they had: the server's
-// poll and wait's loop read them often, and parse them again only when they
-// change. Each is written whole, by a rename, so a new write is a new inode.
-const parsed = new Map();
-/** A JSON object file, or `fallback`. Read `fresh` to change and write it: the kept copy is shared. */
-const readJson = (file, fallback, { fresh = false } = {}) => {
-  const st = statSync(file, { throwIfNoEntry: false });
-  if (!st) { parsed.delete(file); return fallback; }
-  const stamp = `${st.mtimeMs}:${st.ino}:${st.size}`;
-  const kept = parsed.get(file);
-  if (!fresh && kept?.stamp === stamp) {
-    parsed.delete(file);
-    parsed.set(file, kept);
-    return kept.value;
-  }
-  let value;
-  try {
-    value = JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return fallback;
-  }
-  if (!value || typeof value !== "object" || Array.isArray(value)) return fallback;
-  if (!fresh) {
-    // At most a few hundred files kept; the least read go first.
-    parsed.delete(file);
-    parsed.set(file, { stamp, value });
-    if (parsed.size > 500) parsed.delete(parsed.keys().next().value);
-  }
-  return value;
+/**
+ * A JSON object file, or `fallback`: the server's poll and wait's loop read
+ * these often, so each is kept by its stamp and frozen (keptJson). Read
+ * `fresh` to change and write it.
+ */
+const readObject = (file, fallback, opts) => {
+  const value = keptJson(file, fallback, opts);
+  return value && typeof value === "object" && !Array.isArray(value) ? value : fallback;
 };
 
 /** The person's asks, by question (PAGE for the page). */
-export const readAsks = (view, id, opts) => readJson(asksFile(view, id), {}, opts);
+export const readAsks = (view, id, opts) => readObject(asksFile(view, id), {}, opts);
 /** The agent's replies and how far wait has told it, by question. */
 export function readMore(view, id, opts) {
-  const more = readJson(moreFile(view, id), {}, opts);
+  const more = readObject(moreFile(view, id), {}, opts);
   const map = (value) => (value && typeof value === "object" && !Array.isArray(value) ? value : {});
   return { replies: map(more.replies), told: map(more.told) };
 }

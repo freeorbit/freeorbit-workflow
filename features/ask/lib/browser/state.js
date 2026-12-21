@@ -1,7 +1,7 @@
 // What an answer is, and every way the page changes one, in one place: a
 // question's own controls, the bulk actions, and the send panel all call
 // these, so they cannot drift apart. Plain functions over the answers map,
-// with no page in them, so the kit's checks (features/ask/lib/answers.mjs) load this
+// with no page in them, so the kit's checks (features/ask/lib/life/answers.mjs) load this
 // file too and the page and the record read one rule.
 window.wfAskState = (() => {
   "use strict";
@@ -177,7 +177,7 @@ window.wfAskState = (() => {
    * still asks: an answer stays where its question is still here and still
    * takes it, and an option, a row, or a field that is gone drops only itself.
    * A reply to the agent stays only under a question in `replied`, the ones the
-   * agent's replies were kept under (keptReplies in features/ask/lib/live.mjs): a reply
+   * agent's replies were kept under (keptReplies in features/ask/lib/life/live.mjs): a reply
    * with nothing above it would be sent without being seen.
    */
   function carry(then, qs, replied = []) {

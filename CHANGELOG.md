@@ -4,6 +4,30 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.19.0: an ask page's ledger table is review's, the local hub reads a poll's files only when they change, and wf config checks e2e.evals
+
+An ask page's `ledger` table read the review ledger by hand, with rules of its own, and showed it while review was off. Now review reads it, by the rule its gates and comment use, and the table is empty while review is off. The local hub still read and parsed an open page's live status and replies on each poll, which the team server had stopped doing in v2.18.1; now it reads them only when they change. A bad `e2e.evals` showed only as a blocked e2e tester; now the config's check says it.
+
+### Upgrading
+
+1. Pin `v2.19.0` in `package.json` and `.claude/settings.json`, and run the package install.
+   - **An ask page with a table block of the `ledger` source** shows "Review is off in this project." while the review feature is off, whatever the ledger holds; `wf doctor` still warns of open findings left while review is off. The table lists the rows `ledger.py` writes, each ID a link to its details, as the review gates read them; a row written by hand with a bare ID is no longer listed, in the table or in `wf doctor`'s count of open findings left while review is off.
+   - **`e2e.evals`** that is set and is not a list of scripts, each a string, is now a config problem, which `wf doctor` and every command that loads the config report. Set it to `null` or a list, such as `["document.title"]`.
+
+### Changed
+
+- **The local hub's polls read memory**, as the team server's do: `/__ask/<key>/live/<id>` stats the page's status and replies and parses one only once it changed. The live status, the replies, and the asks for more share one kept cache (`shared/json.mjs`), at most 1,000 files, four a page, and 32 MB, what it keeps frozen. The local inbox stats a page's spec and answers once each on a poll, not twice.
+- **A pull request body's comments are read in one pass**, wherever its `Track:` line is read: `wf github track`, `wf signoffs`, and the board. A body of many `<!--` never closed took time that grew as its length squared, about 165 ms at GitHub's longest; now it grows with its length, under 1 ms. Each comment still runs from its `<!--` to the first `-->` after it.
+- **A table row that ends in an escaped pipe**, `| a | b \|` with no closing pipe, keeps the pipe in its last cell, in the docs' table reader, which the test data's tables, their Category column, and the long-cell check read.
+- **The code**, with no route, check, or message changed but the ledger table's:
+  - `wf ask` (`features/ask/lib/index.mjs`, 699 lines) is `features/ask/lib/command.mjs`, with each subcommand in `features/ask/lib/command/`: build, talk, wait, answers, record, and remove.
+  - The data model's files are in `features/ask/lib/erd/`, and a page's life (its store, live status, more, later, prune, and answers) in `features/ask/lib/life/`.
+  - An answer's check is one step for each of its fields.
+  - Today's date, as a person writes it, is in `shared/dates.mjs`, so the docs' checker and its sync no longer import each other.
+  - One JSON reader with a fallback, `shared/json.mjs`, takes the place of four copies and reads past a byte-order mark, and a page's build time, which an archive mark names, is worked out in one place (`builtAt`).
+  - `dev/map.mjs` lists a file in conflict mid-merge once, not once for each stage.
+- **The tests**: `features/ask/test/ask.test.mjs` (1,075 lines) is split by what it tests; a long body's cost in `wf github track` is held to linear growth, each size timed long enough to measure, not to a time a slow runner can pass.
+
 ## v2.18.2: blind agents keep out of git's own folder
 
 A blind agent could read `.git/config`, which can hold a token in a remote URL: the code reviewer may read every file, and the guard let a Read, a Grep, or a Glob name git's own folder. Claude Code's Grep leaves `.git` out of a folder search, but a glob that names it, such as `*` or `**`, reads it again. Now the guard keeps every blind agent out of git's own folder.

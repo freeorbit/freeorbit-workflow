@@ -7,6 +7,7 @@ import { join } from "node:path";
 
 import { storyPattern } from "./ids/ids.mjs";
 import { chunkId } from "./lanes.mjs";
+import { cellsOf } from "./table.mjs";
 import { git } from "../../../shared/process.mjs";
 import { readText } from "../../config/lib/config.mjs";
 
@@ -73,7 +74,7 @@ export function longCells(text, cellLimit, bulletLimit) {
   text.split("\n").forEach((line, i) => {
     if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
     if (fenced || !/^\s*\|/.test(line) || /^\s*\|[\s|:-]*$/.test(line)) return;
-    const cells = line.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/);
+    const cells = cellsOf(line);
     cells.forEach((cell, column) => {
       const pieces = cell.split(/<br\s*\/?>/i);
       const count = (piece) => piece.replace(/`[^`]*`/g, "x").split(/\s+/).filter(Boolean).length;

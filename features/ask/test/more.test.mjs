@@ -10,17 +10,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { answersMarkdown, askState, checkAnswers, recordAnswers } from "../lib/answers.mjs";
+import { answersMarkdown, askState, checkAnswers, recordAnswers } from "../lib/life/answers.mjs";
 import { fieldsOf } from "../lib/fields.mjs";
-import { runAsk } from "../lib/index.mjs";
-import { addAsk, addMore, markTold, MORE_LIMITS, moreBlocks, moreOf, PAGE, pendingAsks, readAsks, readMore, untoldAsks, withMore } from "../lib/more.mjs";
-import { changesSince, keepRound, rounds } from "../lib/live.mjs";
+import { runAsk } from "../lib/command.mjs";
+import { addAsk, addMore, markTold, MORE_LIMITS, moreBlocks, moreOf, PAGE, pendingAsks, readAsks, readMore, untoldAsks, withMore } from "../lib/life/more.mjs";
+import { changesSince, keepRound, rounds } from "../lib/life/live.mjs";
 import { exportHtml } from "../lib/page.mjs";
 import { buildPage } from "../lib/page.mjs";
 import { RULES } from "../lib/rules.mjs";
 import { normalize } from "../lib/spec.mjs";
 import { codeFile as fileOf } from "../lib/sources.mjs";
-import { answersPath, askDir } from "../lib/store.mjs";
+import { answersPath, askDir } from "../lib/life/store.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { serve } from "../lib/view/serve.mjs";
 

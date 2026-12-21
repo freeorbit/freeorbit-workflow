@@ -25,14 +25,13 @@ import { branchChanges } from "../../git/lib/changes.mjs";
 import { gitProgram, shell } from "../../../shared/shell.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
 import { fail, ok, passes, skip } from "../../../shared/checkresult.mjs";
-import { FEATURE_IDS, hooks } from "../../index.mjs";
+import { everyHook, hooks } from "../../index.mjs";
 
 const WF = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
 
 export const TRACKS = ["quick", "chunk", "area"];
 
 const git = (root, ...args) => spawnSync(gitProgram(), args, { cwd: root, encoding: "utf8" });
-const lines = (out) => out.split("\n").filter(Boolean);
 
 /** Files outside the quick track's paths: a change to them is a chunk. */
 export function outsideQuick(files, config) {
@@ -175,7 +174,7 @@ const OWN = {
 };
 
 /** Each feature's gates, from its gates.mjs, by name, with the feature each is: every feature's, so one that is off is named. */
-const FEATURE_GATES = hooks("gates", new Set(FEATURE_IDS)).flatMap(({ id, gates }) => Object.entries(gates ?? {}).map(([name, gate]) => [name, gate, id]));
+const FEATURE_GATES = everyHook("gates").flatMap(({ id, gates }) => Object.entries(gates ?? {}).map(([name, gate]) => [name, gate, id]));
 const clash = FEATURE_GATES.find(([name], i) => Object.hasOwn(OWN, name) || FEATURE_GATES.findIndex(([other]) => other === name) !== i);
 if (clash) throw new Error(`the gate ${clash[0]} is named twice, by the tracks or by two features' gates.mjs`);
 

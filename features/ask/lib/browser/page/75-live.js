@@ -5,7 +5,7 @@
   // --- what the page says between builds ----------------------------------------
   // A live page's status, the agent's replies under questions, earlier
   // rounds of answers, what changed since the last ask, steps, and saying a
-  // page is waiting. The server keeps each (features/ask/lib/live.mjs); the page polls
+  // page is waiting. The server keeps each (features/ask/lib/life/live.mjs); the page polls
   // /__ask/<key>/live/<id>, or reads them from its data when offline.
 
   const { notifier } = window.wfAskShared;

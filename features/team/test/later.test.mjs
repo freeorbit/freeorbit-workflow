@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { runAsk } from "../../ask/lib/index.mjs";
+import { runAsk } from "../../ask/lib/command.mjs";
 import { buildPage } from "../../ask/lib/page.mjs";
 import { loadConfig } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
@@ -113,7 +113,7 @@ const routePage = {
 };
 
 test("two questions left for later on one page go as one page, each as it was asked, and each answer comes back to its own row once", async (t) => {
-  const { root, openLog, config, log, said, answer, state, archived, stands, ana, dev, port, headers } = await setup(t);
+  const { root, openLog, config, log, said, answer, state, archived, stands, ana, dev } = await setup(t);
   writeFileSync(join(root, "p.json"), JSON.stringify(routePage));
   assert.equal(await runAsk(["page", "p.json"], log), 0);
   const spec = JSON.parse(readFileSync(join(root, ".cache/view/ask/route/spec.json"), "utf8"));
@@ -231,7 +231,7 @@ test("a question recorded with no token is sent later as it was asked, and one p
 });
 
 test("a page from before v2.4.0, one question each, is still pulled, and sent again as a page of the new shape", async (t) => {
-  const { root, openLog, log, said, answer, state, archived, ana, dev } = await setup(t);
+  const { root, openLog, log, said, answer, archived, ana, dev } = await setup(t);
   writeFileSync(join(root, "p.json"), JSON.stringify(routePage));
   assert.equal(await runAsk(["page", "p.json"], log), 0);
   const spec = JSON.parse(readFileSync(join(root, ".cache/view/ask/route/spec.json"), "utf8"));
@@ -328,8 +328,8 @@ test("a carried question's pictures are those its page was asked with, whatever 
 });
 
 test("an answer is said whole, a grid's or a form's by each part, and one not finished is not brought in", async () => {
-  const { answerWords } = await import("../../ask/lib/later.mjs");
-  const { answered } = await import("../../ask/lib/answers.mjs");
+  const { answerWords } = await import("../../ask/lib/life/later.mjs");
+  const { answered } = await import("../../ask/lib/life/answers.mjs");
   const grid = { id: "g", type: "grid", options: [{ id: "keep", label: "Keep" }, { id: "drop", label: "Drop" }], rows: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }] };
   assert.equal(answerWords({ rows: { a: "keep", b: "drop" } }, grid), "Alpha: Keep; Beta: Drop");
   assert.equal(answered({ rows: { a: "keep" } }, grid), false, "half a grid waits for the rest");
@@ -370,7 +370,7 @@ test("only a person's own page answers their Q-ID: another member's page naming 
 });
 
 test("a question sent again on a page of its own leaves its first page to the others: each page goes with its last open question", async (t) => {
-  const { root, config, log, said, answer, state, archived, ana, dev, openLog } = await setup(t);
+  const { root, config, log, said, answer, archived, ana, dev, openLog } = await setup(t);
   writeFileSync(join(root, "p.json"), JSON.stringify(routePage));
   assert.equal(await runAsk(["page", "p.json"], log), 0);
   const spec = JSON.parse(readFileSync(join(root, ".cache/view/ask/route/spec.json"), "utf8"));

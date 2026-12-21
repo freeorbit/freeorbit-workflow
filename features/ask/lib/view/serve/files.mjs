@@ -6,9 +6,10 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { extname, join, relative, resolve, sep } from "node:path";
 
-import { answersPath, ID } from "../../store.mjs";
+import { answersPath, ID } from "../../life/store.mjs";
 import { realWithinOf, within } from "../../../../../shared/files.mjs";
 import { jsonForScript } from "../../../../../shared/html.mjs";
+import { readJson } from "../../../../../shared/json.mjs";
 import { SETTINGS_MARK, settingsScript } from "../settings.mjs";
 
 export const TOKEN_MARK = "__WF_ASK_TOKEN__";
@@ -70,12 +71,7 @@ export function staticFiles({ find, gate, may, settings, send, json, pageOf, pag
    */
   function sentScript(key, id, c) {
     const found = pageOf(key, id, c);
-    let kept = null;
-    try {
-      kept = found ? JSON.parse(readFileSync(answersPath(found.project.view, id), "utf8")) : null;
-    } catch {
-      kept = null;
-    }
+    const kept = found ? readJson(answersPath(found.project.view, id), null) : null;
     const fits = kept?.hash === found?.spec.hash && kept.answers && typeof kept.answers === "object";
     return jsonForScript(fits ? { hash: kept.hash, submitted: kept.submitted ?? null, answers: kept.answers } : null);
   }

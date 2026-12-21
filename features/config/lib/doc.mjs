@@ -63,12 +63,6 @@ export function configSchema() {
   return schema;
 }
 
-/** A default as it reads inline, or null when it is too long to read on the setting's own line. */
-function inline(value) {
-  const text = show(value);
-  return text.length <= 40 ? text : null;
-}
-
 /** JSON on one line, with a space after each comma and colon. */
 function oneLine(value) {
   if (Array.isArray(value)) return `[${value.map(oneLine).join(", ")}]`;

@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { runAsk } from "../../ask/lib/index.mjs";
+import { runAsk } from "../../ask/lib/command.mjs";
 import { teamFor } from "../lib/client.mjs";
 import { teamServe } from "../lib/server.mjs";
 import { codeFolders } from "../../../test/fixtures/kit.mjs";
@@ -317,7 +317,6 @@ test("the team server reads the main checkout's token only when its config names
 
 test("the team server's image copies every folder of code the package ships", () => {
   // A folder of code left out of the image is an import that fails when the server starts.
-  const pkg = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8"));
   const docker = readFileSync(new URL("../templates/team-server/Dockerfile", import.meta.url), "utf8");
   // Worked out from what the package ships, so a new folder of code fails here until the image copies it.
   const code = codeFolders();

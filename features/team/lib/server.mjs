@@ -42,9 +42,9 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { answersMarkdown, askState, checkAnswers } from "../../ask/lib/answers.mjs";
-import { keepRound, liveNow, repliesNow, rounds } from "../../ask/lib/live.mjs";
-import { addAsk, moreOf, withMore } from "../../ask/lib/more.mjs";
+import { answersMarkdown, askState, checkAnswers } from "../../ask/lib/life/answers.mjs";
+import { keepRound, liveNow, repliesNow, rounds } from "../../ask/lib/life/live.mjs";
+import { addAsk, moreOf, withMore } from "../../ask/lib/life/more.mjs";
 import { serve } from "../../ask/lib/view/serve.mjs";
 import { inProject, maySee, openTeam, waitsOn } from "./store.mjs";
 import { openCollab } from "./collab.mjs";

@@ -36,7 +36,7 @@ export function askPaths(dir, id) {
   if (typeof id !== "string" || !ID.test(id)) throw new Error(`${id} is not an ask page's id`);
   return [askDir(dir, id), answersPath(dir, id), historyDir(dir, id)];
 }
-/** What a page said between builds that a page built again with other questions drops: it was about the page before. A team server writes working.json again with the answers the new page still asks (carried in features/team/lib/collab.mjs), and replies.json is written again with the agent's replies under the questions still asked (keptReplies in features/ask/lib/live.mjs). */
+/** What a page said between builds that a page built again with other questions drops: it was about the page before. A team server writes working.json again with the answers the new page still asks (carried in features/team/lib/collab.mjs), and replies.json is written again with the agent's replies under the questions still asked (keptReplies in features/ask/lib/life/live.mjs). */
 export const DROPPED_ON_CHANGE = ["replies.json", "asks.json", "more.json", "working.json", "collab.json"];
 /** Whether a page built again is for the same people as before (the same `for`): what was said on it is carried only then, on this machine, in an export, and on a team server. */
 export function samePeople(before, spec) {
@@ -62,15 +62,19 @@ export function archivedAsked(dir, id) {
   }
 }
 
+/**
+ * When a page was built, as an ISO time: its spec's time, which an archive
+ * mark's `asked` names, so every place that marks or reads one agrees. Null
+ * for a page that is not there.
+ */
+export function builtAt(dir, id) {
+  const st = statSync(join(askDir(dir, id), "spec.json"), { throwIfNoEntry: false });
+  return st ? new Date(st.mtimeMs).toISOString() : null;
+}
+
 /** Whether a page is archived as it is asked now: the mark covers the page as it was built, and asked again it shows again. `asked` is its build's time, when the caller has it. */
 export function isArchived(dir, id, asked = null) {
-  const built = asked ?? (() => {
-    try {
-      return new Date(statSync(join(askDir(dir, id), "spec.json")).mtimeMs).toISOString();
-    } catch {
-      return null;
-    }
-  })();
+  const built = asked ?? builtAt(dir, id);
   return built !== null && archivedAsked(dir, id) === built;
 }
 

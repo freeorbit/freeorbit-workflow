@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { readWalks } from "../../docs/lib/logs/proof.mjs";
-import { recordAnswers } from "../lib/answers.mjs";
+import { recordAnswers } from "../lib/life/answers.mjs";
 
 const config = merge(DEFAULTS, { team: "small", people: [{ name: "Sam", handle: "sam", roles: ["owner", "reviewer"] }, { name: "Bo", handle: "bo", roles: ["developer:frontend"] }] });
 const check = (id) => ({ id, text: `Walk ${id}`, type: "one", options: [{ id: "done", label: "Done" }, { id: "object", label: "Object" }] });

@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
-import { list, str } from "./blocks.mjs";
+import { list, str } from "../blocks.mjs";
 
 /** A model's limits, the same where the kit makes one and where the team server checks one (features/team/lib/check.mjs). */
 export const ERD_LIMITS = { folders: 20, proposed: 50, path: 400, queries: 30, query: 4000, plan: 200, planLine: 400, said: 300, story: 80, personal: 200, tables: 80, columns: 100, indexes: 40, links: 200, checks: 2000, rows: 5, cell: 200, note: 600, name: 64, indexName: 128, type: 40, default: 80, was: 200, check: 400, sql: 400_000, files: 400 };
@@ -35,7 +35,7 @@ const READER = fileURLToPath(new URL("./sqlite-read.mjs", import.meta.url));
  * tables: `{ name: { columns, indexes, leads } }`, with `skipped`, its virtual
  * tables, alongside. With `then`, the database is read after `files`, then
  * again after `then`: `[before, after]`. Runs in a process of its own
- * (features/ask/lib/sqlite-read.mjs), stopped after 15 s, so no migration hangs the
+ * (features/ask/lib/erd/sqlite-read.mjs), stopped after 15 s, so no migration hangs the
  * kit. Throws with the file that failed.
  */
 export function schemaOf(files, then = null, { ms = READ_LIMITS.ms, queries = [] } = {}) {

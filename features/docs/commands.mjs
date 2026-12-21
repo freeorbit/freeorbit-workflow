@@ -91,7 +91,7 @@ export const commands = {
   },
 
   async decision([sub, ...args]) {
-    const { localToday } = await import("./lib/check.mjs");
+    const { localToday } = await import("../../shared/dates.mjs");
     const { addDecision, supersedeAll } = await import("./lib/logs/decisions.mjs");
     const root = projectRoot();
     const config = loadConfig(root);
@@ -120,7 +120,7 @@ export const commands = {
     }
     if (args[0] === "ask") {
       // Asked again on this machine, each as it was asked: ask pages are always on, so this needs no feature.
-      const { runAskAgain } = await import("../ask/lib/index.mjs");
+      const { runAskAgain } = await import("../ask/lib/command/record.mjs");
       return runAskAgain(args.slice(1));
     }
     if (args[0] === "table" && args.length === 1) {
@@ -128,7 +128,7 @@ export const commands = {
       const root = projectRoot();
       return runQuestionTable(root, loadConfig(root));
     }
-    const { localToday } = await import("./lib/check.mjs");
+    const { localToday } = await import("../../shared/dates.mjs");
     const { runQuestion } = await import("./lib/logs/questions.mjs");
     const root = projectRoot();
     const config = loadConfig(root);

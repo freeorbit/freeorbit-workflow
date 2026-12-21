@@ -21,7 +21,7 @@ import { citingFiles } from "./trace.mjs";
 import { budget, budgetLines, checkDelta, grown } from "./budget.mjs";
 import { builtStories, pruneChecks, pruneLines } from "./prune.mjs";
 import { flagValue, git, readJsonFile } from "../../../shared/process.mjs";
-import { localToday } from "../../docs/lib/check.mjs";
+import { localToday } from "../../../shared/dates.mjs";
 
 // The ask page's cap; past it, a review goes a few stories at a time.
 const PAGE_ROWS = 300;

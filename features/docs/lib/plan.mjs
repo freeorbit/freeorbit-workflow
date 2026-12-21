@@ -92,7 +92,6 @@ export function readPlan(text, { path = "", prefix, key = null, prefixes = [], s
   const ids = new Map();
   const storyId = storyPattern(prefixes, "");
   const leak = (value) => leakWith(value, storyId);
-  let current = null;
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
@@ -107,7 +106,7 @@ export function readPlan(text, { path = "", prefix, key = null, prefixes = [], s
       continue;
     }
     const number = Number(heading[1]);
-    current = { id: phaseId(prefix, number, key), number, title: `Phase ${number}. ${heading[2].trim()}`, lead: "", line: i + 1, steps: [] };
+    const current = { id: phaseId(prefix, number, key), number, title: `Phase ${number}. ${heading[2].trim()}`, lead: "", line: i + 1, steps: [] };
     phases.push(current);
     if (number !== phases.length) at(i + 1, `Phase ${number} comes after ${phases.length - 1 ? `Phase ${phases[phases.length - 2].number}` : "no phase"}; number the phases 1, 2, 3, in order, a new one last`);
     const why = leak(heading[2]);

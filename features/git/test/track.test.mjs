@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { bodyToCheck, parseTrack, runTrackCheck, trackLine, trackProblem } from "../lib/track.mjs";
+import { bodyToCheck, parseTrack, runTrackCheck, trackLine, trackProblem, withoutComments } from "../lib/track.mjs";
 
 const WF = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
 const HEAD = "| Chunk | Title | Who | Status |\n| --- | --- | --- | --- |\n";
@@ -84,10 +84,20 @@ test("what is printed of a body carries no workflow command, escape, or line bre
     const problem = trackProblem(config, `Track: ${words}`, read);
     assert.doesNotMatch(problem, /##\[|::|\u001b/, words);
   }
-  const started = performance.now();
-  trackProblem(config, `Track: chunk a${" ".repeat(65000)}b`, read);
-  trackProblem(config, `${"<!--".repeat(20000)}\nTrack: quick`, read);
-  assert.ok(performance.now() - started < 1000, "a GitHub-sized body is read at once");
+  // Growth, not wall time, which a slow runner stretches: each size read 300 times, so even the small one takes a
+  // millisecond or more, and the best of five such runs, so one pause does not count. Linear is eight times at eight times the
+  // length; a regular expression tried again at each place would be sixty-four.
+  const best = (body) => Math.min(...Array.from({ length: 5 }, () => {
+    const started = performance.now();
+    for (let i = 0; i < 300; i++) trackProblem(config, body, read);
+    return performance.now() - started;
+  }));
+  const growth = (bodyOf) => best(bodyOf(8)) / best(bodyOf(1));
+  // Up to GitHub's 65,536 characters: spaces in a Track: line, and comments opened and never closed.
+  const spaces = growth((n) => `Track: chunk a${" ".repeat(n * 8000)}b`);
+  assert.ok(spaces < 24, `spaces in a Track: line cost in step with their length, ${spaces.toFixed(1)} times at eight times as many`);
+  const comments = growth((n) => `${"<!--".repeat(n * 2000)}\nTrack: quick`);
+  assert.ok(comments < 24, `opened comments cost in step with their number, ${comments.toFixed(1)} times at eight times as many`);
 });
 
 test("wf github track reads the body file and the project's own build order, from the command line", () => {
@@ -107,4 +117,16 @@ test("wf github track reads the body file and the project's own build order, fro
   const failed = wf("--body-file", "bad.md");
   assert.equal(failed.status, 1);
   assert.match(failed.stdout, /names CH-99, which neither/);
+});
+
+test("a body's comments go from each <!-- to the first --> after it, and one never closed stays with what follows it", () => {
+  for (const [text, left] of [
+    ["a<!-- b -->c", "ac"],
+    ["a<!-- b --><!-- c -->d", "ad"],
+    ["a<!-->b-->c", "ac"],
+    ["a<!-- b <!-- c -->d-->e", "ad-->e"],
+    ["a<!-- never closed\nTrack: quick", "a<!-- never closed\nTrack: quick"],
+    ["a<!-- b -->c<!-- open", "ac<!-- open"],
+  ]) assert.equal(withoutComments(text), left, text);
+  assert.equal(trackLine("<!-- Track: area GM -->\nTrack: quick"), "quick", "a Track: line inside a comment is not the track");
 });

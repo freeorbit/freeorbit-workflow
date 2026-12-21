@@ -6,7 +6,7 @@
   // The person asks for more on a question, or the page, or proposes an
   // option; the server keeps the ask (POST /__ask/<key>/more/<id>), the
   // agent's wait wakes on it, and the agent's reply comes back through the
-  // poll (features/ask/lib/more.mjs) and is drawn in place. Details written when the
+  // poll (features/ask/lib/life/more.mjs) and is drawn in place. Details written when the
   // page was built fold under the question, and need no ask.
 
   const { PAGE } = S;

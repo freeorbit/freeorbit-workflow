@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { longCells } from "../lib/shape.mjs";
+import { cellsOf } from "../lib/table.mjs";
 
 test("a long table cell must be split into a lead and short bullets", () => {
   const long = "word ".repeat(31).trim();
@@ -36,4 +37,11 @@ test("doc:check reports long and long-bulleted cells, and docs.looseCells silenc
     "docs/a.md:6: column 2 has a 17-word line, over 15",
   ]);
   assert.deepEqual((await problems(context({ looseCells: ["docs/a.md"] }), "2026-11-09")).filter((line) => line.startsWith("docs/a.md")), []);
+});
+
+test("a row's cells keep an escaped pipe, at the row's end too", () => {
+  assert.deepEqual(cellsOf("| a | b \\| c |"), ["a", "b \\| c"]);
+  assert.deepEqual(cellsOf("| a | b \\|"), ["a", "b \\|"], "an escaped pipe that ends a row without its closing pipe stays in the cell");
+  assert.deepEqual(cellsOf("a | b"), ["a", "b"]);
+  assert.deepEqual(cellsOf("| a | b |"), ["a", "b"]);
 });

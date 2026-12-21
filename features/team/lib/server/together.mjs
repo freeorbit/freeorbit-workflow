@@ -5,7 +5,7 @@
 // (auth.mjs's pageWrite).
 
 import { pageHtml } from "../../../ask/lib/page.mjs";
-import { withMore } from "../../../ask/lib/more.mjs";
+import { withMore } from "../../../ask/lib/life/more.mjs";
 import { PAGE_CSP } from "../../../ask/lib/view/serve/files.mjs";
 import { SETTINGS_MARK, settingsScript } from "../../../ask/lib/view/settings.mjs";
 import { RATE, secretOf } from "./auth.mjs";

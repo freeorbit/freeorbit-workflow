@@ -20,8 +20,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, rmSync, statfsSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { agentBase } from "./appsettings.mjs";
-import { onTeamServer, prunable } from "../../ask/lib/prune.mjs";
-import { ASK_STORE, askPaths } from "../../ask/lib/store.mjs";
+import { onTeamServer, prunable } from "../../ask/lib/life/prune.mjs";
+import { ASK_STORE, askPaths } from "../../ask/lib/life/store.mjs";
 import { VIEW_DIR } from "../../ask/lib/view/view.mjs";
 import { heldLately } from "./units/holder.mjs";
 import { processRunner } from "./units/runner.mjs";
@@ -58,7 +58,7 @@ export function leftoverParts(full, asks) {
 }
 
 /**
- * The ask pages done with and untouched for ask.keep days (features/ask/lib/prune.mjs),
+ * The ask pages done with and untouched for ask.keep days (features/ask/lib/life/prune.mjs),
  * removed with step 1's own remove, and only where git ignores the served
  * folder. One published to a team server goes with `wf ask prune`, which
  * removes it there too: this check runs offline and reads no token.

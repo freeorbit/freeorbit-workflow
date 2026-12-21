@@ -9,8 +9,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { runAsk, runAskAgain } from "../lib/index.mjs";
-import { laterPageId } from "../lib/later.mjs";
+import { runAsk } from "../lib/command.mjs";
+import { runAskAgain } from "../lib/command/record.mjs";
+import { laterPageId } from "../lib/life/later.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { emptyOpen, emptyResolved, resolveQuestion } from "../../docs/lib/logs/questions.mjs";
 

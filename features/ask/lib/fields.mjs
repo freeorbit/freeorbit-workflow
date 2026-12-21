@@ -5,7 +5,7 @@
 // examples.
 
 import { BLOCK_KINDS, BLOCK_LIMITS, FEATURES, RICH_TYPES } from "./blocks.mjs";
-import { MODEL_FIELDS } from "./erd.mjs";
+import { MODEL_FIELDS } from "./erd/erd.mjs";
 import { LIMITS } from "./advice.mjs";
 import { ITEM_FIELDS, OPTION_FIELDS, PICTURE_FIELDS, QUESTION_FIELDS, ROW_FIELDS, SPEC_FIELDS } from "./fieldnames.mjs";
 import { ANSWER_LIMITS, TYPES } from "./questions.mjs";

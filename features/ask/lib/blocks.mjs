@@ -14,7 +14,7 @@
 // table's rows come inline or from a named source; a part is a project's
 // block list, filled from `with`. Nothing a spec says becomes HTML or a path.
 
-import { erdBlockData } from "./erd.mjs";
+import { erdBlockData } from "./erd/erd.mjs";
 
 /**
  * Each block kind the kit draws, and the function that checks it and makes
@@ -29,7 +29,7 @@ const BLOCK_DATA = {
   diff: diffData,
   chart: chartData,
   diagram: diagramData,
-  // A data model: tables, columns, keys, and links, from the spec or the project's SQLite migrations (features/ask/lib/erd.mjs).
+  // A data model: tables, columns, keys, and links, from the spec or the project's SQLite migrations (features/ask/lib/erd/erd.mjs).
   erd: (raw, where, problems, ctx) => ctx.prepared?.get(raw) ?? erdBlockData(raw, where, problems, ctx),
 
   timeline: timelineData,
@@ -329,7 +329,7 @@ function chartData(raw, where, problems) {
  * arrow that points back, closing a loop, is drawn as one, not ranked.
  */
 function diagramData(raw, where, problems) {
-  const nodes = list(raw.nodes).map((n, i) => (typeof n === "string" ? { id: n, label: n } : n)).map((n, i) => {
+  const nodes = list(raw.nodes).map((n) => (typeof n === "string" ? { id: n, label: n } : n)).map((n, i) => {
     if (!str(n?.id)) problems.push(`${where}: node ${i + 1} has an id`);
     if (!TONES.includes(str(n?.tone))) problems.push(`${where}: node ${i + 1}'s tone is ok, warn, bad, or info`);
     return { id: str(n?.id), label: str(n?.label || n?.id), note: str(n?.note), tone: str(n?.tone) };

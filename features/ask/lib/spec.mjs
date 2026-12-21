@@ -32,10 +32,10 @@ import { createHash } from "node:crypto";
 
 import { adviceProblems, groupingAdvice, lengthProblems, templateAdvice } from "./advice.mjs";
 import { BLOCK_LIMITS, FEATURES, liveBlocks, list, offFor, placeQuestions, sectionsOf, str } from "./blocks.mjs";
-import { modelData } from "./erd.mjs";
+import { modelData } from "./erd/erd.mjs";
 import { unknownFields } from "./fieldnames.mjs";
 import { followUpProblems, question } from "./questions.mjs";
-import { ID } from "./store.mjs";
+import { ID } from "./life/store.mjs";
 import { expandProject, launchData, TEMPLATES } from "./templates.mjs";
 
 const MAX_QUESTIONS = 300;

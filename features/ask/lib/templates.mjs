@@ -3,7 +3,7 @@
 // questions, so the page, the answers, and the record read one shape.
 
 import { list, liveBlocks, str } from "./blocks.mjs";
-import { askedLifecycle, askedLinks, askedTables } from "./erd.mjs";
+import { askedLifecycle, askedLinks, askedTables } from "./erd/erd.mjs";
 import { unknown } from "./fieldnames.mjs";
 import { TYPES } from "./questions.mjs";
 

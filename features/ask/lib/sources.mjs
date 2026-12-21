@@ -10,6 +10,8 @@ import { below, realWithin } from "../../../shared/files.mjs";
 import { isSecret } from "../../guard/guard.mjs";
 import { decisionFiles, rows as decisionRows } from "../../docs/lib/logs/decisions.mjs";
 import { questionRows } from "../../docs/lib/logs/questions.mjs";
+import { featuresOn } from "../../config/lib/switches.mjs";
+import { everyHook, hook } from "../../index.mjs";
 
 /**
  * A log's text, or null when it is missing or lies outside the project: a
@@ -51,12 +53,16 @@ export function codeFile(root, rel) {
   return bytes.toString("utf8");
 }
 
+/** The most SQL files a migrations folder may hold, and their bytes together, counted before any is read. */
+const SQL_LIMITS = { files: 400, bytes: 20 * 2 ** 20 };
+
 /**
  * A project folder's SQL files, in name order, as `[{ path, text }]`, for an
  * erd block's migrations: the folder inside the project, reached through no
- * link that leads out, and each file read as a code block reads one.
+ * link that leads out, and each file read as a code block reads one. `rel` is
+ * the folder from the project's root; a folder outside it, missing, or over
+ * SQL_LIMITS throws, saying which.
  */
-const SQL_LIMITS = { files: 400, bytes: 20 * 2 ** 20 };
 export function sqlFolder(root, rel) {
   const name = String(rel ?? "").replace(/\/+$/, "");
   const dir = resolve(root, name);
@@ -75,7 +81,6 @@ export function sqlFolder(root, rel) {
 /** What a block may read of the project, each inside it only: a file, and a folder's SQL files. One record, passed whole, so a new reader is added here once. */
 export const projectReaders = (root) => ({ file: (path) => codeFile(root, path), sqlFolder: (path) => sqlFolder(root, path) });
 
-const cells = (line) => line.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
 const plain = (cell) => cell.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/`([^`]*)`/g, "$1");
 
 /** The open questions log: one row per open question. */
@@ -93,25 +98,18 @@ function decisions(root, config, block) {
   return { columns: COLUMNS.decisions, rows, empty: rows.length ? "" : block.filter ? `No decisions in ${block.filter}.` : "No decisions yet." };
 }
 
-// A finding is open while it is proposed, accepted, or deferred, as the
-// ledger's own script counts it (features/review/scripts/ledger.py, OPEN);
-// a fixed one waits for review, and is not open.
-const OPEN_FINDING = /^(proposed|accepted|deferred)$/i;
-
-/** The review ledger's open findings, from its Summary tables. */
-export function ledger(root, config) {
+/**
+ * The review ledger's open findings, read by review's asks.mjs, which is
+ * `review`: by default whether review is on or off, as wf doctor asks while it
+ * is off; the table block's source passes it only while review is on.
+ */
+export function ledger(root, config, review = everyHook("asks").find((each) => each.id === "review")) {
+  if (!review) return { columns: COLUMNS.ledger, rows: [], empty: "Review is off in this project." };
   const text = read(root, config.logs.ledger);
   if (text == null) return { columns: COLUMNS.ledger, rows: [], empty: `No ${config.logs.ledger} in this project.` };
-  const summary = text.split(/^## Open\b/m)[0];
-  const rows = [];
-  for (const line of summary.split("\n")) {
-    if (!line.startsWith("|")) continue;
-    const c = cells(line);
-    if (c[0] === "ID" || /^:?-+:?$/.test(c[0]) || c.length < 4) continue;
-    rows.push({ id: plain(c[0]), severity: c[1], status: c[2], title: c[3], where: plain(c[4] ?? "") });
-  }
-  const open = rows.filter((r) => OPEN_FINDING.test(r.status));
-  return { columns: COLUMNS.ledger, rows: open, empty: open.length ? "" : "No open findings." };
+  const unescape = (cell) => cell.replace(/\\\|/g, "|");
+  const rows = review.openFindings(text).map((f) => ({ id: f.id, severity: f.severity, status: f.status, title: unescape(f.title), where: plain(unescape(f.where)) }));
+  return { columns: COLUMNS.ledger, rows, empty: rows.length ? "" : "No open findings." };
 }
 
 const COLUMNS = {
@@ -120,7 +118,7 @@ const COLUMNS = {
   ledger: [{ key: "id", label: "ID" }, { key: "severity", label: "Severity" }, { key: "status", label: "Status" }, { key: "title", label: "Title" }, { key: "where", label: "Where" }],
 };
 
-export const SOURCES = { "open-questions": openQuestions, decisions, ledger };
+export const SOURCES = { "open-questions": openQuestions, decisions, ledger: (root, config) => ledger(root, config, hook("review", "asks", featuresOn(config, root))) };
 
 /** A source for blocks: `(name, block) => { columns, rows, empty }`, or null for a name the kit has none of. */
 export function sourcesFor(root, config) {

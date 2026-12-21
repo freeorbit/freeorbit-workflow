@@ -10,13 +10,14 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 
-import { answersMarkdown, askState, checkAnswers } from "../lib/answers.mjs";
-import { EXAMPLES, runAsk } from "../lib/index.mjs";
-import { addReply, changesSince, everyAsk, historyMarkdown, keepRound, LIVE_LIMITS, readLive, readReplies, rounds, updateLive } from "../lib/live.mjs";
+import { answersMarkdown, askState, checkAnswers } from "../lib/life/answers.mjs";
+import { runAsk } from "../lib/command.mjs";
+import { EXAMPLES } from "../lib/command/build.mjs";
+import { addReply, changesSince, everyAsk, historyMarkdown, keepRound, LIVE_LIMITS, readLive, readReplies, rounds, updateLive } from "../lib/life/live.mjs";
 import { buildPage } from "../lib/page.mjs";
 import { normalize } from "../lib/spec.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
-import { answersPath, askDir } from "../lib/store.mjs";
+import { answersPath, askDir } from "../lib/life/store.mjs";
 import { inbox, serve } from "../lib/view/serve.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));

@@ -37,7 +37,7 @@ import { createServer } from "node:http";
 
 import { inboxHtml } from "./inbox.mjs";
 import { pageToken as signPage } from "./waiting.mjs";
-import { ID, readSpec } from "../store.mjs";
+import { ID, readSpec } from "../life/store.mjs";
 import { settingsScript } from "./settings.mjs";
 import { archiveRoute } from "./serve/archive.mjs";
 import { KEY, PAGE_CSP, staticFiles } from "./serve/files.mjs";
@@ -214,11 +214,12 @@ export function serve({ resolve: find, list, check, stateOf, liveOf = () => null
           return url.startsWith("/__") ? json(res, 401, { error: "sign in first: your name and password, or your invite link" }) : send(res, 401, signIn?.html ?? SIGN_IN, "text/html; charset=utf-8", signIn?.csp ?? PAGE_CSP);
         }
         // A route that fails after it awaited still answers, so no request hangs.
-        return Promise.resolve(handle(req, res, c, ...m.slice(1))).catch((err) => {
+        void Promise.resolve(handle(req, res, c, ...m.slice(1))).catch((err) => {
           log(`ask-pages: ${req.method} ${req.url} failed: ${err.message}`);
           if (!res.headersSent) json(res, 500, { error: err.message });
           else res.end();
         });
+        return;
       }
       return send(res, 404, "Not found\n", "text/plain; charset=utf-8");
     } catch (err) {

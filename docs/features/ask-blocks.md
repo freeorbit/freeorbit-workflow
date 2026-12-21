@@ -119,7 +119,7 @@ An `erd` block, and the `datamodel` template built on it, show a data model befo
 
 ## Live pages
 
-Phase 4 lets a page say more between builds. Each is a file the CLI writes and the page reads through the server (`features/ask/lib/live.mjs`), and each turns off. Phase 5 adds asking for more (`features/ask/lib/more.mjs`), whose asks the server writes.
+Phase 4 lets a page say more between builds. Each is a file the CLI writes and the page reads through the server (`features/ask/lib/life/live.mjs`), and each turns off. Phase 5 adds asking for more (`features/ask/lib/life/more.mjs`), whose asks the server writes.
 
 | What | Written by | Kept in | Off |
 | --- | --- | --- | --- |

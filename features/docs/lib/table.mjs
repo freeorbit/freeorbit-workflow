@@ -14,4 +14,4 @@ export const bare = (cell) => String(cell ?? "").replace(/`/g, "").trim();
 export const isSeparator = (line) => /^\s*\|(\s*:?-{3,}:?\s*\|)+\s*$/.test(line);
 
 /** A table line's cells, an escaped \\| staying inside its cell. */
-export const cellsOf = (line) => String(line).trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim());
+export const cellsOf = (line) => String(line).trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim());

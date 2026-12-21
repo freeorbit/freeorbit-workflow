@@ -11,11 +11,11 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Script } from "node:vm";
 
-import { askState, checkAnswers } from "../lib/answers.mjs";
-import { EXAMPLES } from "../lib/index.mjs";
+import { askState, checkAnswers } from "../lib/life/answers.mjs";
+import { EXAMPLES } from "../lib/command/build.mjs";
 import { runView } from "../lib/view/command.mjs";
 import { buildPage, exportHtml, pageHtml } from "../lib/page.mjs";
-import { answersPath, archivedAsked, archivePath, readSpec } from "../lib/store.mjs";
+import { answersPath, archivedAsked, archivePath, readSpec } from "../lib/life/store.mjs";
 import { serve, servedFile } from "../lib/view/serve.mjs";
 import { clearWaiting, markWaiting } from "../lib/view/waiting.mjs";
 import { readSettings, settingsFile, writeSettings } from "../lib/view/settings.mjs";
