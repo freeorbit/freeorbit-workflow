@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 import { KIT_ROOT } from "../../../shared/kit.mjs";
 import { allScreens, parseReach } from "../../docs/lib/screens.mjs";
-import { exitCause, sameCause } from "../../app/lib/cause.mjs";
+import { exitCause, sameCause } from "../../app/lib/units/cause.mjs";
 
 // The kit's own command line, run by its path with the kit's own Node, so no shell or npx sits between, and no node.exe in the project runs in its place on Windows.
 const WF = join(KIT_ROOT, "bin", "wf.mjs");
@@ -76,7 +76,12 @@ export function jobsFor(config, mode, show, args = [], cores = availableParallel
   return asked ?? Math.max(1, Math.min(config.screens.runs[runKind(mode)].jobs, cores));
 }
 
-export function app(ctx, ...args) {
+/**
+ * Run one `wf app` command for this run's instance, as a child of the kit's
+ * own Node, with the instance in the app's instance variable. Its output and
+ * errors come back as one text, with whether it exited 0.
+ */
+export function wfApp(ctx, ...args) {
   const env = { ...process.env, [ctx.config.app.instanceEnv]: String(ctx.instance) };
   const res = spawnSync(process.execPath, [WF, "app", ...args], { cwd: ctx.root, encoding: "utf8", env });
   return { ok: res.status === 0, out: `${res.stdout ?? ""}${res.stderr ?? ""}` };
@@ -153,9 +158,9 @@ export function shootList(ctx, screens, shots, cache, shootOne = shootScreen) {
  * the run, and the scenario is built once into the run's cache.
  */
 function shoot(ctx, reach, size, looks, last, outs, cache) {
-  const started = app(ctx, ...startArgs(ctx, reach, size, cache));
+  const started = wfApp(ctx, ...startArgs(ctx, reach, size, cache));
   if (!started.ok) return `could not start: ${startProblem(started.out)}`;
-  const ran = app(ctx, "run", ...sessionSteps(reach, looks, last, outs));
+  const ran = wfApp(ctx, "run", ...sessionSteps(reach, looks, last, outs));
   if (!ran.ok) {
     const lines = ran.out.trim().split("\n");
     return `a step failed: ${lines.find((line) => line.startsWith("FAIL")) ?? lines.pop()}`;
@@ -259,7 +264,7 @@ export async function shootAll(ctx, screens, shots, cache, jobs) {
   const web = ctx.config.app.kind === "web";
   // A Tauri app's Vite is shared, so it is up before the apps start, or each would start its own. A web app's servers are shared by the driver.
   if (!web) {
-    const vite = app(ctx, "vite");
+    const vite = wfApp(ctx, "vite");
     if (!vite.ok) return Object.fromEntries(screens.map((screen) => [screen.name, `Vite did not start: ${vite.out.trim()}`]));
   }
   const results = await Promise.all(
@@ -299,6 +304,6 @@ export function worker(ctx, file) {
   ctx.headless = jobHeadless ?? null;
   const screens = allScreens(ctx.root, ctx.config).filter((screen) => names.includes(screen.name));
   const problems = shootList(ctx, screens, shots, cache);
-  app(ctx, "stop");
+  wfApp(ctx, "stop");
   process.stdout.write(JSON.stringify(problems));
 }

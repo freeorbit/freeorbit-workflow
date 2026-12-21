@@ -6,7 +6,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { acquireLock } from "../lib/start.mjs";
+import { acquireLock } from "../lib/units/start.mjs";
 import { TIMES, sleep, place, holder } from "./fixtures/holder.mjs";
 
 test("a killed holder's lock is still taken over once stale", { timeout: 20_000 }, async () => {
@@ -67,7 +67,7 @@ test("a token that cannot be read is not called dead", { timeout: 20_000 }, asyn
   writeFileSync(token, String(process.pid));
   const old = new Date(Date.now() - 300_000);
   utimesSync(token, old, old);
-  const { deadHolder } = await import("../lib/holder.mjs");
+  const { deadHolder } = await import("../lib/units/holder.mjs");
   const real = fs.openSync;
   fs.openSync = () => {
     throw Object.assign(new Error("too many open files"), { code: "EMFILE" });

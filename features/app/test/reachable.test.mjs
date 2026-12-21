@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { START_WAIT_MS, starter } from "../lib/start.mjs";
-import { STALE_MS } from "../lib/holder.mjs";
+import { START_WAIT_MS, starter } from "../lib/units/start.mjs";
+import { STALE_MS } from "../lib/units/holder.mjs";
 import { ANSWER_MS, SILENT_MS } from "../../../shared/process.mjs";
 import { openApp } from "../lib/try/open.mjs";
 

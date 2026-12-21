@@ -12,8 +12,8 @@
 import { closeSync, constants, openSync, readSync, statSync } from "node:fs";
 import { Worker } from "node:worker_threads";
 
-import { tokenIn } from "../../../shared/lock.mjs";
-import { alive } from "../../../shared/process.mjs";
+import { tokenIn } from "../../../../shared/lock.mjs";
+import { alive } from "../../../../shared/process.mjs";
 
 /** How old a lock is before it counts as left by a process that died. */
 export const STALE_MS = 120_000;

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { acquireLock, starter } from "../lib/start.mjs";
+import { acquireLock, starter } from "../lib/units/start.mjs";
 import { TIMES, sleep, place, holder } from "./fixtures/holder.mjs";
 
 test("lockSeenData waits past two minutes for a holder still working, whatever the clock says", { timeout: 20_000 }, async (t) => {
@@ -49,7 +49,7 @@ test("a hook's NODE_OPTIONS does not stop the beat", { timeout: 20_000 }, async 
 
 test("a beat that cannot start gives no lock, and says why", { timeout: 20_000, skip: process.platform === "win32" && "Windows cannot remove a folder a process works in" }, async () => {
   const lock = place();
-  const start = new URL("../lib/start.mjs", import.meta.url).href;
+  const start = new URL("../lib/units/start.mjs", import.meta.url).href;
   const code = `import { mkdtempSync, rmdirSync } from "node:fs";
     const gone = mkdtempSync(process.argv[2]);
     const { acquireLock } = await import(${JSON.stringify(start)});

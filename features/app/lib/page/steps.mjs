@@ -10,9 +10,9 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { sleep } from "../../../shared/process.mjs";
+import { sleep } from "../../../../shared/process.mjs";
 import { clickTarget } from "./clickTarget.mjs";
-import { shotPath, viewport } from "./appsettings.mjs";
+import { shotPath, viewport } from "../appsettings.mjs";
 import { goBack } from "./inspector.mjs";
 import { pressClick, pressType } from "./input.mjs";
 import { pressKeys } from "./keys.mjs";
