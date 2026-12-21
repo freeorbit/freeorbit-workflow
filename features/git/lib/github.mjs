@@ -482,13 +482,18 @@ ${checkout()}      - uses: ${ACTIONS.setupNode}
 const reviewPin = (root, config) => kitPin(root, commentOn(config) ? { since: COMMENT_SINCE, name: "review", command: "wf review comment" } : { since: REVIEW_SINCE, name: "review", command: "wf review check" });
 
 /**
- * The review workflow, on a pull request each time it opens, is pushed to, or reopens.
- * Its `review` job, while review.gates.pr is on, runs `wf review check`, so a push after
- * the review fails until a run covers it. Its `comment` job, while review.prComment is,
- * runs `wf review comment --post`, the only job that may write pull requests, never
- * required, and skipped for a fork. Each checks out the pull request's own head, not
- * GitHub's merge commit, with all its history; no model runs, and only the kit is
- * installed, at the lockfile's commit. A bot's pull request skips both.
+ * The review workflow, on a pull request each time it opens, is edited, is pushed to, or
+ * reopens, so a base changed by an edit is checked again. Its `review` job, while
+ * review.gates.pr is on, runs `wf review check`, so a push after the review fails until a
+ * run covers it. Its `comment` job, while review.prComment is, runs `wf review comment
+ * --post`, the only job that may write pull requests, never required, and skipped for a
+ * fork. Each checks out the pull request's own head, not GitHub's merge commit, with all
+ * its history, and takes the base as the tip of the branch the pull request targets when
+ * the job runs, never the event's base.sha, which GitHub does not move each time the base
+ * branch moves. A step asks GitHub for that branch, so the `review` job may read pull
+ * requests. No model runs, and only the kit is installed, at the lockfile's commit. A
+ * bot's pull request skips both. No job is skipped for an edit that leaves the base alone: a skipped
+ * required check counts as passed, and its run would cancel the one before it.
  */
 function reviewWorkflow(root, config) {
   const { spec, problem } = reviewPin(root, config);
@@ -507,15 +512,31 @@ function reviewWorkflow(root, config) {
           # No later step pushes, so the token is not kept in .git/config for them.
           persist-credentials: false
 `;
+  // The base as the pull request has it when the job runs, asked of GitHub, not the event's, which a run queued
+  // behind a later change of base would carry; then that branch's tip, which checkout fetched with every branch.
+  // Its own step, so of the steps written here only its gh gets the token; a failed call or an unknown branch fails the job.
+  const base = `      - name: The base branch's tip
+        id: base
+        env:
+          PR: \${{ github.event.pull_request.number }}
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          BASE_REF=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .base.ref)
+          BASE=$(git rev-parse --verify "refs/remotes/origin/$BASE_REF^{commit}")
+          echo "sha=$BASE" >> "$GITHUB_OUTPUT"
+`;
   const check = `  review:
     if: github.event.pull_request.user.type != 'Bot'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-${head("files and all,\n          # since the check merges the head with the base, and each merge after the run with its parents, as git would")}${kit}      - name: A review covers the head
+${head("files and all,\n          # since the check merges the head with the base, and each merge after the run with its parents, as git would")}${base}${kit}      - name: A review covers the head
         # The gate's settings are the base's config, so a pull request that changes its own config does not change its check.
         env:
-          BASE: \${{ github.event.pull_request.base.sha }}
+          BASE: \${{ steps.base.outputs.sha }}
         run: node "$RUNNER_TEMP/kit/node_modules/freeorbit-workflow/bin/wf.mjs" review check --base "$BASE"
 `;
   // Its own job, not required: a fork's pull request has a read-only token, so it is skipped, and a failed post fails no check.
@@ -527,9 +548,9 @@ ${head("files and all,\n          # since the check merges the head with the bas
       contents: read
       pull-requests: write
     steps:
-${head("whose ledger the comment compares")}${kit}      - name: The review comment, posted or edited
+${head("whose ledger the comment compares")}${base}${kit}      - name: The review comment, posted or edited
         env:
-          BASE: \${{ github.event.pull_request.base.sha }}
+          BASE: \${{ steps.base.outputs.sha }}
           PR: \${{ github.event.pull_request.number }}
           GH_TOKEN: \${{ github.token }}
         run: node "$RUNNER_TEMP/kit/node_modules/freeorbit-workflow/bin/wf.mjs" review comment --base "$BASE" --post --pr "$PR"
@@ -539,7 +560,7 @@ ${head("whose ledger the comment compares")}${kit}      - name: The review comme
 name: Review
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, edited, synchronize, reopened]
 permissions:
   contents: read
 concurrency:

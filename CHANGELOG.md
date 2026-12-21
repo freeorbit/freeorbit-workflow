@@ -4,6 +4,20 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.16.1: the pull request's review gate checks against the base branch's tip, and again when the base changes
+
+The review gate is sound only against the base it is given, and `review.yml` gave it the event's `base.sha`, which GitHub does not move each time the base branch moves, even on a push to the head. Checked against an older base, a head that merged the newer one with `git merge -s ours`, or that held the reviewed tree on top of it, passed, and squashing it took the newer base's code back. Changing a pull request's base ran nothing, so its green check stayed.
+
+### Upgrading
+
+1. Pin `v2.16.1` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync`, which rewrites `review.yml` as below; until then `npx wf doctor` names it as out of date. The track workflow installs the new commit too.
+
+### Security
+
+- **`review.yml`** gives `wf review check --base` the tip of the branch the pull request targets when the job runs, not `github.event.pull_request.base.sha`. A step of its own asks GitHub for the branch, so the `review` job now has `pull-requests: read`. With the kit's ruleset, which takes squash merges alone and no force push, a head holds only base commits pushed before it, so the tip the job fetches after the push holds them all. The comment job compares with the same tip.
+- **`review.yml`** runs when a pull request is edited too, so a changed base is checked again, with its own config. Editing the title or body reruns it as well: no job is skipped for an edit, since a skipped required check counts as passed. GitHub runs no workflow while a pull request has a merge conflict, so one moved to a base it conflicts with keeps its old check until a push or an edit; [SECURITY.md](SECURITY.md) lists it under Known risks, accepted.
+- The ruleset still does not require a branch to be up to date before it merges. A base that moves after the check, with no push to the head, is merged into by git's own merge, and the head holds none of its commits to take back.
+
 ## v2.16.0: the pull request's review comment puts its own findings first, with the gate's verdict and where each finding is
 
 The review comment listed every open finding in the ledger in one table, so a pull request's reviewer could not tell its own findings from the project's backlog, nor where each was, nor whether the gate passed.
