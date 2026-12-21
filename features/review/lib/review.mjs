@@ -405,7 +405,7 @@ export function configAt(root, base) {
  * null when git here does not hold the base, or its config does not parse, so the check can never fall back
  * to the pull request's own.
  */
-function baseSettings(root, base) {
+export function baseSettings(root, base) {
   const at = configAt(root, base);
   if (at) return at;
   const run = gitIn(root);
