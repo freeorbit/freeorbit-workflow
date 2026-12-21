@@ -11,7 +11,7 @@ import { isSecret } from "../../guard/guard.mjs";
 import { decisionFiles, rows as decisionRows } from "../../docs/lib/logs/decisions.mjs";
 import { questionRows } from "../../docs/lib/logs/questions.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
-import { everyHook, hook } from "../../index.mjs";
+import { hook } from "../../index.mjs";
 
 /**
  * A log's text, or null when it is missing or lies outside the project: a
@@ -100,10 +100,9 @@ function decisions(root, config, block) {
 
 /**
  * The review ledger's open findings, read by review's asks.mjs, which is
- * `review`: by default whether review is on or off, as wf doctor asks while it
- * is off; the table block's source passes it only while review is on.
+ * `review`: the table block's source passes it only while review is on.
  */
-export function ledger(root, config, review = everyHook("asks").find((each) => each.id === "review")) {
+function ledger(root, config, review) {
   if (!review) return { columns: COLUMNS.ledger, rows: [], empty: "Review is off in this project." };
   const text = read(root, config.logs.ledger);
   if (text == null) return { columns: COLUMNS.ledger, rows: [], empty: `No ${config.logs.ledger} in this project.` };

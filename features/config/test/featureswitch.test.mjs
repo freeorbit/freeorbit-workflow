@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -160,6 +160,18 @@ test("the doctor warns of a feature turned off with items still open", () => {
   assert.equal(step.status, "WARN");
   assert.match(step.note, /^review is off with 1 open finding in docs\/log\/review\/findings\.md; settle them/);
   assert.equal(leftOpen(merge(DEFAULTS, {})).status, "OK");
+  // A ledger outside the project, by its path or through a link, is not read (SECURITY.md).
+  const outside = mkdtempSync(join(tmpdir(), "wf-outside-"));
+  roots.push(outside);
+  writeFileSync(join(outside, "findings.md"), readFileSync(join(root, "docs", "log", "review", "findings.md")));
+  const out = relative(root, join(outside, "findings.md")).split(sep).join("/");
+  assert.equal(leftOpen(merge(DEFAULTS, { features: { review: "off" }, logs: { ledger: out } })).status, "OK", "a path that leads out");
+  rmSync(join(root, "docs", "log", "review", "findings.md"));
+  assert.equal(leftOpen(merge(DEFAULTS, { features: { review: "off" } })).status, "OK", "no ledger, nothing open");
+  if (process.platform !== "win32") {
+    symlinkSync(join(outside, "findings.md"), join(root, "docs", "log", "review", "findings.md"));
+    assert.equal(leftOpen(merge(DEFAULTS, { features: { review: "off" } })).status, "OK", "a link that leads out");
+  }
 });
 
 test("a project's own skill deny rule stays, even one shaped like a kit skill's", async () => {

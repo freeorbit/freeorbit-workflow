@@ -11,8 +11,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+# The scripts run with python3 -I, which leaves the script's own folder off the
+# path; the shared helpers sit beside it, in the kit, so that folder is added.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scanlib import program, utf8_stdin  # noqa: E402
+from scanlib import program, utf8_stdin
 
 scan = sys.argv[1]
 utf8_stdin()

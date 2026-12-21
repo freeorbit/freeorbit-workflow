@@ -13,14 +13,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
+# The helpers sit beside the tests, which run with python3 -I too.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scanlib import git as git_program, program
+
 HERE = Path(__file__).parent
 STRUCTURE = HERE / "structure-scan.py"
 # What wf scan passes for review.diffExclude ["docs/**", "plugins/*/testdata/fixtures/**"]:
 # the kit's own matcher's regular expressions (features/review/lib/scan.mjs excludePatterns).
 EXCLUDE = json.dumps(["^docs\\/.*$", "^plugins\\/[^/]*\\/testdata\\/fixtures\\/.*$"])
 OUTDATED = HERE / "direct-outdated.py"
-sys.path.insert(0, str(HERE))
-from scanlib import git as git_program, program  # noqa: E402
 
 # On Windows the scripts run only the git WF_GIT names, as the kit sets it.
 if os.name == "nt":

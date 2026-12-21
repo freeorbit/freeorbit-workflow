@@ -17,7 +17,7 @@ import { frames } from "../features/design/lib/storyboard.mjs";
 import { problems } from "../features/docs/lib/check.mjs";
 import { findEntries } from "../features/docs/lib/shape.mjs";
 import { openNeeds } from "../features/tracks/lib/signoffs.mjs";
-import { readJsonFile } from "../shared/process.mjs";
+import { readJsonFile } from "../shared/json.mjs";
 import { parseSkill, reconcile } from "../features/setup/lib/ai.mjs";
 import { syncGithub } from "../features/git/lib/github.mjs";
 

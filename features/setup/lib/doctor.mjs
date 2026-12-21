@@ -9,7 +9,6 @@ import path from "node:path";
 import { AI_TOOLS, oldKeysIn, reconcile } from "./ai.mjs";
 import { MARKETPLACE, PLUGIN, requireProblems } from "../../index.mjs";
 import { featuresOn, projectStates } from "../../config/lib/switches.mjs";
-import { ledger as openFindings } from "../../ask/lib/sources.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { kitSpec, parseJson, unknownKeys } from "../../config/lib/config.mjs";
 import { problems as docProblems } from "../../docs/lib/check.mjs";
@@ -20,7 +19,7 @@ import { roleProblems } from "../../config/lib/roles.mjs";
 import { viewEntry } from "../../ask/lib/view/view.mjs";
 import { retiredRuns } from "../../config/lib/config.mjs";
 import { report, toolFinder, toolRows, onPath, pathExtensions } from "./tools.mjs";
-import { hook } from "../../index.mjs";
+import { everyHook, hook } from "../../index.mjs";
 import { checkWorkflowState, trackWorkflowState } from "../../git/lib/github.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 
@@ -56,7 +55,7 @@ function configSteps(root, { config }) {
       const on = featuresOn(config, root);
       const left = [];
       if (!on.has("review")) {
-        const open = openFindings(root, config).rows.length;
+        const open = everyHook("doctor").find((each) => each.id === "review")?.openCount(root, config) ?? 0;
         if (open) left.push(`review is off with ${open} open finding${open === 1 ? "" : "s"} in ${config.logs.ledger}`);
       }
       return left.length ? warn(`${left.join("; ")}; settle them, or turn the feature on until they are`) : ok();

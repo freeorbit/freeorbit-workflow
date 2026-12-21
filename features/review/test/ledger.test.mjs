@@ -64,3 +64,22 @@ test("the summary rows, the open ones, and the details, an escaped pipe kept in 
   assert.deepEqual(openFindings(LEDGER).map((each) => each.id), ["SEC-002"]);
   assert.deepEqual(allDetails(LEDGER).get("SEC-002"), { Status: "proposed", Evidence: "Here \\| there." });
 });
+
+test("a finding is open while proposed, accepted, or deferred, as ledger.py counts it, and only a summary row is a finding", () => {
+  const statuses = ["proposed", "accepted", "deferred", "fixed", "verified", "accepted-risk", "superseded"];
+  const text = [
+    "| ID | Severity | Status | Title | Where |",
+    "| --- | --- | --- | --- | --- |",
+    ...statuses.map((status, i) => `| [A-${i + 1}](#a-${i + 1}) | Low | ${status} | t \\| ${i + 1} | x |`),
+    "",
+    "## Open",
+    "",
+    "| ID | Field |",
+    "| --- | --- |",
+    "| SEC-9 | proposed |",
+  ].join("\n");
+  assert.deepEqual(openFindings(text).map((each) => [each.id, each.status]), [["A-1", "proposed"], ["A-2", "accepted"], ["A-3", "deferred"]]);
+  assert.equal(openFindings(text)[0].title, "t \\| 1", "an escaped pipe stays escaped in its cell; ask's table unescapes it");
+  assert.deepEqual(openFindings(""), []);
+  assert.deepEqual(openFindings(undefined), []);
+});

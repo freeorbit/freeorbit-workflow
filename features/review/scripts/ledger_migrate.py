@@ -22,10 +22,12 @@ import sys
 from datetime import date
 from pathlib import Path
 
+# The scripts run with python3 -I, which leaves the script's own folder off the
+# path; the shared helpers sit beside it, in the kit, so that folder is added.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ledger import Closed, details_file, period_of, problems, relative  # noqa: E402
-from ledger_md import add_detail, block_at, field  # noqa: E402
-from scanlib import git  # noqa: E402
+from ledger import Closed, details_file, period_of, problems, relative
+from ledger_md import add_detail, block_at, field
+from scanlib import git
 
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 ANCHOR = re.compile(r"\]\(#([a-z]+-\d+)\)")

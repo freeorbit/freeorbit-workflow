@@ -93,7 +93,7 @@ export async function runFeaturesPage(root, args, log = console.log) {
   const { reconcile } = await import("../../setup/lib/ai.mjs");
   const { enabledPlugins } = await import("./switches.mjs");
   const { answersPath, ID, readSpec } = await import("../../ask/lib/life/store.mjs");
-  const { readJsonFile } = await import("../../../shared/process.mjs");
+  const { readJsonFile } = await import("../../../shared/json.mjs");
   const { VIEW_DIR } = await import("../../ask/lib/view/view.mjs");
   const { syncDocs } = await import("../../docs/lib/sync/sync.mjs");
   const [flag, id = PAGE_ID, ...rest] = args;
