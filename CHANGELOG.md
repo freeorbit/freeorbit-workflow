@@ -24,6 +24,20 @@ A project that squash-merges its pull requests found v2.13.0's gate failed every
 
 - **`npx wf review check --base`** fails when git here cannot read the base's config, as when it does not hold the base, or the config does not parse, and says so. It used the pull request's own config then, which could turn its own gate off. A base with no config has the defaults.
 
+## v2.15.1: a config the kit refuses says to run the package install when the project pins a newer kit
+
+A worktree keeps its own `node_modules`, so one made before an upgrade still runs the older kit. That kit refused the newer kit's settings as unknown keys and said no more, so the setting looked wrong rather than the install. The hint below comes from v2.15.1 on: a worktree still running an older kit gives the bare refusal, as before.
+
+### Upgrading
+
+1. Pin `v2.15.1` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track and review workflows install the new commit.
+2. In each worktree, run the package install after pulling an upgrade.
+
+### Fixed
+
+- When `.workflow/config.json` has an unknown key or a value the kit refuses, and `package.json` pins `freeorbit-workflow` to a newer version than the kit running, the error says so, names both versions, and says to run the package install. The pinned version is read from a tag (`#v2.15.0`), a git range (`#semver:^2.15.0`), or an npm range with one lowest version (`^2.15.0`, `>=2.15.0`), a pre-release among them, and a pre-release kit is older than its release. A pin to a commit or a folder, a range with an upper bound, or two pre-releases of one version give no hint.
+- `wf doctor` reads the kit's tag from `dependencies` too, when `devDependencies` has none, as the hint does.
+
 ## v2.15.0: each code commit can be reviewed, and a chunk end can require a review's depth
 
 Step 4, the last, of the review design (`docs/features/review-gates.md`). A review ran at chunk end, where the choice page could defer it again and again, and at a pull request with v2.13.0's gate. Now a project can have each code commit reviewed, and a chunk end held to a depth.

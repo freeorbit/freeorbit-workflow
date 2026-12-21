@@ -11,7 +11,7 @@ import { MARKETPLACE, PLUGIN, requireProblems } from "../../index.mjs";
 import { featuresOn, projectStates } from "../../config/lib/switches.mjs";
 import { ledger as openFindings } from "../../ask/lib/sources.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { parseJson, unknownKeys } from "../../config/lib/config.mjs";
+import { kitSpec, parseJson, unknownKeys } from "../../config/lib/config.mjs";
 import { problems as docProblems } from "../../docs/lib/check.mjs";
 import { hooksLine, hooksPathOf } from "../../git/lib/hooks.mjs";
 import { KIT_REPO } from "./init.mjs";
@@ -31,9 +31,9 @@ const skip = (note) => ({ status: "SKIP", note });
 const warn = (note, lines = []) => ({ status: "WARN", note, lines });
 const json = (root, file) => (existsSync(path.join(root, file)) ? parseJson(readFileSync(path.join(root, file), "utf8")) : null);
 
-/** The tag package.json pins the kit at, or null. */
+/** The tag package.json pins the kit at, in devDependencies or dependencies, or null. */
 export function pinnedTag(pkg) {
-  return pkg?.devDependencies?.["freeorbit-workflow"]?.match(/#(v[\w.-]+)$/)?.[1] ?? null;
+  return kitSpec(pkg)?.match(/#(v[\w.-]+)$/)?.[1] ?? null;
 }
 
 /** Each check as [label, run]; `io` swaps the outside calls for tests. */

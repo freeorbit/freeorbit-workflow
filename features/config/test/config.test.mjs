@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { globRegex, loadConfig, logGlobs, matcher, merge, PERSONAL, project, unknownKeys, userConfigPath, valueProblems } from "../lib/config.mjs";
+import { globRegex, kitSpec, loadConfig, logGlobs, matcher, merge, PERSONAL, project, staleKitHint, unknownKeys, userConfigPath, valueProblems } from "../lib/config.mjs";
 import { DEFAULTS, REASONS } from "../lib/defaults.mjs";
 
 test("a project's settings lay over the defaults, objects by key and lists whole", () => {
@@ -21,6 +21,49 @@ test("the review's verify pass is off unless a project turns it on", () => {
   assert.ok(REASONS["review.verify"], "the default says why");
   assert.equal(merge(DEFAULTS, { review: { verify: true } }).review.verify, true);
   assert.deepEqual(unknownKeys({ review: { verify: true } }), []);
+});
+
+test("a config a stale install refuses says to run the package install, when the project pins a newer kit", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "wf-stale-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const pin = (spec, at = "devDependencies") => writeFileSync(join(root, "package.json"), JSON.stringify({ [at]: { "freeorbit-workflow": spec } }));
+  for (const spec of ["git+https://github.com/freeorbit/freeorbit-workflow.git#v2.15.0", "github:freeorbit/freeorbit-workflow#semver:^2.15.0", "^2.15.0", "2.15.0", ">=2.15.0", "#semver:>= 2.15.0"]) {
+    pin(spec);
+    const hint = staleKitHint(root, () => "2.7.0");
+    assert.match(hint, /running here is 2\.7\.0, older than the 2\.15\.0 package\.json pins.*run the package install, then try again$/, spec);
+    assert.doesNotMatch(hint, /npm install/, "the hint names no package manager: a pnpm project installs with pnpm");
+    assert.equal(staleKitHint(root, () => "2.15.0"), "", `${spec}: the same kit`);
+    assert.equal(staleKitHint(root, () => "3.0.0-rc.1"), "", `${spec}: a newer kit`);
+    assert.match(staleKitHint(root, () => "2.15.0-rc.1"), /older than the 2\.15\.0/, `${spec}: a pre-release is older than its release`);
+  }
+  // A pre-release pin: older kits get the hint, the same pre-release and the release do not, and another pre-release of it is not judged.
+  pin("#v2.16.0-rc.2");
+  assert.match(staleKitHint(root, () => "2.15.1"), /older than the 2\.16\.0-rc\.2 package\.json pins/);
+  for (const running of ["2.16.0-rc.2", "2.16.0", "2.16.0-rc.1"]) assert.equal(staleKitHint(root, () => running), "", running);
+  pin("#v2.15.0", "dependencies");
+  assert.match(staleKitHint(root, () => "2.14.9"), /older than the 2\.15\.0/, "a runtime dependency counts too");
+  // A pin with no one lowest version, such as a commit, a folder, or a range with an upper bound, gives no hint, nor does a package.json that is not there or not JSON.
+  for (const spec of ["github:freeorbit/freeorbit-workflow#6f0044d", "file:../freeorbit-workflow", ">=2.0.0 <3.0.0", "2.x", 3]) {
+    pin(spec);
+    assert.equal(staleKitHint(root, () => "1.0.0"), "", String(spec));
+  }
+  writeFileSync(join(root, "package.json"), "{");
+  assert.equal(staleKitHint(root, () => "1.0.0"), "");
+  assert.equal(staleKitHint(join(root, "none"), () => "1.0.0"), "");
+  // loadConfig adds it to the refusal: this kit is older than a pin far ahead.
+  pin("^999.0.0");
+  mkdirSync(join(root, ".workflow"), { recursive: true });
+  writeFileSync(join(root, ".workflow", "config.json"), JSON.stringify({ newer: { setting: 1 } }));
+  assert.throws(() => loadConfig(root), /unknown key newer\. The kit running here is .*older than the 999\.0\.0 package\.json pins/);
+  writeFileSync(join(root, ".workflow", "config.json"), JSON.stringify({ logs: { ledgerKeep: "someday" } }));
+  assert.throws(() => loadConfig(root), /ledgerKeep.*older than the 999\.0\.0/);
+});
+
+test("the kit's pin is read from devDependencies, else dependencies, as text", () => {
+  assert.equal(kitSpec({ devDependencies: { "freeorbit-workflow": "#v1.0.0" }, dependencies: { "freeorbit-workflow": "#v2.0.0" } }), "#v1.0.0");
+  assert.equal(kitSpec({ dependencies: { "freeorbit-workflow": "#v2.0.0" } }), "#v2.0.0");
+  assert.equal(kitSpec({ devDependencies: { "freeorbit-workflow": 3 } }), null);
+  assert.equal(kitSpec(null), null);
 });
 
 test("an unknown key is named, so a typo is not silently ignored", () => {
