@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -127,11 +127,12 @@ test("a light run's diff leaves a change past its cap binary, and names it", asy
 
 test("a light run's diff names a code file a NUL byte keeps binary, and swaps a link that became a file for the file's text", async () => {
   const { root, sh } = attributed("*.mjs -diff\n", { "nul.mjs": "ok();\n", "target.mjs": "target();\n" });
-  symlinkSync("target.mjs", join(root, "link.mjs"));
-  sh("add", ".");
+  // The link is made in git's index, as Windows may not make one on disk, and core.symlinks lets a file replace it there.
+  sh("config", "core.symlinks", "true");
+  const blob = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: root, input: "target.mjs" }).toString().trim();
+  sh("update-index", "--add", "--cacheinfo", `120000,${blob},link.mjs`);
   sh("commit", "-qm", "link");
   writeFileSync(join(root, "nul.mjs"), "ok();\nevil(); // \0\n");
-  rmSync(join(root, "link.mjs"));
   writeFileSync(join(root, "link.mjs"), "now();\n");
   await scan(root, merge(DEFAULTS, {}), { mode: "diff", since: "HEAD", light: true });
   const diff = readFileSync(join(root, ".cache/review-scan/changes.diff"), "utf8");
