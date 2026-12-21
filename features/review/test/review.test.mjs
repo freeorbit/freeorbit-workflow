@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -89,13 +89,14 @@ test("a light run's diff shows a text file's change that .gitattributes marks bi
   writeFileSync(join(root, "icon.png"), png(4));
   await scan(root, merge(DEFAULTS, {}), { mode: "diff", since: "HEAD", light: true });
   const diff = readFileSync(join(root, ".cache/review-scan/changes.diff"), "utf8");
-  assert.match(diff, /^diff --git a\/a\.mjs b\/a\.mjs\nindex \S+ 100644\n--- a\/a\.mjs\n\+\+\+ b\/a\.mjs\n@@ -1 \+1 @@\n-export const a = 1;\n\+export const a = run\(\);\n/);
+  assert.match(diff, /\ndiff --git a\/a\.mjs b\/a\.mjs\nindex \S+ 100644\n--- a\/a\.mjs\n\+\+\+ b\/a\.mjs\n@@ -1 \+1 @@\n-export const a = 1;\n\+export const a = run\(\);\n/);
   assert.match(diff, /rename from old name\.ts\nrename to new name\.ts\n[^]*\+seven\(\);\n/, "a rename stays a rename");
   assert.match(diff, /--- a\/gone\.mjs\n\+\+\+ \/dev\/null\n@@ -1 \+0,0 @@\n-gone\(\);\n/);
   assert.match(diff, /\+\+\+ "b\/caf\\303\\251\.mjs"\n@@ -0,0 \+1 @@\n\+untracked\(\);\n/, "git quotes the name");
   for (const binary of ["a/logo.png and b/logo.png", "a/gone.png and /dev/null", "/dev/null and b/icon.png"]) assert.ok(diff.includes(`Binary files ${binary} differ\n`), binary);
   assert.doesNotMatch(diff, /Binary files .*\.(?:mjs|ts)/);
-  assert.doesNotMatch(diff, /\0|^# /m, "no NUL, and no note: nothing is past the cap");
+  assert.doesNotMatch(diff, /\0/);
+  assert.match(diff, /^# 3 changes show below only as "Binary files \.\.\. differ": [^\n]*\n# - a\/gone\.png b\/gone\.png\n# - a\/logo\.png b\/logo\.png\n# - a\/icon\.png b\/icon\.png\ndiff --git /, "the note names each change still binary");
   assert.equal(diff.match(/^diff --git /gm).length, 7, "each change once");
 });
 
@@ -112,16 +113,32 @@ test("a light run's diff shows a change git converts with working-tree-encoding,
   assert.match(diff, /\+\+\+ b\/new\.cs\n@@ -0,0 \+1 @@\n\+Untracked\(\);\n/, "an untracked file too");
 });
 
-test("a light run's diff names the changes git shows as binary past its cap, rather than check them", async () => {
+test("a light run's diff leaves a change past its cap binary, and names it", async () => {
   const big = `${"x".repeat(80)}\n`.repeat(Math.ceil(TEXT_CAP / 81));
   const { root } = attributed("*.mjs -diff\n", { "big.mjs": big, "small.mjs": "small();\n" });
   writeFileSync(join(root, "big.mjs"), `${big}more();\n`);
   writeFileSync(join(root, "small.mjs"), "smaller();\n");
   await scan(root, merge(DEFAULTS, {}), { mode: "diff", since: "HEAD", light: true });
   const diff = readFileSync(join(root, ".cache/review-scan/changes.diff"), "utf8");
-  assert.match(diff, /^# 1 change git shows as binary is past the 256 KiB [^\n]*\n# - "big\.mjs"\ndiff --git /);
+  assert.match(diff, /^# 1 change shows below only as "Binary files \.\.\. differ": [^\n]*past the 256 KiB [^\n]*\n# - a\/big\.mjs b\/big\.mjs\ndiff --git /);
   assert.match(diff, /Binary files a\/big\.mjs and b\/big\.mjs differ\n/);
   assert.match(diff, /-small\(\);\n\+smaller\(\);\n/, "a change after it still fits");
+});
+
+test("a light run's diff names a code file a NUL byte keeps binary, and swaps a link that became a file for the file's text", async () => {
+  const { root, sh } = attributed("*.mjs -diff\n", { "nul.mjs": "ok();\n", "target.mjs": "target();\n" });
+  symlinkSync("target.mjs", join(root, "link.mjs"));
+  sh("add", ".");
+  sh("commit", "-qm", "link");
+  writeFileSync(join(root, "nul.mjs"), "ok();\nevil(); // \0\n");
+  rmSync(join(root, "link.mjs"));
+  writeFileSync(join(root, "link.mjs"), "now();\n");
+  await scan(root, merge(DEFAULTS, {}), { mode: "diff", since: "HEAD", light: true });
+  const diff = readFileSync(join(root, ".cache/review-scan/changes.diff"), "utf8");
+  assert.match(diff, /^# 1 change shows below [^\n]*\n# - a\/nul\.mjs b\/nul\.mjs\n/);
+  assert.match(diff, /Binary files a\/nul\.mjs and b\/nul\.mjs differ\n/);
+  assert.equal(diff.match(/^deleted file mode 120000\n/gm)?.length, 1, "the link's deletion once");
+  assert.match(diff, /new file mode 100644\n[^]*\+now\(\);\n/);
 });
 
 test("binary changes in git's raw and numstat output: a rename's two paths, a name with a tab, and no old blob for a new file", () => {

@@ -11,13 +11,15 @@ A committed `.gitattributes` that marks a code file `-diff` or `binary`, such as
 ### Upgrading
 
 1. Pin `v2.16.4` in `package.json` and `.claude/settings.json`, and run the package install. Nothing else changes.
-   - A light run whose change git shows as binary costs one more `git diff` for each hundred such files, and reads none of them itself.
-   - The check covers 256 KiB of such changes, both sides of each counted in order. The ones past it, such as a large image or a minified bundle marked `-diff`, are named in lines starting `# ` at the top of `changes.diff`, for the reviewer to read in the work tree; they show only as changed below.
+   - A light run whose change git shows as binary costs one `git cat-file` and one more `git diff` for each batch of such files, and reads none of them itself.
+   - The check covers 256 KiB of such changes, both sides of each counted in order; one past it, such as a large image or a minified bundle marked `-diff`, stays binary.
+   - Each change that still shows only as binary is named in lines starting `# ` at the top of `changes.diff`, for the reviewer to read in the work tree when it is not an image or other binary.
 
 ### Security
 
 - **A `binary` or `-diff` attribute cannot hide a text file's change from the review's diff.** `npx wf scan diff --light` asks git which changes it shows as binary, makes those again with `--text`, and keeps git's text for each that holds no NUL byte, tracked or untracked, a rename staying a rename.
 - **Nor can a `working-tree-encoding`**, such as UTF-16, that makes the file on disk look binary: git's own output is what is checked, both sides converted as git converts them, and the kit reads no file for it, so a link in the work tree leads nowhere.
+- **A change git still shows as binary is named** at the top of `changes.diff`: a code file with a NUL byte in it, or saved as UTF-16 with no attribute to say so, is binary to git, and a run of an older kit showed no sign of it beyond `Binary files ... differ`.
 - **Outside it:** a file behind a `filter` attribute, such as Git LFS, is diffed as git stores it, the pointer, as before; `SECURITY.md` says so.
 
 ## v2.16.3: the code review that a lockfile change asks for reads the lockfile's change
