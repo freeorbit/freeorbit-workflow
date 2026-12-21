@@ -14,10 +14,15 @@ A project that squash-merges its pull requests found v2.13.0's gate failed every
 
 ### Fixed
 
-- **`npx wf review check --base <commit>`** passes when every commit on the branch and not on the base changes only the ledger and what `review.diffExclude` leaves out, whatever the ledger names; a merge counts only for what it changes beyond its parents, as before. It says the branch changes only those, and that no review is needed.
+- **`npx wf review check --base <commit>`** passes when the branch's net change, `git diff <base>...HEAD` as the pull request shows it, is only to the ledger and what `review.diffExclude` leaves out, whatever the ledger names. It says the branch changes only those, and that no review is needed. A merge that keeps the branch's side over the base's newer code, such as `git merge -s ours`, shows that code as changed, so it fails.
 - **A reviewed commit off HEAD's history**, after a squash merge or a rebase, covers HEAD when git still holds it and HEAD's tree differs from it only in the ledger and what the review leaves out. The code at HEAD is then the code reviewed. A base that moved on with code fails it, since that code shows in the difference; run a review at the head.
   - When git does not hold it, as in CI's clone once the merged branch is deleted, the check fails as before, and now says the commit is not on this history, perhaps after a squash merge or a rebase.
   - The commit gate's `npx wf review check --depth`, and the chunk end's `reviewed` gate, which holds to the ledger alone, take such a commit the same way, so a review on a branch still covers `main` after it is squash-merged.
+- **A path outside ASCII**, such as `docs/café.md`, counts as what the review leaves out when it is: git quoted it before, so it never matched, and a docs commit with such a name failed the gate.
+
+### Security
+
+- **`npx wf review check --base`** fails when git here cannot read the base's config, as when it does not hold the base, or the config does not parse, and says so. It used the pull request's own config then, which could turn its own gate off. A base with no config has the defaults.
 
 ## v2.15.0: each code commit can be reviewed, and a chunk end can require a review's depth
 

@@ -184,3 +184,38 @@ test("a rebased reviewed branch passes while its base moved on only in what the 
   assert.equal(moved.code, 1, "main's code shows in the tree's difference, so the run covers it no longer");
   assert.match(moved.out, /the head's code differs from it/);
 });
+
+test("a branch that changes no code passes by its net change: a clean merge of the base adds nothing, and a merge that keeps the branch's side over the base's newer code fails", () => {
+  const { root, commit } = repo();
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: root, encoding: "utf8" }).trim();
+  commit({ ".workflow/config.json": JSON.stringify({ review: { gates: { pr: "light" } } }) }, "the gate, on main");
+  git("switch", "-q", "-c", "docs");
+  commit({ "docs/café.md": "# Café\n" }, "a docs page with a name outside ASCII");
+  git("switch", "-q", "main");
+  const base = commit({ "src/a.js": "fixed\n" }, "a fix, on main");
+  git("switch", "-q", "docs");
+  git("merge", "-q", "--no-edit", "main");
+  const clean = run(root, "off", { base });
+  assert.equal(clean.code, 0, clean.out);
+  assert.match(clean.out, /^ok   the branch changes only the ledger/);
+  git("reset", "-q", "--hard", "HEAD~1");
+  git("merge", "-q", "--no-edit", "-s", "ours", "main");
+  const reverted = run(root, "off", { base });
+  assert.equal(reverted.code, 1, "the merge puts back main's code from before its fix, which no review saw");
+  assert.match(reverted.out, /^FAIL .*findings\.md is not here/);
+});
+
+test("with the base given, a base git does not hold, or whose config does not parse, fails, and one with no config has the defaults", () => {
+  const { root, commit } = repo();
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  const bare = git("rev-parse", "HEAD");
+  const head = commit({ ".workflow/config.json": JSON.stringify({ review: { gates: { pr: "off" } } }) }, "the branch turns its own gate off");
+  assert.match(run(root, "light", { base: bare }).out, /^review\.gates\.pr is off at the base/, "no config at the base: the defaults, off");
+  const unread = run(root, "off", { base: "1234567" });
+  assert.equal(unread.code, 1);
+  assert.match(unread.out, /^FAIL the base's config at 1234567 cannot be read here, so the gate's settings are unknown/);
+  commit({ ".workflow/config.json": "{ not json" }, "a config that does not parse");
+  const broken = git("rev-parse", "HEAD");
+  git("reset", "-q", "--hard", head);
+  assert.equal(run(root, "off", { base: broken }).code, 1, "never the pull request's own config, off");
+});
