@@ -14,6 +14,7 @@ import { OPEN_CHOICES } from "../../ask/lib/view/harness.mjs";
 import { FEATURE_IDS, SWITCH } from "../../index.mjs";
 import { realWithinOf } from "../../../shared/files.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
+import { KIT_ROOT } from "../../../shared/kit.mjs";
 
 export const CONFIG_PATH = ".workflow/config.json";
 
@@ -265,6 +266,47 @@ export function userConfig(env = process.env) {
 /** The project's own config file as written, {} with none: what it gives, before the defaults. */
 export const projectGiven = (root) => (existsSync(join(root, CONFIG_PATH)) ? readJsonFile(join(root, CONFIG_PATH), CONFIG_PATH) : {});
 
+/** How package.json pins the kit: its spec in devDependencies, else in dependencies, or null. */
+export const kitSpec = (pkg) => {
+  const spec = pkg?.devDependencies?.["freeorbit-workflow"] ?? pkg?.dependencies?.["freeorbit-workflow"];
+  return typeof spec === "string" ? spec : null;
+};
+
+// A version in a pin: a tag (#v2.15.0), a git range (#semver:^2.15.0), or an npm range (^2.15.0, >=2.15.0), its lowest
+// version, a pre-release (2.16.0-rc.1) among them.
+const PINNED = /(?:^|#(?:semver:)?)[~^=<>v ]*(\d{1,6})\.(\d{1,6})\.(\d{1,6})(-[0-9A-Za-z.-]{1,64})?$/;
+const RUNNING = /^(\d{1,6})\.(\d{1,6})\.(\d{1,6})(-[0-9A-Za-z.-]{1,64})?(?:\+.*)?$/;
+
+/**
+ * Whether version `a` is older than `b`, each [major, minor, patch, pre-release]: a pre-release is older than its
+ * release; two pre-releases of one version are not judged, so null.
+ */
+const older = (a, b) => {
+  const at = [0, 1, 2].find((i) => a[i] !== b[i]);
+  if (at !== undefined) return a[at] < b[at];
+  if (a[3] && b[3]) return a[3] === b[3] ? false : null;
+  return Boolean(a[3]) && !b[3];
+};
+const parts = (match) => [...match.slice(1, 4).map(Number), match[4] ?? ""];
+
+/**
+ * Why a config this kit refuses may be fine: the project pins a newer kit than
+ * the one running, which a worktree with its own stale node_modules runs. The
+ * hint to add to the refusal, or "" when the pin is not newer or cannot be read.
+ */
+export function staleKitHint(root, running = () => readJsonFile(join(KIT_ROOT, "package.json"), "the kit's package.json").version) {
+  try {
+    const pin = kitSpec(readJsonFile(join(root, "package.json"), "package.json"))?.trim().match(PINNED);
+    const version = String(running());
+    const run = version.match(RUNNING);
+    if (!pin || !run || !older(parts(run), parts(pin))) return "";
+    const pinned = `${pin.slice(1, 4).join(".")}${pin[4] ?? ""}`;
+    return `. The kit running here is ${version}, older than the ${pinned} package.json pins, so it may not know a newer kit's settings: run the package install, then try again`;
+  } catch {
+    return "";
+  }
+}
+
 /**
  * The project's config over a person's own settings, over the defaults: a
  * setting the project gives wins, one it leaves out is the person's. Throws
@@ -274,7 +316,7 @@ export function loadConfig(root, env = process.env) {
   const path = join(root, CONFIG_PATH);
   const given = existsSync(path) ? readJsonFile(path, CONFIG_PATH) : {};
   const unknown = unknownKeys(given);
-  if (unknown.length) throw new Error(`${CONFIG_PATH}: unknown key ${unknown.join(", ")}`);
+  if (unknown.length) throw new Error(`${CONFIG_PATH}: unknown key ${unknown.join(", ")}${staleKitHint(root)}`);
   const own = userConfig(env);
   const config = merge(merge(DEFAULTS, own), given);
   // A list of the logs the project does not set follows where its logs are, so a moved log keeps its merge and its checks.
@@ -283,7 +325,7 @@ export function loadConfig(root, env = process.env) {
   config.docs = { ...config.docs };
   for (const key of ["union", "history", "written"]) if (given.docs?.[key] === undefined) config.docs[key] = globs[key];
   const problems = valueProblems(config, given);
-  if (problems.length) throw new Error(`${CONFIG_PATH}: ${problems.join("; ")}`);
+  if (problems.length) throw new Error(`${CONFIG_PATH}: ${problems.join("; ")}${staleKitHint(root)}`);
   return config;
 }
 
