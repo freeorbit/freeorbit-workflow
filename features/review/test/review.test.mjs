@@ -199,7 +199,7 @@ test("a scan's errors go to its .err file, and one that failed and left no outpu
     review: {
       scans: {
         every: [
-          { name: "crashed", run: 'printf "Traceback (most recent call last):\\n  File x\\n\\x1b[31mValueError: boom\\x1b[0m\\n\\n" >&2; exit 1' },
+          { name: "crashed", run: 'printf "Traceback (most recent call last):\\n  File x\\n\\033[31mValueError: boom\\033[0m\\n\\n" >&2; exit 1' },
           { name: "found", run: 'echo "a finding" > "$SCAN/found.txt"; echo "warning: slow" >&2; exit 1' },
           { name: "quiet ok", run: "echo noted >&2" },
         ],
