@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { COMMENT_MARK, plain, postComment, reviewComment, runReviewComment, whereOf } from "../lib/comment.mjs";
+import { COMMENT_MARK, fileOf, heldAtHead, plain, postComment, reviewComment, runReviewComment, whereOf } from "../lib/comment.mjs";
 
 const config = merge(DEFAULTS, {});
 const L = "docs/log/review/findings.md";
@@ -74,7 +74,52 @@ test("each open finding is this pull request's, raised during it elsewhere, alre
 test("a finding's Where names a file inside the project, or none", () => {
   assert.deepEqual(whereOf("`src/a.js:12-14`"), { file: "src/a.js", from: 12, to: 14 });
   assert.deepEqual(whereOf("`package.json`"), { file: "package.json", from: null, to: null });
-  for (const cell of ["`../secret.md:1`", "`/etc/passwd`", "`a//b.js`", "`GHSA-1234`", "`a.js:1`)](https://evil.test", "`a b.js:1`", "`a.js`:1 [x](y)"]) assert.equal(whereOf(cell), null, cell);
+  assert.deepEqual(whereOf("`./src/a.js:3`"), { file: "src/a.js", from: 3, to: null }, "a leading ./ is the same file");
+  assert.deepEqual(whereOf("`Makefile:3`"), { file: "Makefile", from: 3, to: null }, "linked only when the head holds it, so an advisory's ID never is");
+  for (const cell of ["`../secret.md:1`", "`/etc/passwd`", "`a//b.js`", "`a/./b.js`", "`a.js:1`)](https://evil.test", "`a b.js:1`", "`a.js`:1 [x](y)", "`src/a.js:12, 40`"]) assert.equal(whereOf(cell), null, cell);
+  // Read loosely for which part a finding goes in: the first word, whatever follows it.
+  for (const [cell, file] of [["`Makefile:3`", "Makefile"], ["`src/a.js:12, 40`", "src/a.js"], ["`src/a.js:12:5`", "src/a.js"], ["`./src/a.js:3`", "src/a.js"], ["`GHSA-1234`", "GHSA-1234"], ["`../x.js:1`", null], ["", null]]) assert.equal(fileOf(cell), file, cell);
+});
+
+test("a Where the kit does not link still puts its finding in the right part", () => {
+  const was = { [L]: ledger(row("MOD-001", "Low", "accepted", "Old, in the Makefile", "#mod-001", "Makefile:12"), "", "") };
+  const now = { [L]: ledger(row("MOD-001", "Low", "accepted", "Old, in the Makefile", "#mod-001", "Makefile:12") + row("MOD-002", "Low", "proposed", "Two places", "#mod-002", "lib/q.py:4, 90") + row("MOD-003", "Low", "proposed", "Dotted", "#mod-003", "./src/a.js:3") + row("GH-1", "Low", "proposed", "An ID that reads as an issue", "#gh-1", "src/a.js:1"), "", "") };
+  const pr = { base: "1".repeat(40), head: "2".repeat(40), changed: ["Makefile", "src/a.js"], files: (names) => new Set(names.filter((name) => ["Makefile", "src/a.js", "lib/q.py"].includes(name))), repo: "acme/app", gate: { status: "fails", depth: "light", why: "" } };
+  const body = reviewComment(config, read(now), read(was), pr);
+  assert.match(body, /\*\*Review gate \(light\): fails\.\*\*\n/, "no reason, no trailing space");
+  assert.match(body, /### Already open, in files this pull request changes \(1\)\n\n.*\n.*\n\| MOD-001 \| Low \| accepted \| Old, in the Makefile \| \[`Makefile:12`\]/, "a path with no dot is a file the pull request changes");
+  assert.match(body, /### Open, raised during this pull request outside the files it changes \(1\)\n\n.*\n.*\n\| MOD-002 \|/, "a Where with two lines is not this pull request's when its file is not");
+  assert.match(body, /### Open, from this pull request \(2\)\n\n.*\n.*\n\| GH&#8203;-1 \| .*\n\| MOD-003 \| Low \| proposed \| Dotted \| \[`src\/a\.js:3`\]/, "an ID never reads as an issue reference; ./ is the same file");
+  assert.doesNotMatch(body, /\| GH-1 /);
+  const none = reviewComment(config, read(now), read(was), { ...pr, changed: [] });
+  assert.match(none, /\*\*This pull request:\*\* 0 open from it, 0 fixed, 0 closed by a decision\. 3 more raised during it, outside the files it changes\. Already open before it: 0 in files it changes, 1 elsewhere\./, "a pull request that changes no file");
+});
+
+test("the details have their own budget, and a part that would pass GitHub's limit is named, never cut open", () => {
+  const long = "x".repeat(700);
+  const many = Array.from({ length: 50 }, (_, i) => `MOD-${String(i + 1).padStart(3, "0")}`);
+  const now = { [L]: ledger(many.map((id) => row(id, "Low", "proposed", "y".repeat(150), `#${id.toLowerCase()}`, "src/a.js:1")).join(""), "", many.map((id) => detail(id, { Evidence: long, "Why it matters": long, Suggestion: long, Decision: long })).join("")) };
+  const was = { [L]: ledger(Array.from({ length: 50 }, (_, i) => row(`SEC-${String(i + 1).padStart(3, "0")}`, "Low", "accepted", "z".repeat(150), `#sec-${i + 1}`, "src/a.js:2")).join(""), "", "") };
+  now[L] = now[L].replace("## Summary\n\n### Open\n\n" + HEAD, "## Summary\n\n### Open\n\n" + HEAD + was[L].split(HEAD)[1].split("\n\n")[0] + "\n");
+  const body = reviewComment(config, read(now), read(was), { base: "1".repeat(40), head: "2".repeat(40), changed: ["src/a.js"], files: new Set(["src/a.js"]), repo: "acme/app", gate: { status: "passes", depth: "light", why: "ok." } });
+  assert.ok(body.length < 65536, `${body.length}`);
+  assert.equal((body.match(/<details>/g) ?? []).length, (body.match(/<\/details>/g) ?? []).length, "every fold is closed");
+  assert.match(body, /And \d+ more, in the ledger\.\n\n<\/details>/, "the details stop at their budget");
+  assert.match(body, /### Review state\n/, "the state is always there");
+});
+
+test("the head is asked only for the files the findings name", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const root = mkdtempSync(join(tmpdir(), "wf-comment-held-"));
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  git("init", "-q", "-b", "main");
+  mkdirSync(join(root, "src"));
+  writeFileSync(join(root, "src/a.js"), "a\n");
+  git("add", "-A");
+  git("-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "one");
+  assert.deepEqual([...heldAtHead(root)(["src/a.js", "nope.js", "src"])], ["src/a.js"], "a folder is not a file");
+  assert.deepEqual([...heldAtHead(root)([])], []);
+  assert.deepEqual([...heldAtHead(join(root, "none"))(["src/a.js"])], [], "git failing links nothing");
 });
 
 test("a cell is plain: no tag, link, or mention renders, and a pipe stays inside its cell", () => {

@@ -1,6 +1,6 @@
-// The pull request's review comment: what the code review found and what was done with it, read from the committed
-// ledger at the head against the base's, as Markdown tables, this pull request's own findings apart from the rest. `wf review comment` prints it, and with --post the
-// review workflow's comment job posts it once and edits it on each push. No model writes it: every cell is the
+// The pull request's review comment: what the code review found and what was done with it, its own findings first,
+// read from the committed ledger at the head against the base's, as Markdown tables. `wf review comment` prints it,
+// and with --post the review workflow's comment job posts it once and edits it on each push. No model writes it: every cell is the
 // ledger's own words, made plain, so nothing in it links out, mentions, or renders as HTML; the only links are
 // the kit's own, to a file this head holds, at this head.
 
@@ -22,6 +22,8 @@ const GONE = new Set(["verified", "superseded"]);
 // A table shows this many rows, then says how many more; GitHub keeps a comment up to 65,536 characters.
 const SHOWN = 50;
 const MOST = 60000;
+// The folded details of this pull request's own findings take at most this much of it.
+const DETAILS = 20000;
 const PERIOD_FILE = /^\d{4}-(?:W\d{2}|\d{2})\.md$/;
 // The worst first; a severity the kit does not name sorts last.
 const RANK = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
@@ -111,18 +113,37 @@ function rowsTable(columns, rows) {
 /** A table under `heading` with its count; "None." when empty. */
 const table = (heading, columns, rows) => `### ${heading} (${rows.length})\n\n${rows.length ? rowsTable(columns, rows) : "None.\n"}`;
 
-/** A finding's file and lines from its Where cell, { file, from, to }, or null for one that names no file, such as an advisory. */
+/** A path as a project names it: no leading `./`, and null for one that leads out or is not a path. */
+const cleanPath = (text) => {
+  const file = String(text ?? "").replace(/^(?:\.\/)+/, "");
+  return file && file.split("/").every((part) => part && part !== "." && part !== "..") ? file : null;
+};
+
+/**
+ * A finding's file and lines from its Where cell, { file, from, to }, when the cell is one path, and a line or
+ * lines, of a path's characters only: the form the kit links, when the head holds that file. Null otherwise.
+ */
 export function whereOf(cell) {
   const found = String(cell ?? "").trim().match(WHERE);
-  if (!found || !/[./]/.test(found[1]) || found[1].split("/").some((part) => part === ".." || part === "")) return null;
-  return { file: found[1], from: found[2] ? Number(found[2]) : null, to: found[3] ? Number(found[3]) : null };
+  const file = found ? cleanPath(found[1]) : null;
+  return file ? { file, from: found[2] ? Number(found[2]) : null, to: found[3] ? Number(found[3]) : null } : null;
+}
+
+/**
+ * The file a Where cell names, read loosely, for which part a finding goes in: its first word, before a colon,
+ * comma, or space, such as `Makefile` in \`Makefile:3\`, or `src/a.js` in \`src/a.js:12, 40\`. Null when it names
+ * no path, such as an advisory's ID.
+ */
+export function fileOf(cell) {
+  const word = String(cell ?? "").trim().replace(/^`/, "").match(/^[^\s:,#`|]{1,300}/)?.[0];
+  return word ? cleanPath(word) : null;
 }
 
 /**
  * A finding's Where as the comment shows it: a code span, linked to the file at the head when `pr` names the
  * repository and the head, and the head holds the file; the ledger's text, made plain, when it names no file.
  */
-function whereCell(cell, pr) {
+function whereCell(cell, pr, held) {
   const at = whereOf(cell);
   if (!at) {
     // An advisory's ID, or what else names no file: a code span when it holds only the characters a path may.
@@ -131,7 +152,7 @@ function whereCell(cell, pr) {
   }
   const lines = at.from ? `:${at.from}${at.to ? `-${at.to}` : ""}` : "";
   const shown = `\`${at.file}${lines}\``;
-  if (!pr.repo || !pr.head || !pr.files?.has(at.file)) return shown;
+  if (!pr.repo || !/^[0-9a-f]{40}$/.test(pr.head ?? "") || !held?.has(at.file)) return shown;
   const anchor = at.from ? `#L${at.from}${at.to ? `-L${at.to}` : ""}` : "";
   return `[${shown}](https://github.com/${pr.repo}/blob/${pr.head}/${at.file.split("/").map(encodeURIComponent).join("/")}${anchor})`;
 }
@@ -179,10 +200,15 @@ export function reviewComment(config, read, readBase, pr = {}) {
     return PERIOD_FILE.test(name) ? (detailsIn(`${ledgerClosedDetails}/${name}`).get(id) ?? {}) : {};
   };
   const changed = pr.changed ? new Set(pr.changed) : null;
+  // The files the head holds, of those the findings name: asked once, for those names alone.
+  const named = [...new Set([...head.values()].map((row) => fileOf(row.where)).filter(Boolean))];
+  const held = typeof pr.files === "function" ? pr.files(named) : (pr.files ?? null);
   const all = [...head].map(([id, row]) => {
-    const file = whereOf(row.where)?.file ?? null;
+    const word = fileOf(row.where);
+    // A word is a file when the pull request changes it, the head holds it, or it reads as a path.
+    const file = word && (changed?.has(word) || held?.has(word) || /[./]/.test(word)) ? word : null;
     // Raised: not in the base's ledger, so a run on this pull request found it. Touched: in a file it changes.
-    return { id, ...row, was: base.get(id)?.status ?? null, raised: !base.has(id), touched: Boolean(file && changed?.has(file)), file };
+    return { id, label: plain(id, 40), ...row, was: base.get(id)?.status ?? null, raised: !base.has(id), touched: Boolean(file && changed?.has(file)), file };
   });
   const fixedNow = all.filter((each) => FIXED.has(each.status) && !FIXED.has(each.was)).sort(bySeverity);
   const decided = all.filter((each) => DECIDED.has(each.status) && each.was !== each.status).sort(bySeverity);
@@ -193,7 +219,7 @@ export function reviewComment(config, read, readBase, pr = {}) {
   const raisedOutside = open.filter((each) => each.raised && changed && each.file && !each.touched);
   const touched = open.filter((each) => !each.raised && each.touched);
   const elsewhere = open.filter((each) => !each.raised && !each.touched);
-  const ids = (list) => list.map((each) => each.id ?? each).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+  const ids = (list) => list.map((each) => each.id ?? each).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).map((id) => plain(id, 40));
   const superseded = ids(all.filter((each) => each.status === "superseded" && each.was !== "superseded"));
   // Gone since the base: verified or superseded in this pull request and not kept. One already gone at the base was pruned by age, not by this work.
   const dropped = ids([...base].filter(([id, row]) => !head.has(id) && !GONE.has(row.status) && !DECIDED.has(row.status)).map(([id]) => id));
@@ -201,8 +227,8 @@ export function reviewComment(config, read, readBase, pr = {}) {
   const fieldOf = (each, name, max) => plain(details(each.id, each)[name] ?? "", max);
   // Only the rows a table shows have their details read; the count is the whole list's.
   const shown = (rows, cells) => [...rows.slice(0, SHOWN).map(cells), ...rows.slice(SHOWN).map(() => null)];
-  const where = (each) => whereCell(each.where, pr);
-  const openCells = (each) => [each.id, plain(each.severity, 20), each.status, plain(each.title), where(each), fieldOf(each, "Decision")];
+  const where = (each) => whereCell(each.where, pr, held);
+  const openCells = (each) => [each.label, plain(each.severity, 20), each.status, plain(each.title), where(each), fieldOf(each, "Decision")];
   const OPEN_COLUMNS = ["ID", "Severity", "Status", "Title", "Where", "Decision"];
   // What was done: the commit that fixed it and the note, the commit once when the note already names it.
   const done = (each) => {
@@ -210,29 +236,31 @@ export function reviewComment(config, read, readBase, pr = {}) {
     const note = fieldOf(each, "Note");
     return commit && !note.includes(commit) ? [commit, note].filter(Boolean).join(": ") : note || commit;
   };
-  const fixedTable = (heading, rows) => table(heading, ["ID", "Severity", "Status", "Title", "Where", "What was done"], shown(rows, (each) => [each.id, plain(each.severity, 20), each.status, plain(each.title), where(each), done(each)]));
+  const fixedTable = (heading, rows) => table(heading, ["ID", "Severity", "Status", "Title", "Where", "What was done"], shown(rows, (each) => [each.label, plain(each.severity, 20), each.status, plain(each.title), where(each), done(each)]));
   // The details of this pull request's own open findings, so its reviewer need not open the ledger.
+  // Each with its own budget, so the details never crowd out the tables after them.
   const withDetails = mine.slice(0, SHOWN).map((each) => [each, ["Evidence", "Why it matters", "Suggestion"].map((name) => [name, fieldOf(each, name, 600)]).filter(([, value]) => value)]).filter(([, fields]) => fields.length);
+  const detailLines = [];
+  let detailSize = 0;
+  let detailCount = 0;
+  for (const [each, fields] of withDetails) {
+    const block = [`**${each.label}**: ${plain(each.title)}`, "", ...fields.map(([name, value]) => `- **${name}:** ${value}`), ""];
+    const size = block.join("\n").length + 1;
+    if (detailSize + size > DETAILS) break;
+    detailLines.push(...block);
+    detailSize += size;
+    detailCount += 1;
+  }
+  const detailsLeft = withDetails.length - detailCount;
   const mineDetails = withDetails.length
-    ? [
-        "<details><summary>Details of the findings from this pull request</summary>",
-        "",
-        ...withDetails.flatMap(([each, fields]) => [
-          `**${each.id}**: ${plain(each.title)}`,
-          "",
-          ...fields.map(([name, value]) => `- **${name}:** ${value}`),
-          "",
-        ]),
-        "</details>",
-        "",
-      ].join("\n")
+    ? ["<details><summary>Details of the findings from this pull request</summary>", "", ...detailLines, ...(detailsLeft ? [`And ${detailsLeft} more, in the ledger.`, ""] : []), "</details>", ""].join("\n")
     : null;
   const gate = pr.gate;
   const verdict = !gate
     ? null
     : gate.status === "off"
       ? "**Review gate:** off, as `review.gates.pr` is at the base."
-      : `**Review gate${["light", "deep"].includes(gate.depth) ? ` (${gate.depth})` : ""}: ${gate.status}.** ${plain(gate.why.charAt(0).toUpperCase() + gate.why.slice(1), 400)}`;
+      : `**Review gate${["light", "deep"].includes(gate.depth) ? ` (${gate.depth})` : ""}: ${gate.status}.**${gate.why ? ` ${plain(gate.why.charAt(0).toUpperCase() + gate.why.slice(1), 400)}` : ""}`;
   const fixedCount = all.filter((each) => each.status === "fixed").length;
   const decidedCount = all.filter((each) => DECIDED.has(each.status)).length;
   const counts = [
@@ -243,26 +271,8 @@ export function reviewComment(config, read, readBase, pr = {}) {
   const commits = short(pr.base) && short(pr.head) ? `Base \`${short(pr.base)}\` → head \`${short(pr.head)}\`, from the ledger at the head against the base's. Edited on each push.` : "From the ledger at the head against the base's. Edited on each push.";
   const state = (name) => plain(stateLine(ledger, name), 200) || "not recorded";
   const folded = (heading, columns, rows) => (rows.length ? `<details><summary>${heading} (${rows.length})</summary>\n\n${rowsTable(columns, rows)}\n</details>\n` : null);
-  const parts = [
-    COMMENT_MARK,
-    "## Code review",
-    "",
-    verdict,
-    verdict ? "" : null,
-    counts,
-    "",
-    commits,
-    "",
-    table("Open, from this pull request", OPEN_COLUMNS, shown(mine, openCells)),
-    mineDetails,
-    fixedNow.some((each) => each.raised) ? fixedTable("Raised and fixed in this pull request", fixedNow.filter((each) => each.raised)) : null,
-    fixedNow.some((each) => !each.raised) ? fixedTable("Older findings fixed in this pull request", fixedNow.filter((each) => !each.raised)) : null,
-    superseded.length ? `Superseded in this pull request, each replaced by another finding: ${list(superseded)}.\n` : null,
-    dropped.length ? `Verified or superseded in this pull request, and not kept${config.logs.ledgerKeep === "archive" ? "" : ', as \`logs.ledgerKeep\` is "drop"'}: ${list(dropped)}.\n` : null,
-    decided.length ? table("Closed by a decision in this pull request", ["ID", "Severity", "Status", "Title", "Where", "Decision"], shown(decided, (each) => [each.id, plain(each.severity, 20), each.status, plain(each.title), where(each), fieldOf(each, "Decision")])) : null,
-    raisedOutside.length ? table("Open, raised during this pull request outside the files it changes", OPEN_COLUMNS, shown(raisedOutside, openCells)) : null,
-    touched.length ? table("Already open, in files this pull request changes", OPEN_COLUMNS, shown(touched, openCells)) : null,
-    folded(changed ? "Already open elsewhere" : "Already open before this pull request", OPEN_COLUMNS, shown(elsewhere, openCells)),
+  const top = [COMMENT_MARK, "## Code review", "", ...(verdict ? [verdict, ""] : []), counts, "", commits, ""].join("\n");
+  const tail = [
     "### Review state",
     "",
     `- **Last review run:** ${state("Last run")}`,
@@ -272,9 +282,32 @@ export function reviewComment(config, read, readBase, pr = {}) {
     `- **Light reviews since the last deep one:** ${lightRuns(ledger)}`,
     "",
     `In the whole ledger: ${open.length} open, ${fixedCount} fixed and waiting for the next run, ${decidedCount} closed by a decision.`,
-  ];
-  const body = `${parts.filter((part) => part !== null).join("\n")}\n`;
-  return body.length > MOST ? `${body.slice(0, MOST)}\n\nCut at ${MOST} characters; the ledger holds the rest.\n` : body;
+  ].join("\n");
+  // The parts, this pull request's own first. Each goes in whole or not at all, so a cut never leaves a table or
+  // a fold open, and those that would pass GitHub's limit are named instead.
+  const sections = [
+    ["Open, from this pull request", table("Open, from this pull request", OPEN_COLUMNS, shown(mine, openCells))],
+    ["the details", mineDetails],
+    ["Raised and fixed", fixedNow.some((each) => each.raised) ? fixedTable("Raised and fixed in this pull request", fixedNow.filter((each) => each.raised)) : null],
+    ["Older findings fixed", fixedNow.some((each) => !each.raised) ? fixedTable("Older findings fixed in this pull request", fixedNow.filter((each) => !each.raised)) : null],
+    ["Superseded", superseded.length ? `Superseded in this pull request, each replaced by another finding: ${list(superseded)}.\n` : null],
+    ["Not kept", dropped.length ? `Verified or superseded in this pull request, and not kept${config.logs.ledgerKeep === "archive" ? "" : ', as \`logs.ledgerKeep\` is "drop"'}: ${list(dropped)}.\n` : null],
+    ["Closed by a decision", decided.length ? table("Closed by a decision in this pull request", ["ID", "Severity", "Status", "Title", "Where", "Decision"], shown(decided, (each) => [each.label, plain(each.severity, 20), each.status, plain(each.title), where(each), fieldOf(each, "Decision")])) : null],
+    ["Raised outside its files", raisedOutside.length ? table("Open, raised during this pull request outside the files it changes", OPEN_COLUMNS, shown(raisedOutside, openCells)) : null],
+    ["Already open in its files", touched.length ? table("Already open, in files this pull request changes", OPEN_COLUMNS, shown(touched, openCells)) : null],
+    ["Already open elsewhere", folded(changed ? "Already open elsewhere" : "Already open before this pull request", OPEN_COLUMNS, shown(elsewhere, openCells))],
+  ].filter(([, text]) => text !== null);
+  const kept = [];
+  const left = [];
+  let size = top.length + tail.length + 400;
+  for (const [name, text] of sections) {
+    if (!left.length && size + text.length + 1 <= MOST) {
+      kept.push(text);
+      size += text.length + 1;
+    } else left.push(name);
+  }
+  const cut = left.length ? `Left out, to stay within GitHub's size for a comment: ${left.join(", ")}. The ledger holds them.\n` : null;
+  return `${[top, ...kept, cut, tail].filter((part) => part !== null).join("\n")}\n`;
 }
 
 /** A file's text at a commit, through git, or "" when it is not there. */
@@ -306,28 +339,42 @@ export function postComment(gh, repo, pr, body) {
   return ours ? "edited" : "posted";
 }
 
+// A git call the comment makes ends in a minute, as a failure, never a job that waits on it.
+const GIT = { encoding: "utf8", timeout: 60000, maxBuffer: 64 * 1024 * 1024 };
+
 /** The paths git lists with -z in `root`, or null when git fails. */
 const namesIn = (root, args) => {
-  const run = spawnSync(gitProgram(), args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const run = spawnSync(gitProgram(), args, { cwd: root, ...GIT });
   return run.status === 0 ? run.stdout.split("\0").filter(Boolean) : null;
 };
 
 /**
+ * Of `files`, the set the head holds, from one `git cat-file --batch-check`: those named alone, never the whole
+ * tree. Empty when git fails, so nothing is linked.
+ */
+export const heldAtHead = (root) => (files) => {
+  if (!files.length) return new Set();
+  const run = spawnSync(gitProgram(), ["cat-file", "--batch-check=%(objecttype)"], { cwd: root, ...GIT, input: files.map((file) => `HEAD:${file}`).join("\n") + "\n" });
+  if (run.status !== 0) return new Set();
+  const types = run.stdout.split("\n");
+  return new Set(files.filter((_, i) => types[i] === "blob"));
+};
+
+/**
  * What the comment says of the pull request beyond the ledger, as `reviewComment` takes it: the head, the files
- * it changes since its merge base with `base`, the files the head holds, for the links, and the gate's verdict,
- * as `wf review check --base` gives it.
+ * it changes since its merge base with `base`, a check of which files the head holds, for the links, and the
+ * gate's verdict, as `wf review check --base` gives it.
  */
 export function pullRequest(root, config, base, repo) {
-  const run = spawnSync(gitProgram(), ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" });
+  const run = spawnSync(gitProgram(), ["rev-parse", "HEAD"], { cwd: root, ...GIT });
   const head = run.status === 0 ? run.stdout.trim() : null;
   const changed = namesIn(root, ["diff", "-z", "--no-renames", "--name-only", `${base}...HEAD`]);
-  const files = repo && head ? new Set(namesIn(root, ["ls-tree", "-r", "-z", "--name-only", "HEAD"]) ?? []) : null;
   const said = [];
   const code = runReviewCheck(root, config, (line) => said.push(String(line)), { base });
   const depth = baseSettings(root, base)?.review.gates?.pr ?? "off";
   const why = said.join(" ").replace(/^(?:ok|FAIL)\s+/, "");
   const status = code !== 0 ? "fails" : depth === "off" ? "off" : "passes";
-  return { base, head, changed, files, repo, gate: { status, depth, why } };
+  return { base, head, changed, files: heldAtHead(root), repo, gate: { status, depth, why } };
 }
 
 /**
