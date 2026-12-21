@@ -17,7 +17,7 @@ A file goes where its owner's other files are; this table says where each kind l
 | A file that is | Goes in |
 | --- | --- |
 | Code no feature owns: processes, the shell, files, locks, HTML, words, Windows, the browser's protocol | `shared/`, its tests in `shared/test/` |
-| Code of a feature, or of an always-on part such as ask, docs, or config (no `feature.json`; its parts are in `ALWAYS_ON`) | `features/<id>/`: `feature.json` (its registry entry), `commands.mjs`, `choose.mjs`, its hook files (`docchecks.mjs`, `gates.mjs`, `doctor.mjs`, `asks.mjs`, each naming what `lib/` offers that part), `lib/`, `scripts/` (what runs in a project outside Node, with its Python tests beside it), `skills/`, `agents/`, `templates/`, `test/` |
+| Code of a feature, or of an always-on part such as ask, docs, or config (no `feature.json`; its parts are in `ALWAYS_ON`) | `features/<id>/`: `feature.json` (its registry entry), `commands.mjs`, `choose.mjs`, its hook files (`docchecks.mjs`, `gates.mjs`, `doctor.mjs`, `asks.mjs`, `files.mjs`, each naming what `lib/` offers that part), `lib/`, `scripts/` (what runs in a project outside Node, with its Python tests beside it), `skills/`, `agents/`, `templates/`, `test/` |
 | A skill or an agent | its feature's `skills/` or `agents/`; every skills folder and agent is listed in `.claude-plugin/plugin.json` |
 | The guard | `features/guard/`: `guard.mjs`, the hook, `policy.mjs`, which reads the policies, and `hooks.json` |
 | A blind agent's policy, what it may read, search, run, and fetch | its feature's `guard.json`, keyed by the agent's name; the agent's name goes in `GUARDED` in `features/guard/guard.mjs` too |
@@ -39,7 +39,7 @@ Imports go one way, from a feature to the shared code it builds on, so a feature
 - **`features/index.mjs`**, the registry, imports no kit code, only Node's, and reads each `feature.json` as data, so the config can read its IDs and switch words. A test holds this, and the guard's imports.
 - **A feature's `commands.mjs`** imports its own code inside each command, since `bin/wf.mjs` loads every one at start, the branch hooks' runs too. A test holds this.
 - **A feature** imports `shared/`, the always-on parts, and the features it requires. `test/layout.test.mjs` fails an import that crosses into a feature it does not require.
-- **An always-on part, or a feature another does not require, calls a feature** through its hook file: `hook(id, name, on)` in `features/index.mjs` gives the file while the feature is in `on`, the features that are on, and null while it is off; `HOOKS` names each hook and what it may export, and a test holds every hook file to it. A hook file is loaded with `require`, so nothing it reaches may await at its top.
+- **An always-on part, or a feature another does not require, calls a feature** through its hook file: `hook(id, name, on)` in `features/index.mjs` gives the file while the feature is in `on`, the features that are on, and null while it is off; `on` is `featuresOn` in `features/config/lib/switches.mjs`, the one rule `wf` refuses a command by, never a set built by hand, but for `wf init`'s `initFeatures`, the same rule before init has written `.claude/settings.json`; `HOOKS` names each hook and what it may export, and a test holds every hook file to it. A hook file is loaded with `require`, so nothing it reaches may await at its top.
 
 ## Before a pull request
 
