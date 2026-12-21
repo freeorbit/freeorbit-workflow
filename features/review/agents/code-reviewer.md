@@ -23,6 +23,7 @@ The prompt names:
 - **Mode:** `security`, `structure`, `performance`, or `verify`.
 - **Scope:** `full`, or a list of files changed since the last review.
 - **Diff:** a file holding the changes in scope, on a light diff run.
+- **Dependency diff:** in security mode, a file holding the changed lines of the dependency files the scope and the diff leave out, such as lockfiles: only those that say where a package comes from, its hash, or its version.
 - **Scanner output:** a folder of JSON and text files, in security, structure, and performance mode.
 - **Drafts:** the draft findings to check, in verify mode.
 - **Ledger**, **Closed**, **Closed details**, **Decisions:** the findings ledger, its closed summary, the folder of closed findings' details, and the decisions folder.
@@ -39,7 +40,7 @@ Only what the prompt names, and:
 - The decisions log, the files under the Decisions folder, one per area and topic. Search them for a draft finding's topic, and never read one in full.
 - The ledger. Read its Summary, which ends at the `## Open` heading. Search for one ID when you need a finding's details, and never read the file in full. Verify mode does not read the ledger.
 - The closed summary: one row per finding closed as rejected, accepted-risk, or accepted-cost, each linking to its details in a file of the closed details folder. Verified and superseded findings are not kept, unless its intro says they are archived there. Search the summary for a file path or a few title words, then search the linked file for that one ID. Never read either in full.
-- The diff file, the scope list, and the scanner output folder the prompt names, including any files copied into that folder for review.
+- The diff file, the dependency diff, the scope list, and the scanner output folder the prompt names, including any files copied into that folder for review.
 - On the web, only the sources Web names. A search names them in `allowed_domains`; the guard refuses one that does not.
 
 ## What you must not read
@@ -64,6 +65,7 @@ In diff scope with no diff file, read the changed files and what they call or ar
 
 1. Read the threat model. It says what is protected, from whom, and at which boundaries. With no threat model, walk the rubric's security rules instead and say so.
 2. Read every file in the scanner output folder. Each advisory at a version in a lockfile is a `DEP-` finding. Use the advisory's ID, its severity, the dependency path, and the first fixed version. One finding per advisory, not one per crate that pulls it in. An outdated package with no advisory is Info, and only in full scope. A secret scanner's record is a `SEC-` finding against the rubric's rule for stored secrets, and a fuzzer output that ends in a crash is a `SEC-` finding against its rule for untrusted input.
+   With a dependency diff, read it whole. A package whose source moves to another host or off the registry, or whose hash changes while its version does not, is a `SEC-` finding against the rubric's rule for pinned bytes; a new package or version that comes from the registry it came from is not, unless an advisory names it. Its hunks give the lockfile's lines: read the file there for the package a line belongs to. Its first line says how many changed lines it leaves out.
 3. Walk each boundary in the threat model that the code in scope touches, and check that what must hold there does. Follow a value across files: from where it enters to where it is used. Check the `SEC-` rules as you go, and any permission or content-security config when it is in scope.
 4. A code finding is a `SEC-` finding. A real risk at no listed boundary, or under no rule, is an `STD-` finding that names what the threat model or rubric should add. Do not stretch a rule to fit.
 5. A gap the threat model lists under "Known gaps" is not a finding, unless you have evidence it has grown. Say so under "Still present".

@@ -51,12 +51,54 @@ export function statusPaths(out) {
 export const touchesDeps = (paths, depFiles) => paths.some((p) => depFiles.includes(path.basename(p)));
 
 /**
- * What `wf scan diff` says of a changed dependency file after its Scope line: that the deps scans ran, or, with
- * review.scans.deps empty, that nothing checks those review.diffExclude leaves out of the review's diff (`leftOut`), such
- * as lockfiles; "" when none changed.
+ * What `wf scan diff` says of a changed dependency file after its Scope line: whether the deps scans ran, and, when
+ * one review.diffExclude leaves out of the review's diff changed, such as a lockfile, that its lines that say what an
+ * install fetches are in deps.diff (`depsDiff`) for the security pass; "" when none changed.
  */
-export const depsLine = (changed, scans, leftOut) =>
-  !changed ? "" : scans.length ? " A dependency file changed, so the deps scans ran." : leftOut ? " A dependency file changed, and review.scans.deps lists no scan, so nothing checks the ones the review's diff leaves out, such as lockfiles." : " A dependency file changed, and review.scans.deps lists no scan, so the review's diff is all that checks it.";
+export function depsLine(changed, scans, depsDiff) {
+  if (!changed) return "";
+  const ran = scans.length ? " A dependency file changed, so the deps scans ran" : " A dependency file changed, and review.scans.deps lists no scan";
+  if (depsDiff) return `${ran}; the lines the review's diff leaves out of it, such as a lockfile's sources and hashes, are in ${SCAN_DIR}/deps.diff, for the security pass.`;
+  return scans.length ? `${ran}.` : `${ran}, so the review's diff is all that checks it.`;
+}
+
+/**
+ * A changed lockfile line that says which bytes an install fetches: where from, their hash, or their version, in
+ * npm's, Yarn's, pnpm's, and Bun's words, or any hash or address on it, such as Bun's package arrays and a
+ * dependency's spec that names a tarball.
+ */
+const FETCH_LINE = /\b(?:resolved|resolution|tarball|integrity|checksum|version)\b|\bsha(?:1|256|384|512)-|:\/\//i;
+
+/**
+ * The part of a `git diff -U0` of dependency files the security pass reads: each file's header lines, and each hunk
+ * that changes a FETCH_LINE, with only those lines. Returns { text, kept, left }, the changed lines kept and left out.
+ */
+export function fetchLines(diff) {
+  const out = [];
+  let inHunk = false;
+  let hunk = null;
+  let kept = 0;
+  let left = 0;
+  for (const line of diff.split("\n")) {
+    if (line.startsWith("diff --git ") || (!inHunk && !line.startsWith("@@"))) {
+      if (line.startsWith("diff --git ")) inHunk = false;
+      if (line) out.push(line);
+    } else if (line.startsWith("@@")) {
+      inHunk = true;
+      hunk = line;
+    } else if (line.startsWith("+") || line.startsWith("-")) {
+      if (!FETCH_LINE.test(line.slice(1))) {
+        left += 1;
+        continue;
+      }
+      if (hunk) out.push(hunk);
+      hunk = null;
+      out.push(line);
+      kept += 1;
+    }
+  }
+  return { text: out.length ? `${out.join("\n")}\n` : "", kept, left };
+}
 
 /** The hot paths a hot-paths doc lists, each { name, files }: its Hot paths table's Path cell, and the globs in code spans in its Files cell. */
 export function hotPaths(text) {
@@ -105,6 +147,32 @@ function writeDiff(root, since, scope, review) {
 }
 
 /**
+ * deps.diff, for the security pass: the change since `since` to each of `files`, the dependency files
+ * review.diffExclude leaves out of changes.diff, cut to fetchLines. `--text` and no textconv or external diff, so a
+ * committed .gitattributes cannot show a lockfile as binary or through a filter; only Bun's binary lockb stays one.
+ * Returns whether it wrote the file: false when git shows no change, as for a change undone in the work tree.
+ */
+function writeDepsDiff(root, since, files) {
+  const plain = ["-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames"];
+  const binary = (file) => file.endsWith(".lockb");
+  const untracked = new Set(git(root, ["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean));
+  const literal = (list) => list.map((file) => `:(literal)${file}`);
+  const tracked = files.filter((file) => !untracked.has(file));
+  let diff = "";
+  for (const [list, text] of [[tracked.filter((file) => !binary(file)), ["--text"]], [tracked.filter(binary), []]]) {
+    if (list.length) diff += git(root, ["diff", ...plain, ...text, since, "--", ...literal(list)]);
+  }
+  for (const file of files.filter((each) => untracked.has(each))) {
+    diff += spawnSync(gitProgram(), ["diff", "--no-index", ...plain, ...(binary(file) ? [] : ["--text"]), "--", "/dev/null", file], { cwd: root, encoding: "utf8", maxBuffer: 1 << 30 }).stdout ?? "";
+  }
+  if (!diff.trim()) return false;
+  const { text, left } = fetchLines(diff);
+  const intro = `# The change since ${since} to the dependency files review.diffExclude leaves out of changes.diff, cut to the lines that say where a package comes from, its hash, or its version: resolved, resolution, tarball, integrity, checksum, or version, or a hash or an address. ${left} other changed ${left === 1 ? "line is" : "lines are"} left out; read the file at a hunk's lines for them, such as the package a line belongs to.\n`;
+  writeFileSync(path.join(root, SCAN_DIR, "deps.diff"), intro + text);
+  return true;
+}
+
+/**
  * The Python 3 program a scan runs as "$PYTHON": python3, WF_PYTHON, or on
  * Windows the interpreter the py launcher's -3 picks, by its full path, as the
  * ledger runs, since "$PYTHON" takes no arguments of its own. With none, a
@@ -150,8 +218,8 @@ function runAll(root, scans, env) {
 
 /**
  * A review's scans. `mode` is "full" or "diff"; a diff run needs `since`, and `light` also writes changes.diff.
- * Returns { scope, ran: [[name, code]], deps, depsLeftOut, performance: { runs, touched }, languages }, depsLeftOut
- * whether a changed dependency file is one review.diffExclude leaves out, and leaves every
+ * Returns { scope, ran: [[name, code]], deps, depsDiff, performance: { runs, touched }, languages }, depsDiff
+ * whether it wrote deps.diff, the change to the dependency files review.diffExclude leaves out, and leaves every
  * output in .cache/review-scan, with hot-paths.txt naming the hot paths the performance pass walks,
  * and languages.txt the files in scope each language rubric covers.
  */
@@ -168,14 +236,16 @@ export async function scan(root, config, { mode, since, light = false, performan
   mkdirSync(dir, { recursive: true });
   let scope = [];
   let deps = mode === "full";
-  let depsLeftOut = false;
+  let depsDiff = false;
   if (mode === "diff") {
     const changed = changedFiles(root, since);
     deps = touchesDeps(changed, review.depFiles);
-    const leftOut = matcher(review.diffExclude);
-    depsLeftOut = changed.some((each) => leftOut(each) && touchesDeps([each], review.depFiles));
     scope = inScope(changed, review.diffExclude, (p) => existsSync(path.join(root, p)));
     writeFileSync(path.join(dir, "scope.txt"), scope.length ? `${scope.join("\n")}\n` : "");
+    // A lockfile the review's diff leaves out still changes what an install fetches, so the security pass reads that part of it.
+    const leftOut = matcher(review.diffExclude);
+    const depsLeftOut = [...new Set(changed)].filter((each) => each && leftOut(each) && touchesDeps([each], review.depFiles)).sort();
+    if (depsLeftOut.length) depsDiff = writeDepsDiff(root, since, depsLeftOut);
   }
   const languages = languagesIn(review.languages, { mode, scope });
   if (languages.length) writeFileSync(path.join(dir, "languages.txt"), languagesText(config, languages));
@@ -195,7 +265,7 @@ export async function scan(root, config, { mode, since, light = false, performan
     ran.push(...(await runAll(root, moved(review.scans.perf), env)));
   }
   if (mode === "diff" && light) writeDiff(root, since, scope, review);
-  return { scope, ran, deps, depsLeftOut, performance, languages };
+  return { scope, ran, deps, depsDiff, performance, languages };
 }
 
 /** Whether a scan's result means it never ran or never finished: a missing command (127), one it could not run (126), or a signal. */

@@ -36,7 +36,7 @@ export const commands = {
     const root = projectRoot();
     const config = loadConfig(root);
     const result = await scan(root, config, { mode, since: mode === "diff" ? since : undefined, light: args.includes("--light"), performance });
-    if (mode === "diff") console.log(`Scope: ${result.scope.length} files, in .cache/review-scan/scope.txt.${depsLine(result.deps, config.review.scans.deps, result.depsLeftOut)}`);
+    if (mode === "diff") console.log(`Scope: ${result.scope.length} files, in .cache/review-scan/scope.txt.${depsLine(result.deps, config.review.scans.deps, result.depsDiff)}`);
     console.log(performanceLine(performance ? { ...config.review, performance: performance === "on" ? "always" : "off" } : config.review, result.performance));
     console.log(languageLine(config, result.languages));
     // The verify pass runs in the skill; the scan says whether this run asked for it, so the skill reads one line.

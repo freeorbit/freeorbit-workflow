@@ -46,7 +46,7 @@ npx wf scan diff <since>           # deep: scope list and scans; the agent reads
 npx wf scan full                   # when asked, or when Last reviewed is none
 ```
 
-It empties `.cache/review-scan`, writes `scope.txt`, runs the `every` scans, the `deps` scans when a dependency file changed or in full mode, the `full` scans in full mode, then the `structure` scans.
+It empties `.cache/review-scan`, writes `scope.txt`, runs the `every` scans, the `deps` scans when a dependency file changed or in full mode, the `full` scans in full mode, then the `structure` scans. A diff run whose change reaches a `review.depFiles` file that `review.diffExclude` leaves out of the diff, such as a lockfile, also writes `deps.diff`: that file's changed lines that say where a package comes from, its hash, or its version, since a swapped source or hash at the same version is what the deps scans miss. Its `Scope:` line says when it did.
 
 `--performance on` or `off` overrides `review.performance` for the run, and `--verify` or `--no-verify` overrides `review.verify`; the choice page adds them.
 
@@ -55,6 +55,7 @@ Its `Performance pass:` line says whether the performance pass runs, from `revie
 Its `Language rubrics:` line names the rubric of each language in `review.languages` that the scope touches, and the scan writes `languages.txt`, the files each covers. Every pass reads them.
 
 - **Nothing in scope** and no dependency file changed: say "No new findings", close the run as in step 6, and stop.
+- **Nothing in scope** but the scan wrote `deps.diff`, as for a lockfile-only change: run the security pass alone in step 2.
 - **Code in a repo the scope list does not reach:** copy those files into `.cache/review-scan` now, after the scan has emptied it, so the agent can read them.
 - **A scanner missing:** name it, give the install command from the project's tools doc, and stop. Do not install it.
 
@@ -68,6 +69,7 @@ Run the `code-reviewer` agent once for each pass, in parallel: security, structu
 Mode: security | structure | performance
 Scope: full | <the lines of scope.txt>
 Diff: .cache/review-scan/changes.diff
+Dependency diff: .cache/review-scan/deps.diff; security mode only
 Scanner output: .cache/review-scan, files: <file names; languages.txt when written; structure mode: the structure scan files; performance mode: hot-paths.txt and the perf scan files>
 Ledger: <logs.ledger>
 Closed: <logs.ledgerClosed>
@@ -83,7 +85,7 @@ Reads: <review.reads>, and each `<area docs>/data-model.md` that exists, for CS-
 Web: <review.web>
 ```
 
-Take those settings from `npx wf config`, which prints the kit's defaults too; the agent has no shell, and the project's config file holds only what the project changed. Leave out the `Diff` line when no diff was written, and a setting's line when it is empty.
+Take those settings from `npx wf config`, which prints the kit's defaults too; the agent has no shell, and the project's config file holds only what the project changed. Leave out the `Diff` line when no diff was written, the `Dependency diff` line when the scan wrote no `deps.diff`, and a setting's line when it is empty.
 
 ## 3. Verify
 
