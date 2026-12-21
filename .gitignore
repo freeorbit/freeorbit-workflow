@@ -2,3 +2,4 @@ node_modules/
 plugins/*/evals/results/
 __pycache__/
 .cache/
+dev/lint/.venv/

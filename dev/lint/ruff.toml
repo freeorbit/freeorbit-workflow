@@ -1,0 +1,19 @@
+# ruff's config for the kit's lint, which dev/lint.mjs runs on every Python file git tracks.
+target-version = "py310"
+
+[lint]
+# Ruff's defaults (E4, E7, E9, F), then PY-ERR's bugbear and blind-except rules, PY-DEFAULT's mutable defaults (B006), and
+# PY-CMD's and PY-LOAD's security rules (S): a shell, eval, pickle, or an unsafe YAML load.
+select = ["E4", "E7", "E9", "F", "B", "BLE", "S"]
+ignore = [
+  # Every subprocess call with an argument list, which PY-CMD allows; S602 and S604 still report shell=True.
+  "S603",
+  # A program found on the PATH, such as git, which is how the scripts start every tool they run.
+  "S607",
+  # A one-line lambda given a name is the scripts' way to write a small helper, as the kit's JavaScript does with an arrow function.
+  "E731",
+]
+
+[lint.per-file-ignores]
+# A test checks with assert, which the scripts' tests run without -O.
+"*_test.py" = ["S101"]

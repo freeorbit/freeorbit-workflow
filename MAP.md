@@ -56,9 +56,20 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `hooks-timing.mjs`: Times the git hooks' path on this computer, as git runs it: a new Node process for `wf hooks pre-commit` on every commit and `wf hooks pre-push` on every push, each against Node's own start.
 - `issue-reader.md`: You read the issues people opened on the freeorbit-workflow repository, and draft how each should be triaged.
 - `issues.mjs`: This repository's own issue process, for the `issues` skill in .claude/skills.
+- `lint.mjs`: The kit's lint and type check, as CI runs them: tsc and ESLint's promise rules on the JavaScript, ruff and pyright on the Python.
 - `map.mjs`: `npm run map`: writes MAP.md, every tracked file of the kit by folder, each with what it is for, so a person or an agent finds the right file without opening many.
 - `move.mjs`: `node dev/move.mjs <from> <to> [<from> <to> ...] [--write]`: moves kit files or folders with git mv, and rewrites every relative import, dynamic import, and `new URL("…", import.meta.url)` that point…
 - `smoke.mjs`: A new project's first hour on this computer, end to end, with the kit from this checkout: init, the docs check and the doctor, the branch hooks, the tracks, a question sheet, the web driver against a…
+
+## dev/lint/
+
+- `eslint.config.mjs`: ESLint's config for the kit's lint, which dev/lint.mjs runs: the recommended rules and typescript-eslint's promise rules.
+- `package-lock.json`: The lint's tools' lockfile, which pins every package they need, with its hash.
+- `package.json`: The lint's tools, for CI and dev/lint.mjs only: tsc, ESLint with typescript-eslint, and pyright, at pinned versions.
+- `pyrightconfig.json`: pyright's config for the type check of the Python scripts.
+- `requirements.txt`: ruff for the lint, pinned with the hash of each of its wheels.
+- `ruff.toml`: ruff's config for the lint of the Python scripts: the rules it selects, and why each it leaves out is off.
+- `tsconfig.json`: tsc's config for the type check of the JavaScript, and the program ESLint's promise rules read types from.
 
 ## docs/adoption/
 
@@ -799,7 +810,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `bump.test.mjs`, `guard-timing.test.mjs`, `layout.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `scripts.test.mjs`, `shell.test.mjs`, `temp.mjs`, `text-and-paths.test.mjs`, `windows.test.mjs`
+- Tests: `bump.test.mjs`, `guard-timing.test.mjs`, `layout.test.mjs`, `lint.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `scripts.test.mjs`, `shell.test.mjs`, `temp.mjs`, `text-and-paths.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 

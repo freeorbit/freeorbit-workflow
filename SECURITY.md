@@ -90,6 +90,15 @@ The `issues` skill in `.claude/skills` and `dev/issues.mjs` triage this reposito
 - **Every GitHub write is the script's.** Labels and types from fixed lists, comments from templates with checked slots, split titles of plain words, all on this repository, after a dry run and Ken's yes.
 - **No command from an issue runs.** Reproducing a bug means a test the session writes itself, run in a throwaway folder after Ken sees each command, never in a consumer project.
 
+## This repository's own lint
+
+`node dev/lint.mjs`, which CI's `lint` job runs, is the one place the repository runs third-party code: tsc, ESLint with typescript-eslint, and pyright from npm, and ruff from PyPI. They are not part of the kit and do not ship with it: `package.json`'s `files` leaves out `dev/`, and the kit's own dependencies stay empty.
+
+- **Pinned bytes.** `dev/lint/package-lock.json` pins every npm package with its hash, and `dev/lint/requirements.txt` pins ruff, which has no dependencies, with the hash of each of its wheels. npm installs with `npm ci`, and pip with `--require-hashes`, `--only-binary :all:`, and `--no-deps`.
+- **No install script runs.** npm installs with `--ignore-scripts`, and pip only unpacks wheels. Python runs with `-I`, so no file in the checkout stands in for venv or pip.
+- **No secret.** The job checks out with `persist-credentials: false`, holds the workflow's `contents: read` token and no secret, and runs on `pull_request`, never `pull_request_target`. An install that fails, such as a hash that does not match, fails the job.
+- **Advisories by hand.** `npm ci` lists any advisory against the pinned packages in the job's log, and nothing fails on one; a maintainer moves a pin by hand, and ruff's are checked on PyPI.
+
 ## Known risks, accepted
 
 - **One person per machine.** The ask-pages server checks the Host and Origin of each request and a per-page token on every write, so another website cannot read or answer an ask. It does not tell this user from another account on the same machine: any local account can read the inbox and the answer history, and fetch a page with its token. The kit is for a developer's own machine. On a shared one, stop the server (`npx wf view stop`) when not asking. (Review 2026-11-17, SA-1.)
