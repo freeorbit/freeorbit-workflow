@@ -7,9 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { checkAnswers } from "../../ask/lib/answers.mjs";
+import { checkAnswers } from "../../ask/lib/life/answers.mjs";
 import { buildPage } from "../../ask/lib/page.mjs";
-import { answersPath, askDir } from "../../ask/lib/store.mjs";
+import { answersPath, askDir } from "../../ask/lib/life/store.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { pageCache } from "../lib/server/cache.mjs";
 

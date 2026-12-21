@@ -14,7 +14,7 @@
 // table's rows come inline or from a named source; a part is a project's
 // block list, filled from `with`. Nothing a spec says becomes HTML or a path.
 
-import { erdBlockData } from "./erd.mjs";
+import { erdBlockData } from "./erd/erd.mjs";
 
 /**
  * Each block kind the kit draws, and the function that checks it and makes
@@ -29,7 +29,7 @@ const BLOCK_DATA = {
   diff: diffData,
   chart: chartData,
   diagram: diagramData,
-  // A data model: tables, columns, keys, and links, from the spec or the project's SQLite migrations (features/ask/lib/erd.mjs).
+  // A data model: tables, columns, keys, and links, from the spec or the project's SQLite migrations (features/ask/lib/erd/erd.mjs).
   erd: (raw, where, problems, ctx) => ctx.prepared?.get(raw) ?? erdBlockData(raw, where, problems, ctx),
 
   timeline: timelineData,

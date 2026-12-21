@@ -17,6 +17,7 @@ import { questionProblems, questionWarnings } from "./logs/questions.mjs";
 import { readPlanDocs, workItemProblems } from "./plan.mjs";
 import { docProblems, ownText, syncedFiles } from "./sync/sync.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
+import { latestToday, localToday } from "../../../shared/dates.mjs";
 import { hooks } from "../../index.mjs";
 import { roleProblems, rolesBlock, withBlock } from "../../config/lib/roles.mjs";
 import { chunkId, laneOf, laneProblems } from "./lanes.mjs";
@@ -326,23 +327,6 @@ function checkRoles({ config, files }, has) {
     if (fresh !== null && fresh !== text) problems.push(`${path}: the Who decides block is out of date, run wf roles --write`);
   }
   return problems;
-}
-
-/** Today in this computer's time zone, as YYYY-MM-DD. */
-export function localToday(now = new Date()) {
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-}
-
-/**
- * The latest date anywhere on Earth now: the date at UTC+14, the furthest
- * ahead any time zone runs. A date a person writes can be no later than this,
- * wherever they or the check run. Comparing against the runner's own today
- * failed a date written in Australia (UTC+11) on a CI runner in UTC, still on
- * the day before (2026-11-11, PR #45); today plus a day would let through a
- * date no time zone has reached yet.
- */
-export function latestToday(now = new Date()) {
-  return new Date(now.getTime() + 14 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 /** Every problem in the project's docs, generic checks first, then each extension's. */

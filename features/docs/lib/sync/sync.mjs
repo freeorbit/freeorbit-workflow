@@ -25,7 +25,7 @@ import { configDoc, configSchema, SCHEMA_FILE } from "../../../config/lib/doc.mj
 import { indexProblems, withIndex } from "./index.mjs";
 import { BLOCK_END, BLOCK_START, rolesBlock } from "../../../config/lib/roles.mjs";
 import { withUnion } from "../logs/union.mjs";
-import { localToday } from "../check.mjs";
+import { localToday } from "../../../../shared/dates.mjs";
 import { realWithin } from "../../../../shared/files.mjs";
 import { gitProgram } from "../../../../shared/shell.mjs";
 

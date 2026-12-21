@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { runAsk } from "../../ask/lib/index.mjs";
+import { runAsk } from "../../ask/lib/command.mjs";
 import { teamFor } from "../lib/client.mjs";
 import { teamServe } from "../lib/server.mjs";
 import { codeFolders } from "../../../test/fixtures/kit.mjs";

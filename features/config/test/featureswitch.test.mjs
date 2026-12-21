@@ -154,7 +154,7 @@ test("every skill of a switchable feature checks its switch first", () => {
 test("the doctor warns of a feature turned off with items still open", () => {
   const root = project();
   mkdirSync(join(root, "docs", "log", "review"), { recursive: true });
-  writeFileSync(join(root, "docs", "log", "review", "findings.md"), "# Review findings\n\n| ID | Severity | Status | Title | Where |\n| --- | --- | --- | --- | --- |\n| SEC-01 | High | proposed | A finding | a.ts |\n");
+  writeFileSync(join(root, "docs", "log", "review", "findings.md"), "# Review findings\n\n| ID | Severity | Status | Title | Where |\n| --- | --- | --- | --- | --- |\n| [SEC-01](#sec-01) | High | proposed | A finding | a.ts |\n");
   const leftOpen = (config) => doctorSteps(root, { config }).find(([label]) => label === "a feature turned off leaves nothing open")[1]();
   const step = leftOpen(merge(DEFAULTS, { features: { review: "off" } }));
   assert.equal(step.status, "WARN");

@@ -5,19 +5,15 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import { stampOf } from "../../../../../shared/json.mjs";
 import { waitingSince } from "../waiting.mjs";
-import { answersPath, archivePath, askDir, isArchived, readSpec } from "../../store.mjs";
+import { answersPath, archivePath, askDir, isArchived, readSpec } from "../../life/store.mjs";
 
 // Each page's inbox line, with the times of the files it was made from, so a
 // poll reads and parses again only the pages that changed since (P-1).
 // Kept for each state rule given, as a test may give another.
 const LINES = new WeakMap();
 const mtime = (file) => statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
-// A file as it is now: its time, inode, and size, since a file written whole twice in one millisecond keeps its time.
-const stampOf = (file) => {
-  const st = statSync(file, { throwIfNoEntry: false });
-  return st ? `${st.mtimeMs}:${st.ino}:${st.size}` : "-";
-};
 /** How many days an answered page stays in the inbox; its answers stay in wf ask history. */
 export const ANSWERED_DAYS = 30;
 /** Whether an inbox line has left the inbox: answered, and last changed (`last`, in ms) more than ANSWERED_DAYS before `now`. */
@@ -29,7 +25,7 @@ export const byInboxOrder = (a, b) => RANK[a.state] - RANK[b.state] || b.asked.l
 /**
  * Every ask page of the projects, waiting ones first, then newest. `stateOf`
  * gives a page's `{ state, open, answers }`, the one rule for what answered
- * means (askState in features/ask/lib/answers.mjs). A page answered more than
+ * means (askState in features/ask/lib/life/answers.mjs). A page answered more than
  * ANSWERED_DAYS ago is left out, so the list does not grow with every ask.
  */
 export function inbox(list, stateOf, liveOf = () => null, now = Date.now()) {
@@ -45,7 +41,7 @@ export function inbox(list, stateOf, liveOf = () => null, now = Date.now()) {
       if (!specAt) continue;
       const answeredAt = mtime(answersPath(project.view, id));
       // The agent's replies and its more ask again, so they are in the stamp too.
-      const stamp = [join(page, "spec.json"), answersPath(project.view, id), join(page, "live.json"), join(page, "replies.json"), join(page, "more.json"), archivePath(project.view, id)].map(stampOf).join("|");
+      const stamp = [join(page, "spec.json"), answersPath(project.view, id), join(page, "live.json"), join(page, "replies.json"), join(page, "more.json"), archivePath(project.view, id)].map((file) => stampOf(file) ?? "-").join("|");
       const cacheKey = `${project.view}\0${id}`;
       let line = lines.get(cacheKey);
       if (line?.stamp !== stamp) {

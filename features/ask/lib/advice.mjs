@@ -97,6 +97,12 @@ export function pictureAdvice(spec) {
  */
 export const LIMITS = { text: 160, label: 60, why: 200, optionWhy: 160, detail: 300, look: 200, explained: 1200 };
 
+/**
+ * Each piece of wording in `questions`, as the spec reads them, that is over
+ * its LIMITS: the question, its why and detail, and each option's, row's,
+ * edit's, field's, and scale end's words, with room for a question that sets
+ * explain. Each problem names the place, its length, and the limit.
+ */
 export function lengthProblems(questions) {
   const problems = [];
   const over = (where, value, max) => {

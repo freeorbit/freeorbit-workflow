@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { answersPath, askDir } from "../../../ask/lib/store.mjs";
+import { answersPath, askDir } from "../../../ask/lib/life/store.mjs";
 import { writeWhole } from "../../../../shared/files.mjs";
 
 const FLUSH_MS = 1000;

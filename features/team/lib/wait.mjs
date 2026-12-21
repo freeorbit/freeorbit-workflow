@@ -1,16 +1,16 @@
 // The kit's side of `wf ask wait` on a team server, and which pages go to
-// one: features/ask/lib/index.mjs calls these when the project's config names a team
+// one: features/ask/lib/command.mjs calls these when the project's config names a team
 // server and the page does not stay on this machine. The design is
 // docs/features/team-server.md.
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { answersMarkdown } from "../../ask/lib/answers.mjs";
-import { keepRound, writeReplies } from "../../ask/lib/live.mjs";
-import { withMore, withOptions } from "../../ask/lib/more.mjs";
+import { answersMarkdown } from "../../ask/lib/life/answers.mjs";
+import { keepRound, writeReplies } from "../../ask/lib/life/live.mjs";
+import { withMore, withOptions } from "../../ask/lib/life/more.mjs";
 import { readAnswers } from "../../ask/lib/page.mjs";
-import { answersPath, askDir, otherSession, readSpec } from "../../ask/lib/store.mjs";
+import { answersPath, askDir, otherSession, readSpec } from "../../ask/lib/life/store.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
 import { sleep } from "../../../shared/process.mjs";
 import { markWaiting as markTeamWaiting, pageState, sayOrigin, teamFor, tellTold, Unreachable } from "./client.mjs";

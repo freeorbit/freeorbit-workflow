@@ -1,5 +1,5 @@
 // Reading a project's SQLite migrations, for an ask page's data model
-// (features/ask/lib/erd.mjs): run in a process of its own, which schemaOf starts with
+// (features/ask/lib/erd/erd.mjs): run in a process of its own, which schemaOf starts with
 // the files on stdin and a time limit, so a migration that runs long or grows
 // without end stops that process, never the kit. It writes JSON to stdout:
 // `{ before, after, plans }`, `before` and `after` each `{ tables, skipped }`

@@ -9,12 +9,13 @@
 //   .cache/view/history/<id>/<at>-<n>.json  { at, hash, answers }, one per send
 //   .cache/view/history/<id>/spec-<hash>.json   the page each round answered
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { answersMarkdown, repliesPath } from "./answers.mjs";
-import { liveBlocks, list, str } from "./blocks.mjs";
-import { writeWhole } from "../../../shared/files.mjs";
+import { liveBlocks, list, str } from "../blocks.mjs";
+import { writeWhole } from "../../../../shared/files.mjs";
+import { keptJson, readJson } from "../../../../shared/json.mjs";
 import { askDir, historyDir, ID, samePeople } from "./store.mjs";
 
 export const LIVE_STATES = ["running", "waiting", "done", "failed"];
@@ -25,68 +26,15 @@ export const LIVE_LIMITS = { step: 200, line: 500, log: 200, reply: 2000, replie
 export const liveFile = (view, id) => join(askDir(view, id), "live.json");
 export const repliesFile = repliesPath;
 
-const readJson = (file, fallback) => {
-  try {
-    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
 /** A live page's status now, or null. */
 export const readLive = (view, id) => readJson(liveFile(view, id), null);
 /** The agent's replies under the page's questions, by question id. */
 export const readReplies = (view, id) => readJson(repliesFile(view, id), {});
 
-// The files a page's poll reads, as last parsed, by path, with the stamp they had, as more.mjs keeps its own: a page
-// polls every few seconds, and each file is parsed again only when it changes. Each is written whole, by a rename, so a
-// new write is a new inode. What is kept is frozen, since every poll shares it. At most POLL_KEPT files and
-// POLL_BYTES of them are kept, the least read going first; a file larger than a tenth of that is read each time.
-const POLL_KEPT = 500;
-const POLL_BYTES = 32 * 1024 * 1024;
-const polled = new Map();
-let polledBytes = 0;
-const unkeep = (file) => {
-  polledBytes -= polled.get(file)?.size ?? 0;
-  polled.delete(file);
-};
-const frozen = (value) => {
-  if (value && typeof value === "object" && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    for (const each of Object.values(value)) frozen(each);
-  }
-  return value;
-};
-const pollJson = (file, fallback) => {
-  const st = statSync(file, { throwIfNoEntry: false });
-  if (!st) {
-    unkeep(file);
-    return fallback;
-  }
-  const stamp = `${st.mtimeMs}:${st.ino}:${st.size}`;
-  const kept = polled.get(file);
-  if (kept?.stamp === stamp) {
-    polled.delete(file);
-    polled.set(file, kept);
-    return kept.value;
-  }
-  let value;
-  try {
-    value = frozen(JSON.parse(readFileSync(file, "utf8")));
-  } catch {
-    return fallback;
-  }
-  unkeep(file);
-  if (st.size > POLL_BYTES / 10) return value;
-  polled.set(file, { stamp, value, size: st.size });
-  polledBytes += st.size;
-  while (polled.size > POLL_KEPT || polledBytes > POLL_BYTES) unkeep(polled.keys().next().value);
-  return value;
-};
 /** A live page's status for a poll: as readLive, parsed again only when the file changed, and frozen, as it is shared. */
-export const liveNow = (view, id) => pollJson(liveFile(view, id), null);
+export const liveNow = (view, id) => keptJson(liveFile(view, id), null);
 /** The agent's replies for a poll: as readReplies, parsed again only when the file changed, and frozen, as they are shared. */
-export const repliesNow = (view, id) => pollJson(repliesFile(view, id), {});
+export const repliesNow = (view, id) => keptJson(repliesFile(view, id), {});
 
 /**
  * A live update laid over the status before it: `{ live, problems }`.

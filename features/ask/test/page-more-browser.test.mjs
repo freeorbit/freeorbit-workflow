@@ -9,7 +9,7 @@ import { test } from "node:test";
 
 import { buildPage } from "../lib/page.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
-import { answersPath } from "../lib/store.mjs";
+import { answersPath } from "../lib/life/store.mjs";
 import { markWaiting } from "../lib/view/waiting.mjs";
 import { example, theBrowser, openPage, js, until, press, click, chosen, choices, type } from "./fixtures/page-browser.mjs";
 
@@ -41,7 +41,7 @@ test("Ask for more asks the agent in place; its reply shows under the question, 
   await click("#q-q2 .more-box .btn.primary", "Ask");
   await until(`document.querySelector("#q-q2 .more-thread .ask")`, "the ask under the question");
   assert.match(await js(`document.querySelector("#q-q2 .more-thread").textContent`), /Show an example.*Waiting for the agent/s);
-  const { readAsks, addMore, moreBlocks } = await import("../lib/more.mjs");
+  const { readAsks, addMore, moreBlocks } = await import("../lib/life/more.mjs");
   assert.equal(readAsks(view, spec.id).q2[0].text, "Show an example");
   addMore(view, spec, "q2", moreBlocks({ md: "Like this:\n\n```js:41\nconst a = 1;\nconst b = 2;\n```" }, {}));
   await until(`document.querySelector("#q-q2 .more-reply .code-view")`, "the agent's reply", 8000);
@@ -189,7 +189,7 @@ test("a proposed option comes back as one to pick, and is sent", async () => {
   await click("#q-q1 .more-box .more-kind button", "Propose an option");
   await type("#q-q1 .more-box textarea", "Both, behind a setting");
   await click("#q-q1 .more-box .btn.primary", "Ask");
-  const { readAsks, addMore } = await import("../lib/more.mjs");
+  const { readAsks, addMore } = await import("../lib/life/more.mjs");
   await until(`document.querySelector("#q-q1 .more-thread .ask")`, "the ask");
   assert.equal(readAsks(view, spec.id).q1[0].kind, "option");
   addMore(view, spec, "q1", { options: [{ id: "both", label: "Both", why: "Behind a setting." }] });
@@ -217,7 +217,7 @@ test("details written at build fold under the question, a code block shows its l
   assert.match(await js(`document.querySelector(".page-more").textContent`), /Why this page\./, "the page's own details show first");
   await type(".page-more .more-box textarea", "Why now?");
   await click(".page-more .more-box .btn.primary", "Ask");
-  const { readAsks, addMore, PAGE } = await import("../lib/more.mjs");
+  const { readAsks, addMore, PAGE } = await import("../lib/life/more.mjs");
   await until(`document.querySelector(".page-more .more-thread .ask")`, "the ask about the page");
   assert.equal(readAsks(view, spec.id)[PAGE][0].text, "Why now?");
   // A reply as v1.18.0 kept it, with the nodes it parsed then: the page draws its source.
@@ -227,7 +227,7 @@ test("details written at build fold under the question, a code block shows its l
 
 test("the agent's Markdown is drawn whole: a table, a link, a quote, a nested list, and code inside a list item", async () => {
   const { view, spec } = await openPage(choices(1), { before: agentWaits });
-  const { addMore, moreBlocks } = await import("../lib/more.mjs");
+  const { addMore, moreBlocks } = await import("../lib/life/more.mjs");
   const source = [
     "Two ways, with ask_more_test left as it is:",
     "",

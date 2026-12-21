@@ -17,14 +17,14 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { askDir, readSpec } from "../../ask/lib/store.mjs";
+import { askDir, readSpec } from "../../ask/lib/life/store.mjs";
 import { buildPage, readAnswers } from "../../ask/lib/page.mjs";
-import { againWords } from "../../ask/lib/answers.mjs";
-import { againStep } from "../../ask/lib/later.mjs";
-import { answered } from "../../ask/lib/answers.mjs";
+import { againWords } from "../../ask/lib/life/answers.mjs";
+import { againStep } from "../../ask/lib/life/later.mjs";
+import { answered } from "../../ask/lib/life/answers.mjs";
 import { asker } from "../../ask/lib/view/hub.mjs";
 import { loadConfig, projectRoot, readText } from "../../config/lib/config.mjs";
-import { localToday } from "../../docs/lib/check.mjs";
+import { localToday } from "../../../shared/dates.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
 import { askedOn, noteAnswer, questionNote, questionRows, UNTIED } from "../../docs/lib/logs/questions.mjs";
 import { kindsFor } from "../../../shared/kinds.mjs";

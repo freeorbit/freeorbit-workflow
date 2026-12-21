@@ -7,8 +7,8 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { alive } from "../../../shared/process.mjs";
-import { waitingSince } from "./view/waiting.mjs";
+import { alive } from "../../../../shared/process.mjs";
+import { waitingSince } from "../view/waiting.mjs";
 import { askState } from "./answers.mjs";
 import { readLive } from "./live.mjs";
 import { answersPath, archivePath, askDir, historyDir, ID, isArchived, readSpec } from "./store.mjs";

@@ -14,11 +14,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { againWords, answerLine, answered } from "./answers.mjs";
-import { buildPage, readAnswers } from "./page.mjs";
-import { stillToDo } from "./buildorder.mjs";
+import { buildPage, readAnswers } from "../page.mjs";
+import { stillToDo } from "../buildorder.mjs";
 import { askDir, readSpec } from "./store.mjs";
-import { askedOn, noteAnswer, questionNote, questionRows, UNTIED } from "../../docs/lib/logs/questions.mjs";
-import { printable } from "../../../shared/words.mjs";
+import { askedOn, noteAnswer, questionNote, questionRows, UNTIED } from "../../../docs/lib/logs/questions.mjs";
+import { printable } from "../../../../shared/words.mjs";
 
 /** The most questions answered beside them that a page shows: enough to see the decision they were part of. */
 const SIBLINGS = 30;

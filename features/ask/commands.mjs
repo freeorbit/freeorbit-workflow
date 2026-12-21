@@ -6,7 +6,7 @@ import { loadConfig, projectRoot } from "../config/lib/config.mjs";
 
 export const commands = {
   async ask(args) {
-    const { runAsk } = await import("./lib/index.mjs");
+    const { runAsk } = await import("./lib/command.mjs");
     return runAsk(args);
   },
 

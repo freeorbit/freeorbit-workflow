@@ -169,28 +169,19 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## features/ask/lib/
 
 - `advice.mjs`: Advice on a page that builds but could ask better: grouping, the template it fits, its pictures, and the wording problems that stop it.
-- `answers.mjs`: An ask page's answers: checked against the spec they answer, written as Markdown for the agent and the record, and turned into rows of the decisions and open-questions logs.
 - `blocks.mjs`: An ask page's blocks: the parts a page shows around its questions, checked and made ready here so the page only draws data.
 - `buildorder.mjs`: The chunks of the build order a question left for later may be asked again at: Later's "Ask again" offers them, and wf ask record takes one only when the build order still lists it.
 - `claudetheme.mjs`: The Claude Desktop theme on this machine, so an ask page can look like the app beside it.
-- `erd.mjs`: A data model for an ask page's erd block and its datamodel template: tables, their columns and keys, and the links between them, from tables the spec lists or from the project's SQLite migrations.
+- `command.mjs`: `wf ask`: ask a person on a page beside the chat.
 - `fieldnames.mjs`: Every field a spec may carry, by place, so a misspelt one is named and never silently dropped.
 - `fields.mjs`: `wf ask fields <part>`: one template's, question type's, or block's fields and limits, so an agent reads a few lines in place of the whole skill.
-- `index.mjs`: `wf ask`: ask a person on a page beside the chat.
-- `later.mjs`: The page of questions left for later: each question as it was asked, with its options, their reasons, the recommendation, its details and pictures, and the note left with it, under a section that say…
-- `live.mjs`: What an ask page says between builds: a live page's status while a step runs, the agent's replies under questions, every round of answers sent, and what changed since the page was last asked.
 - `markdown.mjs`: The Markdown an ask page draws, as the page parses it: the kit loads the page's own parser (features/ask/lib/browser/markdown.js), as rules.mjs loads its rules, so the checks and the tests read what…
-- `model-check.mjs`: `wf ask model-check <id> | --chunk <chunk>`: at chunk end, whether the project's migrations build the data model the person approved on a datamodel page, with the deletes and links they chose there.
-- `more.mjs`: Asking the agent for more, on a page still open: the person asks for more on one question, or on the page, or proposes an option; the agent, woken by `wf ask wait`, answers in place with blocks (Mark…
 - `page.mjs`: The ask page: one HTML file per spec, under .cache/view/ask/<id>/, with its pictures copied beside it.
 - `placeholder.mjs`: A stand-in picture for the ask page examples, so `wf ask example <template>` builds as it is in a project that has none of the screens it names.
-- `prune.mjs`: Which ask pages a clean-up may remove: `wf ask prune` and `wf disk`.
 - `questions.mjs`: One question of a spec checked: its type, options, pictures, rows, fields, owners, and follow-up condition, with the sizes each keeps to.
 - `rules.mjs`: The page's own rules, loaded from the file the page runs (features/ask/lib/browser/state.js): what an answer is, when a follow-up shows, whether a number is on a scale, and what is wrong with a form…
 - `sources.mjs`: The named sources a table block can show: logs the kit already keeps, read when the page is built.
 - `spec.mjs`: An ask page's spec: what `wf ask page` reads.
-- `sqlite-read.mjs`: Reading a project's SQLite migrations, for an ask page's data model (features/ask/lib/erd.mjs): run in a process of its own, which schemaOf starts with the files on stdin and a time limit, so a migra…
-- `store.mjs`: Where an ask page and its answers live on disk, under a project's .cache/view: the one place that knows the layout.
 - `styles.mjs`: The ask pages' and the inbox's styles: the parts in features/ask/lib/browser/style, joined in file order (10 the tokens, 20 the frame, 30 pictures, 40 the footer, popovers, receipt, and inbox, 50 blo…
 - `templates.mjs`: The kit's ask-page templates, a launch page's runs and options, and a project's own templates kept as data: each expands its items into plain questions, so the page, the answers, and the record read…
 
@@ -244,6 +235,21 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `chunk.mjs`: Chunk start's choice page: which chunk to start or carry on, or a quick fix outside any chunk, from the build order, the done list, and the open questions.
 - `index.mjs`: `wf choose <point>`: a launch page's spec for one of the kit's choice points, written from the project's state, for `wf ask page -`.
+
+## features/ask/lib/erd/
+
+- `erd.mjs`: A data model for an ask page's erd block and its datamodel template: tables, their columns and keys, and the links between them, from tables the spec lists or from the project's SQLite migrations.
+- `model-check.mjs`: `wf ask model-check <id> | --chunk <chunk>`: at chunk end, whether the project's migrations build the data model the person approved on a datamodel page, with the deletes and links they chose there.
+- `sqlite-read.mjs`: Reading a project's SQLite migrations, for an ask page's data model (features/ask/lib/erd/erd.mjs): run in a process of its own, which schemaOf starts with the files on stdin and a time limit, so a m…
+
+## features/ask/lib/life/
+
+- `answers.mjs`: An ask page's answers: checked against the spec they answer, written as Markdown for the agent and the record, and turned into rows of the decisions and open-questions logs.
+- `later.mjs`: The page of questions left for later: each question as it was asked, with its options, their reasons, the recommendation, its details and pictures, and the note left with it, under a section that say…
+- `live.mjs`: What an ask page says between builds: a live page's status while a step runs, the agent's replies under questions, every round of answers sent, and what changed since the page was last asked.
+- `more.mjs`: Asking the agent for more, on a page still open: the person asks for more on one question, or on the page, or proposes an option; the agent, woken by `wf ask wait`, answers in place with blocks (Mark…
+- `prune.mjs`: Which ask pages a clean-up may remove: `wf ask prune` and `wf disk`.
+- `store.mjs`: Where an ask page and its answers live on disk, under a project's .cache/view: the one place that knows the layout.
 
 ## features/ask/lib/view/
 
@@ -315,11 +321,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/ask/test/
 
-- Tests: `ask.test.mjs`, `choose.test.mjs`, `erd-life.test.mjs`, `erd.test.mjs`, `grouping.test.mjs`, `harness.test.mjs`, `later.test.mjs`, `limits.test.mjs`, `live-poll.test.mjs`, `live.test.mjs`, `markdown.test.mjs`, `more.test.mjs`, `motion.test.mjs`, `page-browser.test.mjs`, `page-more-browser.test.mjs`, `parts.test.mjs`, `prune.test.mjs`, `view-serve.test.mjs`, `wait-rebuild.test.mjs`, `waiting.test.mjs`, `walks.test.mjs`
+- Tests: `answers.test.mjs`, `ask.test.mjs`, `blocks.test.mjs`, `choose.test.mjs`, `erd-life.test.mjs`, `erd.test.mjs`, `grouping.test.mjs`, `harness.test.mjs`, `later.test.mjs`, `limits.test.mjs`, `live-poll.test.mjs`, `live.test.mjs`, `markdown.test.mjs`, `more.test.mjs`, `motion.test.mjs`, `page-browser.test.mjs`, `page-more-browser.test.mjs`, `page-script.test.mjs`, `parts.test.mjs`, `prune.test.mjs`, `richer.test.mjs`, `view-serve.test.mjs`, `wait-rebuild.test.mjs`, `waiting.test.mjs`, `walks.test.mjs`
 
 ## features/ask/test/fixtures/
 
-- Fixtures: `page-browser.mjs`
+- Fixtures: `ask.mjs`, `page-browser.mjs`
 
 ## features/board/
 
@@ -705,7 +711,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `command.mjs`: `wf team`: the team server, and an admin's commands on it.
 - `digest.mjs`: A short digest of a question's words in the open questions log, which a page of questions left for later keeps for each question it was sent with: the inbox carries it in place of the words, and doc:…
 - `docchecks.mjs`: What a team server adds to doc:check: a note for each question left for later whose words or Needs in the open questions log changed since its page went to the server, so the page is sent again befor…
-- `later.mjs`: The questions left for later on a team server: the page of them (features/ask/lib/later.mjs), published for the roles they need, the team's on one page and a client's on another, and a page's state t…
+- `later.mjs`: The questions left for later on a team server: the page of them (features/ask/lib/life/later.mjs), published for the roles they need, the team's on one page and a client's on another, and a page's st…
 - `origin.mjs`: Where an ask came from, as the kit knows it: the branch's pull request and its state, read from gh, for the team server's page and inbox.
 - `passwords.mjs`: A team member's password: how long it may be, and its scrypt hash, kept with a salt and the cost it was made at, so the cost can be raised later.
 - `pool.mjs`: Run an async step over a list a few at a time, so a run over many pages never opens a request for each at once to the team server.
@@ -715,7 +721,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `server.mjs`: `wf team serve`: the ask-pages server for a team and its client, reached over HTTPS from anywhere.
 - `sessions.mjs`: The team server's browser sessions, team/sessions.json: one for each browser signed in, kept as its secret's hash, with whose it is and when it ends.
 - `store.mjs`: The team server's own records: who may sign in, the invite links not yet used, and a log of who did what.
-- `wait.mjs`: The kit's side of `wf ask wait` on a team server, and which pages go to one: features/ask/lib/index.mjs calls these when the project's config names a team server and the page does not stay on this ma…
+- `wait.mjs`: The kit's side of `wf ask wait` on a team server, and which pages go to one: features/ask/lib/command.mjs calls these when the project's config names a team server and the page does not stay on this…
 
 ## features/team/lib/collab/
 

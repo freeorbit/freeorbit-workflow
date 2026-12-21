@@ -10,7 +10,7 @@
   // with its notes, indexes, sample rows, and the kit's checks, and on a
   // datamodel page a Comment for a table or a column goes in the note of the
   // model question, where a mark on the card then shows it. Drawn as SVG built
-  // node by node (85-charts.js), checked and made ready in features/ask/lib/erd.mjs.
+  // node by node (85-charts.js), checked and made ready in features/ask/lib/erd/erd.mjs.
 
   const CARD = { w: 230, head: 30, row: 19, pad: 18, gapX: 84, gapY: 26, most: 12 };
   const CHANGE_WORD = { add: "new", change: "changed", remove: "dropped" };

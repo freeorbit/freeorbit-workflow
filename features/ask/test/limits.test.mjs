@@ -8,9 +8,10 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 
-import { checkAnswers } from "../lib/answers.mjs";
+import { checkAnswers } from "../lib/life/answers.mjs";
 import { normalize } from "../lib/spec.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
+import { answerSteps } from "./fixtures/ask.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ADVICE = /a recommendation|a suggested order|in why/;
@@ -21,12 +22,6 @@ const oneBlock = (b) => {
   const { spec, problems } = normalize({ id: "viz", title: "Viz", questions: [{ id: "q", text: "Fine?" }], blocks: [b] });
   return { block: spec?.sections?.[0]?.blocks?.[0], problems: problems.join(" | ") };
 };
-/** The answer steps, loaded as the page loads them. */
-function answerSteps() {
-  const sandbox = { window: {} };
-  runInNewContext(readFileSync(join(here, "../lib/browser/state.js"), "utf8"), sandbox);
-  return sandbox.window.wfAskState;
-}
 
 test("every block limit is checked, and the costly ones before the work they guard", async () => {
   const { BLOCK_LIMITS, layout } = await import("../lib/blocks.mjs");

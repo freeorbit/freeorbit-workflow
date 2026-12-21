@@ -10,11 +10,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { buildPage } from "../lib/page.mjs";
-import { modelData, schemaOf } from "../lib/erd.mjs";
-import { manyStatements } from "../lib/sqlite-read.mjs";
-import { modelCheck } from "../lib/model-check.mjs";
+import { modelData, schemaOf } from "../lib/erd/erd.mjs";
+import { manyStatements } from "../lib/erd/sqlite-read.mjs";
+import { modelCheck } from "../lib/erd/model-check.mjs";
 import { normalize } from "../lib/spec.mjs";
-import { answersPath } from "../lib/store.mjs";
+import { answersPath } from "../lib/life/store.mjs";
 import { projectReaders } from "../lib/sources.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { specProblem } from "../../team/lib/check.mjs";

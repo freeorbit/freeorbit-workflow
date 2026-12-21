@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { runAsk } from "../../ask/lib/index.mjs";
+import { runAsk } from "../../ask/lib/command.mjs";
 import { buildPage } from "../../ask/lib/page.mjs";
 import { loadConfig } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
@@ -328,8 +328,8 @@ test("a carried question's pictures are those its page was asked with, whatever 
 });
 
 test("an answer is said whole, a grid's or a form's by each part, and one not finished is not brought in", async () => {
-  const { answerWords } = await import("../../ask/lib/later.mjs");
-  const { answered } = await import("../../ask/lib/answers.mjs");
+  const { answerWords } = await import("../../ask/lib/life/later.mjs");
+  const { answered } = await import("../../ask/lib/life/answers.mjs");
   const grid = { id: "g", type: "grid", options: [{ id: "keep", label: "Keep" }, { id: "drop", label: "Drop" }], rows: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }] };
   assert.equal(answerWords({ rows: { a: "keep", b: "drop" } }, grid), "Alpha: Keep; Beta: Drop");
   assert.equal(answered({ rows: { a: "keep" } }, grid), false, "half a grid waits for the rest");

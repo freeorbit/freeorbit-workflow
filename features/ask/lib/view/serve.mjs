@@ -37,7 +37,7 @@ import { createServer } from "node:http";
 
 import { inboxHtml } from "./inbox.mjs";
 import { pageToken as signPage } from "./waiting.mjs";
-import { ID, readSpec } from "../store.mjs";
+import { ID, readSpec } from "../life/store.mjs";
 import { settingsScript } from "./settings.mjs";
 import { archiveRoute } from "./serve/archive.mjs";
 import { KEY, PAGE_CSP, staticFiles } from "./serve/files.mjs";

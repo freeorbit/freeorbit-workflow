@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { project } from "../../config/lib/config.mjs";
-import { latestToday, problems } from "../lib/check.mjs";
+import { problems } from "../lib/check.mjs";
+import { latestToday } from "../../../shared/dates.mjs";
 import { growth, status } from "../lib/facts.mjs";
 
 /** A throwaway git project with the given files. */

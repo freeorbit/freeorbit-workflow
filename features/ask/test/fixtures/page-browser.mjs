@@ -8,18 +8,18 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { after, before } from "node:test";
 
-import { askState, checkAnswers } from "../../lib/answers.mjs";
-import { EXAMPLES } from "../../lib/index.mjs";
+import { askState, checkAnswers } from "../../lib/life/answers.mjs";
+import { EXAMPLES } from "../../lib/command/build.mjs";
 import { buildPage } from "../../lib/page.mjs";
 import { placeholderPng } from "../../lib/placeholder.mjs";
 import { openChromium } from "../../../../shared/browser/headless.mjs";
 import { DEFAULTS } from "../../../config/lib/defaults.mjs";
 import { browserFor } from "../../../../shared/platform.mjs";
 import { KIT_KINDS } from "../../../../shared/kinds.mjs";
-import { answersPath } from "../../lib/store.mjs";
+import { answersPath } from "../../lib/life/store.mjs";
 import { serve } from "../../lib/view/serve.mjs";
 import { projectKey } from "../../lib/view/view.mjs";
-import { addAsk, moreOf, withMore } from "../../lib/more.mjs";
+import { addAsk, moreOf, withMore } from "../../lib/life/more.mjs";
 
 process.env.WF_ASK_NO_SERVER = "1";
 

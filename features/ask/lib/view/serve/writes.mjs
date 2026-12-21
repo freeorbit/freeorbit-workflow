@@ -6,7 +6,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { answersPath } from "../../store.mjs";
+import { answersPath } from "../../life/store.mjs";
 import { writeWholeAsync } from "../../../../../shared/files.mjs";
 import { cleanSettings, SETTINGS_MAX } from "../settings.mjs";
 

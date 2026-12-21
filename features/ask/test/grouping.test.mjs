@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { EXAMPLES, runAsk } from "../lib/index.mjs";
+import { runAsk } from "../lib/command.mjs";
+import { EXAMPLES } from "../lib/command/build.mjs";
 import { GROUPING } from "../lib/advice.mjs";
 import { normalize } from "../lib/spec.mjs";
 

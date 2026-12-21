@@ -9,8 +9,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 
-import { EXAMPLES, runAsk } from "../lib/index.mjs";
-import { answersPath, askDir, specFollower } from "../lib/store.mjs";
+import { runAsk } from "../lib/command.mjs";
+import { EXAMPLES } from "../lib/command/build.mjs";
+import { answersPath, askDir, specFollower } from "../lib/life/store.mjs";
 
 process.env.WF_ASK_NO_SERVER = "1";
 process.env.WF_STATE_DIR = mkdtempSync(join(tmpdir(), "wf-ask-state-"));

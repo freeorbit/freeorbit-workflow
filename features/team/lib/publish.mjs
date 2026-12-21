@@ -17,8 +17,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { keptReplies, writeReplies } from "../../ask/lib/live.mjs";
-import { answersPath, askDir, DROPPED_ON_CHANGE } from "../../ask/lib/store.mjs";
+import { keptReplies, writeReplies } from "../../ask/lib/life/live.mjs";
+import { answersPath, askDir, DROPPED_ON_CHANGE } from "../../ask/lib/life/store.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
 import { specProblem } from "./check.mjs";
 import { originProblem } from "./origin.mjs";

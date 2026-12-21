@@ -1,4 +1,4 @@
-// Removing ask pages: which a clean-up may take (features/ask/lib/prune.mjs), and
+// Removing ask pages: which a clean-up may take (features/ask/lib/life/prune.mjs), and
 // `wf ask remove` and `wf ask prune` in a project.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -7,12 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { checkAnswers } from "../lib/answers.mjs";
-import { runAsk } from "../lib/index.mjs";
-import { keepRound, writeLive } from "../lib/live.mjs";
+import { checkAnswers } from "../lib/life/answers.mjs";
+import { runAsk } from "../lib/command.mjs";
+import { keepRound, writeLive } from "../lib/life/live.mjs";
 import { buildPage } from "../lib/page.mjs";
-import { prunable } from "../lib/prune.mjs";
-import { answersPath, archivePath, askDir, historyDir } from "../lib/store.mjs";
+import { prunable } from "../lib/life/prune.mjs";
+import { answersPath, archivePath, askDir, historyDir } from "../lib/life/store.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { markWaiting } from "../lib/view/waiting.mjs";
 

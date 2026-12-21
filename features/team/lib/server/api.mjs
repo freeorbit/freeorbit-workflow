@@ -4,14 +4,14 @@
 // waiting, told, more, a reply, a live status, its pull request, an
 // archive, and where its questions left for later stand.
 
-import { existsSync, mkdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { askState } from "../../../ask/lib/answers.mjs";
+import { askState } from "../../../ask/lib/life/answers.mjs";
 import { BLOCK_LIMITS } from "../../../ask/lib/blocks.mjs";
-import { addReply, LIVE_LIMITS, LIVE_STATES, repliesNow, writeLive } from "../../../ask/lib/live.mjs";
-import { addMore, markTold, moreOf, untoldAsks } from "../../../ask/lib/more.mjs";
-import { archivePath, askDir, ID, removeAskAsync } from "../../../ask/lib/store.mjs";
+import { addReply, LIVE_LIMITS, LIVE_STATES, repliesNow, writeLive } from "../../../ask/lib/life/live.mjs";
+import { addMore, markTold, moreOf, untoldAsks } from "../../../ask/lib/life/more.mjs";
+import { archivePath, askDir, builtAt, ID, removeAskAsync } from "../../../ask/lib/life/store.mjs";
 import { writeWhole } from "../../../../shared/files.mjs";
 import { cleanKinds, drawableBlocks } from "../check.mjs";
 import { originProblem } from "../origin.mjs";
@@ -157,7 +157,7 @@ export function apiRoutes({ team, auth, cache, collab, origin, log }) {
           const asker = askerOf(key, id);
           if (!c.who.admin && asker !== c.who.name) return c.json(res, 403, { error: `only ${asker ?? "the person who asked it"} or an admin archives ${id} from their kit` });
           if (waitingSince(keyOf(key, id))) return c.json(res, 409, { error: `an agent waits on ${id}; stop its wf ask wait first` });
-          const asked = new Date(statSync(join(askDir(p.view, id), "spec.json")).mtimeMs).toISOString();
+          const asked = builtAt(p.view, id);
           writeWhole(archivePath(p.view, id), `${JSON.stringify({ asked, at: new Date().toISOString(), by: c.who.name })}\n`);
         } else if (what === "origin") {
           // The pull request's state, as the kit sees it now: kept beside the page, with when.

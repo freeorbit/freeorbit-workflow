@@ -7,9 +7,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { askState } from "../../../ask/lib/answers.mjs";
-import { readLive } from "../../../ask/lib/live.mjs";
-import { answersPath, askDir, ID, isArchived, readSpec } from "../../../ask/lib/store.mjs";
+import { askState } from "../../../ask/lib/life/answers.mjs";
+import { readLive } from "../../../ask/lib/life/live.mjs";
+import { answersPath, askDir, builtAt, ID, isArchived, readSpec } from "../../../ask/lib/life/store.mjs";
 import { answeredLongAgo, byInboxOrder } from "../../../ask/lib/view/serve/inbox-list.mjs";
 import { SEEN_MS } from "../../../ask/lib/view/waiting.mjs";
 import { cleanKinds, specProblem } from "../check.mjs";
@@ -79,7 +79,7 @@ export function pageCache(projectsDir, log) {
       listed.delete(keyOf(key, id));
       return;
     }
-    const asked = new Date(statSync(join(askDir(p.view, id), "spec.json")).mtimeMs).toISOString();
+    const asked = builtAt(p.view, id);
     const { state, open, answers } = askState(p.view, id, spec);
     const live = spec.live ? readLive(p.view, id) : null;
     const answeredAt = existsSync(answersPath(p.view, id)) ? statSync(answersPath(p.view, id)).mtimeMs : 0;

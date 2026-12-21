@@ -10,10 +10,10 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { answersMarkdown, askState, checkAnswers } from "../answers.mjs";
+import { answersMarkdown, askState, checkAnswers } from "../life/answers.mjs";
 import { claudePalettes, claudeTheme } from "../claudetheme.mjs";
-import { keepRound, readLive, readReplies, rounds } from "../live.mjs";
-import { addAsk, moreOf, withMore } from "../more.mjs";
+import { keepRound, readLive, readReplies, rounds } from "../life/live.mjs";
+import { addAsk, moreOf, withMore } from "../life/more.mjs";
 import { loadConfig, projectRoot } from "../../../config/lib/config.mjs";
 import { writeWhole } from "../../../../shared/files.mjs";
 import { flagValue, sleep } from "../../../../shared/process.mjs";
@@ -38,6 +38,10 @@ function keptSettings(file) {
   return { read: () => kept, write: (changed) => (kept = writeSettings(changed, file, kept)) };
 }
 
+/**
+ * `wf view <setup | notify | stop | serve>`, as the head of this file lists
+ * them; resolves to the exit code, and `serve` only once the server stops.
+ */
 export async function runView([sub, ...args], log = console.log) {
   if (sub === "setup") {
     const root = projectRoot();

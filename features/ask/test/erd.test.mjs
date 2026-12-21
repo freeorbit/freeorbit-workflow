@@ -11,7 +11,7 @@ import { test } from "node:test";
 
 import { normalize } from "../lib/spec.mjs";
 import { buildPage } from "../lib/page.mjs";
-import { modelData, schemaDiff, schemaOf } from "../lib/erd.mjs";
+import { modelData, schemaDiff, schemaOf } from "../lib/erd/erd.mjs";
 import { codeFile, sqlFolder } from "../lib/sources.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { specProblem } from "../../team/lib/check.mjs";

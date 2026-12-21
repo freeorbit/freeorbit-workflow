@@ -2,21 +2,21 @@
 // Markdown for the agent and the record, and turned into rows of the
 // decisions and open-questions logs.
 
-import { addDecision } from "../../docs/lib/logs/decisions.mjs";
-import { addQuestion, askedOn } from "../../docs/lib/logs/questions.mjs";
-import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
-import { stillToDo } from "./buildorder.mjs";
+import { addDecision } from "../../../docs/lib/logs/decisions.mjs";
+import { addQuestion, askedOn } from "../../../docs/lib/logs/questions.mjs";
+import { CHUNK_ID } from "../../../docs/lib/lanes.mjs";
+import { stillToDo } from "../buildorder.mjs";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { proofPath, withWalks } from "../../docs/lib/logs/proof.mjs";
-import { git } from "../../../shared/process.mjs";
-import { ACCEPTANCE_ID } from "../../docs/lib/ids/ids.mjs";
-import { lf } from "../../config/lib/config.mjs";
+import { proofPath, withWalks } from "../../../docs/lib/logs/proof.mjs";
+import { git } from "../../../../shared/process.mjs";
+import { ACCEPTANCE_ID } from "../../../docs/lib/ids/ids.mjs";
+import { lf } from "../../../config/lib/config.mjs";
 
 import { answersPath, askDir } from "./store.mjs";
 import { moreAt } from "./more.mjs";
-import { RULES } from "./rules.mjs";
-import { DECIDE } from "./questions.mjs";
+import { RULES } from "../rules.mjs";
+import { DECIDE } from "../questions.mjs";
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
@@ -32,115 +32,165 @@ export const asked = (spec, answers) => {
 };
 const isMap = (value) => Boolean(value && typeof value === "object" && !Array.isArray(value));
 
+/** A value an answer gives: neither absent nor empty. */
+const given = (value) => value != null && value !== "";
+
+/** A choice: one of the options, several for a many, or other where the question offers it. */
+function choiceStep(value, q, out, { ids, problem }) {
+  if (!given(value.choice)) return;
+  const picks = q.type === "many" ? (Array.isArray(value.choice) ? value.choice : [value.choice]) : [value.choice];
+  const known = picks.every((each) => ids.includes(each) || (q.other && each === "other"));
+  if (!known || (q.type !== "one" && q.type !== "many")) problem(`${JSON.stringify(value.choice)} is not one of its options`);
+  else out.choice = q.type === "many" ? [...new Set(picks)] : picks[0];
+}
+
+/** A rank's order: every item once. */
+function orderStep(value, q, out, { ids, problem }) {
+  if (value.order == null) return;
+  const order = Array.isArray(value.order) ? value.order : [];
+  if (q.type !== "rank" || order.length !== ids.length || [...order].sort().join() !== [...ids].sort().join()) problem("the order is every item once");
+  else out.order = order;
+}
+
+/** The words: an answer's text, its other, its note, and a reply to the agent's reply, which does not answer the question. */
+function textStep(value, q, out, { problem }) {
+  for (const field of ["text", "other", "note", "reply"]) {
+    if (!given(value[field])) continue;
+    if (typeof value[field] !== "string" || value[field].length > NOTE) problem(`${field} is text of at most ${NOTE} characters`);
+    else out[field] = value[field];
+  }
+}
+
+/** Decided now or left for later, where the question offers it. */
+function decideStep(value, q, out, { problem }) {
+  if (!given(value.decide)) return;
+  if (!DECIDE.includes(value.decide) || !q.defer) problem(`decide is ${q.defer ? DECIDE.join(" or ") : "not offered here"}`);
+  else out.decide = value.decide;
+}
+
+/** Who a question left for later goes to: a role or the client, which recording checks against the project's roles. */
+function forStep(value, q, out, { problem }) {
+  if (!given(value.for)) return;
+  if (out.decide !== "later") problem('for is only with decide "later"');
+  else if (typeof value.for !== "string" || !/^(?:[a-z][a-z-]*(?::[a-z][a-z-]*)?)$/.test(value.for)) problem("for is a role, such as designer, or client");
+  else out.for = value.for;
+}
+
+/**
+ * When a question left for later is asked again: when a chunk starts, or on a
+ * date; with none, when its own chunk starts, or with the next ask about its page.
+ */
+function againStep(value, q, out, { problem }) {
+  if (!given(value.again)) return;
+  if (out.decide !== "later") problem('again is only with decide "later"');
+  else if (!againProblem(value.again)) out.again = value.again;
+  else problem(againProblem(value.again));
+}
+
+/** A number on the question's scale. */
+function numberStep(value, q, out, { problem }) {
+  if (value.number == null) return;
+  const sc = q.scale;
+  if (!S.onScale(sc, value.number)) problem(sc ? `the number is from ${sc.min} to ${sc.max}, by ${sc.step}` : "takes no number");
+  else out.number = value.number;
+}
+
+/** A grid's or buckets' rows, each placed on one of its options. */
+function rowsStep(value, q, out, { ids, problem }) {
+  if (value.rows == null) return;
+  const rows = q.rows.map((each) => each.id);
+  if (!isMap(value.rows) || (q.type !== "grid" && q.type !== "buckets") || !Object.entries(value.rows).every(([k, v]) => rows.includes(k) && ids.includes(v))) problem("rows place each of its rows on one of its options");
+  else if (Object.keys(value.rows).length) out.rows = { ...value.rows };
+}
+
+/** An edits question's edits, each accepted or rejected. */
+function editsStep(value, q, out, { problem }) {
+  if (value.edits == null) return;
+  const edits = q.edits.map((each) => each.id);
+  if (!isMap(value.edits) || q.type !== "edits" || !Object.entries(value.edits).every(([k, v]) => edits.includes(k) && (v === "accept" || v === "reject"))) problem("edits accept or reject each of its edits");
+  else if (Object.keys(value.edits).length) out.edits = { ...value.edits };
+}
+
+/** A form's fields: a required one still empty is only open; a value it cannot hold is wrong. */
+function fieldsStep(value, q, out, { problem }) {
+  if (value.fields == null) return;
+  if (!isMap(value.fields) || q.type !== "form") {
+    problem(q.type === "form" ? "fields are its fields' values" : "takes no fields");
+    return;
+  }
+  const fields = new Map(q.fields.map((f) => [f.id, f]));
+  const kept = {};
+  for (const [k, v] of Object.entries(value.fields)) {
+    const f = fields.get(k);
+    const wrong = f && v != null && v !== "" && v !== false ? S.fieldProblem(f, v) : "";
+    if (!f || wrong || (typeof v === "string" && v.length > NOTE)) problem(`field ${k}${f ? `: ${wrong || "too long"}` : " is not one of its fields"}`);
+    else if (v != null && v !== "" && v !== false) kept[k] = v;
+  }
+  if (Object.keys(kept).length) out.fields = kept;
+}
+
+/** Who owns the question, one of the owners it offers. */
+function ownerStep(value, q, out, { problem }) {
+  if (!given(value.owner)) return;
+  if (!q.owners.includes(value.owner)) problem(`owner is ${q.owners.length ? `one of ${q.owners.join(", ")}` : "not offered here"}`);
+  else out.owner = value.owner;
+}
+
+/** The pins on its pictures; a pin with a width and a height is a box drawn on the picture, unless boxes are off. */
+function pinsStep(value, q, out, { spec, kinds, problem }) {
+  if (value.pins == null) return;
+  const pins = Array.isArray(value.pins) ? value.pins : [];
+  if (!q.pins || pins.length > PINS) {
+    problem(q.pins ? `at most ${PINS} pins` : "takes no pins");
+    return;
+  }
+  const count = q.pictures.length + (q.compare ? 2 : 0);
+  const boxesOff = spec.off?.includes("regions");
+  out.pins = [];
+  for (const pin of pins) {
+    const ok = pin && Number.isInteger(pin.picture) && pin.picture >= 0 && pin.picture < count && Number.isFinite(pin.x) && Number.isFinite(pin.y) && Object.hasOwn(kinds, String(pin.kind)) && typeof (pin.text ?? "") === "string" && (pin.text ?? "").length <= NOTE;
+    const region = pin?.w != null || pin?.h != null;
+    const regionOk = !region || (Number.isFinite(pin.w) && Number.isFinite(pin.h) && pin.w > 0 && pin.h > 0 && !boxesOff);
+    if (!ok || !regionOk) problem(`a pin has a picture, x, y, one of the kinds, and text${region ? (boxesOff ? "; boxes are turned off here" : ", and a box a width and a height above 0") : ""}`);
+    else out.pins.push({ picture: pin.picture, x: Math.round(pin.x), y: Math.round(pin.y), ...(region ? { w: Math.round(pin.w), h: Math.round(pin.h) } : {}), kind: pin.kind, text: pin.text ?? "", ...(Number.isInteger(pin.box) ? { box: pin.box } : {}) });
+  }
+}
+
+/** One answer's steps, in order: for and again read the decide that comes before them. */
+const ANSWER_STEPS = [choiceStep, orderStep, textStep, decideStep, forStep, againStep, numberStep, rowsStep, editsStep, fieldsStep, ownerStep, pinsStep];
+
+/** One question's answer, each field checked by its step: what holds is kept, and each that does not is a problem. */
+function checkAnswer(spec, q, value, kinds, problems) {
+  const out = {};
+  const ctx = { ids: q.options.map((each) => each.id), spec, kinds, problem: (text) => problems.push(`${q.id}: ${text}`) };
+  for (const step of ANSWER_STEPS) step(value, q, out, ctx);
+  return out;
+}
+
+/** The time the answers were sent, as the browser said it when that is a time, else now. */
+const sentAt = (submitted) => (typeof submitted === "string" && ISO.test(submitted) && !Number.isNaN(Date.parse(submitted)) ? submitted : new Date().toISOString());
+
 /**
  * The answers kept to what the spec asks, or `{ problems }`. A field the spec
  * does not ask for is dropped; a value it could not hold is a problem. Give
  * the spec with the options the agent added since it was built (withMore in
- * features/ask/lib/more.mjs), so one of those can be the answer.
+ * features/ask/lib/life/more.mjs), so one of those can be the answer.
  */
 export function checkAnswers(spec, raw, kinds) {
+  if (!isMap(raw)) return { problems: ["answers are a JSON object"] };
   const problems = [];
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { problems: ["answers are a JSON object"] };
   if (raw.id !== spec.id) problems.push(`these answers are for ${raw.id}, not ${spec.id}`);
   if (raw.hash !== spec.hash) problems.push(`these answers are for an older page of ${spec.id} (${raw.hash}); the page now is ${spec.hash}`);
-  const given = raw.answers && typeof raw.answers === "object" ? raw.answers : {};
+  const sent = raw.answers && typeof raw.answers === "object" ? raw.answers : {};
   const answers = {};
   const byId = byIdOf(spec);
-  for (const [id, value] of Object.entries(given)) {
+  for (const [id, value] of Object.entries(sent)) {
     const q = byId.get(id);
-    if (!q) {
-      problems.push(`${id} is not a question on this page`);
-      continue;
+    if (!q) problems.push(`${id} is not a question on this page`);
+    else if (value && typeof value === "object") {
+      const out = checkAnswer(spec, q, value, kinds, problems);
+      if (Object.keys(out).length) answers[id] = out;
     }
-    if (!value || typeof value !== "object") continue;
-    const ids = q.options.map((each) => each.id);
-    const out = {};
-    if (value.choice != null && value.choice !== "") {
-      const picks = q.type === "many" ? (Array.isArray(value.choice) ? value.choice : [value.choice]) : [value.choice];
-      const known = picks.every((each) => ids.includes(each) || (q.other && each === "other"));
-      if (!known || (q.type !== "one" && q.type !== "many")) problems.push(`${id}: ${JSON.stringify(value.choice)} is not one of its options`);
-      else out.choice = q.type === "many" ? [...new Set(picks)] : picks[0];
-    }
-    if (value.order != null) {
-      const order = Array.isArray(value.order) ? value.order : [];
-      if (q.type !== "rank" || order.length !== ids.length || [...order].sort().join() !== [...ids].sort().join()) problems.push(`${id}: the order is every item once`);
-      else out.order = order;
-    }
-    // A reply answers the agent's reply under the question; it does not answer the question.
-    for (const field of ["text", "other", "note", "reply"]) {
-      if (value[field] == null || value[field] === "") continue;
-      if (typeof value[field] !== "string" || value[field].length > NOTE) problems.push(`${id}: ${field} is text of at most ${NOTE} characters`);
-      else out[field] = value[field];
-    }
-    if (value.decide != null && value.decide !== "") {
-      if (!DECIDE.includes(value.decide) || !q.defer) problems.push(`${id}: decide is ${q.defer ? DECIDE.join(" or ") : "not offered here"}`);
-      else out.decide = value.decide;
-    }
-    // Who a question left for later goes to: a role or the client, which recording checks against the project's roles.
-    if (value.for != null && value.for !== "") {
-      if (out.decide !== "later") problems.push(`${id}: for is only with decide "later"`);
-      else if (typeof value.for !== "string" || !/^(?:[a-z][a-z-]*(?::[a-z][a-z-]*)?)$/.test(value.for)) problems.push(`${id}: for is a role, such as designer, or client`);
-      else out.for = value.for;
-    }
-    // When a question left for later is asked again: when a chunk starts, or on a date; with none, when its own chunk
-    // starts, or with the next ask about its page.
-    if (value.again != null && value.again !== "") {
-      if (out.decide !== "later") problems.push(`${id}: again is only with decide "later"`);
-      else if (!againProblem(value.again)) out.again = value.again;
-      else problems.push(`${id}: ${againProblem(value.again)}`);
-    }
-    if (value.number != null) {
-      const sc = q.scale;
-      const n = value.number;
-      if (!S.onScale(sc, n)) problems.push(`${id}: ${sc ? `the number is from ${sc.min} to ${sc.max}, by ${sc.step}` : "takes no number"}`);
-      else out.number = n;
-    }
-    if (value.rows != null) {
-      const rows = q.rows.map((each) => each.id);
-      if (!isMap(value.rows) || (q.type !== "grid" && q.type !== "buckets") || !Object.entries(value.rows).every(([k, v]) => rows.includes(k) && ids.includes(v))) problems.push(`${id}: rows place each of its rows on one of its options`);
-      else if (Object.keys(value.rows).length) out.rows = { ...value.rows };
-    }
-    if (value.edits != null) {
-      const edits = q.edits.map((each) => each.id);
-      if (!isMap(value.edits) || q.type !== "edits" || !Object.entries(value.edits).every(([k, v]) => edits.includes(k) && (v === "accept" || v === "reject"))) problems.push(`${id}: edits accept or reject each of its edits`);
-      else if (Object.keys(value.edits).length) out.edits = { ...value.edits };
-    }
-    if (value.fields != null) {
-      const fields = new Map(q.fields.map((f) => [f.id, f]));
-      if (!isMap(value.fields) || q.type !== "form") problems.push(`${id}: ${q.type === "form" ? "fields are its fields' values" : "takes no fields"}`);
-      else {
-        const kept = {};
-        for (const [k, v] of Object.entries(value.fields)) {
-          const f = fields.get(k);
-          // A required field still empty is only open; a value it cannot hold is wrong.
-          const wrong = f && v != null && v !== "" && v !== false ? S.fieldProblem(f, v) : "";
-          if (!f || wrong || (typeof v === "string" && v.length > NOTE)) problems.push(`${id}: field ${k}${f ? `: ${wrong || "too long"}` : " is not one of its fields"}`);
-          else if (v != null && v !== "" && v !== false) kept[k] = v;
-        }
-        if (Object.keys(kept).length) out.fields = kept;
-      }
-    }
-    if (value.owner != null && value.owner !== "") {
-      if (!q.owners.includes(value.owner)) problems.push(`${id}: owner is ${q.owners.length ? `one of ${q.owners.join(", ")}` : "not offered here"}`);
-      else out.owner = value.owner;
-    }
-    if (value.pins != null) {
-      const pins = Array.isArray(value.pins) ? value.pins : [];
-      const count = q.pictures.length + (q.compare ? 2 : 0);
-      if (!q.pins || pins.length > PINS) problems.push(`${id}: ${q.pins ? `at most ${PINS} pins` : "takes no pins"}`);
-      else {
-        out.pins = [];
-        for (const pin of pins) {
-          const ok = pin && Number.isInteger(pin.picture) && pin.picture >= 0 && pin.picture < count && Number.isFinite(pin.x) && Number.isFinite(pin.y) && Object.hasOwn(kinds, String(pin.kind)) && typeof (pin.text ?? "") === "string" && (pin.text ?? "").length <= NOTE;
-          // A region is a pin with a width and a height: a box drawn on the picture.
-          const region = pin?.w != null || pin?.h != null;
-          const regionOk = !region || (Number.isFinite(pin.w) && Number.isFinite(pin.h) && pin.w > 0 && pin.h > 0 && !spec.off?.includes("regions"));
-          if (!ok || !regionOk) problems.push(`${id}: a pin has a picture, x, y, one of the kinds, and text${region ? (spec.off?.includes("regions") ? "; boxes are turned off here" : ", and a box a width and a height above 0") : ""}`);
-          else out.pins.push({ picture: pin.picture, x: Math.round(pin.x), y: Math.round(pin.y), ...(region ? { w: Math.round(pin.w), h: Math.round(pin.h) } : {}), kind: pin.kind, text: pin.text ?? "", ...(Number.isInteger(pin.box) ? { box: pin.box } : {}) });
-        }
-      }
-    }
-    if (Object.keys(out).length) answers[id] = out;
   }
   if (problems.length) return { problems };
   // A follow-up the answers do not ask is not answered: what it held goes.
@@ -149,7 +199,7 @@ export function checkAnswers(spec, raw, kinds) {
   const open = live.filter((each) => !answered(answers[each.id], each)).map((each) => each.id);
   // The questions answered in a note alone, so the agent reads the note as the answer.
   const inNote = live.filter((each) => S.inNote(answers[each.id])).map((each) => each.id);
-  return { answers: { id: spec.id, hash: spec.hash, submitted: typeof raw.submitted === "string" && ISO.test(raw.submitted) && !Number.isNaN(Date.parse(raw.submitted)) ? raw.submitted : new Date().toISOString(), partial: open.length > 0, open, ...(inNote.length ? { inNote } : {}), answers } };
+  return { answers: { id: spec.id, hash: spec.hash, submitted: sentAt(raw.submitted), partial: open.length > 0, open, ...(inNote.length ? { inNote } : {}), answers } };
 }
 
 /** Where the agent's replies under a page's questions are kept. */

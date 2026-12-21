@@ -1,13 +1,13 @@
-// The questions left for later on a team server: the page of them (features/ask/lib/later.mjs), published for the
+// The questions left for later on a team server: the page of them (features/ask/lib/life/later.mjs), published for the
 // roles they need, the team's on one page and a client's on another, and a page's state there.
 
 import { buildPage } from "../../ask/lib/page.mjs";
-import { laterPage } from "../../ask/lib/later.mjs";
+import { laterPage } from "../../ask/lib/life/later.mjs";
 import { asker } from "../../ask/lib/view/hub.mjs";
 import { pageAddress, pageState, publishPage } from "./client.mjs";
 import { prFor } from "./origin.mjs";
 
-export { answerWords, laterPage, laterPageId, plainAnswer } from "../../ask/lib/later.mjs";
+export { answerWords, laterPage, laterPageId, plainAnswer } from "../../ask/lib/life/later.mjs";
 
 /** A page's state there, or null when it is not there; a server that does not answer still throws. */
 export const stateOf = (team, id, opts = {}) => pageState(team, id, opts).catch((err) => {
