@@ -292,6 +292,7 @@ export const DESCRIPTIONS = {
   "board.retiredGroup": "The group a removed story's item moves to; nothing on the board is deleted.",
   "board.bot": "The bot that posts on the board for the team.",
   "board.bot.name": "The name the bot signs its comments with, such as Orbit.",
+  "board.readFrom": 'The emails of the people whose every comment on a synced item `wf board feedback` reads until the bot replies, as a guest\'s is, such as ["founder@client.com"]; anyone else\'s is read only when it starts with the bot\'s name and a colon or comma, or answers its question. Empty reads no one\'s email.',
   "board.show": "The extras the client sees, each on its own switch.",
   "board.show.deliveryNotes": "An update on each story's item when its chunk is done, from the done list.",
   "board.show.frames": "The frame pictures on the item, in the Frames column.",

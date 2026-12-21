@@ -11,10 +11,13 @@ export const FILE_ENDPOINT = "https://api.monday.com/v2/file";
 export const CALL_MS = 60_000;
 export const UPLOAD_MS = 180_000;
 
-const ITEM_FIELDS = (columns) => `id name group { id title }
+/** A comment's author: the email too only when asked, while board.readFrom lists someone, so a board that lists no one reads no one's email. */
+const CREATOR = (authorEmails) => `creator { name kind${authorEmails ? " email" : ""} }`;
+
+const ITEM_FIELDS = (columns, { authorEmails = false } = {}) => `id name group { id title }
   column_values(ids: ${JSON.stringify(columns)}) { id text value }
-  updates(limit: 100) { id body text_body creator_id creator { name kind } created_at updated_at pinned_to_top { item_id }
-    replies { id text_body creator_id creator { name kind } created_at updated_at } }`;
+  updates(limit: 100) { id body text_body creator_id ${CREATOR(authorEmails)} created_at updated_at pinned_to_top { item_id }
+    replies { id text_body creator_id ${CREATOR(authorEmails)} created_at updated_at } }`;
 
 /** The waits, in milliseconds, before each retry of a call on something just made. */
 export const NOT_FOUND_WAITS = [500, 1000, 2000, 4000];
@@ -98,12 +101,12 @@ export async function whoAmI(client) {
   return (await client.call("query { me { id name } }")).me;
 }
 
-/** The board's columns, groups, views, and every item, read page by page. */
-export async function readBoard(client, boardId, columnIds) {
+/** The board's columns, groups, views, and every item, read page by page; `authorEmails` asks for each comment author's email too. */
+export async function readBoard(client, boardId, columnIds, { authorEmails = false } = {}) {
   const first = await client.call(
     `query ($b: [ID!]) { boards(ids: $b) { id name board_kind hierarchy_type
       columns { id title type settings_str settings revision capabilities { calculated { function } } } groups { id title } views { name type }
-      items_page(limit: 200) { cursor items { ${ITEM_FIELDS(columnIds)} } } } }`,
+      items_page(limit: 200) { cursor items { ${ITEM_FIELDS(columnIds, { authorEmails })} } } } }`,
     { b: [String(boardId)] },
   );
   const board = first.boards?.[0];
@@ -111,7 +114,7 @@ export async function readBoard(client, boardId, columnIds) {
   const items = [...board.items_page.items];
   let cursor = board.items_page.cursor;
   while (cursor) {
-    const next = await client.call(`query ($c: String!) { next_items_page(limit: 200, cursor: $c) { cursor items { ${ITEM_FIELDS(columnIds)} } } }`, { c: cursor });
+    const next = await client.call(`query ($c: String!) { next_items_page(limit: 200, cursor: $c) { cursor items { ${ITEM_FIELDS(columnIds, { authorEmails })} } } }`, { c: cursor });
     items.push(...next.next_items_page.items);
     cursor = next.next_items_page.cursor;
   }
@@ -128,11 +131,11 @@ export const SUBITEM_PARENTS = 25;
  * multi-level board's items_page lists only top-level items, and its subitems
  * share the board's columns.
  */
-export async function readSubitems(client, parentIds, columnIds) {
+export async function readSubitems(client, parentIds, columnIds, { authorEmails = false } = {}) {
   const out = [];
   for (let i = 0; i < parentIds.length; i += SUBITEM_PARENTS) {
     const ids = parentIds.slice(i, i + SUBITEM_PARENTS).map(String);
-    const read = await client.call(`query ($i: [ID!]) { items(ids: $i, limit: ${SUBITEM_PARENTS}) { id subitems { parent_item { id } ${ITEM_FIELDS(columnIds)} } } }`, { i: ids });
+    const read = await client.call(`query ($i: [ID!]) { items(ids: $i, limit: ${SUBITEM_PARENTS}) { id subitems { parent_item { id } ${ITEM_FIELDS(columnIds, { authorEmails })} } } }`, { i: ids });
     for (const parent of read.items ?? []) out.push(...(parent.subitems ?? []).map((sub) => ({ ...sub, parentId: String(sub.parent_item?.id ?? parent.id) })));
   }
   return out;

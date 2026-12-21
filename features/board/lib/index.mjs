@@ -29,7 +29,7 @@ import { pullsOf, runGit } from "./prs.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 import { createGroup, createItem, createUpdate, editUpdate, mondayClient, readBoard, readSubitems, retryNotFound, whoAmI, uploadFile, clearFiles } from "./monday.mjs";
 import { askedQuestion, deliveredChunks, deliveredMarker, deliveredNote, isBot, isPhaseLead, isPinned, isQuiet, questionNote, quieted } from "./voice.mjs";
-import { briefSummary, checkDrafts, draftLines, FEEDBACK_FILE, feedback, feedbackBrief, feedbackLines, hasBotReply, replyBatch, replyGroups, UNTRUSTED } from "./feedback.mjs";
+import { briefSummary, checkDrafts, draftLines, FEEDBACK_FILE, feedback, feedbackBrief, feedbackLines, hasBotReply, readFromEmails, replyBatch, replyGroups, UNTRUSTED } from "./feedback.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileNames, wantedFrames, wantedScreenshots } from "./frames.mjs";
@@ -375,13 +375,15 @@ export async function runBoard(context, [sub, ...args], { env = process.env, fet
   const columnIds = Object.entries(config.board.columns)
     .filter(([key]) => (!UNSYNCED.includes(key) || (key === "owner" && ownerSynced(config))) && (!PICTURE_SETS.includes(key) || config.board.show[key]) && (!WORK_COLUMNS.includes(key) || work))
     .map(([, id]) => id);
-  const board = await readBoard(client, config.board.boardId, columnIds);
+  // An author's email is read only for feedback, and only while board.readFrom lists someone.
+  const authorEmails = (sub === "feedback" || sub === "reply") && readFromEmails(config).size > 0;
+  const board = await readBoard(client, config.board.boardId, columnIds, { authorEmails });
   // A multi-level board's steps are subitems, which items_page leaves out. Only an item with no Story ID, and no Work ID or a phase's, can be a phase:
   // a retired step is top-level, and never read for subitems.
   if (work && board.multiLevel && sub !== "setup") {
     const col = config.board.columns;
     const parents = board.items.filter((item) => !columnText(item, col.storyId) && (!columnText(item, col.workId) || phaseOf(columnText(item, col.workId))));
-    board.subitems = parents.length ? await readSubitems(client, parents.map((item) => item.id), columnIds) : [];
+    board.subitems = parents.length ? await readSubitems(client, parents.map((item) => item.id), columnIds, { authorEmails }) : [];
   }
   if (sub === "feedback" || sub === "reply") return answerFeedback(client, context, board, sub, args, log, writeFile);
   if (sub === "setup") return setupBoard(client, config, board, columnIds, args.includes("--create"), log);
