@@ -68,12 +68,15 @@ Each gate is `"off"`, `"light"`, or `"deep"`, and `chunk` also `"choose"`, today
 
 - **`review.prComment`**, `false` by default. On, the review workflow's `comment` job posts one comment on the pull request and edits it on each push, found again by a marker line, as the board finds its pinned comment. The job then needs `pull-requests: write`; a pull request from a fork gets a read-only token, so it gets no comment, and the check still runs.
 - **It is the ledger's word, as committed at the head.** No model writes it.
-- **Its parts:**
-  - the run: the ledger's `Last run`, `Last reviewed`, `Deep reviewed`, and `Deferred` lines, and the light runs waiting; whether a run covers the head is the `review` job's to say;
-  - **Fixed in this pull request**, a table: ID, severity, title, `Fixed in` commit, the Note: a finding `fixed` or `verified` at the head that was neither at the base. With `"drop"` a verified one is gone, so it is named by ID only, as a superseded one is;
-  - **Open**, a table: ID, severity, status, title, the Decision with its reason, for each `proposed`, `accepted`, and `deferred` finding;
-  - **Closed by a decision in this pull request**, a table: ID, severity, status (`rejected`, `accepted-risk`, `accepted-cost`), the Decision;
-  - counts, and a line saying the light runs a deep run has yet to cover.
+- **Its parts**, as of v2.16.0, this pull request's own first:
+  - **the verdict**: the review gate's result, as `wf review check --base` gives it, or that the gate is off; then this pull request's counts, the open ones by severity; then the base and head commits compared;
+  - **Open, from this pull request**: findings this pull request raised, absent from the base's ledger, whose Where names a file it changes (`git diff <base>...HEAD`), read by its first word, so `Makefile:3` and `src/a.js:12, 40` count, or that name no file, such as an advisory; then, folded, their Evidence, Why it matters, and Suggestion. With the changed files unknown, every finding it raised is here;
+  - **Raised and fixed in this pull request**, and **Older findings fixed in this pull request**, apart: a finding `fixed` or `verified` at the head that was neither at the base, with the commit that fixed it and the Note. With `"drop"` a verified one is gone, so it is named by ID only, as a superseded one is;
+  - **Closed by a decision in this pull request**: `rejected`, `accepted-risk`, `accepted-cost`, with the Decision;
+  - **Open, raised during this pull request outside the files it changes**, and **Already open, in files this pull request changes**;
+  - **Already open elsewhere**, folded;
+  - **the review's state**: the ledger's `Last run`, `Last reviewed`, `Deep reviewed`, and `Deferred` lines, and the light runs since the last deep one, then the whole ledger's counts.
+- **Each table** shows the worst first, then by ID, with a Where column: the finding's file and lines, linked to that file at the head when the head holds it. The kit builds the link from a Where that is only a path's characters, never from the ledger's text. A part with nothing in it is left out, but for this pull request's own. Each part goes in whole, in this order, while the comment stays within GitHub's size; one that would not fit is named instead, so no table or fold is cut open. The details take at most 20,000 characters of it. Finding IDs are made plain too, so none reads as an issue reference.
 - **The run's record.** The ledger gains what the comment needs and does not hold now: each run's passes and models, beside its Light runs row and the `Last reviewed` and `Deep reviewed` lines.
 - **Not in the body.** The body stays as the pull-request skill writes it, so `main`'s history holds no tables.
 

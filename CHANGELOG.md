@@ -4,6 +4,32 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.16.0: the pull request's review comment puts its own findings first, with the gate's verdict and where each finding is
+
+The review comment listed every open finding in the ledger in one table, so a pull request's reviewer could not tell its own findings from the project's backlog, nor where each was, nor whether the gate passed.
+
+### Upgrading
+
+1. Pin `v2.16.0` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track and review workflows install the new commit.
+2. Nothing else: with `review.prComment` on, the next push edits the comment into the new layout.
+
+### Changed
+
+- **The verdict first**: the review gate's result and why, as `wf review check --base` gives it, or that the gate is off; this pull request's counts, its open findings by severity; and the base and head compared.
+- **Open findings by scope.** A finding is this pull request's when a run on it raised it, absent from the base's ledger, and its Where names a file it changes, or no file, such as an advisory:
+  - **Open, from this pull request**, with each finding's Evidence, Why it matters, and Suggestion folded below;
+  - **Open, raised during this pull request outside the files it changes**;
+  - **Already open, in files this pull request changes**;
+  - **Already open elsewhere**, folded.
+- **Fixed findings apart**: raised and fixed in this pull request, and older findings fixed in it, what was done naming the fixing commit once.
+- **A Where column** in every table, linked to the file at the head when the head holds it, and the worst findings first.
+- **The review's state in plain words**, after the findings: the last review run, the last reviewed commit, the last deep review, a review deferred at a chunk end, and the light reviews since the last deep one.
+- A part with nothing in it is left out, but for this pull request's own. Each goes in whole while the comment fits GitHub's size, and one that would not is named, so no table or fold is cut open.
+
+### Security
+
+- The comment's only links are the kit's own: a Where of a path's characters, with no `..`, to a file the head holds, in the same repository. Finding IDs are made plain, so one such as `GH-1` reads as no issue reference.
+
 ## v2.15.3: the pull request's review gate fails a merge after the review that is not git's own merge of its parents
 
 v2.15.2 left a gap open: after a review, a merge of the base that kept the branch's side, such as `git merge -s ours`, put the base's older code back with no new review, since such a merge lists no file under `git log --cc`. The gate now holds each merge after the review to the merge git itself would make.
