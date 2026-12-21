@@ -8,7 +8,8 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 
 import { DEFAULTS } from "./defaults.mjs";
-import { git, readJsonFile } from "../../../shared/process.mjs";
+import { readJsonFile } from "../../../shared/json.mjs";
+import { git } from "../../../shared/process.mjs";
 import { refProblems } from "./refs.mjs";
 import { FEATURE_IDS, SWITCH } from "../../index.mjs";
 import { realWithinOf } from "../../../shared/files.mjs";

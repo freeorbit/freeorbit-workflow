@@ -581,11 +581,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/review/
 
-- `asks.mjs`: What review gives ask pages: the review ledger's open findings, for a table block's ledger source, which finds this file through the registry's hook(), so it is empty while review is off; wf doctor f…
+- `asks.mjs`: What review gives ask pages: the review ledger's open findings, for a table block's ledger source, which finds this file through the registry's hook(), so it is empty while review is off.
 - `choose.mjs`: The code review's choice page: light, deep, full, or defer, from the ledger's state and the changes since, with the performance and verify passes as options.
 - `commands.mjs`: The wf commands the review feature adds: `wf scan`, the scans a code review reads, `wf ledger`, its findings ledger, and `wf review check`, the pull request's review gate.
 - `docchecks.mjs`: What review adds to doc:check: its threat model and hot-paths doc, drafted once an area is past Step 3.
-- `doctor.mjs`: What review adds to wf doctor: whether the review ledger is in its folder.
+- `doctor.mjs`: What review adds to wf doctor: whether the review ledger is in its folder, which the doctor asks through the registry's hook() while review is on, and how many findings it holds open, which it asks t…
 - `feature.json`
 - `files.mjs`: The files the review writes into a project: the review workflow, which `wf github sync` writes while review.gates.pr or review.prComment is on, and the threat model's and hot paths doc's starters, wh…
 - `gates.mjs`: The track gates review adds, and the one question the screen review asks of it: whether the code review covers HEAD.
@@ -606,6 +606,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `ledgerrun.mjs`: `wf ledger`: runs ledger.py on the config's ledger files, and moves a ledger still in its older layout with ledger_migrate.py; doctor asks here whether one waits for that move.
 - `scan.mjs`: `wf scan`: runs the scanners a project lists in its config into .cache/review-scan, works out the files in scope, and writes the diff the reviewer starts from, each scan's errors beside its output.
 - `threatmodel.mjs`: Whether a project past Step 3 has drafted its threat model and its hot-paths doc, the two docs the code review reads: doc:check's line for each still missing or still the kit's empty template.
+- `workflow.mjs`: The review workflow, which `wf github sync` writes through the review's files.mjs while review.gates.pr or review.prComment is on: its two jobs, the gate's check and the review comment, and the kit i…
 
 ## features/review/scripts/
 
@@ -813,7 +814,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `envfile.mjs`: A token for `wf board` or the team server: the environment first, then a .env at the repo root (docs/features/board-sync.md, "Token and where sync runs").
 - `files.mjs`: Writing a file so no reader sees half of it, through a temporary file and a rename; whether a path is inside a folder, as written or where its links lead; and a project's paths as the kit shows them,…
 - `html.mjs`: Text made safe to put in HTML the kit writes, its entities escaped.
-- `json.mjs`: Reading a JSON file the kit writes whole: once, with a fallback for one not there or broken; its stamp, which says whether it changed; and a poll's read, kept by that stamp, so a file read every few…
+- `json.mjs`: Reading a JSON file: one a person writes, such as the config, which names a file that is not JSON and says what to do; one the kit writes whole, with a fallback for one not there or broken; its stamp…
 - `kinds.mjs`: The kinds of mark on a picture: what a box or a pin means, and its colour.
 - `kit.mjs`: The kit's own folder: the package a project installs, and the plugin Claude Code copies, whatever part of the kit asks.
 - `lock.mjs`: A lock that processes share, each taker with its own stale age, wait, and message.

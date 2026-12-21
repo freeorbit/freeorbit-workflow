@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { keptJson, readJson, stampOf } from "../json.mjs";
+import { keptJson, readJson, readJsonFile, stampOf } from "../json.mjs";
 
 const folder = () => mkdtempSync(join(tmpdir(), "wf-json-"));
 // Written whole, by a rename, as the kit writes the files a poll reads, so a new write is a new inode.
@@ -52,4 +52,11 @@ test("at most 1,000 files are kept, the least read going first, and a file over 
   const big = join(dir, "big.json");
   write(big, JSON.stringify({ text: "x".repeat(3.3 * 1024 * 1024) }));
   assert.notEqual(keptJson(big), keptJson(big), "parsed again each time");
+});
+
+test("a file that is not JSON is named, with what to do (TB-11)", () => {
+  const dir = folder();
+  writeFileSync(join(dir, "c.json"), "{ nope }");
+  assert.throws(() => readJsonFile(join(dir, "c.json"), ".workflow/config.json"), /^Error: \.workflow\/config\.json is not valid JSON \(.+\); fix it, then run the command again$/);
+  assert.throws(() => readJsonFile(join(dir, "missing.json")), { code: "ENOENT" });
 });

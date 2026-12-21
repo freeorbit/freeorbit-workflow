@@ -1,14 +1,31 @@
-// Reading a JSON file the kit writes whole: once, with a fallback for one not
-// there or broken; its stamp, which says whether it changed; and a poll's
-// read, kept by that stamp, so a file read every few seconds is parsed again
-// only once it changed.
+// Reading a JSON file: one a person writes, such as the config, which names a
+// file that is not JSON and says what to do; one the kit writes whole, with a
+// fallback for one not there or broken; its stamp, which says whether it
+// changed; and a poll's read, kept by that stamp, so a file read every few
+// seconds is parsed again only once it changed.
 
 import { readFileSync, statSync } from "node:fs";
+
+/** A JSON file's text parsed, a byte-order mark before it or none, as a file saved on Windows may start with one. */
+const parsed = (file) => JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+
+/**
+ * A JSON file's value. One not there throws its own error, with its code; one that is not JSON throws a sentence that
+ * names it as `shown` and says what to do (TB-11).
+ */
+export function readJsonFile(file, shown = file) {
+  try {
+    return parsed(file);
+  } catch (error) {
+    if (error.code) throw error;
+    throw new Error(`${shown} is not valid JSON (${error.message}); fix it, then run the command again`, { cause: error });
+  }
+}
 
 /** A JSON file, a byte-order mark before it or none, or `fallback` when it is not there or does not parse. */
 export function readJson(file, fallback = null) {
   try {
-    return JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+    return parsed(file);
   } catch {
     return fallback;
   }
@@ -66,7 +83,7 @@ export function keptJson(file, fallback = null, { fresh = false } = {}) {
   }
   let value;
   try {
-    value = frozen(JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, "")));
+    value = frozen(parsed(file));
   } catch {
     return fallback;
   }

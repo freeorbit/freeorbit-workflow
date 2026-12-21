@@ -40,7 +40,7 @@ from pathlib import Path
 
 # Run with python3 -I, which leaves the script's own folder off the path; its Markdown helpers sit beside it.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ledger_md import ROWS, add_detail, add_row, block_at, cell, drop_field, drop_row, field, fill_group, next_number, none_if_empty, row_of, section, set_field  # noqa: E402
+from ledger_md import ROWS, add_detail, add_row, block_at, cell, drop_field, drop_row, field, fill_group, next_number, none_if_empty, row_of, section, set_field
 
 LEDGER = "docs/log/review/findings.md"
 CLOSED = "docs/log/review/closed.md"

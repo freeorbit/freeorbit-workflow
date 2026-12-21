@@ -20,6 +20,11 @@ import re
 import sys
 from pathlib import Path
 
+# The scripts run with python3 -I, which leaves the script's own folder off the
+# path; the shared helpers sit beside it, in the kit, so that folder is added.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scanlib import before_tests, excluded, is_test_file, tracked as tracked_paths
+
 CODE = (".rs", ".ts", ".tsx", ".js", ".mjs")
 SQL_FILES = (".sql",)
 
@@ -65,12 +70,6 @@ SQL_OFFSET = re.compile(r"\boffset\s+(?:\?|\$\d+|:\w+|\{|\$\{|\d{3,})", re.I)
 # A timer that asks again and again.
 TS_POLL = re.compile(r"\bsetInterval\(")
 RUST_SLEEP = re.compile(r"\bsleep\(")
-
-
-# The scans run with python3 -I, which leaves the script's own folder off the
-# path; the shared helpers sit beside it, in the kit, so that folder is added.
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scanlib import before_tests, excluded, is_test_file, tracked as tracked_paths  # noqa: E402
 
 
 def tracked():

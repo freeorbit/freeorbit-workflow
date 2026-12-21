@@ -3,7 +3,7 @@
 // wf try, wf design, wf testdata, and wf release share these.
 
 import { spawnSync } from "node:child_process";
-import { chmodSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync } from "node:fs";
 import { gitProgram } from "./shell.mjs";
 
 /**
@@ -74,17 +74,6 @@ export function flagValue(args, name) {
   const value = args[at + 1];
   if (value == null || value === "" || value.startsWith("--")) throw new Error(`${name} needs a value`);
   return value;
-}
-
-/** A JSON file's value; a file that is not JSON throws a sentence that names it and says what to do (TB-11). */
-export function readJsonFile(path, shown = path) {
-  try {
-    // A file saved on Windows may start with a byte-order mark, as config.mjs's parseJson allows; config.mjs imports this module, so it is not used here.
-    return JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/, ""));
-  } catch (error) {
-    if (error.code) throw error;
-    throw new Error(`${shown} is not valid JSON (${error.message}); fix it, then run the command again`, { cause: error });
-  }
 }
 
 /** Resolve after ms. */

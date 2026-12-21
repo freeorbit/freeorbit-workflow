@@ -2,6 +2,8 @@
 // summary row, and each finding's detail table. The gates, the choice page, and the review comment read it here
 // alone, so they read one format; nothing here writes it.
 
+import { cellsOf } from "../../docs/lib/table.mjs";
+
 /** The statuses of a finding still open, as ledger.py's OPEN; a fixed one waits for review, and is not open. */
 export const OPEN_STATUSES = new Set(["proposed", "accepted", "deferred"]);
 
@@ -10,9 +12,6 @@ const COMMIT = "([0-9a-f]{7,40})\\b";
 
 /** The text of a ledger, or "" for none. */
 const textOf = (text) => String(text ?? "");
-
-/** A table row's cells, an escaped pipe kept inside its cell. */
-export const cellsOf = (line) => line.trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/).map((each) => each.trim());
 
 /** The ledger's state line that starts with `name:`, such as "Last run", or "". */
 export const stateLine = (text, name) => textOf(text).match(new RegExp(`^${name}: (.*)$`, "m"))?.[1] ?? "";

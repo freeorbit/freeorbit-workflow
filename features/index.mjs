@@ -23,7 +23,7 @@ const load = createRequire(import.meta.url);
 
 /**
  * Each hook an always-on part calls a feature through, features/<id>/<name>.mjs, and the names it may export: doc:check
- * and doc:facts call docchecks.mjs; the tracks gates.mjs, its afterDone once wf done passes, and the screens its coversHead; wf doctor doctor.mjs; ask pages
+ * and doc:facts call docchecks.mjs; the tracks gates.mjs, its afterDone once wf done passes, and the screens its coversHead; wf doctor doctor.mjs, review's open findings while it is off too; ask pages
  * and wf question asks.mjs, team's to publish and wait, and review's for the ledger's open findings; wf github sync, wf init, and wf doctor files.mjs, the files a feature writes into a project:
  * its GitHub workflows, the checks they require, and its starter docs. A feature's commands.mjs and choose.mjs are found
  * by their own callers.
@@ -32,7 +32,7 @@ export const HOOKS = {
   docchecks: ["problems", "warnings", "status"],
   files: ["workflows", "problems", "required", "workflowState", "starterTemplates"],
   gates: ["gates", "coversHead", "afterDone"],
-  doctor: ["ledgerLine"],
+  doctor: ["ledgerLine", "openCount"],
   asks: ["closeQuestion", "framePictures", "openFindings", "pageAddress", "publishPage", "publishRecorded", "removePage", "runTeamQuestion", "sendLive", "sendMore", "sendReply", "teamFor", "teamOf", "Unreachable", "waitTeam"],
 };
 

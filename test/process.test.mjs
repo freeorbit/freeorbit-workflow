@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, statSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { flagValue, git, ownFolder, readJsonFile } from "../shared/process.mjs";
+import { flagValue, git, ownFolder } from "../shared/process.mjs";
 
 test("a run folder in a shared place is made this user's alone, and a link is refused (SA-2)", { skip: process.platform === "win32" && "Windows has no POSIX modes, and its temporary folder is the user's own" }, () => {
   const base = mkdtempSync(join(tmpdir(), "wf-own-"));
@@ -32,11 +32,4 @@ test("git gives its output, throws with git's own message, and gives nothing whe
   assert.match(git(root, ["rev-parse", "--git-dir"]), /\.git/);
   assert.throws(() => git(root, ["rev-parse", "--verify", "no-such-ref"]), /git rev-parse failed: .+/);
   assert.equal(git(root, ["rev-parse", "--verify", "no-such-ref"], { quiet: true }), "");
-});
-
-test("a file that is not JSON is named, with what to do (TB-11)", () => {
-  const dir = mkdtempSync(join(tmpdir(), "wf-json-"));
-  writeFileSync(join(dir, "c.json"), "{ nope }");
-  assert.throws(() => readJsonFile(join(dir, "c.json"), ".workflow/config.json"), /^Error: \.workflow\/config\.json is not valid JSON \(.+\); fix it, then run the command again$/);
-  assert.throws(() => readJsonFile(join(dir, "missing.json")), { code: "ENOENT" });
 });

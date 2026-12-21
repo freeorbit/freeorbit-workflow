@@ -24,6 +24,11 @@ import tokenize
 from collections import Counter
 from pathlib import Path
 
+# The scripts run with python3 -I, which leaves the script's own folder off the
+# path; the shared helpers sit beside it, in the kit, so that folder is added.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scanlib import before_tests, excluded, git, is_test_file, tracked as tracked_paths
+
 FILE_NEAR = 400
 FILE_OVER = 600
 TEST_FILE_OVER = 1000
@@ -55,12 +60,6 @@ RUST_TEST = re.compile(r"^\s*#\[(?:tokio::)?test\b")
 JS_TEST = re.compile(r"^(\s*)(?:it|test)(?:\.\w+)?\(\s*([\"'`])(.*?)\2")
 JS_TESTS = (".test.ts", ".test.tsx", ".test.mjs", ".test.js", ".test.cjs", ".test.jsx")
 VALUES = re.compile(r"\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'|`[^`]*`|\b\d+(?:\.\d+)?\b")
-
-
-# The scans run with python3 -I, which leaves the script's own folder off the
-# path; the shared helpers sit beside it, in the kit, so that folder is added.
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scanlib import before_tests, excluded, git, is_test_file, tracked as tracked_paths  # noqa: E402
 
 
 def readable(path):

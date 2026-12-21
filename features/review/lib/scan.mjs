@@ -14,7 +14,7 @@ import { movedScan } from "../../setup/lib/ai.mjs";
 import { writeChangesDiff } from "./changesdiff.mjs";
 import { writeDepsDiff } from "./depsdiff.mjs";
 import { touchesDeps } from "./gate.mjs";
-import { cellsOf } from "./ledger.mjs";
+import { cellsOf } from "../../docs/lib/table.mjs";
 import { languagesIn, languagesText } from "./languages.mjs";
 
 export const SCAN_DIR = ".cache/review-scan";
