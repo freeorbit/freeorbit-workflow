@@ -499,12 +499,12 @@ function reviewWorkflow(root, config) {
       - name: Install the kit alone, at the lockfile's commit
         run: npm install --prefix "$RUNNER_TEMP/kit" --no-save --ignore-scripts --no-audit --no-fund ${quoted(spec)}
 `;
-  const head = (filter) => `      - uses: ${ACTIONS.checkout}
+  const head = (why) => `      - uses: ${ACTIONS.checkout}
         with:
-          # The pull request's own head, with the history back to the run its ledger names and the base${filter ? ": commits and trees, and only the head's files,\n          # since the check reads which files each commit changed, never what they hold" : ", whose ledger the comment compares"}.
+          # The pull request's own head, with the history back to the run its ledger names and the base, ${why}.
           ref: \${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-${filter ? "          filter: blob:none\n" : ""}          # No later step pushes, so the token is not kept in .git/config for them.
+          # No later step pushes, so the token is not kept in .git/config for them.
           persist-credentials: false
 `;
   const check = `  review:
@@ -512,7 +512,7 @@ ${filter ? "          filter: blob:none\n" : ""}          # No later step pushes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-${head(true)}${kit}      - name: A review covers the head
+${head("files and all,\n          # since the check merges the head with the base, and each merge after the run with its parents, as git would")}${kit}      - name: A review covers the head
         # The gate's settings are the base's config, so a pull request that changes its own config does not change its check.
         env:
           BASE: \${{ github.event.pull_request.base.sha }}
@@ -527,7 +527,7 @@ ${head(true)}${kit}      - name: A review covers the head
       contents: read
       pull-requests: write
     steps:
-${head(false)}${kit}      - name: The review comment, posted or edited
+${head("whose ledger the comment compares")}${kit}      - name: The review comment, posted or edited
         env:
           BASE: \${{ github.event.pull_request.base.sha }}
           PR: \${{ github.event.pull_request.number }}

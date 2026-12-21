@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -218,4 +218,140 @@ test("with the base given, a base git does not hold, or whose config does not pa
   const broken = git("rev-parse", "HEAD");
   git("reset", "-q", "--hard", head);
   assert.equal(run(root, "off", { base: broken }).code, 1, "never the pull request's own config, off");
+});
+
+/**
+ * A repository whose main holds the gate, and a reviewed branch: { root, git, commit, reviewed, review(commit) },
+ * the branch checked out with `reviewed` its run and the ledger committed after it; `review` commits a ledger
+ * naming another commit. The branch changes src/a.js, and its src/c.js, which main will delete.
+ */
+function reviewedBranch() {
+  const { root, commit } = repo();
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: root, encoding: "utf8" }).trim();
+  commit({ ".workflow/config.json": JSON.stringify({ review: { gates: { pr: "light" } } }), "src/c.js": "1\n" }, "the gate, on main");
+  git("switch", "-q", "-c", "feature");
+  const reviewed = commit({ "src/a.js": "2\n", "src/c.js": "2\n" }, "the feature's code");
+  const review = (named) => commit({ [LEDGER]: ledger(`${named} on 2026-12-21, diff.`, "none.") }, "its ledger");
+  review(reviewed);
+  return { root, git, commit, reviewed, review };
+}
+
+test("after a run, a clean merge of the base passes, and a merge that keeps the branch's side over the base's newer code fails", () => {
+  const { root, git, commit, reviewed } = reviewedBranch();
+  git("switch", "-q", "main");
+  const base = commit({ "src/b.js": "main's own\n" }, "another pull request's code, on main");
+  git("switch", "-q", "feature");
+  const ledgerHead = git("rev-parse", "HEAD");
+  git("merge", "-q", "--no-edit", "main");
+  const clean = run(root, "off", { base });
+  assert.equal(clean.code, 0, clean.out);
+  assert.match(clean.out, /^ok   a review run at [0-9a-f]+ covers [0-9a-f]+, and the commits after it change only the ledger/);
+  git("reset", "-q", "--hard", ledgerHead);
+  git("merge", "-q", "--no-edit", "-s", "ours", "main");
+  const ours = run(root, "off", { base });
+  assert.equal(ours.code, 1, "the merge leaves out main's src/b.js, which no review saw left out, though --cc lists no file for it");
+  assert.match(ours.out, new RegExp(`^FAIL the review gate is light, and no run covers [0-9a-f]+: the ledger's Last reviewed is ${reviewed}, and a merge after it is not git's own merge of its parents: it resolves a conflict by hand, or keeps one side over the other, as \`git merge -s ours\` does\\. Commit the code`));
+  assert.equal(run(root, "light").code, 1, "with no base, too");
+});
+
+test("after a run, a conflict with the base resolved by hand fails until a run at the merge", () => {
+  const { root, git, commit, reviewed, review } = reviewedBranch();
+  git("switch", "-q", "main");
+  const base = commit({ "src/a.js": "main's\n" }, "main changes the branch's file");
+  git("switch", "-q", "feature");
+  assert.throws(() => git("merge", "-q", "--no-edit", "main"), "a conflict in src/a.js");
+  writeFileSync(join(root, "src/a.js"), "both\n");
+  git("commit", "-q", "-am", "the conflict, resolved by hand");
+  const resolved = run(root, "off", { base });
+  assert.equal(resolved.code, 1, resolved.out);
+  assert.match(resolved.out, new RegExp(`Last reviewed is ${reviewed}, and a merge after it is not git's own merge of its parents`));
+  const merge = git("rev-parse", "--short", "HEAD");
+  review(merge);
+  const covered = run(root, "off", { base });
+  assert.equal(covered.code, 0, covered.out);
+  assert.match(covered.out, new RegExp(`^ok   a review run at ${merge} covers`));
+});
+
+test("after a run, a merge that keeps the branch's change to a file the base deleted fails, though git's own merge reads the same", () => {
+  const { root, git } = reviewedBranch();
+  git("switch", "-q", "main");
+  git("rm", "-q", "src/c.js");
+  git("commit", "-q", "-m", "main deletes src/c.js");
+  const base = git("rev-parse", "HEAD");
+  git("switch", "-q", "feature");
+  assert.throws(() => git("merge", "-q", "--no-edit", "main"), "src/c.js, changed here and deleted there, the only conflict");
+  git("add", "src/c.js");
+  git("commit", "-q", "--no-edit");
+  // merge-tree exits 1 on a conflict, with the tree it wrote on its first line.
+  const own = spawnSync("git", ["merge-tree", "--write-tree", "--name-only", "--no-messages", "HEAD^1", "HEAD^2"], { cwd: root, encoding: "utf8" }).stdout.split("\n")[0];
+  assert.equal(git("diff", "--name-only", own, "HEAD"), "", "the conflict list alone shows it: git's own merge keeps the branch's src/c.js too");
+  const kept = run(root, "off", { base });
+  assert.equal(kept.code, 1, kept.out);
+  assert.match(kept.out, /a merge after it is not git's own merge of its parents/);
+});
+
+test("after a run, a merge of more than two parents needs a run at or after it, as one that keeps one side does", () => {
+  const { root, git, commit, review } = reviewedBranch();
+  const ledgerHead = git("rev-parse", "HEAD");
+  git("switch", "-q", "-c", "other", "main");
+  commit({ "docs/other.md": "other's\n" }, "docs, on another branch");
+  git("switch", "-q", "main");
+  const base = commit({ "src/auth.js": "check = strict\n" }, "a fix, on main");
+  git("switch", "-q", "feature");
+  git("merge", "-q", "--no-edit", "main", "other");
+  assert.equal(git("rev-list", "--parents", "-n", "1", "HEAD").split(" ").length, 4, "an octopus merge");
+  const clean = run(root, "off", { base });
+  assert.equal(clean.code, 1, "merge-tree merges two, so each parent's difference counts, and the branch's code differs from main's");
+  assert.match(clean.out, /a merge after it is not git's own merge of its parents/);
+  review(git("rev-parse", "--short", "HEAD"));
+  assert.equal(run(root, "off", { base }).code, 0, "a run at the merge covers it");
+  git("reset", "-q", "--hard", ledgerHead);
+  git("merge", "-q", "--no-edit", "-s", "ours", "main", "other");
+  const ours = run(root, "off", { base });
+  assert.equal(ours.code, 1, "it keeps the branch's tree, without main's fix");
+  assert.match(ours.out, /a merge after it is not git's own merge of its parents/);
+});
+
+test("a branch that changes no code by one merge base, but whose merge takes back the base's code by another, is code", () => {
+  const { root, commit } = repo();
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: root, encoding: "utf8" }).trim();
+  commit({ ".workflow/config.json": JSON.stringify({ review: { gates: { pr: "light" } } }), "src/auth.js": "check = loose\n" }, "the gate, on main");
+  git("switch", "-q", "-c", "fix");
+  const fix = commit({ "src/auth.js": "check = strict\n" }, "a fix");
+  git("switch", "-q", "main");
+  const docs = commit({ "docs/guide.md": "# Guide\n" }, "docs, on main");
+  git("merge", "-q", "--no-ff", "--no-edit", "fix");
+  const base = git("rev-parse", "HEAD");
+  // Both of main's parents, with the docs commit's tree: from either merge base alone, it changes nothing.
+  git("switch", "-q", "-c", "crossed", git("commit-tree", `${docs}^{tree}`, "-p", docs, "-p", fix, "-m", "no code, it says"));
+  assert.equal(git("merge-base", "--all", "HEAD", base).split("\n").length, 2);
+  const crossed = run(root, "off", { base });
+  assert.equal(crossed.code, 1, "merged into main, it puts the loose check back");
+  assert.match(crossed.out, /^FAIL .*findings\.md is not here/);
+});
+
+test("after a run, a merge with a conflict only in the ledger and what the review leaves out passes", () => {
+  const { root, git, commit } = reviewedBranch();
+  commit({ "docs/guide.md": "the branch's\n" }, "docs, on the branch");
+  git("switch", "-q", "main");
+  const base = commit({ "docs/guide.md": "main's\n", "src/b.js": "main's own\n" }, "docs and code, on main");
+  git("switch", "-q", "feature");
+  assert.throws(() => git("merge", "-q", "--no-edit", "main"), "a conflict in docs/guide.md");
+  writeFileSync(join(root, "docs/guide.md"), "both\n");
+  git("commit", "-q", "-am", "the docs conflict, resolved by hand");
+  const docs = run(root, "off", { base });
+  assert.equal(docs.code, 0, docs.out);
+});
+
+test("off the history, a head that keeps the reviewed tree over the base's newer code fails with the base given", () => {
+  const { root, git, commit, reviewed } = reviewedBranch();
+  git("switch", "-q", "main");
+  const base = commit({ "src/b.js": "main's own\n" }, "another pull request's code, on main");
+  // A rebase onto main that keeps the branch's tree whole: the reviewed code, without main's src/b.js.
+  const forged = git("commit-tree", "feature^{tree}", "-p", base, "-m", "the feature, its tree on main");
+  git("switch", "-q", "-c", "forged", forged);
+  assert.equal(run(root, "light").code, 0, "with no base, the head's code is the code reviewed");
+  const failed = run(root, "off", { base });
+  assert.equal(failed.code, 1, failed.out);
+  assert.match(failed.out, new RegExp(`Last reviewed is ${reviewed}, which is not on this history, perhaps after a squash merge or a rebase, and the head is not git's own merge of it with the base it holds, so it leaves out or changes the base's newer code\\. Commit the code`));
 });

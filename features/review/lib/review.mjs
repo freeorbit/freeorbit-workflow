@@ -271,19 +271,73 @@ export function reviewedAt(root, commit) {
   return run("rev-parse", "--verify", "--quiet", `${commit}^{commit}`).status === 0 ? "off" : "missing";
 }
 
+/** Whether `check` gives true for each of `items`, as true, or the first other answer it gives: false, or null when git failed. */
+function each(items, check) {
+  for (const item of items) {
+    const answer = check(item);
+    if (answer !== true) return answer;
+  }
+  return true;
+}
+
+/** Whether every file `git diff` lists for `revs`, two commits or trees, or a range, passes `ignored`, or null when git fails. */
+const onlyIgnoredIn = (root, ignored, ...revs) => namesIn(root, ["diff", "-z", "--no-renames", "--name-only", ...revs])?.every(ignored) ?? null;
+
 /**
- * Whether a reviewed commit covers HEAD, as { at, covers }, `at` as `reviewedAt` gives it, or "error" when git
- * could not list the files. On HEAD's history it covers HEAD when every file the commits after it change, in
- * `git log` with `logArgs` and not counting `notIn`'s, passes `ignored`; off it, when every file HEAD's tree
- * differs from it in does, so the code at HEAD is the code reviewed. A commit git does not hold covers nothing.
+ * Whether git's own merge of the commits `ours` and `theirs` gives `tree` outside the files `ignored` passes: true
+ * when it leaves no conflict but in such files and the tree it writes differs from `tree` only in them, false
+ * when not, and null when git cannot merge them, as a git older than 2.38's `merge-tree --write-tree`. A
+ * conflict counts even where its file reads as one side, as a file one side deletes and the other changes. It
+ * writes the merge's objects, as `git merge` does, and touches no work tree or index.
  */
-export function coverage(root, commit, ignored, logArgs, notIn = null) {
+function mergesTo(root, ours, theirs, tree, ignored) {
+  const merged = gitIn(root)("merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", ours, theirs);
+  const [own, ...conflicted] = merged.status === 0 || merged.status === 1 ? names(merged.stdout) : [];
+  if (!own) return null;
+  if (!conflicted.every(ignored)) return false;
+  return onlyIgnoredIn(root, ignored, own, tree);
+}
+
+/**
+ * Whether each merge `git rev-list` gives for `range` is git's own merge of its parents outside the files
+ * `ignored` passes, by `mergesTo`. A merge of more than two parents, which `merge-tree` cannot make, must
+ * differ from each parent only in such files, so whichever parent it keeps, it keeps no code the others lack.
+ * Null when git fails.
+ */
+function mergesOwn(root, range, ignored) {
+  const out = gitIn(root)("rev-list", "--merges", "--parents", ...range);
+  if (out.status !== 0) return null;
+  return each(out.stdout.split("\n").filter(Boolean), (line) => {
+    const [merge, ...parents] = line.split(" ");
+    return parents.length === 2 ? mergesTo(root, ...parents, merge, ignored) : each(parents, (parent) => onlyIgnoredIn(root, ignored, parent, merge));
+  });
+}
+
+/**
+ * Whether a reviewed commit covers HEAD, as { at, covers }, `at` as `reviewedAt` gives it, or what failed:
+ * "error" when git could not list the files, "merge" for a merge after it, and "base" for a head off its history
+ * that is not git's merge of it with the base. On HEAD's history it covers HEAD when every file the commits
+ * after it change, not counting `base`'s, passes `ignored`: with `remerge`, each commit but a merge by its own
+ * change, and each merge by `mergesOwn`; without, each merge by all it changes from each parent (-m). Off it,
+ * when every file HEAD's tree differs from it in does, so the code at HEAD is the code reviewed, and, with
+ * `base`, when HEAD is git's own merge of it with each merge base of HEAD and the base, so the head leaves none
+ * of the base's code out. A commit git does not hold covers nothing.
+ */
+export function coverage(root, commit, ignored, { base = null, remerge = false } = {}) {
   const at = reviewedAt(root, commit);
   if (at === "missing") return { at, covers: false };
-  const log = ["log", "-z", ...logArgs, "--no-renames", "--format=", "--name-only", `${commit}..HEAD`, ...(notIn ? ["--not", notIn] : [])];
-  const tree = ["diff", "-z", "--no-renames", "--name-only", commit, "HEAD"];
-  const files = namesIn(root, at === "ancestor" ? log : tree);
-  return files ? { at, covers: files.every(ignored) } : { at: "error", covers: false };
+  const result = (covers, failed = at) => (covers === null ? { at: "error", covers: false } : { at: covers ? at : failed, covers });
+  if (at === "off") {
+    const same = onlyIgnoredIn(root, ignored, commit, "HEAD");
+    if (same !== true || !base) return result(same);
+    // --all: after a criss-cross merge, HEAD can hold the base by more than one merge base.
+    const held = gitIn(root)("merge-base", "--all", "HEAD", base);
+    const bases = held.status === 0 ? held.stdout.split("\n").filter(Boolean) : [];
+    return result(bases.length ? each(bases, (one) => mergesTo(root, commit, one, "HEAD", ignored)) : null, "base");
+  }
+  const range = [`${commit}..HEAD`, ...(base ? ["--not", base] : [])];
+  const commits = namesIn(root, ["log", "-z", remerge ? "--no-merges" : "-m", "--no-renames", "--format=", "--name-only", ...range])?.every(ignored) ?? null;
+  return commits === true && remerge ? result(mergesOwn(root, range, ignored), "merge") : result(commits);
 }
 
 /** Whether a path is one of `files` or inside one of them, as the ledger's files and its closed details folder. */
@@ -294,8 +348,8 @@ export const isOneOf = (files) => (path) => files.some((each) => path === each |
  * only the ledger, or off it, after a squash merge or a rebase, with HEAD's tree differing from it only there.
  */
 export function ledgerOnlyAfter(root, ledgerFiles) {
-  // -m lists a merge's files too, and --no-renames both names of a move.
-  return (commit) => coverage(root, commit, isOneOf(ledgerFiles), ["-m"]).covers;
+  // -m lists a merge's files from each parent, and --no-renames both names of a move.
+  return (commit) => coverage(root, commit, isOneOf(ledgerFiles)).covers;
 }
 
 /** The ledger, its closed file, and the closed details folder, which a review or deferral writes. */
@@ -314,22 +368,25 @@ export function runCovers(ledger, head, depth, onlyLedgerAfter = () => false) {
 /**
  * Whether a commit covers HEAD with nothing after it that needs a review, as { at, covers } by `coverage`. On
  * HEAD's history: every file the commits after it change, not counting the commits `base` holds, is one
- * `ignored` passes. A merge counts only for what it changes beyond its parents (--cc), so a clean merge of the
- * base adds nothing, and a conflict's fix does. Off HEAD's history, after a squash merge or a rebase: every
- * file HEAD's tree differs from it in is one `ignored` passes. The base's own commits then show in that
- * difference, so a base that moved on fails it.
+ * `ignored` passes, and each merge is git's own merge of its parents there, so a clean merge of the base adds
+ * nothing, and a conflict resolved by hand, or a merge that keeps one side (`git merge -s ours`), needs a run.
+ * Off HEAD's history, after a squash merge or a rebase: every file HEAD's tree differs from it in is one
+ * `ignored` passes, so a base that moved on with code fails it, and, with `base`, HEAD is git's own merge of
+ * it with the base HEAD holds, so a head that keeps the reviewed tree over the base's newer code fails too.
  */
 export function onlyIgnoredAfter(root, ignored, base = null) {
-  return (commit) => coverage(root, commit, ignored, ["--cc"], base);
+  return (commit) => coverage(root, commit, ignored, { base, remerge: true });
 }
 
 /**
- * Whether the branch changes no file but those `ignored` passes: what `git diff <base>...HEAD` lists, from
- * their merge base, as the pull request shows and merges it. Its net change, not each commit's, so a merge
- * that keeps the branch's side over the base's newer code shows that code as changed.
+ * Whether merging the branch into `base` changes no file but those `ignored` passes: git's own merge of the two,
+ * as a pull request's merge or squash makes it, has no conflict outside them and differs from the base only in
+ * them. By the merge, not `git diff <base>...HEAD`, which diffs from one merge base: after a criss-cross merge,
+ * HEAD can hold the base by two, and that diff misses what the merge takes back. A merge that keeps the
+ * branch's side over the base's newer code shows that code as changed.
  */
 export function onlyIgnoredSince(root, ignored, base) {
-  return namesIn(root, ["diff", "-z", "--no-renames", "--name-only", `${base}...HEAD`])?.every(ignored) ?? false;
+  return mergesTo(root, base, "HEAD", base, ignored) === true;
 }
 
 /** The project's config as the commit `base` holds it, on the defaults, or null when it holds none git can read. */
@@ -361,15 +418,19 @@ const NOT_COVERED = {
   ancestor: (commit) => `is ${commit}, and a commit after it changes code`,
   off: (commit) => `is ${commit}, which is not on this history, perhaps after a squash merge or a rebase, and the head's code differs from it`,
   missing: (commit) => `is ${commit}, which is not on this history, perhaps after a squash merge or a rebase, and git here does not hold it, as in a clone made after its branch was deleted`,
-  error: (commit) => `is ${commit}, and git could not list the files changed since it`,
+  merge: (commit) => `is ${commit}, and a merge after it is not git's own merge of its parents: it resolves a conflict by hand, or keeps one side over the other, as \`git merge -s ours\` does`,
+  base: (commit) => `is ${commit}, which is not on this history, perhaps after a squash merge or a rebase, and the head is not git's own merge of it with the base it holds, so it leaves out or changes the base's newer code`,
+  error: (commit) => `is ${commit}, and git could not list the files changed since it, or merge them: a merge needs git 2.38 or later, and what each file holds, which a checkout with filter: blob:none, as review.yml had before v2.15.3, leaves out; run npx wf github sync`,
 };
 
 /**
  * `wf review check [--depth light|deep] [--base <commit>]`: whether a review of that depth, or review.gates.pr's,
  * covers HEAD, from the committed ledger; 0 when it does, when the branch changes no code since the base, or
  * when the gate is off, and 1 when none holds, saying what to run. After the run's commit, a commit may change
- * the ledger and what review.diffExclude leaves out, such as docs; a run off HEAD's history, after a squash
- * merge or a rebase, covers it when the head's tree differs from it only there. CI gives the pull request's
+ * the ledger and what review.diffExclude leaves out, such as docs, and each merge must be git's own merge of its
+ * parents but there; a run off HEAD's history, after a squash merge or a rebase, covers it when the head's tree
+ * differs from it only there, and, with the base, the head is git's own merge of it with the base the head
+ * holds (`onlyIgnoredAfter`). CI gives the pull request's
  * base: the gate's settings are then the base's, so a pull request that changes the config does not change its
  * own check, and fails when they cannot be read, and the base's own commits, merged in, are not counted.
  */
