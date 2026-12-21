@@ -4,6 +4,24 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.16.4: the review's diff shows a code file's change that .gitattributes marks binary
+
+A committed `.gitattributes` that marks a code file `-diff` or `binary`, such as `*.mjs -diff`, made `.cache/review-scan/changes.diff`, the diff a light run's reviewer starts from, show its change as `Binary files a/x and b/x differ`, so the reviewer never saw the code. Now each change git shows as binary is made again as text, and shown so when git's text holds no NUL byte; a real binary, such as an image, still shows only as changed.
+
+### Upgrading
+
+1. Pin `v2.16.4` in `package.json` and `.claude/settings.json`, and run the package install. Nothing else changes.
+   - A light run whose change git shows as binary costs one `git cat-file` and one more `git diff` for each batch of such files, and reads none of them itself.
+   - The check covers 256 KiB of such changes, both sides of each counted in order; one past it, such as a large image or a minified bundle marked `-diff`, stays binary.
+   - Each change that still shows only as binary is named in lines starting `# ` at the top of `changes.diff`, for the reviewer to read in the work tree when it is not an image or other binary.
+
+### Security
+
+- **A `binary` or `-diff` attribute cannot hide a text file's change from the review's diff.** `npx wf scan diff --light` asks git which changes it shows as binary, makes those again with `--text`, and keeps git's text for each that holds no NUL byte, tracked or untracked, a rename staying a rename.
+- **Nor can a `working-tree-encoding`**, such as UTF-16, that makes the file on disk look binary: git's own output is what is checked, both sides converted as git converts them, and the kit reads no file for it, so a link in the work tree leads nowhere.
+- **A change git still shows as binary is named** at the top of `changes.diff`: a code file with a NUL byte in it, or saved as UTF-16 with no attribute to say so, is binary to git, and a run of an older kit showed no sign of it beyond `Binary files ... differ`.
+- **Outside it:** a file behind a `filter` attribute, such as Git LFS, is diffed as git stores it, the pointer, as before; `SECURITY.md` says so.
+
 ## v2.16.3: the code review that a lockfile change asks for reads the lockfile's change
 
 Since v2.16.2 a change to a lockfile needs a review run, but `review.diffExclude` still leaves lockfiles out of the reviewer's scope and diff, and only the scans under `review.scans.deps`, none by default, read them. So a run on a lockfile that only swapped a `resolved` address or an `integrity` hash at the same version saw nothing, reported no new findings, and passed the gate. Now `npx wf scan diff` writes the change to such a file to `.cache/review-scan/deps.diff`, with what to look at first, and the security pass reads it.

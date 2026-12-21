@@ -11,7 +11,8 @@ import { KIT_ROOT } from "../../../shared/kit.mjs";
 import { movedScan } from "../../setup/lib/ai.mjs";
 import { globRegex, matcher, merge, parseJson } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { DIFF_FLAGS, writeDepsDiff } from "./depsdiff.mjs";
+import { writeChangesDiff } from "./changesdiff.mjs";
+import { writeDepsDiff } from "./depsdiff.mjs";
 import { languagesIn, languagesText } from "./languages.mjs";
 
 export const SCAN_DIR = ".cache/review-scan";
@@ -96,18 +97,6 @@ export function performanceLine(review, { runs, touched }) {
   if (!runs) return "Performance pass: skipped; this light run touches no hot path's files.";
   const walk = touched.length ? `walk ${touched.join(", ")}, in .cache/review-scan/hot-paths.txt` : review.hotPaths ? "the changes touch no hot path, so it walks the PERF rules on the scope" : "review.hotPaths is not set, so it walks the PERF rules on the scope";
   return `Performance pass: runs; ${walk}.`;
-}
-
-/** The diff the reviewer starts from: tracked changes since `since`, plus each untracked file in scope as new. */
-function writeDiff(root, since, scope, review) {
-  const leaveOut = review.diffExclude.map((glob) => `:(exclude,glob)${glob}`);
-  let diff = git(root, ["diff", ...DIFF_FLAGS, since, "--", ".", ...leaveOut]);
-  // -z: each name as it is, as scope.txt has it, not quoted as git quotes a name with a letter outside ASCII.
-  const untracked = new Set(git(root, ["ls-files", "-z", "--others", "--exclude-standard"]).split("\0").filter(Boolean));
-  for (const file of scope.filter((p) => untracked.has(p))) {
-    diff += spawnSync(gitProgram(), ["diff", "--no-index", ...DIFF_FLAGS, "--", "/dev/null", file], { cwd: root, encoding: "utf8", maxBuffer: 1 << 30 }).stdout ?? "";
-  }
-  writeFileSync(path.join(root, SCAN_DIR, "changes.diff"), diff);
 }
 
 /**
@@ -200,7 +189,7 @@ export async function scan(root, config, { mode, since, light = false, performan
     writeFileSync(path.join(dir, "hot-paths.txt"), performance.touched.length ? `${performance.touched.join("\n")}\n` : "");
     ran.push(...(await runAll(root, moved(review.scans.perf), env)));
   }
-  if (mode === "diff" && light) writeDiff(root, since, scope, review);
+  if (mode === "diff" && light) writeChangesDiff(root, path.join(dir, "changes.diff"), { since, scope, exclude: review.diffExclude });
   return { scope, ran, deps, depsDiff, performance, languages };
 }
 
