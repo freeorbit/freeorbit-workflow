@@ -68,7 +68,7 @@ Each gate is `"off"`, `"light"`, or `"deep"`, and `chunk` also `"choose"`, today
 
 - **`review.prComment`**, `false` by default. On, the review workflow's `comment` job posts one comment on the pull request and edits it on each push, found again by a marker line, as the board finds its pinned comment. The job then needs `pull-requests: write`; a pull request from a fork gets a read-only token, so it gets no comment, and the check still runs.
 - **It is the ledger's word, as committed at the head.** No model writes it.
-- **Its parts**, in v2.16.0's layout, this pull request's own first:
+- **Its parts**, as of v2.16.0, this pull request's own first:
   - **the verdict**: the review gate's result, as `wf review check --base` gives it, or that the gate is off; then this pull request's counts, the open ones by severity; then the base and head commits compared;
   - **Open, from this pull request**: findings this pull request raised, absent from the base's ledger, whose Where names a file it changes (`git diff <base>...HEAD`), read by its first word, so `Makefile:3` and `src/a.js:12, 40` count, or that name no file, such as an advisory; then, folded, their Evidence, Why it matters, and Suggestion. With the changed files unknown, every finding it raised is here;
   - **Raised and fixed in this pull request**, and **Older findings fixed in this pull request**, apart: a finding `fixed` or `verified` at the head that was neither at the base, with the commit that fixed it and the Note. With `"drop"` a verified one is gone, so it is named by ID only, as a superseded one is;
