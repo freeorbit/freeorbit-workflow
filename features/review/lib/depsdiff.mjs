@@ -5,9 +5,7 @@ import path from "node:path";
 
 import { matcher } from "../../config/lib/config.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
-
-/** The flags every diff a reviewer reads is made with: no colour, and no external diff or text conversion a config names. */
-export const DIFF_FLAGS = ["--no-color", "--no-ext-diff", "--no-textconv"];
+import { DIFF_FLAGS, literal } from "./changesdiff.mjs";
 
 /** How much of the change deps.diff holds, after its Look first part; the rest is counted, not shown. */
 export const CHANGE_CAP = 256 * 1024;
@@ -252,8 +250,6 @@ function gitOut(root, args, ok = [0]) {
 }
 
 const names = (out) => out.split("\0").filter(Boolean);
-/** `files` as pathspecs git reads as they are, with no glob or magic. */
-export const literal = (files) => files.map((file) => `:(literal)${file}`);
 
 /** A file's text at `rev`, or in the work tree when `rev` is null; null when it is not there. */
 function textAt(root, rev, file) {

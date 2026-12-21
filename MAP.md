@@ -546,6 +546,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/review/lib/
 
+- `changesdiff.mjs`: Writes changes.diff, the diff a light review run's reviewer starts from: the change since a commit, each text file's lines shown whatever .gitattributes says.
 - `comment.mjs`: The pull request's review comment: what the code review found and what was done with it, its own findings first, read from the committed ledger at the head against the base's, as Markdown tables.
 - `depsdiff.mjs`: Writes deps.diff, for the review's security pass: the change to each lockfile review.diffExclude leaves out of changes.diff, with what to look at first.
 - `languages.mjs`: The languages a project's code is in, each with its own rubric: rules that sharpen the generic code, performance, and data standards for that language.

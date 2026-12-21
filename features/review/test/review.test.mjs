@@ -7,7 +7,8 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { binaryEntries, didNotRun, excludePatterns, looksText, hotPaths, inScope, ledger, ledgerToMove, OLD_LEDGER, performanceLine, performancePass, scan, statusPaths, touchesDeps } from "../lib/review.mjs";
+import { didNotRun, excludePatterns, hotPaths, inScope, ledger, ledgerToMove, OLD_LEDGER, performanceLine, performancePass, scan, statusPaths, touchesDeps } from "../lib/review.mjs";
+import { binaryChanges, TEXT_CAP } from "../lib/changesdiff.mjs";
 import { doctorSteps } from "../../setup/lib/doctor.mjs";
 import { python } from "../../../shared/shell.mjs";
 
@@ -61,41 +62,79 @@ test("a diff scan writes the scope, runs the scans in order, and writes the diff
   assert.match(readFileSync(out("deps.diff"), "utf8"), /### Not committed yet: "pnpm-lock\.yaml"\nnew file mode \d+\n@@ -0,0 \+1 @@\n\+lock\n/);
 });
 
-test("a light run's diff shows a text file's change that .gitattributes marks binary or -diff, and a real binary stays binary", async () => {
+/** A throwaway git repo whose .gitattributes is `attributes`, with `files` committed. */
+function attributed(attributes, files) {
   const root = mkdtempSync(join(tmpdir(), "wf-scan-"));
   const sh = (...args) => execFileSync("git", args, { cwd: root });
   sh("init", "-q");
   sh("config", "user.email", "t@example.test");
   sh("config", "user.name", "t");
-  writeFileSync(join(root, ".gitattributes"), "*.mjs -diff\n*.ts binary\n*.png binary\n");
-  writeFileSync(join(root, "a.mjs"), "export const a = 1;\n");
-  writeFileSync(join(root, "old name.ts"), "one\ntwo\nthree\nfour\nfive\nsix\n");
-  writeFileSync(join(root, "logo.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1]));
+  writeFileSync(join(root, ".gitattributes"), attributes);
+  for (const [name, body] of Object.entries(files)) writeFileSync(join(root, name), body);
   sh("add", ".");
   sh("commit", "-qm", "base");
+  return { root, sh };
+}
+
+const png = (n) => Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, n]);
+
+test("a light run's diff shows a text file's change that .gitattributes marks binary or -diff, and a real binary stays binary", async () => {
+  const { root, sh } = attributed("*.mjs -diff\n*.ts binary\n*.png binary\n", { "a.mjs": "export const a = 1;\n", "old name.ts": "one\ntwo\nthree\nfour\nfive\nsix\n", "logo.png": png(1), "gone.png": png(2), "gone.mjs": "gone();\n" });
   writeFileSync(join(root, "a.mjs"), "export const a = run();\n");
   sh("mv", "old name.ts", "new name.ts");
   writeFileSync(join(root, "new name.ts"), "one\ntwo\nthree\nfour\nfive\nsix\nseven();\n");
-  writeFileSync(join(root, "logo.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 2]));
+  writeFileSync(join(root, "logo.png"), png(3));
+  sh("rm", "-q", "gone.png", "gone.mjs");
   writeFileSync(join(root, "café.mjs"), "untracked();\n");
-  writeFileSync(join(root, "icon.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 3]));
+  writeFileSync(join(root, "icon.png"), png(4));
   await scan(root, merge(DEFAULTS, {}), { mode: "diff", since: "HEAD", light: true });
   const diff = readFileSync(join(root, ".cache/review-scan/changes.diff"), "utf8");
-  assert.match(diff, /diff --git a\/a\.mjs b\/a\.mjs\nindex \S+ 100644\n--- a\/a\.mjs\n\+\+\+ b\/a\.mjs\n@@ -1 \+1 @@\n-export const a = 1;\n\+export const a = run\(\);\n/);
+  assert.match(diff, /^diff --git a\/a\.mjs b\/a\.mjs\nindex \S+ 100644\n--- a\/a\.mjs\n\+\+\+ b\/a\.mjs\n@@ -1 \+1 @@\n-export const a = 1;\n\+export const a = run\(\);\n/);
   assert.match(diff, /rename from old name\.ts\nrename to new name\.ts\n[^]*\+seven\(\);\n/, "a rename stays a rename");
+  assert.match(diff, /--- a\/gone\.mjs\n\+\+\+ \/dev\/null\n@@ -1 \+0,0 @@\n-gone\(\);\n/);
   assert.match(diff, /\+\+\+ "b\/caf\\303\\251\.mjs"\n@@ -0,0 \+1 @@\n\+untracked\(\);\n/, "git quotes the name");
-  assert.match(diff, /Binary files a\/logo\.png and b\/logo\.png differ\n/);
-  assert.match(diff, /Binary files \/dev\/null and b\/icon\.png differ\n/);
+  for (const binary of ["a/logo.png and b/logo.png", "a/gone.png and /dev/null", "/dev/null and b/icon.png"]) assert.ok(diff.includes(`Binary files ${binary} differ\n`), binary);
   assert.doesNotMatch(diff, /Binary files .*\.(?:mjs|ts)/);
-  assert.equal(diff.match(/^diff --git /gm).length, 5, "each change once");
+  assert.doesNotMatch(diff, /\0|^# /m, "no NUL, and no note: nothing is past the cap");
+  assert.equal(diff.match(/^diff --git /gm).length, 7, "each change once");
 });
 
-test("binary entries in git's numstat: a rename's two paths, a name with a tab, and text entries left out", () => {
-  assert.deepEqual(binaryEntries("-\t-\ta.png\x001\t1\tb.ts\x00-\t-\t\x00old.mjs\x00new.mjs\x002\t0\t\x00x.ts\x00y.ts\x00-\t-\ttab\there.mjs\x00"), [["a.png", "a.png"], ["old.mjs", "new.mjs"], ["tab\there.mjs", "tab\there.mjs"]]);
-  assert.deepEqual(binaryEntries(""), []);
-  assert.equal(looksText(Buffer.from("plain\n")), true);
-  assert.equal(looksText(Buffer.from([0x89, 0x50, 0])), false);
-  assert.equal(looksText(Buffer.concat([Buffer.alloc(8000, 0x61), Buffer.from([0])])), true, "git looks at the first 8000 bytes only");
+test("a light run's diff shows a change git converts with working-tree-encoding, as git diffs it, not the file's bytes, tracked or not", async () => {
+  const { root } = attributed("*.cs -diff working-tree-encoding=UTF-16LE-BOM\n", {});
+  writeFileSync(join(root, "a.cs"), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("int a = 1;\n", "utf16le")]));
+  execFileSync("git", ["add", "."], { cwd: root });
+  execFileSync("git", ["commit", "-qm", "code"], { cwd: root });
+  writeFileSync(join(root, "a.cs"), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("int a = Evil();\n", "utf16le")]));
+  writeFileSync(join(root, "new.cs"), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("Untracked();\n", "utf16le")]));
+  await scan(root, merge(DEFAULTS, {}), { mode: "diff", since: "HEAD", light: true });
+  const diff = readFileSync(join(root, ".cache/review-scan/changes.diff"), "utf8");
+  assert.match(diff, /-int a = 1;\n\+int a = Evil\(\);\n/);
+  assert.match(diff, /\+\+\+ b\/new\.cs\n@@ -0,0 \+1 @@\n\+Untracked\(\);\n/, "an untracked file too");
+});
+
+test("a light run's diff names the changes git shows as binary past its cap, rather than check them", async () => {
+  const big = `${"x".repeat(80)}\n`.repeat(Math.ceil(TEXT_CAP / 81));
+  const { root } = attributed("*.mjs -diff\n", { "big.mjs": big, "small.mjs": "small();\n" });
+  writeFileSync(join(root, "big.mjs"), `${big}more();\n`);
+  writeFileSync(join(root, "small.mjs"), "smaller();\n");
+  await scan(root, merge(DEFAULTS, {}), { mode: "diff", since: "HEAD", light: true });
+  const diff = readFileSync(join(root, ".cache/review-scan/changes.diff"), "utf8");
+  assert.match(diff, /^# 1 change git shows as binary is past the 256 KiB [^\n]*\n# - "big\.mjs"\ndiff --git /);
+  assert.match(diff, /Binary files a\/big\.mjs and b\/big\.mjs differ\n/);
+  assert.match(diff, /-small\(\);\n\+smaller\(\);\n/, "a change after it still fits");
+});
+
+test("binary changes in git's raw and numstat output: a rename's two paths, a name with a tab, and no old blob for a new file", () => {
+  const z = (...parts) => `${parts.join("\0")}\0`;
+  const [a, b, c, zero] = ["a".repeat(40), "b".repeat(40), "c".repeat(40), "0".repeat(40)];
+  const out = z(`:100644 100644 ${a} ${zero} M`, "x.png", `:100644 100644 ${b} ${zero} R090`, "old.mjs", "new.mjs", `:000000 100644 ${zero} ${zero} A`, "tab\there.mjs", `:100644 100644 ${c} ${zero} M`, "t.ts", "-\t-\tx.png", "-\t-\t", "old.mjs", "new.mjs", "-\t-\ttab\there.mjs", "1\t1\tt.ts");
+  assert.deepEqual(binaryChanges(out), [
+    { was: "x.png", now: "x.png", oid: a },
+    { was: "old.mjs", now: "new.mjs", oid: b },
+    { was: "tab\there.mjs", now: "tab\there.mjs", oid: null },
+  ]);
+  assert.deepEqual(binaryChanges(z(`:100644 100644 ${a} ${zero} M`, "x.png", "-\t-\ty.png")), [{ was: "y.png", now: "y.png", oid: undefined }], "lists that do not pair up leave the blob unknown");
+  assert.deepEqual(binaryChanges(""), []);
 });
 
 /** A throwaway git repo with one commit. */
