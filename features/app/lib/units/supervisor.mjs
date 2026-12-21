@@ -14,7 +14,7 @@ import { spawn } from "node:child_process";
 import { closeSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-import { killTree } from "../../../shared/windows.mjs";
+import { killTree } from "../../../../shared/windows.mjs";
 
 /** The longest delay Node keeps; a longer one is waited in steps of it. */
 const MAX_DELAY = 2_147_483_647;

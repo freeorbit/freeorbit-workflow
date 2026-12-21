@@ -4,8 +4,8 @@
 
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 
-import { magickProgram } from "../../../shared/platform.mjs";
-import { sh, sleep } from "../../../shared/process.mjs";
+import { magickProgram } from "../../../../shared/platform.mjs";
+import { sh, sleep } from "../../../../shared/process.mjs";
 import { BESIDE, LEAVE, SCROLLER, SCROLL_TO, STILL } from "./page.mjs";
 
 /**

@@ -102,28 +102,34 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## features/app/lib/
 
 - `appsettings.mjs`: What `wf app` knows about the app before it starts anything: its settings from the config and the instance number, Chromium's arguments, the page among Chromium's targets, the psql and database paths…
-- `beat.mjs`: The thread that beats for a lock's holder (holder.mjs), in a file of its own so it needs neither the process's environment nor its flags.
-- `cause.mjs`: Why an app or a server stopped, in one line, from its log: the driver puts it first in a failed start's error, and wf screens reports it per screen, so a panic is named even under a long backtrace an…
-- `clickTarget.mjs`: What a click step names: `click Sage` or `click Sage in Scheme`, where the second names the group the element sits in, such as a form row's label.
 - `disk.mjs`: `wf disk [--dry-run] [minimum GB]`: check free disk space, and clean only leftovers named in `disk` in the config, cheapest first.
 - `driver.mjs`: `wf app`: drives the project's app for an agent.
-- `holder.mjs`: A holder of one of the app's locks that is still working: it beats, and a waiter tells it from one that died.
+
+## features/app/lib/page/
+
+- `clickTarget.mjs`: What a click step names: `click Sage` or `click Sage in Scheme`, where the second names the group the element sits in, such as a form row's label.
 - `input.mjs`: How `wf app` clicks and types: only what a person could.
 - `inspector.mjs`: How `wf app` reaches the app's page: WebKit's remote inspector for the tauri kind, Chromium's debugging protocol for web, both through the one DevTools client in shared/browser/cdp.mjs.
 - `keys.mjs`: `wf app press <keys>`: one key, or a combination, sent to whatever has the focus, as a person's keyboard sends it (#219):
 - `page.mjs`: The scripts a driver runs in the app's page, as strings for Runtime.evaluate, and how a run step splits into words.
-- `runner.mjs`: How `wf app` starts the project's servers and the app, and stops them.
 - `settle.mjs`: Waiting for a page that has rendered and stays, after an app starts: a debug build may rewrite generated code at launch, which makes the dev server reload the page once.
-- `start.mjs`: How `wf app` starts the app safely: the web kind's shared servers and this instance's Chromium, or the tauri kind's shared Vite and debug binary, each as a unit under the memory cap and time limit, t…
 - `steps.mjs`: `wf app run`: several steps in one call, on one connection.
 - `stitch.mjs`: `page <file>` for the tauri kind: WebKit shoots only the window, so the whole page is the window's tallest scrolling box, shot a window at a time and joined with ImageMagick, so what is below the fol…
-- `supervisor.mjs`: What starts one unit for the Windows process runner (runner.mjs), and stays while it runs.
 
 ## features/app/lib/try/
 
 - `index.mjs`: `wf try`: open the project's app for a person, at a test-data scenario, in a throwaway data folder, so their real data is never touched.
 - `open.mjs`: How `wf try` opens the app for a person, by `app.kind`, in the foreground, until they close it:
 - `picker.mjs`: A live picker for `wf try`: arrow keys move, typing filters, Enter picks.
+
+## features/app/lib/units/
+
+- `beat.mjs`: The thread that beats for a lock's holder (holder.mjs), in a file of its own so it needs neither the process's environment nor its flags.
+- `cause.mjs`: Why an app or a server stopped, in one line, from its log: the driver puts it first in a failed start's error, and wf screens reports it per screen, so a panic is named even under a long backtrace an…
+- `holder.mjs`: A holder of one of the app's locks that is still working: it beats, and a waiter tells it from one that died.
+- `runner.mjs`: How `wf app` starts the project's servers and the app, and stops them.
+- `start.mjs`: How `wf app` starts the app safely: the web kind's shared servers and this instance's Chromium, or the tauri kind's shared Vite and debug binary, each as a unit under the memory cap and time limit, t…
+- `supervisor.mjs`: What starts one unit for the Windows process runner (runner.mjs), and stays while it runs.
 
 ## features/app/skills/app-testing/
 
@@ -613,7 +619,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/screens/test/
 
-- Tests: `due.test.mjs`, `pictures.test.mjs`, `reviewed.test.mjs`, `sample.test.mjs`, `screens.test.mjs`, `snapshot.test.mjs`
+- Tests: `accept.test.mjs`, `due.test.mjs`, `lock.test.mjs`, `pictures.test.mjs`, `reviewed.test.mjs`, `sample.test.mjs`, `scope.test.mjs`, `screens.test.mjs`, `snapshot.test.mjs`
+
+## features/screens/test/fixtures/
+
+- Fixtures: `marked.mjs`
 
 ## features/setup/
 
