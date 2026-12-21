@@ -60,6 +60,7 @@ test("package.json, settings, and .gitignore keep the project's own entries, a p
   assert.equal(JSON.parse(withPackage('{"scripts":{"prepare":"husky"}}', { project: "Demo" }, "v1.0.0")).scripts.prepare, "husky && wf hooks install");
   assert.equal(JSON.parse(withPackage('{"scripts":{"prepare":"husky && wf hooks install"}}', { project: "Demo" }, "v1.0.0")).scripts.prepare, "husky && wf hooks install");
   assert.equal(pinnedTag(pkg), "v9.9.9");
+  assert.equal(pinnedTag({ dependencies: { "freeorbit-workflow": "github:freeorbit/freeorbit-workflow#v9.9.9" } }), "v9.9.9", "the doctor reads the pin where the stale-kit hint does");
   const settings = JSON.parse(withSettings('{"enabledPlugins":{"x@y":true}}', "v9.9.9"));
   assert.deepEqual(Object.keys(settings.enabledPlugins), ["x@y", "wf@freeorbit-workflow"]);
   assert.equal(settings.extraKnownMarketplaces["freeorbit-workflow"].source.ref, "v9.9.9");
