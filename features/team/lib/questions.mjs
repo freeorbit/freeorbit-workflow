@@ -35,6 +35,7 @@ import { changedSince } from "./docchecks.mjs";
 import { laterDigest } from "./digest.mjs";
 import { answerWords, publishLater, stateOf } from "./later.mjs";
 import { prFor, prsByBranch } from "./origin.mjs";
+import { inPool } from "./pool.mjs";
 
 const keptFile = (view) => join(view, "team-questions.json");
 
@@ -99,17 +100,17 @@ async function placesOf(team, view, rows, branch) {
   return places;
 }
 
-/** Say where the questions brought in or resolved stand, one call for each page; a server that cannot say it yet is no reason to stop. */
+/** Say where the questions brought in or resolved stand, one call for each page, a few at once; a server that cannot say it yet is no reason to stop. */
 async function sayAll(team, said) {
   const byPage = new Map();
   for (const { page, question, state } of said) byPage.set(page, [...(byPage.get(page) ?? []), { question, state }]);
-  await Promise.all([...byPage].map(([page, questions]) => sayLater(team, page, questions).catch(() => {})));
+  await inPool([...byPage], ([page, questions]) => sayLater(team, page, questions).catch(() => {}));
 }
 
-/** Each page of `places` read once, all at once: its state with its spec, or null when it is gone. */
+/** Each page of `places` read once, a few at once: its state with its spec, or null when it is gone. */
 async function readPlaces(team, places, states) {
   const pages = [...new Set([...places.values()].map((p) => p.page))].filter((id) => !states.has(id));
-  const read = await Promise.all(pages.map((id) => stateOf(team, id, { spec: true })));
+  const read = await inPool(pages, (id) => stateOf(team, id, { spec: true }));
   pages.forEach((id, i) => states.set(id, read[i]));
 }
 
@@ -357,6 +358,113 @@ export async function closeQuestion(root, config, qid, log = console.log) {
   }
 }
 
+/** `wf question inbox`: the asks there waiting on you, open questions first, once your own asks' pull requests are said. */
+async function questionInbox(ctx, log) {
+  const { team, root, view } = ctx;
+  const all = (await call(team, "/__hub/inbox")).items ?? [];
+  // Your own asks' pull requests, as gh has them now, so the team sees which work has merged: one gh call for all of them.
+  const mine = all.filter((x) => x.mine && x.key === team.project && x.state !== "answered" && x.state !== "status").map((i) => readSpec(view, i.id)).filter((s) => s?.asker?.branch);
+  if (mine.length) {
+    const prs = await prsByBranch(root);
+    await inPool(mine.filter((s) => prs.has(s.asker.branch)), (s) => sayOrigin(team, root, s, prs.get(s.asker.branch)));
+  }
+  const items = all.filter((i) => i.forYou && i.state !== "answered" && i.state !== "status" && i.key === team.project);
+  if (!items.length) log("Nothing on the team server waits on you.");
+  // Open questions first, each with the Q-IDs it answers, then the other asks for you.
+  const named = (i) => (i.later ? `${i.later.questions.map((q) => q.qid).join(", ")}: ${i.title}` : i.title);
+  for (const i of [...items.filter((x) => x.id.startsWith("oq-")), ...items.filter((x) => !x.id.startsWith("oq-"))]) log(`${printable(named(i))}  ${team.server}${i.href}`);
+  return 0;
+}
+
+/** `wf question pull`: the answers there to this branch's open questions, noted under each in the log. */
+async function questionPull(ctx, rows, log) {
+  const { team, root, config, view } = ctx;
+  const places = await placesOf(team, view, rows, asker(root).branch);
+  const states = new Map();
+  await readPlaces(team, places, states);
+  ctx.said = [];
+  let brought = 0;
+  for (const [qid, place] of places) {
+    const got = await pullFrom(ctx, qid, place, states, log);
+    if (got.brought) brought++;
+    if (got.state === null) log(`${qid}: npx wf question publish ${qid} sends it again.`);
+  }
+  await sayAll(team, ctx.said);
+  if (!brought) log("No new answers to this branch's open questions on the team server.");
+  // Reworded in the log since they were sent: the page still asks the old words until it goes again.
+  for (const each of changedSince(root, openText(root, config))) log(`${each.id}: its ${each.words ? "words" : "Needs"} changed since its page went to the team server; npx wf question publish ${each.id} sends it again.`);
+  return 0;
+}
+
+/** `wf question publish <Q-ID> ...`: send open questions there, each answer already given there brought in first. */
+async function questionPublish(ctx, rows, args, log) {
+  const { team, root, config, view } = ctx;
+  for (const qid of args) if (!rows.has(qid)) throw new Error(`${qid} is not in ${config.logs.openQuestions}`);
+  const places = await placesOf(team, view, rows, asker(root).branch);
+  const states = new Map();
+  await readPlaces(team, new Map([...places].filter(([qid]) => args.includes(qid))), states);
+  const pending = [];
+  const resend = new Map();
+  ctx.said = [];
+  let code = 0;
+  for (const qid of args) {
+    const row = rows.get(qid);
+    const place = places.get(qid);
+    if (!place) {
+      pending.push({ qid, row });
+      continue;
+    }
+    // An answer already given there comes in first: a page sent again starts without it.
+    const got = await pullFrom(ctx, qid, place, states, log);
+    // A page another branch's question of the same ID took is never published over.
+    if (got.foreign) {
+      log(`${qid}: not sent, so that page stays as it is.`);
+      code = 1;
+      continue;
+    }
+    // Passed on to another role: sent once the row says so, not again to the role that passed it on.
+    if (got.brought && got.value?.decide === "later" && got.value.for && got.value.for !== row.needs) continue;
+    if (got.state && !got.state.archived && place.grouped && (place.needs ?? row.needs) === row.needs) {
+      // Reworded in the log since: its page goes again with the new words, once for all of its questions.
+      const sentWords = got.state.spec?.later?.questions?.[place.question]?.text;
+      if (sentWords != null && sentWords !== row.question) {
+        if (!resend.has(place.page)) resend.set(place.page, got.state);
+        continue;
+      }
+      log(`${qid}: already on the team server for ${row.needs}, at ${team.server}/${team.project}/ask/${place.page}/`);
+      continue;
+    }
+    pending.push({ qid, row, place, state: got.state });
+  }
+  for (const [page, s] of resend) {
+    // Every open question of the page is brought in first, not only those named: a page sent again starts without its answers.
+    for (const l of Object.values(s.spec?.later?.questions ?? {})) {
+      if (args.includes(l.qid) || !rows.has(l.qid)) continue;
+      const place = places.get(l.qid);
+      if (place?.page === page) await pullFrom(ctx, l.qid, place, states, log);
+    }
+    // Where its questions stand is said before it goes again, so a reworded question's goes with its old words.
+    await sayAll(team, ctx.said.filter((each) => each.page === page));
+    ctx.said = ctx.said.filter((each) => each.page !== page);
+    try {
+      const done = await resendReworded(ctx, page, s, rows, log);
+      if (done) for (const qid of done.reworded) log(`${qid}: on the team server with its new words, marked reworded, at ${done.address}`);
+    } catch (err) {
+      code = 1;
+      log(`${page}: not sent again: ${err.message}.`);
+    }
+  }
+  await sayAll(team, ctx.said);
+  for (const done of await sendQuestions(ctx, pending, states, log)) {
+    const ids = done.items.map((it) => it.qid).join(", ");
+    if (done.error) {
+      code = 1;
+      log(`${ids}: not on the team server yet: ${done.error}.`);
+    } else for (const it of done.items) log(`${it.qid}: ${done.unchanged ? "already on the team server as it is" : "on the team server"} for ${it.needs}, at ${done.address}`);
+  }
+  return code;
+}
+
 /** `wf question inbox | pull | publish`, on the project's team server; resolves to the exit code. */
 export async function runTeamQuestion([sub, ...args], log = console.log) {
   const root = projectRoot();
@@ -368,105 +476,10 @@ export async function runTeamQuestion([sub, ...args], log = console.log) {
   }
   const view = join(root, VIEW_DIR);
   const ctx = { team, root, config, view };
-  if (sub === "inbox") {
-    const all = (await call(team, "/__hub/inbox")).items ?? [];
-    // Your own asks' pull requests, as gh has them now, so the team sees which work has merged: one gh call for all of them.
-    const mine = all.filter((x) => x.mine && x.key === team.project && x.state !== "answered" && x.state !== "status").map((i) => readSpec(view, i.id)).filter((s) => s?.asker?.branch);
-    if (mine.length) {
-      const prs = await prsByBranch(root);
-      await Promise.all(mine.filter((s) => prs.has(s.asker.branch)).map((s) => sayOrigin(team, root, s, prs.get(s.asker.branch))));
-    }
-    const items = all.filter((i) => i.forYou && i.state !== "answered" && i.state !== "status" && i.key === team.project);
-    if (!items.length) log("Nothing on the team server waits on you.");
-    // Open questions first, each with the Q-IDs it answers, then the other asks for you.
-    const named = (i) => (i.later ? `${i.later.questions.map((q) => q.qid).join(", ")}: ${i.title}` : i.title);
-    for (const i of [...items.filter((x) => x.id.startsWith("oq-")), ...items.filter((x) => !x.id.startsWith("oq-"))]) log(`${printable(named(i))}  ${team.server}${i.href}`);
-    return 0;
-  }
+  if (sub === "inbox") return questionInbox(ctx, log);
   const rows = new Map(questionRows(openText(root, config)).map((r) => [r.id, r]));
-  if (sub === "pull") {
-    const places = await placesOf(team, view, rows, asker(root).branch);
-    const states = new Map();
-    await readPlaces(team, places, states);
-    ctx.said = [];
-    let brought = 0;
-    for (const [qid, place] of places) {
-      const got = await pullFrom(ctx, qid, place, states, log);
-      if (got.brought) brought++;
-      if (got.state === null) log(`${qid}: npx wf question publish ${qid} sends it again.`);
-    }
-    await sayAll(team, ctx.said);
-    if (!brought) log("No new answers to this branch's open questions on the team server.");
-    // Reworded in the log since they were sent: the page still asks the old words until it goes again.
-    for (const each of changedSince(root, openText(root, config))) log(`${each.id}: its ${each.words ? "words" : "Needs"} changed since its page went to the team server; npx wf question publish ${each.id} sends it again.`);
-    return 0;
-  }
-  if (sub === "publish" && args.length && args.every((a) => /^Q-\d+$/.test(a))) {
-    for (const qid of args) if (!rows.has(qid)) throw new Error(`${qid} is not in ${config.logs.openQuestions}`);
-    const places = await placesOf(team, view, rows, asker(root).branch);
-    const states = new Map();
-    await readPlaces(team, new Map([...places].filter(([qid]) => args.includes(qid))), states);
-    const pending = [];
-    const resend = new Map();
-    ctx.said = [];
-    let code = 0;
-    for (const qid of args) {
-      const row = rows.get(qid);
-      const place = places.get(qid);
-      if (!place) {
-        pending.push({ qid, row });
-        continue;
-      }
-      // An answer already given there comes in first: a page sent again starts without it.
-      const got = await pullFrom(ctx, qid, place, states, log);
-      // A page another branch's question of the same ID took is never published over.
-      if (got.foreign) {
-        log(`${qid}: not sent, so that page stays as it is.`);
-        code = 1;
-        continue;
-      }
-      // Passed on to another role: sent once the row says so, not again to the role that passed it on.
-      if (got.brought && got.value?.decide === "later" && got.value.for && got.value.for !== row.needs) continue;
-      if (got.state && !got.state.archived && place.grouped && (place.needs ?? row.needs) === row.needs) {
-        // Reworded in the log since: its page goes again with the new words, once for all of its questions.
-        const sentWords = got.state.spec?.later?.questions?.[place.question]?.text;
-        if (sentWords != null && sentWords !== row.question) {
-          if (!resend.has(place.page)) resend.set(place.page, got.state);
-          continue;
-        }
-        log(`${qid}: already on the team server for ${row.needs}, at ${team.server}/${team.project}/ask/${place.page}/`);
-        continue;
-      }
-      pending.push({ qid, row, place, state: got.state });
-    }
-    for (const [page, s] of resend) {
-      // Every open question of the page is brought in first, not only those named: a page sent again starts without its answers.
-      for (const l of Object.values(s.spec?.later?.questions ?? {})) {
-        if (args.includes(l.qid) || !rows.has(l.qid)) continue;
-        const place = places.get(l.qid);
-        if (place?.page === page) await pullFrom(ctx, l.qid, place, states, log);
-      }
-      // Where its questions stand is said before it goes again, so a reworded question's goes with its old words.
-      await sayAll(team, ctx.said.filter((each) => each.page === page));
-      ctx.said = ctx.said.filter((each) => each.page !== page);
-      try {
-        const done = await resendReworded(ctx, page, s, rows, log);
-        if (done) for (const qid of done.reworded) log(`${qid}: on the team server with its new words, marked reworded, at ${done.address}`);
-      } catch (err) {
-        code = 1;
-        log(`${page}: not sent again: ${err.message}.`);
-      }
-    }
-    await sayAll(team, ctx.said);
-    for (const done of await sendQuestions(ctx, pending, states, log)) {
-      const ids = done.items.map((it) => it.qid).join(", ");
-      if (done.error) {
-        code = 1;
-        log(`${ids}: not on the team server yet: ${done.error}.`);
-      } else for (const it of done.items) log(`${it.qid}: ${done.unchanged ? "already on the team server as it is" : "on the team server"} for ${it.needs}, at ${done.address}`);
-    }
-    return code;
-  }
+  if (sub === "pull") return questionPull(ctx, rows, log);
+  if (sub === "publish" && args.length && args.every((a) => /^Q-\d+$/.test(a))) return questionPublish(ctx, rows, args, log);
   log("Usage: wf question inbox | pull | publish <Q-ID> ...   (with a team server)");
   return 2;
 }

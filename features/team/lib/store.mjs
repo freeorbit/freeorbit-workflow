@@ -11,11 +11,12 @@
 // A secret or a code is never kept, only its SHA-256, and a password only as
 // scrypt with a salt of its own: a copy of the folder signs no one in.
 
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { writeWhole } from "../../../shared/files.mjs";
+import { costOf, newSalt, PASSWORD_LENGTH, passwordProblem, SCRYPT, scrypted } from "./passwords.mjs";
+import { fresh, hash, keptRecords, same } from "./records.mjs";
+import { teamSessions } from "./sessions.mjs";
 
 /** A person's name on the server: letters, digits, dots, dashes, and underscores. */
 export const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
@@ -25,96 +26,61 @@ export const ROLE = /^[a-z][a-z-]{0,29}$/;
 export const PROJECT = /^[a-z0-9][a-z0-9-]{0,48}$/;
 /** Names no invite gives: the admin token's own, so the log and the answers tell it from a member. */
 const RESERVED = ["admin-token", "admin"];
-export const TEAM_LIMITS = { inviteDays: 7, clientDays: 30, members: 200, projects: 50, sessionDays: 30, sessions: 10, password: [12, 200] };
-// scrypt's cost, at OWASP's guidance (N=2^14, r=8, p=5, as strong as N=2^17, p=1) with 16 MiB a try, so a small
-// container holds several at once. Kept with each hash, so it can be raised later.
-const SCRYPT = { N: 16384, r: 8, p: 5 };
-const scrypted = (password, salt, cost = SCRYPT) => new Promise((done, fail) => scrypt(String(password), Buffer.from(salt, "hex"), 64, { ...cost, maxmem: 128 * cost.N * cost.r * 2 }, (err, key) => (err ? fail(err) : done(key.toString("hex")))));
-/** A password's stored cost: its own, or the first version's. */
-const costOf = (stored) => ({ N: stored?.N ?? 16384, r: stored?.r ?? 8, p: stored?.p ?? 1 });
+export const TEAM_LIMITS = { inviteDays: 7, clientDays: 30, members: 200, projects: 50, sessionDays: 30, sessions: 10, password: PASSWORD_LENGTH };
 // What a failed sign-in says, the same whichever was wrong, so it tells no one which names exist.
 const NOT_RIGHT = "the name or password is not right";
 
-const hash = (secret) => createHash("sha256").update(String(secret)).digest("hex");
-const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-const fresh = () => randomBytes(32).toString("base64url");
 const days = (n, from = Date.now()) => new Date(from + n * 86_400_000).toISOString();
+const MEMBERS = ["members.json", "members"];
+const INVITES = ["invites.json", "invites"];
+
+/** Check what an invite asks for: `{ name, role, client, admin, projects, days }`, or throw why not. */
+function checked({ name, role = "member", client = false, admin: isAdmin = false, projects = [], days: valid } = {}) {
+  if (!NAME.test(String(name ?? ""))) throw new Error("a name is letters, digits, dots, dashes, or underscores, at most 40");
+  if (RESERVED.includes(String(name).toLowerCase())) throw new Error(`${name} is the admin token's own name; pick another`);
+  if (!ROLE.test(String(role))) throw new Error("a role is lowercase letters and dashes, such as designer");
+  if (client && isAdmin) throw new Error("a client is never an admin");
+  const keys = (Array.isArray(projects) ? projects : [projects]).map(String);
+  if (!keys.length) throw new Error("an invite names the projects it opens, or * for every one");
+  if (keys.some((k) => k !== "*" && !PROJECT.test(k)) || keys.length > TEAM_LIMITS.projects) throw new Error("projects are project keys, or *");
+  if (client && keys.includes("*")) throw new Error("a client's link names its projects; * is for the team");
+  const limit = client ? TEAM_LIMITS.clientDays : 3650;
+  const n = valid == null ? (client ? TEAM_LIMITS.clientDays : 0) : Number(valid);
+  if (!Number.isInteger(n) || n < 0 || n > limit || (client && n < 1)) throw new Error(client ? `a client's link lasts 1 to ${limit} days` : "days is a whole number, 0 for no end");
+  return { name, role: client ? "client" : role, client: Boolean(client), admin: Boolean(isAdmin), projects: [...new Set(keys)], days: n };
+}
+
+/** A member without their secret's or password's hash. */
+const shown = ({ secret, password, ...m }) => m;
 
 /**
- * The team's records in `dir` (the server's data folder): read and written
- * whole on each change, as only the server writes them. `adminToken`, from
- * the host's secret, signs in the first admin before any invite is used.
+ * The team's records in `dir` (the server's data folder): kept in memory and
+ * written whole on each change, as only the server writes them (records.mjs);
+ * the browsers' sessions are sessions.mjs's. `adminToken`, from the host's
+ * secret, signs in the first admin before any invite is used.
  */
 export function openTeam(dir, { adminToken = "", now = () => Date.now() } = {}) {
-  const team = join(dir, "team");
-  mkdirSync(team, { recursive: true, mode: 0o700 });
-  const file = (name) => join(team, name);
-  // Read once, and kept: only this server writes them, so every request reads memory, not the share.
-  const kept = new Map();
-  const read = (name, key) => {
-    if (!kept.has(name)) {
-      let list = [];
-      try {
-        const value = JSON.parse(readFileSync(file(name), "utf8"));
-        if (Array.isArray(value?.[key])) list = value[key];
-      } catch {
-        // None yet.
-      }
-      kept.set(name, list);
-    }
-    return structuredClone(kept.get(name));
-  };
-  const write = (name, key, list) => {
-    writeWhole(file(name), `${JSON.stringify({ [key]: list }, null, 2)}\n`);
-    kept.set(name, structuredClone(list));
-  };
+  const records = keptRecords(join(dir, "team"));
   const admin = adminToken.length >= 32 ? hash(adminToken) : null;
 
   /** Keep a line in the log: what happened, who did it, and its details. */
   function log(what, who, details = {}) {
     const at = new Date(now()).toISOString();
-    appendFileSync(file(`log-${at.slice(0, 7)}.jsonl`), `${JSON.stringify({ at, what, who: who ?? null, ...details })}\n`, { mode: 0o600 });
-  }
-
-  /** Check what an invite asks for: `{ name, role, client, admin, projects, days }`, or throw why not. */
-  function checked({ name, role = "member", client = false, admin: isAdmin = false, projects = [], days: valid } = {}) {
-    if (!NAME.test(String(name ?? ""))) throw new Error("a name is letters, digits, dots, dashes, or underscores, at most 40");
-    if (RESERVED.includes(String(name).toLowerCase())) throw new Error(`${name} is the admin token's own name; pick another`);
-    if (!ROLE.test(String(role))) throw new Error("a role is lowercase letters and dashes, such as designer");
-    if (client && isAdmin) throw new Error("a client is never an admin");
-    const keys = (Array.isArray(projects) ? projects : [projects]).map(String);
-    if (!keys.length) throw new Error("an invite names the projects it opens, or * for every one");
-    if (keys.some((k) => k !== "*" && !PROJECT.test(k)) || keys.length > TEAM_LIMITS.projects) throw new Error("projects are project keys, or *");
-    if (client && keys.includes("*")) throw new Error("a client's link names its projects; * is for the team");
-    const limit = client ? TEAM_LIMITS.clientDays : 3650;
-    const n = valid == null ? (client ? TEAM_LIMITS.clientDays : 0) : Number(valid);
-    if (!Number.isInteger(n) || n < 0 || n > limit || (client && n < 1)) throw new Error(client ? `a client's link lasts 1 to ${limit} days` : "days is a whole number, 0 for no end");
-    return { name, role: client ? "client" : role, client: Boolean(client), admin: Boolean(isAdmin), projects: [...new Set(keys)], days: n };
+    appendFileSync(records.file(`log-${at.slice(0, 7)}.jsonl`), `${JSON.stringify({ at, what, who: who ?? null, ...details })}\n`, { mode: 0o600 });
   }
 
   /** A member who may sign in now: there, not revoked, not out of date. */
   const current = (m) => m && !m.revoked && !(m.expires && Date.parse(m.expires) <= now());
-  const shown = ({ secret, password, ...m }) => m;
-  /** A new session for a member: a browser's cookie, for TEAM_LIMITS.sessionDays, or until the member's end. */
-  function newSession(m) {
-    const secret = fresh();
-    const end = Math.min(now() + TEAM_LIMITS.sessionDays * 86_400_000, m.expires ? Date.parse(m.expires) : Infinity);
-    const mine = read("sessions.json", "sessions").filter((x) => Date.parse(x.expires) > now());
-    // A person's oldest sessions go past the limit, so a lost browser does not stay signed in for ever.
-    const theirs = mine.filter((x) => x.name === m.name);
-    const drop = new Set(theirs.slice(0, Math.max(0, theirs.length - TEAM_LIMITS.sessions + 1)));
-    write("sessions.json", "sessions", [...mine.filter((x) => !drop.has(x)), { secret: hash(secret), name: m.name, created: new Date(now()).toISOString(), expires: new Date(end).toISOString() }]);
-    return secret;
-  }
-  const passwordProblem = (password) => {
-    const [least, most] = TEAM_LIMITS.password;
-    return typeof password !== "string" || password.length < least || password.length > most ? `a password is at least ${least} characters, and at most ${most}` : "";
-  };
+  const sessions = teamSessions(records, { now, log, limits: TEAM_LIMITS, current, shown });
+  const member = (name) => records.find(...MEMBERS, "name", String(name));
 
   return {
     log,
     /** Every member, without their secrets' or passwords' hashes. */
-    members: () => read("members.json", "members").map(shown),
+    members: () => records.read(...MEMBERS).map(shown),
+    session: sessions.session,
+    logout: sessions.logout,
+    logoutAll: sessions.logoutAll,
 
     /**
      * An invite link's code for a person: it works once, within
@@ -122,10 +88,10 @@ export function openTeam(dir, { adminToken = "", now = () => Date.now() } = {}) 
      */
     invite(what, by) {
       const want = checked(what);
-      const invites = read("invites.json", "invites").filter((i) => !i.used && Date.parse(i.expires) > now() && i.name !== want.name);
+      const invites = records.read(...INVITES).filter((i) => !i.used && Date.parse(i.expires) > now() && i.name !== want.name);
       const code = fresh();
       invites.push({ ...want, code: hash(code), expires: days(TEAM_LIMITS.inviteDays, now()), used: null });
-      write("invites.json", "invites", invites);
+      records.write(...INVITES, invites);
       log("invite", by, { name: want.name, role: want.role, client: want.client, projects: want.projects });
       return code;
     },
@@ -140,28 +106,28 @@ export function openTeam(dir, { adminToken = "", now = () => Date.now() } = {}) 
     async redeem(code, password) {
       const problem = passwordProblem(password);
       if (problem) throw new Error(problem);
-      const invites = read("invites.json", "invites");
+      const invites = records.read(...INVITES);
       const at = invites.findIndex((i) => same(i.code, hash(String(code))) && !i.used && Date.parse(i.expires) > now());
       if (at < 0) throw new Error("this link was used, or is out of date; ask for a new one");
-      const salt = randomBytes(16).toString("hex");
+      const salt = newSalt();
       const key = await scrypted(password, salt);
       // Read again after the wait, so a use of the same code meanwhile is seen.
-      const again = read("invites.json", "invites");
+      const again = records.read(...INVITES);
       const now2 = again.findIndex((i) => same(i.code, hash(String(code))) && !i.used && Date.parse(i.expires) > now());
       if (now2 < 0) throw new Error("this link was used, or is out of date; ask for a new one");
       const { code: _, used, expires, days: valid, ...who } = again[now2];
       again[now2].used = new Date(now()).toISOString();
-      write("invites.json", "invites", again);
+      records.write(...INVITES, again);
       const token = fresh();
-      const members = read("members.json", "members").filter((m) => m.name !== who.name);
+      const members = records.read(...MEMBERS).filter((m) => m.name !== who.name);
       if (members.length >= TEAM_LIMITS.members) throw new Error(`the team holds at most ${TEAM_LIMITS.members} people`);
-      const member = { ...who, secret: hash(token), password: { salt, key, ...SCRYPT }, created: new Date(now()).toISOString(), expires: valid ? days(valid, now()) : null, revoked: null };
-      members.push(member);
-      write("members.json", "members", members);
+      const joined = { ...who, secret: hash(token), password: { salt, key, ...SCRYPT }, created: new Date(now()).toISOString(), expires: valid ? days(valid, now()) : null, revoked: null };
+      members.push(joined);
+      records.write(...MEMBERS, members);
       // A new password signs every browser of theirs out.
-      write("sessions.json", "sessions", read("sessions.json", "sessions").filter((x) => x.name !== who.name));
+      sessions.endAll(who.name);
       log("join", who.name, { role: who.role, client: who.client });
-      return { member: shown(member), session: newSession(member), ...(member.client ? {} : { token }) };
+      return { member: shown(joined), session: sessions.create(joined), ...(joined.client ? {} : { token }) };
     },
 
     /** Sign in from a browser with a name and a password: a new session for it, or throw the same words for any wrong one. */
@@ -173,79 +139,56 @@ export function openTeam(dir, { adminToken = "", now = () => Date.now() } = {}) 
         throw new Error(NOT_RIGHT);
       }
       log("sign-in", m.name);
-      return newSession(m);
+      return sessions.create(m);
     },
 
     /**
      * The member a name and password are, or null. Read again after scrypt's
      * wait, so a password set meanwhile, by a new invite link, or a revoke,
-     * is the one that counts.
+     * is the one that counts. A kept record is never changed, only replaced,
+     * so `before` is the member as it was before the wait.
      */
     async check(name, password) {
-      const before = read("members.json", "members").find((x) => x.name === String(name));
+      const before = member(name);
       // A name with no password, or none at all, still takes scrypt's time, so the answer's speed tells nothing.
       const key = await scrypted(password, before?.password?.salt ?? "00", costOf(before?.password));
-      const m = read("members.json", "members").find((x) => x.name === String(name));
+      const m = member(name);
       const ok = current(m) && m.password && before?.password && m.password.salt === before.password.salt && same(key, m.password.key);
-      return ok ? shown(m) : null;
-    },
-
-    /** Sign every browser of a person's out. */
-    logoutAll(name) {
-      write("sessions.json", "sessions", read("sessions.json", "sessions").filter((x) => x.name !== name && Date.parse(x.expires) > now()));
-      log("sign-out everywhere", name);
-    },
-
-    /** Who a browser's session signs in, or null. */
-    session(secret) {
-      if (typeof secret !== "string" || secret.length < 32 || secret.length > 200) return null;
-      const s = read("sessions.json", "sessions").find((x) => same(x.secret, hash(secret)));
-      if (!s || Date.parse(s.expires) <= now()) return null;
-      const m = read("members.json", "members").find((x) => x.name === s.name);
-      return current(m) ? shown(m) : null;
-    },
-
-    /** Sign a browser out: its session ends, the others stay. */
-    logout(secret) {
-      const h = hash(String(secret));
-      const all = read("sessions.json", "sessions");
-      const s = all.find((x) => same(x.secret, h));
-      write("sessions.json", "sessions", all.filter((x) => x !== s && Date.parse(x.expires) > now()));
-      if (s) log("sign-out", s.name);
+      return ok ? shown(structuredClone(m)) : null;
     },
 
     /** A new token for a member's kit, shown once; the one before stops. */
     newToken(name) {
-      const members = read("members.json", "members");
+      const members = records.read(...MEMBERS);
       const m = members.find((x) => x.name === name);
       if (!current(m) || m.client) throw new Error("only a member of the team has a kit token");
       const token = fresh();
       m.secret = hash(token);
-      write("members.json", "members", members);
+      records.write(...MEMBERS, members);
       log("token", name);
       return token;
     },
 
-    /** Who the kit's token signs in, or null: a member not revoked and not out of date, or the admin token's owner. */
+    /** Who the kit's token signs in, or null: a member not revoked and not out of date, or the admin token's owner. Its hash is found, not searched for. */
     who(secret) {
       if (typeof secret !== "string" || secret.length < 32 || secret.length > 200) return null;
       const h = hash(secret);
       if (admin && same(h, admin)) return { name: RESERVED[0], role: "owner", client: false, admin: true, projects: ["*"] };
-      const m = read("members.json", "members").find((x) => x.secret && same(x.secret, h));
-      return current(m) && !m.client ? shown(m) : null;
+      const m = records.find(...MEMBERS, "secret", h);
+      return m && same(m.secret, h) && current(m) && !m.client ? shown(structuredClone(m)) : null;
     },
 
     /** Take a member's access away, and any invite of theirs not used yet. */
     revoke(name, by) {
-      const members = read("members.json", "members");
+      const members = records.read(...MEMBERS);
       const m = members.find((x) => x.name === name && !x.revoked);
-      const invites = read("invites.json", "invites");
+      const invites = records.read(...INVITES);
       const open = invites.filter((i) => i.name === name && !i.used);
       if (!m && !open.length) throw new Error(`${name} is not a member, and has no invite waiting`);
       if (m) m.revoked = new Date(now()).toISOString();
-      write("members.json", "members", members);
-      write("sessions.json", "sessions", read("sessions.json", "sessions").filter((x) => x.name !== name));
-      write("invites.json", "invites", invites.filter((i) => !(i.name === name && !i.used)));
+      records.write(...MEMBERS, members);
+      sessions.endAll(name);
+      records.write(...INVITES, invites.filter((i) => !(i.name === name && !i.used)));
       log("revoke", by, { name });
     },
   };

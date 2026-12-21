@@ -4,6 +4,25 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.16.5: the team server finds a sign-in by its hash, and its ask pages' polls read no file that did not change
+
+A team server checked each browser request's session by hashing its cookie once for every session kept, and copied every member and session on each check: about 2.5 ms a request at 2,000 sessions. Its inbox walked every page ever published, its open ask pages read and parsed their live status and replies on each poll, and `wf question` opened one request for each page at once. Now a request's secret is hashed once and found by that hash, answered pages past 30 days leave the inbox walk, a page's poll reads a file only when it changed, and `wf question` sends six at a time. The server's routes, the local hub's, and the team's records are split into files by what each owns, each check kept as it was and in its order.
+
+### Upgrading
+
+1. Pin `v2.16.5` in `package.json` and `.claude/settings.json`, and run the package install. Nothing else changes.
+   - A team server runs it as before, `npx wf team serve`, from the same data folder; nothing in it is rewritten.
+
+### Changed
+
+- **A sign-in check costs one hash and a lookup.** A browser's session and a kit's token are found by their SHA-256 in a map kept with the records, rebuilt on each write, and only the member found is copied: 4 µs at 2,000 sessions, where it took 2.2 to 4.5 ms.
+- **The inbox walk leaves out pages answered more than 30 days ago.** Each stays served at its address and in the agent's wait; a write to it brings it back into the inbox. The page answered long ago is no longer copied before it is skipped.
+- **An ask page's polls read memory.** On a team server, `/__ask/<key>/live/<id>` stats the page's status and replies, and reads one only when it changed, as the asks for more already were: 8 µs, where reading a large status and its replies took 555 µs. The local hub reads them as before.
+- **An inbox page's short list** is split by state, not by a search of the waiting ones for each other item: 0.1 ms for 2,000 items, where it took 0.7 ms.
+- **`wf question inbox`, `pull`, and `publish`** send at most six requests to the team server at once.
+- **The hot-paths doc** prices the sign-in check, a password's sign-in (one scrypt, about 175 ms), and an ask page's own polls, and says how many members and sessions a team server holds.
+- **The code** of the team server (`teamServe`, 501 lines) is in `features/team/lib/server/`: the pages in memory, who a request is, and the account, admin, kit, and working-together routes. The local hub's `serve` keeps its router, with its files, writes, archive, and inbox beside it. The team's records, its working-together state, and `wf question` are split the same way. No route, check, or message changed.
+
 ## v2.16.4: the review's diff shows a code file's change that .gitattributes marks binary
 
 A committed `.gitattributes` that marks a code file `-diff` or `binary`, such as `*.mjs -diff`, made `.cache/review-scan/changes.diff`, the diff a light run's reviewer starts from, show its change as `Binary files a/x and b/x differ`, so the reviewer never saw the code. Now each change git shows as binary is made again as text, and shown so when git's text holds no NUL byte; a real binary, such as an image, still shows only as changed.
