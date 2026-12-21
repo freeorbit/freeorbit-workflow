@@ -164,10 +164,10 @@ export const DEFAULTS = {
     web: "advisory and official sources only: OSV, GitHub advisories, NVD, and package registry pages",
     // The hosts the reviewer's web fetches may reach; the guard enforces it. Empty means the guard's own list.
     webDomains: [],
-    // A change to one of these, by file name, runs the deps scans.
-    depFiles: ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"],
-    // Globs a review leaves out of its scope and diff, and the kit's scans out of what they measure; lockfiles are left to the scanners.
-    diffExclude: ["docs/**", "**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock"],
+    // A change to one of these, by file name, runs the deps scans, and is code to the review gates even where diffExclude matches it.
+    depFiles: ["package.json", "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"],
+    // Globs a review leaves out of its scope and diff, the kit's scans out of what they measure, and the gates need no run for; lockfiles are left to the scanners, though a depFiles file is code to the gates.
+    diffExclude: ["docs/**", "**/package-lock.json", "**/npm-shrinkwrap.json", "**/pnpm-lock.yaml", "**/yarn.lock", "**/bun.lock", "**/bun.lockb"],
     // A third pass that tries to disprove each draft finding on another model, before the reviewer sees them. Off: the drafts go to the reviewer as the two passes wrote them.
     verify: false,
     models: { deep: { review: "opus", verify: "sonnet" }, light: { review: "sonnet", verify: "opus" } },

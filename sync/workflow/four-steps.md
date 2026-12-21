@@ -143,7 +143,7 @@ The `code-review-ledger` skill runs in diff mode.
 - The rubrics are [code-standards.md](code-standards.md), [data-standards.md](data-standards.md), and [performance-standards.md](performance-standards.md). The reviewer can also ask for a full review at any time.
 - `review.gates.chunk` `"light"` or `"deep"` asks the chunk end for that run or a deeper one, with no deferral. With `review.gates.commit` on, the `commit` skill reviews each code commit too.
 - With `review.gates.pr` on, every pull request's head needs a run, a deep one for `"deep"`, on any track; CI's review job checks it with `npx wf review check`.
-  - Commit the code before the run, so the run names it. After it, only the ledger and what the review leaves out, such as the done list, may change before the push.
+  - Commit the code before the run, so the run names it. After it, only the ledger and what the review leaves out, such as the done list, may change before the push; a lockfile or other file `review.depFiles` names needs a new run.
 <!-- /wf:feature review -->
 
 <!-- wf:feature testdata -->

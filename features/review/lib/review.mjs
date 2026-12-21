@@ -50,6 +50,14 @@ export function statusPaths(out) {
 /** Whether a change touches a dependency manifest or lockfile, by its name. */
 export const touchesDeps = (paths, depFiles) => paths.some((p) => depFiles.includes(path.basename(p)));
 
+/**
+ * What `wf scan diff` says of a changed dependency file after its Scope line: that the deps scans ran, or, with
+ * review.scans.deps empty, that nothing checks those review.diffExclude leaves out of the review's diff (`leftOut`), such
+ * as lockfiles; "" when none changed.
+ */
+export const depsLine = (changed, scans, leftOut) =>
+  !changed ? "" : scans.length ? " A dependency file changed, so the deps scans ran." : leftOut ? " A dependency file changed, and review.scans.deps lists no scan, so nothing checks the ones the review's diff leaves out, such as lockfiles." : " A dependency file changed, and review.scans.deps lists no scan, so the review's diff is all that checks it.";
+
 /** The hot paths a hot-paths doc lists, each { name, files }: its Hot paths table's Path cell, and the globs in code spans in its Files cell. */
 export function hotPaths(text) {
   const body = text.split(/^## Hot paths[ \t]*$/m)[1]?.split(/^## /m)[0] ?? "";
@@ -142,7 +150,8 @@ function runAll(root, scans, env) {
 
 /**
  * A review's scans. `mode` is "full" or "diff"; a diff run needs `since`, and `light` also writes changes.diff.
- * Returns { scope, ran: [[name, code]], deps, performance: { runs, touched }, languages } and leaves every
+ * Returns { scope, ran: [[name, code]], deps, depsLeftOut, performance: { runs, touched }, languages }, depsLeftOut
+ * whether a changed dependency file is one review.diffExclude leaves out, and leaves every
  * output in .cache/review-scan, with hot-paths.txt naming the hot paths the performance pass walks,
  * and languages.txt the files in scope each language rubric covers.
  */
@@ -159,9 +168,12 @@ export async function scan(root, config, { mode, since, light = false, performan
   mkdirSync(dir, { recursive: true });
   let scope = [];
   let deps = mode === "full";
+  let depsLeftOut = false;
   if (mode === "diff") {
     const changed = changedFiles(root, since);
     deps = touchesDeps(changed, review.depFiles);
+    const leftOut = matcher(review.diffExclude);
+    depsLeftOut = changed.some((each) => leftOut(each) && touchesDeps([each], review.depFiles));
     scope = inScope(changed, review.diffExclude, (p) => existsSync(path.join(root, p)));
     writeFileSync(path.join(dir, "scope.txt"), scope.length ? `${scope.join("\n")}\n` : "");
   }
@@ -183,7 +195,7 @@ export async function scan(root, config, { mode, since, light = false, performan
     ran.push(...(await runAll(root, moved(review.scans.perf), env)));
   }
   if (mode === "diff" && light) writeDiff(root, since, scope, review);
-  return { scope, ran, deps, performance, languages };
+  return { scope, ran, deps, depsLeftOut, performance, languages };
 }
 
 /** Whether a scan's result means it never ran or never finished: a missing command (127), one it could not run (126), or a signal. */
@@ -261,6 +273,30 @@ function namesIn(root, args) {
 }
 
 /**
+ * The files `depFiles` names that any of `trees` holds as symbolic links, each once, or null when git fails.
+ * The gate counts a lockfile by its name, so a lockfile that links to a file the review leaves out, such as
+ * one under docs/, would take that file's later edits past it unreviewed.
+ */
+export function linkedDeps(root, depFiles, trees = ["HEAD"]) {
+  const linked = new Set();
+  for (const tree of trees) {
+    const entries = namesIn(root, ["ls-tree", "-r", "-z", "--full-tree", tree]);
+    if (!entries) return null;
+    for (const entry of entries) {
+      const file = entry.slice(entry.indexOf("\t") + 1);
+      if (entry.startsWith("120000 ") && touchesDeps([file], depFiles)) linked.add(file);
+    }
+  }
+  return [...linked];
+}
+
+/** Git's own merge of the commits `ours` and `theirs`: [the tree it writes, ...the files left in conflict], or [] when git cannot merge them. */
+function mergeOf(root, ours, theirs) {
+  const merged = gitIn(root)("merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", ours, theirs);
+  return merged.status === 0 || merged.status === 1 ? names(merged.stdout) : [];
+}
+
+/**
  * Where a reviewed commit stands to HEAD in the repository at `root`: "ancestor" when HEAD's history holds it,
  * "off" when git holds it but HEAD's history does not, as after a squash merge or a rebase, and "missing" when
  * git here holds no such commit, as in a clone made after its branch was deleted. `commit` is a ledger's hex.
@@ -291,8 +327,7 @@ const onlyIgnoredIn = (root, ignored, ...revs) => namesIn(root, ["diff", "-z", "
  * writes the merge's objects, as `git merge` does, and touches no work tree or index.
  */
 function mergesTo(root, ours, theirs, tree, ignored) {
-  const merged = gitIn(root)("merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", ours, theirs);
-  const [own, ...conflicted] = merged.status === 0 || merged.status === 1 ? names(merged.stdout) : [];
+  const [own, ...conflicted] = mergeOf(root, ours, theirs);
   if (!own) return null;
   if (!conflicted.every(ignored)) return false;
   return onlyIgnoredIn(root, ignored, own, tree);
@@ -427,12 +462,13 @@ const NOT_COVERED = {
  * `wf review check [--depth light|deep] [--base <commit>]`: whether a review of that depth, or review.gates.pr's,
  * covers HEAD, from the committed ledger; 0 when it does, when the branch changes no code since the base, or
  * when the gate is off, and 1 when none holds, saying what to run. After the run's commit, a commit may change
- * the ledger and what review.diffExclude leaves out, such as docs, and each merge must be git's own merge of its
+ * the ledger and what review.diffExclude leaves out, such as docs, but no file review.depFiles names, and each merge must be git's own merge of its
  * parents but there; a run off HEAD's history, after a squash merge or a rebase, covers it when the head's tree
  * differs from it only there, and, with the base, the head is git's own merge of it with the base the head
  * holds (`onlyIgnoredAfter`). CI gives the pull request's
  * base: the gate's settings are then the base's, so a pull request that changes the config does not change its
- * own check, and fails when they cannot be read, and the base's own commits, merged in, are not counted.
+ * own check, and fails when they cannot be read, and the base's own commits, merged in, are not counted. A
+ * review.depFiles file that HEAD holds as a symbolic link fails it (`linkedDeps`).
  */
 export function runReviewCheck(root, config, log = console.log, { depth = null, base = null } = {}) {
   const atBase = base ? baseSettings(root, base) : null;
@@ -450,7 +486,16 @@ export function runReviewCheck(root, config, log = console.log, { depth = null, 
   const ledger = settings.logs.ledger;
   const own = isOneOf(ledgerFiles(settings));
   const excluded = matcher(settings.review.diffExclude ?? []);
-  const ignored = (each) => own(each) || excluded(each);
+  // A dependency manifest or lockfile decides what an install runs, so it is code here though the review's diff leaves it to the scans.
+  const deps = settings.review.depFiles ?? [];
+  const ignored = (each) => own(each) || (excluded(each) && !touchesDeps([each], deps));
+  // With the base, the tree the pull request would merge to as well, so a link the base holds counts; the base's own tree when git cannot merge.
+  const linked = linkedDeps(root, deps, base ? ["HEAD", mergeOf(root, base, "HEAD")[0] ?? base] : ["HEAD"]);
+  if (!linked || linked.length) {
+    const named = linked ? `${linked.map((each) => each.replace(/[^\w./ -]/g, "?")).join(", ")} ${linked.length === 1 ? "is a symbolic link" : "are symbolic links"}` : "git could not list the files the head holds";
+    log(`FAIL ${named}, and review.depFiles names ${linked ? (linked.length === 1 ? "it" : "them") : "the files the gate holds as code"}: the gate counts a lockfile by its name, so a link's target, which the review may leave out, could change what an install runs unreviewed. Commit each as a file.`);
+    return 1;
+  }
   // A branch that changes no code needs no review, whatever its ledger says, as a docs change after a squash merge.
   if (base && onlyIgnoredSince(root, ignored, base)) {
     log(`ok   the branch changes only the ledger and what the review leaves out since ${base.slice(0, 7)}: no review is needed.`);
