@@ -29,9 +29,10 @@ npm test                       # the Node and Python tests
 node dev/smoke.mjs             # a new project's first hour, end to end: the CLI and the hooks
 claude plugin validate .       # the marketplace and the wf plugin
 npm run map                    # MAP.md, after adding, moving, or removing a file, or changing its first line
+node dev/lint.mjs              # the lint and type check: tsc, ESLint, ruff, and pyright
 ```
 
-On each pull request, CI runs the tests and the smoke run on Linux, macOS, and Windows, and validates the plugin on Linux. [docs/platforms/windows.md](docs/platforms/windows.md) says what Windows needs.
+On each pull request, CI runs the tests and the smoke run on Linux, macOS, and Windows, and validates the plugin, and runs the lint and type check, on Linux. The lint's tools are for CI and a contributor who wants them, never `npm test`: on its first run `node dev/lint.mjs` installs them into `dev/lint/`, at the versions its lockfile and `requirements.txt` pin, with npm and a Python venv, and runs no install script. Its configs there say why each rule they turn off is off. For now only a tool that cannot be installed or run fails the check, as main still has findings. [docs/platforms/windows.md](docs/platforms/windows.md) says what Windows needs.
 
 - **No real data.** Tests and fixtures use made-up projects, people, and tokens. Never put a real token, mailbox, or a project's private code in an issue, a test, or a screenshot.
 - **Where things go.** [AGENTS.md](AGENTS.md) says where a new file goes and what it may import, and a test fails an import from one feature into another it does not require, and [MAP.md](MAP.md) lists every file with what it is for; run `npm run map` after adding, moving, or removing one, or changing its first line.

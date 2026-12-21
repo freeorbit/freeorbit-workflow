@@ -1,0 +1,15 @@
+{
+  "name": "freeorbit-workflow-lint",
+  "description": "The kit's CI-only lint and type check tools, pinned with their lockfile; dev/lint.mjs installs them with --ignore-scripts.",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "pyright": "1.1.414",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0"
+  }
+}
