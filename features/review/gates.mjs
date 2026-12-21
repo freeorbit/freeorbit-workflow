@@ -16,8 +16,8 @@ export const gates = {
     const after = ctx.io.ledgerOnlyAfter ?? ledgerOnlyAfter(ctx.root, ledgerFiles(ctx.config));
     const ledger = ctx.read(ctx.config.logs.ledger);
     if (depth === "light" || depth === "deep") {
-      return runCovers(ledger, ctx.head(), depth, after).covers ? ok() : fail(`review.gates.chunk is ${depth}: run the code review${depth === "deep" ? ", a deep or full run," : ""} at HEAD, or at a commit followed only by ledger edits; a deferral does not pass`);
+      return runCovers(ledger, ctx.head(), depth, after).covers ? ok() : fail(`review.gates.chunk is ${depth}: run the code review${depth === "deep" ? ", a deep or full run," : ""} at HEAD, or at a commit followed only by ledger edits, or, off this history, one whose tree differs from HEAD only in the ledger; a deferral does not pass`);
     }
-    return reviewCovers(ledger, ctx.head(), after) ? ok() : fail("run or defer the code review at HEAD, or at a commit followed only by ledger edits");
+    return reviewCovers(ledger, ctx.head(), after) ? ok() : fail("run or defer the code review at HEAD, or at a commit followed only by ledger edits, or, off this history, one whose tree differs from HEAD only in the ledger");
   }],
 };

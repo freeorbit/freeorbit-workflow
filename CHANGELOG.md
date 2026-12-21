@@ -4,6 +4,26 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.15.2: the pull request's review gate passes a branch that changes no code, and a review survives a squash merge or a rebase
+
+A project that squash-merges its pull requests found v2.13.0's gate failed every pull request after one: the ledger's `Last reviewed` names a commit from the merged branch, which `main`'s history does not hold, so even a docs change failed until someone ran a review at `main`. A rebased branch failed the same way. Now a pull request that changes no code passes, and a reviewed commit off the history still covers a head whose code is the same.
+
+### Upgrading
+
+1. Pin `v2.15.2` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track and review workflows install the new commit.
+
+### Fixed
+
+- **`npx wf review check --base <commit>`** passes when the branch's net change, `git diff <base>...HEAD` as the pull request shows it, is only to the ledger and what `review.diffExclude` leaves out, whatever the ledger names. It says the branch changes only those, and that no review is needed. A merge that keeps the branch's side over the base's newer code, such as `git merge -s ours`, shows that code as changed, so it fails.
+- **A reviewed commit off HEAD's history**, after a squash merge or a rebase, covers HEAD when git still holds it and HEAD's tree differs from it only in the ledger and what the review leaves out. The code at HEAD is then the code reviewed. A base that moved on with code fails it, since that code shows in the difference; run a review at the head.
+  - When git does not hold it, as in CI's clone once the merged branch is deleted, the check fails as before, and now says the commit is not on this history, perhaps after a squash merge or a rebase.
+  - The commit gate's `npx wf review check --depth`, and the chunk end's `reviewed` gate, which holds to the ledger alone, take such a commit the same way, so a review on a branch still covers `main` after it is squash-merged.
+- **A path outside ASCII**, such as `docs/café.md`, counts as what the review leaves out when it is: git quoted it before, so it never matched, and a docs commit with such a name failed the gate.
+
+### Security
+
+- **`npx wf review check --base`** fails when git here cannot read the base's config, as when it does not hold the base, or the config does not parse, and says so. It used the pull request's own config then, which could turn its own gate off. A base with no config has the defaults.
+
 ## v2.15.1: a config the kit refuses says to run the package install when the project pins a newer kit
 
 A worktree keeps its own `node_modules`, so one made before an upgrade still runs the older kit. That kit refused the newer kit's settings as unknown keys and said no more, so the setting looked wrong rather than the install. The hint below comes from v2.15.1 on: a worktree still running an older kit gives the bare refusal, as before.
