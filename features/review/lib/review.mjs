@@ -11,6 +11,7 @@ import { KIT_ROOT } from "../../../shared/kit.mjs";
 import { movedScan } from "../../setup/lib/ai.mjs";
 import { globRegex, matcher, merge, parseJson } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
+import { DIFF_FLAGS, writeDepsDiff } from "./depsdiff.mjs";
 import { languagesIn, languagesText } from "./languages.mjs";
 
 export const SCAN_DIR = ".cache/review-scan";
@@ -52,52 +53,14 @@ export const touchesDeps = (paths, depFiles) => paths.some((p) => depFiles.inclu
 
 /**
  * What `wf scan diff` says of a changed dependency file after its Scope line: whether the deps scans ran, and, when
- * one review.diffExclude leaves out of the review's diff changed, such as a lockfile, that its lines that say what an
- * install fetches are in deps.diff (`depsDiff`) for the security pass; "" when none changed.
+ * one review.diffExclude leaves out of the review's diff changed, such as a lockfile, that its change is in deps.diff
+ * (`depsDiff`) for the security pass; "" when none changed.
  */
 export function depsLine(changed, scans, depsDiff) {
   if (!changed) return "";
   const ran = scans.length ? " A dependency file changed, so the deps scans ran" : " A dependency file changed, and review.scans.deps lists no scan";
-  if (depsDiff) return `${ran}; the lines the review's diff leaves out of it, such as a lockfile's sources and hashes, are in ${SCAN_DIR}/deps.diff, for the security pass.`;
+  if (depsDiff) return `${ran}; the change to the ones the review's diff leaves out, such as a lockfile, is in ${SCAN_DIR}/deps.diff, with what to look at first, for the security pass.`;
   return scans.length ? `${ran}.` : `${ran}, so the review's diff is all that checks it.`;
-}
-
-/**
- * A changed lockfile line that says which bytes an install fetches: where from, their hash, or their version, in
- * npm's, Yarn's, pnpm's, and Bun's words, or any hash or address on it, such as Bun's package arrays and a
- * dependency's spec that names a tarball.
- */
-const FETCH_LINE = /\b(?:resolved|resolution|tarball|integrity|checksum|version)\b|\bsha(?:1|256|384|512)-|:\/\//i;
-
-/**
- * The part of a `git diff -U0` of dependency files the security pass reads: each file's header lines, and each hunk
- * that changes a FETCH_LINE, with only those lines. Returns { text, kept, left }, the changed lines kept and left out.
- */
-export function fetchLines(diff) {
-  const out = [];
-  let inHunk = false;
-  let hunk = null;
-  let kept = 0;
-  let left = 0;
-  for (const line of diff.split("\n")) {
-    if (line.startsWith("diff --git ") || (!inHunk && !line.startsWith("@@"))) {
-      if (line.startsWith("diff --git ")) inHunk = false;
-      if (line) out.push(line);
-    } else if (line.startsWith("@@")) {
-      inHunk = true;
-      hunk = line;
-    } else if (line.startsWith("+") || line.startsWith("-")) {
-      if (!FETCH_LINE.test(line.slice(1))) {
-        left += 1;
-        continue;
-      }
-      if (hunk) out.push(hunk);
-      hunk = null;
-      out.push(line);
-      kept += 1;
-    }
-  }
-  return { text: out.length ? `${out.join("\n")}\n` : "", kept, left };
 }
 
 /** The hot paths a hot-paths doc lists, each { name, files }: its Hot paths table's Path cell, and the globs in code spans in its Files cell. */
@@ -138,38 +101,13 @@ export function performanceLine(review, { runs, touched }) {
 /** The diff the reviewer starts from: tracked changes since `since`, plus each untracked file in scope as new. */
 function writeDiff(root, since, scope, review) {
   const leaveOut = review.diffExclude.map((glob) => `:(exclude,glob)${glob}`);
-  let diff = git(root, ["diff", since, "--", ".", ...leaveOut]);
-  const untracked = new Set(git(root, ["ls-files", "--others", "--exclude-standard"]).split("\n").filter(Boolean));
+  let diff = git(root, ["diff", ...DIFF_FLAGS, since, "--", ".", ...leaveOut]);
+  // -z: each name as it is, as scope.txt has it, not quoted as git quotes a name with a letter outside ASCII.
+  const untracked = new Set(git(root, ["ls-files", "-z", "--others", "--exclude-standard"]).split("\0").filter(Boolean));
   for (const file of scope.filter((p) => untracked.has(p))) {
-    diff += spawnSync(gitProgram(), ["diff", "--no-index", "--", "/dev/null", file], { cwd: root, encoding: "utf8" }).stdout;
+    diff += spawnSync(gitProgram(), ["diff", "--no-index", ...DIFF_FLAGS, "--", "/dev/null", file], { cwd: root, encoding: "utf8", maxBuffer: 1 << 30 }).stdout ?? "";
   }
   writeFileSync(path.join(root, SCAN_DIR, "changes.diff"), diff);
-}
-
-/**
- * deps.diff, for the security pass: the change since `since` to each of `files`, the dependency files
- * review.diffExclude leaves out of changes.diff, cut to fetchLines. `--text` and no textconv or external diff, so a
- * committed .gitattributes cannot show a lockfile as binary or through a filter; only Bun's binary lockb stays one.
- * Returns whether it wrote the file: false when git shows no change, as for a change undone in the work tree.
- */
-function writeDepsDiff(root, since, files) {
-  const plain = ["-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames"];
-  const binary = (file) => file.endsWith(".lockb");
-  const untracked = new Set(git(root, ["ls-files", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean));
-  const literal = (list) => list.map((file) => `:(literal)${file}`);
-  const tracked = files.filter((file) => !untracked.has(file));
-  let diff = "";
-  for (const [list, text] of [[tracked.filter((file) => !binary(file)), ["--text"]], [tracked.filter(binary), []]]) {
-    if (list.length) diff += git(root, ["diff", ...plain, ...text, since, "--", ...literal(list)]);
-  }
-  for (const file of files.filter((each) => untracked.has(each))) {
-    diff += spawnSync(gitProgram(), ["diff", "--no-index", ...plain, ...(binary(file) ? [] : ["--text"]), "--", "/dev/null", file], { cwd: root, encoding: "utf8", maxBuffer: 1 << 30 }).stdout ?? "";
-  }
-  if (!diff.trim()) return false;
-  const { text, left } = fetchLines(diff);
-  const intro = `# The change since ${since} to the dependency files review.diffExclude leaves out of changes.diff, cut to the lines that say where a package comes from, its hash, or its version: resolved, resolution, tarball, integrity, checksum, or version, or a hash or an address. ${left} other changed ${left === 1 ? "line is" : "lines are"} left out; read the file at a hunk's lines for them, such as the package a line belongs to.\n`;
-  writeFileSync(path.join(root, SCAN_DIR, "deps.diff"), intro + text);
-  return true;
 }
 
 /**
@@ -219,7 +157,7 @@ function runAll(root, scans, env) {
 /**
  * A review's scans. `mode` is "full" or "diff"; a diff run needs `since`, and `light` also writes changes.diff.
  * Returns { scope, ran: [[name, code]], deps, depsDiff, performance: { runs, touched }, languages }, depsDiff
- * whether it wrote deps.diff, the change to the dependency files review.diffExclude leaves out, and leaves every
+ * whether it wrote deps.diff (depsdiff.mjs), the change to the dependency files review.diffExclude leaves out, and leaves every
  * output in .cache/review-scan, with hot-paths.txt naming the hot paths the performance pass walks,
  * and languages.txt the files in scope each language rubric covers.
  */
@@ -242,10 +180,8 @@ export async function scan(root, config, { mode, since, light = false, performan
     deps = touchesDeps(changed, review.depFiles);
     scope = inScope(changed, review.diffExclude, (p) => existsSync(path.join(root, p)));
     writeFileSync(path.join(dir, "scope.txt"), scope.length ? `${scope.join("\n")}\n` : "");
-    // A lockfile the review's diff leaves out still changes what an install fetches, so the security pass reads that part of it.
-    const leftOut = matcher(review.diffExclude);
-    const depsLeftOut = [...new Set(changed)].filter((each) => each && leftOut(each) && touchesDeps([each], review.depFiles)).sort();
-    if (depsLeftOut.length) depsDiff = writeDepsDiff(root, since, depsLeftOut);
+    // A lockfile the review's diff leaves out still changes what an install fetches, so the security pass reads its change.
+    if (deps) depsDiff = writeDepsDiff(root, dir, since, review, changed);
   }
   const languages = languagesIn(review.languages, { mode, scope });
   if (languages.length) writeFileSync(path.join(dir, "languages.txt"), languagesText(config, languages));

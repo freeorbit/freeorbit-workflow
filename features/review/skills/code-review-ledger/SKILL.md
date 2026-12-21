@@ -46,7 +46,7 @@ npx wf scan diff <since>           # deep: scope list and scans; the agent reads
 npx wf scan full                   # when asked, or when Last reviewed is none
 ```
 
-It empties `.cache/review-scan`, writes `scope.txt`, runs the `every` scans, the `deps` scans when a dependency file changed or in full mode, the `full` scans in full mode, then the `structure` scans. A diff run whose change reaches a `review.depFiles` file that `review.diffExclude` leaves out of the diff, such as a lockfile, also writes `deps.diff`: that file's changed lines that say where a package comes from, its hash, or its version, since a swapped source or hash at the same version is what the deps scans miss. Its `Scope:` line says when it did.
+It empties `.cache/review-scan`, writes `scope.txt`, runs the `every` scans, the `deps` scans when a dependency file changed or in full mode, the `full` scans in full mode, then the `structure` scans. A diff run whose change reaches a `review.depFiles` file that `review.diffExclude` leaves out of the diff, such as a lockfile, also writes `deps.diff`, since a swapped source or hash at the same version is what the deps scans miss. It holds the change committed since `<since>` and the one not committed yet, apart, under a **Look at these first** list: each package whose source moves to a new host or whose hash changes at the same version, and each escape, found by parsing npm's and Bun's lockfiles and by each hunk of the others. Below it, the change leaves out only a dependency's range lines, and stops at 256 KiB, saying so. Its `Scope:` line says when it wrote one.
 
 `--performance on` or `off` overrides `review.performance` for the run, and `--verify` or `--no-verify` overrides `review.verify`; the choice page adds them.
 
@@ -56,6 +56,7 @@ Its `Language rubrics:` line names the rubric of each language in `review.langua
 
 - **Nothing in scope** and no dependency file changed: say "No new findings", close the run as in step 6, and stop.
 - **Nothing in scope** but the scan wrote `deps.diff`, as for a lockfile-only change: run the security pass alone in step 2.
+- **Nothing in scope**, a dependency file changed, and no `deps.diff`, as for a deleted `package.json`: run the security pass alone when a deps scan wrote output, else say "No new findings" and close the run as in step 6.
 - **Code in a repo the scope list does not reach:** copy those files into `.cache/review-scan` now, after the scan has emptied it, so the agent can read them.
 - **A scanner missing:** name it, give the install command from the project's tools doc, and stop. Do not install it.
 
@@ -96,6 +97,7 @@ With it on, run `code-reviewer` once more, on the verify model:
 ```text
 Mode: verify
 Rubric: <review.rubric>
+Dependency diff: <.cache/review-scan/deps.diff, when a draft cites it>
 Performance rubric: <review.performanceRubric, when a draft is a PERF- finding>
 Data rubric: <review.dataRubric, when a draft is a DATA- finding>
 Language rubrics: <the language rubric of each draft that cites one of its rules>
