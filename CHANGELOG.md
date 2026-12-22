@@ -4,6 +4,21 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.21.1: the review gate fails when git cannot read the base's config, rather than taking it for none
+
+From v2.15.2 on, `npx wf review check --base` took a base's config that git lists but cannot fetch for a base with no config: the defaults, where the gate is off. So the check passed with no review. It happens in a private repository whose checkout leaves out what each file holds (`filter: blob:none`), when the pull request's config differs from the base's. The `review.yml` that v2.13.0 to v2.15.2 wrote checks out that way; the one written since v2.15.3 does not. Now the check fails, and says why.
+
+### Upgrading
+
+1. Pin `v2.21.1` in `package.json` and `.claude/settings.json`, and run the package install. Run `npx wf github sync` so the track and review workflows install the new commit.
+   - **A `review.yml` from v2.13.0 to v2.15.2** keeps running the kit it was written with until that sync, whatever `package.json` pins, so in a private repository a pull request whose `.workflow/config.json` differs from the base's can still pass with no review. If yours was that old, look at the merged pull requests that changed the config, and those behind a change to it on the base.
+   - **A project whose `.workflow` is a symbolic link or a submodule** now fails the check, where it passed as off. Make it a folder.
+
+### Security
+
+- **`npx wf review check --base <commit>`** takes the defaults only when the base's list of files has no `.workflow/config.json`, and no `.workflow` that is a link or a submodule. A config that is there and cannot be read fails the check, as a base git does not hold does, and the message names `filter: blob:none` and `npx wf github sync`.
+- **`npx wf review comment`** reads the ledger's paths from the base's config as the check does, and from the defaults when the base has none or it cannot be read. It used the pull request's own config in both cases.
+
 ## v2.21.0: a new ID is reserved in a counter the team shares, so branches made side by side never take the same one
 
 Each branch took the next free number in its own checkout, so two branches made side by side took the same decision, question, finding, or chunk ID, and the second to merge renumbered its own by hand, sometimes onto a number a third branch had. Now `wf` reserves each number first, in one counter on `origin` that every clone, worktree, and agent shares.

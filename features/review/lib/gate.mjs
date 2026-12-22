@@ -208,7 +208,7 @@ export function reviewedAfter(root, config, { timeout } = {}) {
 const onlyIgnoredSince = (run, ignored, base) => mergesTo(run, base, "HEAD", base, ignored) === true;
 
 /** The project's config as the commit `base` holds it, on the defaults, or null when it holds none git can read. */
-export function configAt(root, base, { timeout, run = gitIn(root, timeout) } = {}) {
+function configAt(root, base, { timeout, run = gitIn(root, timeout) } = {}) {
   const shown = run("show", `${base}:.workflow/config.json`);
   if (shown.status !== 0) return null;
   try {
@@ -219,15 +219,17 @@ export function configAt(root, base, { timeout, run = gitIn(root, timeout) } = {
 }
 
 /**
- * The gate's settings at the pull request's base: its config, the defaults when the base holds no config, or
- * null when git here does not hold the base, or its config does not parse, so the check can never fall back
- * to the pull request's own.
+ * The gate's settings at the pull request's base: its config, the defaults when the base lists no config, or
+ * null when git here does not hold the base or what its config holds, or it does not parse, so the check can
+ * never fall back to the pull request's own, or to the defaults, where the gate is off.
  */
 export function baseSettings(root, base, { timeout, run = gitIn(root, timeout) } = {}) {
   const at = configAt(root, base, { run });
   if (at) return at;
-  const held = run("rev-parse", "--verify", "--quiet", `${base}^{commit}`).status === 0;
-  return held && run("cat-file", "-e", `${base}:.workflow/config.json`).status !== 0 ? DEFAULTS : null;
+  // By the base's list of files, not by reading this one: a checkout with filter: blob:none lists a file it does
+  // not hold, and a .workflow that is a link or a submodule is listed as itself, with no way to see what it holds.
+  const listed = namesIn(run, ["ls-tree", "-r", "-z", "--full-tree", "--name-only", base, "--", ".workflow"]);
+  return listed && !listed.some((path) => path === ".workflow" || path === ".workflow/config.json") ? DEFAULTS : null;
 }
 
 /** How the reviewed commit stands, for the check's FAIL line, by `coverage`'s `at`. */
@@ -261,7 +263,7 @@ export function runReviewCheck(root, config, log = console.log, { depth = null, 
     return 1;
   };
   const atBase = base ? baseSettings(root, base, { run }) : null;
-  if (base && !atBase) return fail(`the base's config at ${base.slice(0, 7)} cannot be read here, so the gate's settings are unknown: check out the pull request with its whole history, and fix the base's .workflow/config.json if it does not parse.`);
+  if (base && !atBase) return fail(`the base's config at ${base.slice(0, 7)} cannot be read here, so the gate's settings are unknown: check out the pull request with its whole history and what each file holds, which a checkout with filter: blob:none, as review.yml had before v2.15.3, leaves out (npx wf github sync writes today's), and fix the base's .workflow/config.json if it does not parse, or is reached through a link.`);
   const settings = atBase ?? config;
   depth ??= settings.review.gates?.pr ?? "off";
   if (depth === "off") {
