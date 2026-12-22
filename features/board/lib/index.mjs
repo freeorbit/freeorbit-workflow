@@ -25,6 +25,8 @@
 // each change is found again by its Story ID, comment marker, or picture name.
 
 import { escapeHtml } from "../../../shared/html.mjs";
+import { featuresOn } from "../../config/lib/switches.mjs";
+import { unprovenLine } from "./proof.mjs";
 import { pullsOf, runGit } from "./prs.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 import { createGroup, createItem, createUpdate, editUpdate, mondayClient, readBoard, readSubitems, retryNotFound, whoAmI, uploadFile, clearFiles } from "./monday.mjs";
@@ -392,6 +394,8 @@ export async function runBoard(context, [sub, ...args], { env = process.env, fet
   const pulls = config.board.show.pullRequests ? pullsOf(context, { git, gh, env }) : null;
   if (pulls?.problem) log(`note    pull requests from before the Track: line are listed only by the one that closed each chunk: ${pulls.problem}${pulls.lasting ? "" : "; a story's comment already on the board keeps its list until they can be read"}`);
   const want = wanted(context, { git, env, pulls });
+  const unproven = unprovenLine(want, { writes: featuresOn(config, context.root).has("testdata") });
+  if (unproven) log(unproven);
   // A story's built screens wait for Built, so a story still being built shows none.
   const built = new Set(want.filter((story) => !story.removed && story.values.status === config.board.statuses.done).map((story) => story.id));
   const result = plan(config, want, board, me.id, {

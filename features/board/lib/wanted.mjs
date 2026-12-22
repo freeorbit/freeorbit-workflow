@@ -118,6 +118,8 @@ export function wanted(context, { git = () => "", env = {}, pulls = null } = {})
       pr: pr ? { url: `${repo}/pull/${pr.number}`, text: `#${pr.number}` } : null,
       delivery,
       checked: proof ? { checked: proof.checked, total: proof.total } : null,
+      // Built, with lines to check, and no proof file says how one was proven: the comment leaves the part out, so the run says it.
+      unproven: Boolean(proofs) && !proof && !story.removed && status === "done" && story.acceptance.some((line) => !line.removed),
       story,
     };
   });

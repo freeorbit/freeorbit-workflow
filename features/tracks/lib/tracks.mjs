@@ -54,16 +54,19 @@ function rowOf(ctx) {
 
 /** The outside calls a check makes; a test passes stand-ins in `io`. */
 function context(root, config, track, phase, chunk, io, flags = []) {
+  // The chunk wf done is closing, so a doc:check among the checks it runs asks for no proof yet: it is written once they all pass.
+  const { WF_CLOSING: _, ...outer } = process.env;
+  const env = phase === "done" && track === "chunk" && chunk ? { ...outer, WF_CLOSING: chunk } : outer;
   return {
     config,
     track,
     phase,
     chunk,
     flags,
-    sh: io.sh ?? ((command) => spawnSync(shell(), ["-c", command], { cwd: root, encoding: "utf8" })),
+    sh: io.sh ?? ((command) => spawnSync(shell(), ["-c", command], { cwd: root, encoding: "utf8", env })),
     // The kit's own steps run with no shell, so an argument is never parsed as a command.
     // This kit's own wf, run by this Node: no npx, which Windows has only as npx.cmd, and no second package lookup.
-    wf: io.wf ?? ((args) => spawnSync(process.execPath, [WF, ...args], { cwd: root, encoding: "utf8" })),
+    wf: io.wf ?? ((args) => spawnSync(process.execPath, [WF, ...args], { cwd: root, encoding: "utf8", env })),
     read: io.read ?? ((path) => (existsSync(join(root, path)) ? lf(readFileSync(join(root, path), "utf8")) : "")),
     branch: io.branch ?? (() => git(root, "branch", "--show-current").stdout.trim()),
     head: io.head ?? (() => git(root, "rev-parse", "--short", "HEAD").stdout.trim()),

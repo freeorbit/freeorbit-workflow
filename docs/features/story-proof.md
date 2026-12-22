@@ -87,6 +87,12 @@ A pull request merged before the `Track:` rule has no line to read.
 
 - **Only on a pass.** It writes the file on a run where every gate passes, from the trace and gates the chunk end already runs.
 - **The same each time.** A rerun writes the same file, so it leaves the tree clean.
+- **Never left out unseen**, since v2.22.0. A chunk closed by hand, its row moved with no `wf done chunk`, has no table, and every check passed it. `wf doc:check` now fails a chunk the branch adds to the done list whose file has no row for one of its stories' acceptance lines (`features/testdata/lib/proofcheck.mjs`).
+  - **Only what the branch adds.** The done list is compared with the one at the branch's base, so a chunk from before v2.10.0 needs no file. On a pull request the base is the first parent of GitHub's merge commit (`GITHUB_SHA`), so a check group's job that runs `wf doc:check` checks out two commits.
+  - **No base, a warning.** In a clone of one commit it says it cannot tell, and does not fail.
+  - **Not inside `wf done chunk`.** It runs `wf doc:check` before it writes the file, and the row may have moved already, so it sets `WF_CLOSING` for every check it runs, and the proof is not asked for there. Two chunks closed on one branch would each wait on the other otherwise. The next `wf doc:check`, in a hook or in CI, holds both.
+  - **A cell that is no ID is said.** A row moved by hand may read `**CH-12**`, for which no file can be found.
+  - **It follows `testdata.chunkChecks`:** a failure, a warning, or nothing.
 
 Per story, each acceptance line, by its ID:
 

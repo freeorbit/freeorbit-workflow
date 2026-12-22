@@ -212,6 +212,9 @@ test("plan on an empty board lists each live story to create, and writes nothing
   ]);
   assert.equal(out.at(-1), "3 to create, 0 to update, 0 comments, 0 to retire, 0 unchanged.");
   assert.deepEqual([...new Set(monday.state.ops)], ["boards", "me"], "plan only reads");
+  const proof = await run(["plan"], fakeMonday(), {}, { board: { ...context().config.board, proof: "summary" } });
+  assert.equal(proof.code, 0);
+  assert.match(proof.out[0], /^note {4}1 built story shows no word of how it was checked, .*: APP-01\. /, "with board.proof on, a built story with no proof file is said");
 });
 
 test("sync creates the items, groups, and pinned comments; a second run finds nothing to do", async () => {

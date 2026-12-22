@@ -212,8 +212,12 @@ function groupedWorkflow(config) {
   const watched = groups.filter((group) => group.paths);
   const id = (name) => `group-${name}`;
   const env = (name) => name.toUpperCase().replaceAll("-", "_");
-  // Only a group with a step that runs on a pull request and has paths reads history, and not when the command runs every step.
-  const history = (steps) => (!runsAll(command) && prSteps(steps, command).some((step) => step.paths?.length) ? "pr" : null);
+  // Only a group with a step that runs on a pull request and has paths reads history, and not when the command runs every step; and one that runs wf doc:check.
+  const history = (steps) => {
+    const run = prSteps(steps, command);
+    if (!runsAll(command) && run.some((step) => step.paths?.length)) return "pr";
+    return run.some((step) => /\bdoc:check\b/.test(step.command)) ? "docs" : null;
+  };
   const jobs = groups.map(({ name, steps, settings, paths }) => `  ${id(name)}:
     name: check (${name})
 ${paths ? `    needs: changes\n    if: needs.changes.outputs.${name} == 'true'\n` : ""}    runs-on: ubuntu-24.04

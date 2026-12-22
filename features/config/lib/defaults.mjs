@@ -118,6 +118,7 @@ export const DEFAULTS = {
     // The project's own rule categories, each { name, use }, after the kit's.
     categories: [],
     // At wf done chunk, an acceptance line the chunk end holds (see chunkScope), or a product, safety, or untyped rule, proven by nothing: "fail", "warn", or "off". Craft rules are not gated.
+    // The same for doc:check, when the branch finishes a chunk whose proof file leaves out an acceptance line.
     chunkChecks: "fail",
     // Which acceptance lines the chunk end holds to a proof: "high" for the high-risk ones, with the rest counted, or "all" for every line.
     chunkScope: "high",
