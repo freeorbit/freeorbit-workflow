@@ -59,5 +59,8 @@ export function authorIn(config) {
   };
 }
 
-/** Who a comment is from, as the logs' From cell says it: "client (acme, monday)", "client (monday)", or "team (monday)". */
-export const fromCell = ({ from, client }) => (from === "team" ? "team (monday)" : client ? `client (${client}, monday)` : "client (monday)");
+/** Whether a From cell says it came by email, whoever wrote it there, so it is never shown to another client. */
+export const isMailed = (from) => /\bemail\)$/.test(from);
+
+/** Who a comment or an email is from, as the logs' From cell says it: "client (acme, monday)", "client (acme, email)", "client (monday)", or "team (monday)". */
+export const fromCell = ({ from, client, channel = "monday" }) => (from === "team" ? `team (${channel})` : client ? `client (${client}, ${channel})` : `client (${channel})`);

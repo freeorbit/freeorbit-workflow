@@ -12,7 +12,8 @@ import { findChunk, readBuildOrder } from "../../docs/lib/shape.mjs";
 import { idBatch, want } from "../../docs/lib/ids/reserve.mjs";
 import { addQuestion, nextNumber } from "../../docs/lib/logs/questions.mjs";
 import { words } from "../../docs/lib/table.mjs";
-import { emptyLog, KEY, ledProblem, logRows, OUTCOMES, POINT_WORDS, readLog, TYPES, UNFINISHED, withRows } from "./log.mjs";
+import { dueRows, finishedIn, plannedProblem } from "./due.mjs";
+import { emptyLog, KEY, ledProblem, logRows, MAIL_ID, OUTCOMES, POINT_WORDS, readLog, TYPES, UNFINISHED, withRows } from "./log.mjs";
 import { POINTS_FILE, startsAs, textProblem } from "./points.mjs";
 import { areaOfKey, scopeOf, takeFlags } from "./scope.mjs";
 
@@ -49,7 +50,7 @@ const commaIds = (led) => (/^none:/.test(led) ? led : led.replace(/,\s*/g, ", ")
 export function addArgs(args) {
   const out = new Map();
   for (const arg of args) {
-    const [, id, point, type, outcome, ledTo] = arg.match(/^(\d+)(?:\.(\d+)(?::([a-z]+))?(?:=([a-z]+)(?::(.+))?)?)?$/) ?? [];
+    const [, id, point, type, outcome, ledTo] = arg.match(/^(\d+|m[0-9a-f]{12})(?:\.(\d+)(?::([a-z]+))?(?:=([a-z]+)(?::(.+))?)?)?$/) ?? [];
     if (!id) throw new Error(`${arg} is not a comment, such as 1234567, or a point with what to change, such as 1234567.2=planned:CH-12, 1234567.2:fault, or 1234567.2=drop`);
     const points = out.get(id) ?? out.set(id, new Map()).get(id);
     if (!point) continue;
@@ -97,7 +98,9 @@ function rowsOf(config, draft, own, held) {
   const stray = [...own.keys()].find((key) => !known.has(key));
   if (stray) throw new Error(`${stray} is no point of that comment; it has ${[...known].join(", ") || "none"}`);
   const base = { said: draft.said, from: draft.from };
-  const role = [config.decisions?.["missing-information"] ?? config.roles[0]].flat()[0];
+  const said = [config.decisions?.["missing-information"] ?? config.roles[0]].flat()[0];
+  // A question for the client is asked on the board, where others would read what one client wrote by email.
+  const role = MAIL_ID.test(draft.id) && said === "client" ? config.roles.find((each) => each !== "client") : said;
   const rows = points.flatMap((point) => {
     const given = own.get(point.key) ?? {};
     const before = real.find((row) => row.key === point.key);
@@ -109,7 +112,7 @@ function rowsOf(config, draft, own, held) {
     if (outcome === "asked" && (ledTo === null || CHUNK.test(ledTo))) {
       if (type !== "question") throw new Error(`${point.key} is a ${type}, so name its open question: ${point.key}=asked:Q-012, or make it one with ${point.key}:question`);
       const long = words(point.text);
-      if (long > config.docs.cellWords) throw new Error(`${point.key} has ${long} words, and a question takes ${config.docs.cellWords}; add it in fewer with npx --no wf question add, then log ${point.key}=asked:<its Q-ID>`);
+      if (long > config.docs.cellWords) throw new Error(`${point.key} has ${long} words, and a question takes ${config.docs.cellWords}; add it in fewer with npx --no wf question add, its From "${draft.from}", then log ${point.key}=asked:<its Q-ID>`);
       ask = { chunk: ledTo ?? "none", question: point.text, needs: point.needs ?? role, from: draft.from, story: point.story };
       ledTo = null;
     } else {
@@ -125,6 +128,20 @@ function rowsOf(config, draft, own, held) {
   return all.length ? all : [{ row: { ...base, key: `${draft.id}.1`, story: draft.story, type: "note", text: draft.gist, outcome: "noted", ledTo: "none" }, ask: null }];
 }
 
+/** How to read a comment, or an email, again: an email is read from its file, never from the board. */
+const readAgain = (id, story) => (MAIL_ID.test(id) ? "npx --no wf board mail <its file> --from <client> --again" : `npx --no wf board read --again${story ? ` --story ${story}` : ""}`);
+
+/** Throws for a row newly planned under work that is all finished (due.mjs plannedProblem). */
+function checkPlanned(context, rows, before, readText) {
+  const planned = rows.filter((row) => row.outcome === "planned" && !(before.get(row.key)?.outcome === "planned" && before.get(row.key)?.ledTo === row.ledTo));
+  if (!planned.length) return;
+  const stands = finishedIn(context, (path) => textOr(readText, path));
+  for (const row of planned) {
+    const why = plannedProblem(row.ledTo, stands);
+    if (why) throw new Error(`${row.key}: ${why}`);
+  }
+}
+
 /** The drafts kept from the last readings, by comment. */
 const savedDrafts = ({ root }, readText) => new Map(JSON.parse(textOr(readText, join(root, POINTS_FILE)) ?? "[]").map((draft) => [draft.id, draft]));
 
@@ -133,7 +150,7 @@ function checkHeld(draft, held) {
   const read = new Map(draft.rows.map((row) => [row.key, row.text]));
   const own = new Map(draft.points.map((point) => [point.key, point.text]));
   if (held.every((row) => read.get(row.key) === row.text || own.get(row.key) === row.text || (row.type === "note" && row.text === draft.gist)) && draft.rows.every((row) => held.some((each) => each.key === row.key))) return;
-  throw new Error(`${draft.id} has other rows in the log than when it was read; read it again, with npx --no wf board read --again --story ${draft.story}`);
+  throw new Error(`${draft.id} has other rows in the log than when it was read; read it again, with ${readAgain(draft.id, draft.story)}`);
 }
 
 /** Drafts written to the log, one comment at a time: `named` is each draft with what was given for its points. */
@@ -151,6 +168,7 @@ function writeDrafts(context, named, { log, readText, writeFile, now, add = addQ
   const rows = plans.flat();
   const keys = new Set([...[...by.values()].flat().map((row) => row.key), ...rows.map((each) => each.row.key)]);
   for (const { row } of rows) if (row.outcome === "same" && !keys.has(row.ledTo)) throw new Error(`${row.key} is the same as ${row.ledTo}, which is not logged; log it too, or give ${row.key} an outcome of its own`);
+  checkPlanned(context, rows.map((each) => each.row), new Map([...by.values()].flat().map((row) => [row.key, row])), readText);
   const count = rows.filter((each) => each.ask).length;
   const open = textOr(readText, join(root, config.logs.openQuestions));
   if (count && open === null) throw new Error(`there is no ${config.logs.openQuestions} for the questions; npx wf init writes it`);
@@ -185,8 +203,8 @@ export function addToLog(context, args, on) {
   const drafts = savedDrafts(context, on.readText);
   return writeDrafts(context, [...named].map(([id, own]) => {
     const draft = drafts.get(id);
-    if (!draft) throw new Error(`${id} has no checked draft here; read it first, with npx --no wf board read, and --again when it was handled before`);
-    if (draft.failed) throw new Error(`no draft of ${id} passed its checks; once a person has read it on the board, log it in their words: npx --no wf board log write ${id} <type> "<what they ask>"`);
+    if (!draft) throw new Error(`${id} has no checked draft here; read it first, with ${MAIL_ID.test(id) ? readAgain(id) : "npx --no wf board read, and --again when it was handled before"}`);
+    if (draft.failed) throw new Error(`no draft of ${id} passed its checks; once a person has read it ${MAIL_ID.test(id) ? "in the email" : "on the board"}, log it in their words: npx --no wf board log write ${id} <type> "<what they ask>"`);
     return { draft, own };
   }), on);
 }
@@ -194,12 +212,12 @@ export function addToLog(context, args, on) {
 /** `wf board log write <id> <type> "<what they ask>"`: one more point of a comment, in the words of a person who read it on the board, for one the reader could not draft. */
 export function writeToLog(context, args, on) {
   const [id, type, text, ...more] = args;
-  if (!/^\d+$/.test(id ?? "") || !Object.hasOwn(TYPES, type ?? "") || text === undefined || more.length) throw new Error(`wf board log write takes a comment, its type (${Object.keys(TYPES).join(", ")}), and what they ask in quotes`);
+  if (!/^(?:\d+|m[0-9a-f]{12})$/.test(id ?? "") || !Object.hasOwn(TYPES, type ?? "") || text === undefined || more.length) throw new Error(`wf board log write takes a comment, its type (${Object.keys(TYPES).join(", ")}), and what they ask in quotes`);
   const why = textProblem(text, POINT_WORDS);
   if (why) throw new Error(`what they ask ${why}`);
   if (type === "answer") throw new Error("an answer needs its question; log it as information, then set its Led to with wf board log set");
   const about = savedDrafts(context, on.readText).get(id);
-  if (!about) throw new Error(`${id} was not read here; read it first, with npx --no wf board read`);
+  if (!about) throw new Error(`${id} was not read here; read it first, with ${MAIL_ID.test(id) ? readAgain(id) : "npx --no wf board read"}`);
   const held = logRows(textOr(on.readText, logPath(context)) ?? "").filter((row) => row.comment === id);
   const waiting = about.points.filter((point) => !held.some((row) => row.key === point.key));
   if (waiting.length || held.some((row) => row.said === UNFINISHED)) throw new Error(`${id} has points not logged yet; log them first, with npx --no wf board log add ${id}`);
@@ -207,57 +225,101 @@ export function writeToLog(context, args, on) {
   return writeDrafts(context, [{ draft: { ...about, rows: held, gist: text, points: [{ key, type, text: text.trim(), story: about.story }] }, own: new Map() }], on);
 }
 
-/** `wf board log set <key> <outcome> [IDs | "none: why"]`: a row's outcome, once something came of it. */
+/** `wf board log set <key>[,<key>] <outcome> [IDs | "none: why"]`: the outcome of one row or several, once something came of them. */
 export function setInLog(context, args, { log, readText, writeFile }) {
   const { config } = context;
-  const [key, outcome, ...led] = args;
-  if (!KEY.test(key ?? "") || !Object.hasOwn(OUTCOMES, outcome ?? "")) throw new Error(`wf board log set takes a row, such as 1234567.1, and its outcome: ${Object.keys(OUTCOMES).join(", ")}`);
+  const [named, outcome, ...led] = args;
+  const keys = (named ?? "").split(",").filter(Boolean);
+  if (!keys.length || !keys.every((key) => KEY.test(key)) || !Object.hasOwn(OUTCOMES, outcome ?? "")) throw new Error(`wf board log set takes a row, such as 1234567.1, or several with commas between, and their outcome: ${Object.keys(OUTCOMES).join(", ")}`);
   const path = logPath(context);
   const text = textOr(readText, path);
   if (text === null) throw new Error(`there is no ${config.logs.feedback} yet`);
-  const row = logRows(text).find((each) => each.key === key);
-  if (!row) throw new Error(`${key} is no row in ${config.logs.feedback}`);
-  // What it led to is kept when only the outcome moves on, as planned to done.
-  const ledTo = led.length ? commaIds(led.join(" ")) : ledProblem(outcome, row.ledTo) ? "none" : row.ledTo;
-  const why = ledProblem(outcome, ledTo);
-  if (why) throw new Error(`${key}: ${why}`);
-  if (outcome === "same" && (ledTo === key || !logRows(text).some((each) => each.key === ledTo))) throw new Error(`${key}: ${ledTo} is no other row in the log`);
-  writeFile(path, withRows(text, [{ ...row, outcome, ledTo }]));
-  log(`${key} on ${row.story}: ${row.outcome} → ${outcome}${ledTo === "none" ? "" : ` ${ledTo}`}`);
+  const all = new Map(logRows(text).map((row) => [row.key, row]));
+  // Every row is checked before any is changed.
+  const changed = keys.map((key) => {
+    const row = all.get(key);
+    if (!row) throw new Error(`${key} is no row in ${config.logs.feedback}`);
+    // What it led to is kept when only the outcome moves on, as planned to done.
+    const ledTo = led.length ? commaIds(led.join(" ")) : ledProblem(outcome, row.ledTo) ? "none" : row.ledTo;
+    const why = ledProblem(outcome, ledTo);
+    if (why) throw new Error(`${key}: ${why}`);
+    if (outcome === "same" && (ledTo === key || !all.has(ledTo))) throw new Error(`${key}: ${ledTo} is no other row in the log`);
+    return { row, ledTo };
+  });
+  checkPlanned(context, changed.map(({ row, ledTo }) => ({ ...row, outcome, ledTo })), all, readText);
+  writeFile(path, withRows(text, changed.map(({ row, ledTo }) => ({ ...row, outcome, ledTo }))));
+  for (const { row, ledTo } of changed) log(`${row.key} on ${row.story}: ${row.outcome} → ${outcome}${ledTo === "none" ? "" : ` ${ledTo}`}`);
   return 0;
 }
 
-/** `wf board log [--story] [--area] [--from] [--since] [--type] [--outcome]`: the rows that match, by story, with a count of each outcome. It reads no board. */
-export function listLog(context, args, { log, readText }) {
-  const { config } = context;
+/** The log's rows that a list's flags take, or null when the flags do not fit. */
+function rowsAsked(config, args, rows) {
   const asked = takeFlags(args, { "--story": "stories", "--area": "areas", "--from": "from", "--since": "since", "--type": "types", "--outcome": "outcomes" });
   if (!asked) return null;
   const scope = scopeOf(config, { ...asked, again: false });
   for (const [list, all, what] of [[asked.types, TYPES, "type"], [asked.outcomes, OUTCOMES, "outcome"]]) for (const each of list) if (!Object.hasOwn(all, each)) throw new Error(`${each} is not a ${what}; one of ${Object.keys(all).join(", ")}`);
+  const side = (row) => (row.from.startsWith("team") ? "team" : "client");
+  const label = (row) => row.from.match(/^client \(([a-z0-9-]+), /)?.[1];
+  return rows
+    .filter((row) => (!scope.stories.length && !scope.areas.length) || scope.stories.includes(row.story) || scope.areas.includes(areaOfKey(config, row.story)?.id))
+    .filter((row) => !scope.from.length || scope.from.some((from) => from === side(row) || from === label(row)))
+    .filter((row) => !scope.since || row.said.slice(0, 10) >= scope.since)
+    .filter((row) => (!asked.types.length || asked.types.includes(row.type)) && (!asked.outcomes.length || asked.outcomes.includes(row.outcome)));
+}
+
+const rowLine = (row) => `  ${row.key} ${row.said.slice(0, 10)} ${row.from}, ${row.type}: ${row.text}`;
+
+/** `wf board log [--story] [--area] [--from] [--since] [--type] [--outcome]`: the rows that match, by story, with a count of each outcome. It reads no board. */
+export function listLog(context, args, { log, readText }) {
+  const { config } = context;
   const text = textOr(readText, logPath(context));
+  const rows = rowsAsked(config, args, logRows(text));
+  if (!rows) return null;
   if (text === null) {
     log(`No feedback is logged yet; wf board log add starts ${config.logs.feedback}.`);
     return 0;
   }
-  const side = (row) => (row.from.startsWith("team") ? "team" : "client");
-  const label = (row) => row.from.match(/^client \(([a-z0-9-]+), /)?.[1];
-  const rows = logRows(text).filter((row) =>
-    (!scope.stories.length && !scope.areas.length) || scope.stories.includes(row.story) || scope.areas.includes(areaOfKey(config, row.story)?.id))
-    .filter((row) => !scope.from.length || scope.from.some((from) => from === side(row) || from === label(row)))
-    .filter((row) => !scope.since || row.said.slice(0, 10) >= scope.since)
-    .filter((row) => (!asked.types.length || asked.types.includes(row.type)) && (!asked.outcomes.length || asked.outcomes.includes(row.outcome)));
   for (const [story, held] of Map.groupBy(rows, (row) => row.story)) {
     log(story);
-    for (const row of held) log(`  ${row.key} ${row.said.slice(0, 10)} ${row.from}, ${row.type}: ${row.text} → ${row.outcome}${row.ledTo === "none" ? "" : ` ${row.ledTo}`}`);
+    for (const row of held) log(`${rowLine(row)} → ${row.outcome}${row.ledTo === "none" ? "" : ` ${row.ledTo}`}`);
   }
   const counts = Object.entries(Object.groupBy(rows, (row) => row.outcome)).map(([outcome, held]) => `${held.length} ${outcome}`);
   log(rows.length ? `${rows.length} in all: ${counts.join(", ")}.` : "No row matches.");
   return 0;
 }
 
+/** The rows to close, and those that say nothing of when they are, from the whole log (due.mjs). */
+export const dueIn = (context, rows, readText) => dueRows(rows, finishedIn(context, (path) => textOr(readText, path)));
+
+/** `wf board log due`: the requests whose work is finished, or question answered, that nobody has closed, with who else asked. It takes a list's flags. */
+export function listDue(context, args, { log, readText }) {
+  const all = logRows(textOr(readText, logPath(context)));
+  const asked = rowsAsked(context.config, args, all);
+  if (!asked) return null;
+  const keys = new Set(asked.map((row) => row.key));
+  const { due, untold, lost } = dueIn(context, all, readText);
+  // One that asked for the same counts too: its client is told as well.
+  const mine = due.filter((row) => keys.has(row.key) || row.too.some((each) => keys.has(each.key)));
+  for (const [story, held] of Map.groupBy(mine, (row) => row.story)) {
+    log(story);
+    for (const row of held) {
+      log(rowLine(row));
+      for (const why of row.why) log(`    ${why}`);
+      for (const each of row.too) log(`    asked too: ${each.key} on ${each.story}, ${each.from}`);
+    }
+  }
+  log(mine.length ? `${mine.length} to close: tell who asked, then npx --no wf board log set <key> done, or the outcome its answer gives.` : "Nothing is finished and waiting to be closed.");
+  const quiet = untold.filter((row) => keys.has(row.key));
+  if (quiet.length) log(`Planned with nothing that says when it is finished, so that is for you to say: ${quiet.map((row) => row.key).join(", ")}.`);
+  const gone = lost.filter((row) => keys.has(row.key));
+  if (gone.length) log(`Names a story, a chunk, or a question this project does not have: ${gone.map((row) => `${row.key} (${row.ledTo})`).join(", ")}.`);
+  return 0;
+}
+
 /** `wf board log ...`; resolves to the exit code, or null for the usage. */
 export function runLog(context, [sub, ...rest], on) {
   if (sub === "add") return addToLog(context, rest, on);
+  if (sub === "due") return listDue(context, rest, on);
   if (sub === "write") return writeToLog(context, rest, on);
   if (sub === "set") return setInLog(context, rest, on);
   return listLog(context, sub === undefined ? [] : [sub, ...rest], on);

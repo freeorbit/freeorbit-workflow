@@ -1,5 +1,5 @@
 // The feedback log: each thing the client or the team asked for on the
-// board, one row a point, under its story's heading (docs/features/board-sync.md#the-feedback-log):
+// board, or a client in an email, one row a point, under its story's heading (docs/features/board-sync.md#the-feedback-log):
 //
 //   | Source | Said | From | Type | What they ask | Outcome | Led to |
 //   | monday 1234567.1 | 2026-12-22T10:05:12Z | client (acme, monday) | change | Show the minutes left | planned | CH-12 |
@@ -18,7 +18,7 @@ export const TYPES = { change: "new", fault: "new", question: "asked", answer: "
 export const OUTCOMES = {
   new: "logged, and not decided yet",
   asked: "waits on an open question, named in Led to",
-  planned: "agreed; Led to names the story, chunk, or decision that takes it",
+  planned: "agreed; Led to names the story, chunk, or decision that takes it, or says none: <how>",
   done: "in the product, or answered",
   declined: "not taken up; Led to names the decision, or says none: <why>",
   later: "kept for a later phase",
@@ -32,14 +32,16 @@ export const POINT_WORDS = 40;
 const HEADER = "| Source | Said | From | Type | What they ask | Outcome | Led to |";
 const RULE = "| --- | --- | --- | --- | --- | --- | --- |";
 const COLUMNS = ["source", "said", "from", "type", "text", "outcome", "ledTo"];
-const SOURCE = /^monday (\d+)\.(\d+)$/;
+/** An email's ID here: a letter, so it is never a comment's, and twelve digits made from the email. */
+export const MAIL_ID = /^m[0-9a-f]{12}$/;
+const SOURCE = /^(monday|mail) (\d+|m[0-9a-f]{12})\.(\d+)$/;
 /** The Said of a row whose comment is not logged whole yet, so the comment goes on waiting. */
 export const UNFINISHED = "1970-01-01T00:00:00Z";
 const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const FROM = /^(?:client|team) \([^()|]+\)$/;
 const SINCE = /^Kept since (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)\b/m;
 /** A row's key, as the commands name it: the comment's ID and the point's number. */
-export const KEY = /^\d+\.\d+$/;
+export const KEY = /^(?:\d+|m[0-9a-f]{12})\.\d+$/;
 const QID = /^Q-\d{3,}$/;
 const ANY_ID = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-[A-Za-z0-9]+(?:-[a-z]+)?$/;
 
@@ -62,7 +64,7 @@ export function logRows(text) {
     if (cells[0] === "Source") inTable = true;
     else if (inTable && !isSeparator(line)) {
       const row = Object.fromEntries(COLUMNS.map((name, i) => [name, (cells[i] ?? "").replaceAll("\\|", "|")]));
-      const [, comment = "", point = ""] = row.source.match(SOURCE) ?? [];
+      const [, , comment = "", point = ""] = row.source.match(SOURCE) ?? [];
       rows.push({ ...row, comment, point: Number(point), key: comment ? `${comment}.${point}` : row.source, story, line: at + 1, width: cells.length });
     }
   });
@@ -82,7 +84,7 @@ export function ledProblem(outcome, ledTo) {
   const ids = ledTo.split(/,\s*/);
   if (outcome === "same") return KEY.test(ledTo) ? null : "same names the row it repeats, such as 1234567.1";
   if (outcome === "asked") return ids.every((id) => QID.test(id)) ? null : "asked names its open question, such as Q-012";
-  if (outcome === "planned") return ids.every((id) => ANY_ID.test(id)) ? null : "planned names the story, chunk, or decision that takes it";
+  if (outcome === "planned") return ids.every((id) => ANY_ID.test(id)) || /^none: \S/.test(ledTo) ? null : 'planned names the story, chunk, or decision that takes it, or says how: "none: <how>"';
   if (outcome === "declined") return ids.every((id) => ANY_ID.test(id)) || /^none: \S/.test(ledTo) ? null : 'declined names its decision, or says why: "none: <why>"';
   return ledTo === "none" || /^none: \S/.test(ledTo) || ids.every((id) => ANY_ID.test(id)) ? null : 'Led to is "none", "none: <why>", or IDs, comma-separated';
 }
@@ -99,12 +101,13 @@ export function logProblems(path, text) {
     const bad = (why) => problems.push(`${at}: ${row.key || "a row"} ${why}`);
     if (row.width !== COLUMNS.length) bad(`has ${row.width} cells, not ${COLUMNS.length}`);
     if (!row.comment || !row.point) bad("is not a source such as monday 1234567.1");
+    else if (row.source.startsWith("mail") !== MAIL_ID.test(row.comment)) bad("is monday with a comment's ID, or mail with an email's");
     if (seen.has(row.key)) bad(`is also at line ${seen.get(row.key)}; keep one`);
     seen.set(row.key, row.line);
     if (!row.story) bad("is under no story's heading");
     if (!STAMP.test(row.said)) bad("Said is a time, such as 2026-12-22T10:05:12Z");
     else if (row.said === UNFINISHED) bad("is of a comment not logged whole; run its wf board log add again");
-    if (!FROM.test(row.from)) bad('From is "client (<name>, monday)", "client (monday)", or "team (monday)"');
+    if (!FROM.test(row.from)) bad('From is "client (<name>, monday)", with email for an email, "client (monday)", or "team (monday)"');
     if (!Object.hasOwn(TYPES, row.type)) bad(`Type "${row.type}" is one of ${Object.keys(TYPES).join(", ")}`);
     if (!row.text) bad("says nothing in What they ask");
     else if (words(row.text) > POINT_WORDS) bad(`What they ask has ${words(row.text)} words, over ${POINT_WORDS}`);
@@ -122,13 +125,13 @@ export function logProblems(path, text) {
 export const emptyLog = (now) => [
   "# Client feedback",
   "",
-  "What the client and the team asked for on the board, one row a point, in the team's words, and what came of it. `wf board log` writes it. The client's own words stay on the board.",
+  "What the client and the team asked for, on the board or by email, one row a point, in the team's words, and what came of it. `wf board log` writes it. The client's own words stay on the board.",
   "",
   `Kept since ${stamp(now)}. A comment the bot answered before then has no row here.`,
   "",
 ].join("\n");
 
-const rowLine = (row) => `| monday ${row.key} | ${row.said} | ${cell(row.from)} | ${row.type} | ${cell(row.text)} | ${row.outcome} | ${cell(row.ledTo)} |`;
+const rowLine = (row) => `| ${MAIL_ID.test(row.key.split(".")[0]) ? "mail" : "monday"} ${row.key} | ${row.said} | ${cell(row.from)} | ${row.type} | ${cell(row.text)} | ${row.outcome} | ${cell(row.ledTo)} |`;
 
 /** The log with these rows written: one it holds is changed in place, and a new one goes last under its story, whose heading and table are made when missing. The log is parsed once, however many rows. */
 export function withRows(text, rows) {

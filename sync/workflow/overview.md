@@ -118,7 +118,7 @@ flowchart LR
   triage --> repoDocs
 ```
 
-- `/board-feedback` reads every comment that waits, or one story's, area's, client's, or day's when it is named, and `/board-feedback again <story or area>` those already handled there. It can also post a written answer or a new comment, once a person says yes to the exact words.
+- `/board-feedback` reads every comment that waits, or one story's, area's, client's, or day's when it is named, and `/board-feedback again <story or area>` those already handled there. It can also post a written answer or a new comment, once a person says yes to the exact words, take in a client's email from a file, and list what is built and not yet told.
 - Build status is the repo's, and the last label is Built. Client review belongs to the people and is never synced.
 - The token is a person's own. CI reads it from the `board` GitHub Environment, limited to `main`, and a local run reads it from the environment or a gitignored `.env`.
 - `board.show` switches each extra on or off: delivery notes, frames, built screens, and client questions.
