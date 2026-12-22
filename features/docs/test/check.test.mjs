@@ -81,6 +81,9 @@ test("a written date is checked against the latest date on Earth, not the runner
   const dated = async (date, today) => (await problems(project(docs(date)), today)).filter((line) => line.includes("after today"));
   assert.deepEqual(await dated("2026-11-11", latestToday(noon)), [], "one day ahead of UTC passes");
   assert.deepEqual(await dated("2026-11-12", latestToday(noon)), ["docs/log/a.md:3: 2026-11-12 is after today in every time zone, 2026-11-11 at the latest"]);
+  // A client may ask for something by a day to come.
+  const asked = scratch({ ".workflow/config.json": '{"docs":{"synced":[]}}', "docs/README.md": "# Index\n", "docs/log/feedback.md": "# Client feedback\n\n| Launch by 2099-02-01 |\n" });
+  assert.deepEqual((await problems(project(asked), "2026-11-11")).filter((line) => line.includes("after today")), []);
   // With no date given, doc:check takes the latest date on Earth now, so the date some time zone is on passes wherever this runs.
   const shift = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
   assert.deepEqual(await dated(latestToday(), undefined), []);

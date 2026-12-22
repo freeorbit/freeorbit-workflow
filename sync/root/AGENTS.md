@@ -75,6 +75,7 @@ Efficiency that leads to our outcome is how we work, in every chat and every tas
 | --- | --- |
 | Agreed decision | `{{logs.decisions}}/<area or topic>.md`, added with `npx wf decision add`, cited by its ID |
 | Unresolved question | `{{logs.openQuestions}}`, under the chunk it blocks |
+| What a client asked for on the board | `{{logs.feedback}}`, one row a point, added with `npx wf board log` <!-- wf:feature board --> |
 | Story or flow | the area's `user-stories.md` and `user-flows.md`, in its folder from `areas` in the config |
 | Area work | the area's folder |
 | Architecture | the area's `architecture.md` |

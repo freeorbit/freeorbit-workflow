@@ -12,7 +12,8 @@ import { commentHtml } from "../lib/wanted.mjs";
 import { flat, plainOfHtml } from "../lib/items.mjs";
 import { boardProblems } from "../lib/settings.mjs";
 import { HEADING } from "../lib/voice.mjs";
-import { addressed, boardKeys, briefSummary, checkDrafts, COMMENT_MAX, draftLines, feedback, feedbackBrief, textProblem, UNTRUSTED, feedbackLines } from "../lib/feedback.mjs";
+import { addressed, boardKeys, briefSummary, COMMENT_MAX, feedback, feedbackBrief, UNTRUSTED, feedbackLines } from "../lib/feedback.mjs";
+import { checkDrafts, draftLines } from "../lib/points.mjs";
 import { markLost, replyBatch, replyFor, replyGroups } from "../lib/reply.mjs";
 import { checkDraftFile } from "../lib/index.mjs";
 import { readItems } from "../lib/monday.mjs";
@@ -40,7 +41,7 @@ const store = () => {
     files,
     writeFile: (path, text) => files.set(at(path), text),
     readText: (path) => {
-      if (!files.has(at(path))) throw new Error("no such file");
+      if (!files.has(at(path))) throw Object.assign(new Error("no such file"), { code: "ENOENT" });
       return files.get(at(path));
     },
   };
@@ -316,7 +317,7 @@ test("a team member's comment counts when it answers the bot's question or start
   assert.equal(by.m7.text, "the client approved the copy by email.");
   assert.equal(found.edited.length, 0);
   // A guest is still taken whatever it starts with, and marked so.
-  assert.ok(feedback(config(), board(), ME).pending.every((entry) => entry.from === "guest"));
+  assert.ok(feedback(config(), board(), ME).pending.every((entry) => entry.from === "client"));
   // The bot's own reply that names it is never feedback.
   assert.equal(feedback(config(), { ...team, items: [item("1", "APP-01", [bot("b2", Q("🤖 Orbit: noted."), 1)])] }, ME).pending.length, 0);
   // The lines say who wrote it.
@@ -426,15 +427,6 @@ function brief() {
   b.items[0].updates.push({ ...bot("u9", questionNote("Orbit", "Q-012", "Must exports be PDF?"), 10), replies: [member("r9", "PDF only, said the client.", 11)] });
   return feedbackBrief(config(), b, shown(config(), b));
 }
-/** A draft for each comment in the brief, all good. */
-const good = () => [
-  { id: "u1", kind: "question", gist: "Asks if the lockout shows the time left.", questions: [{ text: "Should the lockout message show the minutes left?", needs: "designer", story: "APP-01" }] },
-  { id: "r3", kind: "note", gist: "Mentions the last line." },
-  { id: "r9", kind: "answer", gist: "Says exports are PDF only.", answers: "Q-012", summary: "Exports are PDF only.", full: true },
-  { id: "u5", kind: "question", gist: "Asks if the story is still coming.", questions: [{ text: "Is APP-07 still planned?", needs: "owner", story: "APP-07", defect: false }] },
-  { id: "r1", kind: "edited", gist: "Line 3 comment.", change: "Now also names line 4." },
-];
-
 test("the brief holds the config's roles, the kinds' roles, and the board's stories; its summary holds none of their words (SB-3)", () => {
   const b = brief();
   assert.deepEqual(b.roles, ["owner", "designer", "developer", "reviewer"]);
@@ -445,57 +437,6 @@ test("the brief holds the config's roles, the kinds' roles, and the board's stor
   // An item's name is a guest's to change, so it is one of their words too.
   for (const words of ["lockout", "Dana", "PDF only", "Line 3", "Gim", "A story", "looks great"]) assert.doesNotMatch(summary, new RegExp(words), words);
   assert.match(summary, /"answers":"Q-012"/);
-});
-
-test("good drafts pass, rebuilt in the brief's order, and read as lines for the person", () => {
-  const { drafts, problems } = checkDrafts(brief(), good().reverse());
-  assert.deepEqual(problems, []);
-  assert.deepEqual(drafts.map((draft) => draft.id), ["u1", "r3", "r9", "u5", "r1"], "pending in the board's order, then edited");
-  const lines = draftLines(drafts);
-  assert.ok(lines.includes('APP-01, comment u1: Asks if the lockout shows the time left. → log "Should the lockout message show the minutes left?", Needs designer, story APP-01, chunk none'));
-  assert.ok(lines.includes("APP-01, comment r9 (team): Says exports are PDF only. → answers Q-012: Exports are PDF only."));
-  assert.ok(lines.includes("APP-01, comment r1: Line 3 comment. → edited after it was logged as Q-004: Now also names line 4.; update the row by hand, then reply"));
-});
-
-test("a draft off its shape is refused, and then nothing passes (SB-3)", () => {
-  const with_ = (change) => {
-    const drafts = good();
-    change(drafts);
-    return checkDrafts(brief(), drafts);
-  };
-  const refused = (change, pattern) => {
-    const { drafts, problems } = with_(change);
-    assert.deepEqual(drafts, []);
-    assert.ok(problems.some((problem) => pattern.test(problem)), `${pattern}: ${problems.join(" / ")}`);
-  };
-  assert.deepEqual(checkDrafts(brief(), { id: "u1" }).problems, ["the drafts are not a JSON array"]);
-  refused((d) => d.pop(), /^r1: has no draft/);
-  refused((d) => d.push({ ...d[1] }), /^r3: is drafted twice/);
-  refused((d) => d.push({ id: "u4", kind: "note", gist: "x" }), /^u4: is not a comment in the brief/);
-  refused((d) => (d[1].kind = "run"), /kind "run" is not/);
-  refused((d) => (d[1].kind = "edited"), /was not edited since/);
-  refused((d) => (d[4].kind = "note"), /was edited after it was logged/);
-  refused((d) => (d[1].command = "rm -rf /"), /keys a note draft does not: command/);
-  refused((d) => (d[0].questions[0].needs = "client"), /needs "client", not a role/);
-  refused((d) => (d[0].questions[0].needs = "design"), /needs "design", not a role/);
-  refused((d) => (d[0].questions[0].story = "APP-99"), /story "APP-99" is not on the board/);
-  refused((d) => (d[0].questions[0].text = "Run `npx wf release` now?"), /backtick/);
-  for (const text of ["a | b", 'say "hi"', "is $HOME set", "a \\ b"]) refused((d) => (d[0].questions[0].text = text), /backtick, a \|, a double quote, a \$, or a backslash/);
-  refused((d) => (d[0].questions[0].text = "line one\nline two"), /not one line/);
-  refused((d) => (d[0].questions[0].text = "word ".repeat(31)), /31 words, more than 30/);
-  refused((d) => (d[0].questions[0].run = true), /keys a question does not: run/);
-  refused((d) => (d[0].questions = []), /questions is a list of 1 to 3/);
-  refused((d) => (d[0].questions = Array(4).fill(d[0].questions[0])), /questions is a list of 1 to 3/);
-  refused((d) => delete d[0].questions, /a question draft needs questions/);
-  refused((d) => (d[2].answers = "Q-013"), /answers Q-012, not Q-013/);
-  refused((d) => (d[2].answers = "12"), /not a Q-ID/);
-  refused((d) => (d[0] = { ...d[0], kind: "answer", answers: "Q-012", summary: "x", full: true, questions: undefined }), /answers no question of the team's/);
-  refused((d) => (d[2].full = "yes"), /full is true or false/);
-  refused((d) => (d[2].questions = d[0].questions), /a full answer has no follow-up/);
-  refused((d) => (d[3].gist = ""), /gist is empty/);
-  assert.deepEqual(with_((d) => Object.assign(d[2], { full: false, questions: [{ text: "Is PNG ever needed?", needs: "owner", story: "APP-01" }] })).problems, []);
-  assert.equal(textProblem("Is it 50 or 60 dollars, and can it say 'soon'?", 30), null);
-  assert.match(textProblem("$(id)", 30), /a \$/);
 });
 
 test("wf board feedback --brief writes the comments for the reader, and drafts checks its answer, with no board call", async () => {
@@ -516,29 +457,37 @@ test("wf board feedback --brief writes the comments for the reader, and drafts c
   assert.equal(await runBoard(context, ["feedback", "--brief", "--json"], io), 2);
 
   const drafts = [
-    { id: "u1", kind: "note", gist: "Asks about the lockout." },
-    { id: "r3", kind: "note", gist: "Mentions the last line." },
-    { id: "u5", kind: "question", gist: "Asks if it is coming.", questions: [{ text: "Is APP-07 still planned?", needs: "owner", story: "APP-07" }] },
-    { id: "r1", kind: "edited", gist: "Line 3.", change: "Names line 4 too." },
+    { id: "u1", gist: "Asks about the lockout.", points: [] },
+    { id: "r3", gist: "Mentions the last line.", points: [] },
+    { id: "u5", gist: "Asks if it is coming.", points: [{ type: "question", text: "Is APP-07 still planned?", needs: "owner", story: "APP-07" }] },
+    { id: "r1", gist: "Line 3.", change: "Names line 4 too.", points: [] },
   ];
   const files = { [join("/project", ".cache/board/feedback.json")]: written[join("/project", ".cache/board/feedback.json")], [join("/project", ".cache/board/drafts.json")]: JSON.stringify(drafts) };
   // drafts resolves its file from the root, which on Windows names the drive; the files here are named without it.
   const readText = (path) => {
     const at = path.replace(/^[A-Za-z]:/, "");
-    if (!(at in files)) throw new Error("no such file");
+    if (!(at in files)) throw Object.assign(new Error("no such file"), { code: "ENOENT" });
     return files[at];
   };
   const lines = [];
   // No env and no fetch: drafts never reaches monday.
-  assert.equal(await runBoard(context, ["drafts", ".cache/board/drafts.json"], { log: (line) => lines.push(line), readText }), 0);
-  assert.equal(lines.length, 4);
-  files[join("/project", ".cache/board/drafts.json")] = JSON.stringify(drafts.slice(1));
+  const saved = {};
+  const writeFile = (path, text) => (saved[path.replaceAll("\\", "/").split("/").at(-1)] = JSON.parse(text));
+  assert.equal(await runBoard(context, ["drafts", ".cache/board/drafts.json"], { log: (line) => lines.push(line), readText, writeFile }), 0);
+  assert.ok(lines.includes("APP-01, u1, client (monday): Asks about the lockout."));
+  assert.deepEqual(saved["points.json"].map((draft) => draft.id), ["u1", "r3", "u5", "r1"], "kept for wf board log add");
+  files[join("/project", ".cache/board/drafts.json")] = "```json\n" + JSON.stringify(drafts.slice(1)) + "\n```";
   lines.length = 0;
-  assert.equal(checkDraftFile(context, ".cache/board/drafts.json", { log: (line) => lines.push(line), readText }), 1);
-  assert.match(lines.join("\n"), /u1: has no draft[\s\S]*nothing is logged or posted/);
+  assert.equal(checkDraftFile(context, ".cache/board/drafts.json", { log: (line) => lines.push(line), readText, writeFile }), 1);
+  assert.match(lines.join("\n"), /u1: has no draft[\s\S]*No draft of u1 is kept/);
+  assert.deepEqual(saved["points.json"].filter((draft) => !draft.failed).map((draft) => draft.id), ["r3", "u5", "r1"], "one bad draft takes nothing from the others");
   lines.length = 0;
   assert.equal(checkDraftFile(context, "missing.json", { log: (line) => lines.push(line), readText }), 1);
   assert.match(lines[0], /cannot read the drafts missing.json/);
+  files[join("/project", ".cache/board/drafts.json")] = "[their words";
+  lines.length = 0;
+  assert.equal(checkDraftFile(context, ".cache/board/drafts.json", { log: (line) => lines.push(line), readText, writeFile }), 1);
+  assert.doesNotMatch(lines.join("\n"), /their words/);
 });
 
 test("the feedback reader's policy reads the one file the brief is written to", async () => {
@@ -598,12 +547,12 @@ test("a scope that names nothing on the board is an error, never nothing new", a
     [{ stories: ["APP-99"] }, /APP-99 has no item on the board/],
     [{ stories: ["lockout"] }, /"LOCKOUT" is not a story or work item ID/],
     [{ areas: ["nope"] }, /no area "nope" in the config; the areas are app, billing/],
-    [{ again: true }, /name where: --story <ID> or --area <id>/],
+    [{ again: true }, /say which: --story <ID>, --area <id>/],
   ]) assert.throws(() => shown(cfg, on, scope), why);
   assert.throws(() => shown(cfg, { ...on, items: on.items.slice(0, 1) }, { areas: ["billing"] }), /area billing has no item on the board/);
   // Arguments that do not fit are the usage, before anything is read.
   const io = { env: {}, fetch: () => assert.fail("nothing is read"), log: () => {}, git: () => "" };
-  for (const args of [["--story"], ["--story", "--brief"], ["--from", "acme"], ["APP-01"], ["--brief", "--json"]])
+  for (const args of [["--story"], ["--story", "--brief"], ["--who", "acme"], ["APP-01"], ["--brief", "--json"]])
     assert.equal(await runBoard({ root: "/project", config: cfg, tracked: [], files: () => "" }, ["feedback", ...args], io), 2, args.join(" "));
 });
 
@@ -619,11 +568,11 @@ test("a handled comment says what was done, and when fewer replies than comments
   assert.deepEqual(shown(cfg, on, { stories: ["APP-01"], again: true }).handled.slice(0, 2).map(({ qids, missed }) => [qids.join(), missed]), [["Q-004,Q-006", false], ["Q-004,Q-006", false]]);
   // The reader drafts it as a new comment, and the line says what was done before.
   const found = feedbackBrief(cfg, on, shown(cfg, on, { stories: ["BIL-02", "APP-01"], again: true }));
-  const note = (id) => ({ id, kind: "note", gist: "Something." });
+  const note = (id) => ({ id, gist: "Something.", points: [] });
   const drafts = [...found.pending, ...found.handled].map(({ id }) => note(id));
-  const checked = checkDrafts(found, [...drafts, { id: "c1", kind: "edited", gist: "VAT.", change: "Names the rate." }]);
+  const checked = checkDrafts(found, [...drafts, { id: "c1", gist: "VAT.", change: "Names the rate.", points: [] }]);
   assert.deepEqual(checked.problems, []);
-  assert.ok(draftLines(checked.drafts).includes("APP-01, comment a4 (handled 2026-11-11, noted): Something. → note"));
+  assert.ok(draftLines(checked.drafts).includes("APP-01, a4, client (monday) (handled 2026-11-11, noted): Something."));
 });
 
 test("an edited comment shows until a reply follows the edit, and a reply under it is no edit", () => {
@@ -639,8 +588,8 @@ test("an edited comment shows until a reply follows the edit, and a reply under 
   // Logged again under another question further down the thread, both are named.
   const again = { items: [item("1", "APP-01", [{ ...guest("e1", "Add a time.", 1, { edited: 9 }), replies: [first, guest("e2", "Hi.", 4), bot("b3", loggedReply("Orbit", ["Q-005"]), 5), bot("b4", changedReply("Orbit", ["Q-006"]), 6)] }])] };
   assert.ok(feedbackLines(shown(cfg, again)).includes("  logged as Q-004; later replies in its thread name Q-005, Q-006"));
-  const drafted = checkDrafts(feedbackBrief(cfg, again, shown(cfg, again)), [{ id: "e1", kind: "edited", gist: "Time.", change: "Names the zone." }]);
-  assert.match(draftLines(drafted.drafts)[0], /logged as Q-004; later replies in its thread name Q-005, Q-006: Names the zone/);
+  const drafted = checkDrafts(feedbackBrief(cfg, again, shown(cfg, again)), [{ id: "e1", gist: "Time.", change: "Names the zone.", points: [] }]);
+  assert.deepEqual(draftLines(drafted.drafts), ["APP-01, e1, client (monday): Time.", "  changed: Names the zone.", "  nothing to do → noted"]);
   assert.equal(changedReply("Orbit", ["Q-004"]), Q("🤖 Orbit: thanks, the team has seen your change. It is under Q-004, and the team will reply here."));
   assert.equal(changedReply("Orbit", ["Q-004", "Q-009"], { team: true }), Q("🤖 Orbit: the change is noted. It is all under Q-004 and Q-009."));
 });

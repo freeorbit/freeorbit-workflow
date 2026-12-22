@@ -341,8 +341,8 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/board/
 
-- `commands.mjs`: The wf commands the board feature adds: `wf board <setup | plan | sync | feedback | drafts | reply | post>`, the client's board on monday.com.
-- `docchecks.mjs`: What the board adds to doc:check: its settings, while a board is set, as the board-sync workflow and its shell step would carry them.
+- `commands.mjs`: The wf commands the board feature adds: `wf board <setup | plan | sync | read | feedback | drafts | log | reply | post>`, the client's board on monday.com.
+- `docchecks.mjs`: What the board adds to doc:check: the feedback log's shape, and its settings, while a board is set, as the board-sync workflow and its shell step would carry them.
 - `feature.json`
 - `files.mjs`: The files the board writes into a project: the board-sync workflow, which `wf github sync` writes while a board is set and the board is on.
 - `guard.json`
@@ -353,15 +353,20 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/board/lib/
 
+- `clients.mjs`: Who wrote a comment: a named client, from `board.clients`, a guest it does not name, or the team.
 - `feedback.mjs`: `wf board feedback`: the client's comments on the board, read back as open questions (docs/features/board-sync.md).
 - `frames.mjs`: The frame pictures on each story's item, while board.show.frames is on, and the built screens on a Built story's item, while board.show.screenshots is on (docs/features/board-sync.md).
 - `index.mjs`: `wf board setup | plan | sync`: the project's stories, and the work items of any listed plan doc (work.mjs), shown on a monday.com board, one way (docs/features/board-sync.md).
 - `items.mjs`: What the story sync (index.mjs) and the work sync (work.mjs) share: an item's column text, a diff line cut to fit, a pinned comment planned, written, compared with what monday kept, and checked after…
+- `log.mjs`: The feedback log: each thing the client or the team asked for on the board, one row a point, under its story's heading (docs/features/board-sync.md#the-feedback-log):
+- `logcommand.mjs`: `wf board log`: the feedback log listed, points added to it from the checked drafts, and a row's outcome set.
 - `monday.mjs`: A small monday.com GraphQL client for `wf board`.
+- `points.mjs`: The feedback reader's drafts: each comment's gist and its points, one for each thing it asks or says, checked against their shape before anything is logged or posted (SB-3).
 - `proof.mjs`: How each acceptance line of a story was checked, for its pinned comment while board.proof is on: read from the proof file `wf done chunk` commits for each of its chunks (docs/lib/logs/proof.mjs), eac…
 - `prs.mjs`: Each finished chunk's pull request, from git history: the squash commit that added the chunk's row to the done list ends its subject with "(#N)", as GitHub writes it, and a merge commit says "Merge p…
+- `read.mjs`: `wf board read`: the comments in a scope drafted by the blind reader, run here with no tools, and checked.
 - `reply.mjs`: `wf board reply` and `wf board post`: what the bot says to the client's comments, in its set words (voice.mjs) or in words a person approved (words.mjs), a reply it gave before put in other words, an…
-- `scope.mjs`: Which of the board's comments one `wf board feedback` shows: the stories and areas `--story` and `--area` name, and with `--again` those already handled there.
+- `scope.mjs`: Which of the board's comments one `wf board feedback` or `read` shows: the stories, areas, clients, and days its flags name, and with `--again` those already handled there.
 - `settings.mjs`: Checks on the `board` config that the board commands, wf github, and doc:check share.
 - `setup.mjs`: `wf board setup [--create]`: the board's columns, status labels, done labels, rollups, and grouped views against the config, and with --create, what is missing made and what differs fixed.
 - `status.mjs`: A story's status for the board, from the build order (docs/features/board-sync.md#status):
@@ -373,11 +378,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/board/skills/board-feedback/
 
-- `SKILL.md`: Turns the client's comments on the project's monday.com board into open questions, and replies to each as the board's bot, after the person's yes in chat.
+- `SKILL.md`: Turns the client's comments on the project's monday.com board into rows of the feedback log, and into open questions where the team must decide, and replies as the board's bot, after the person's yes…
 
 ## features/board/test/
 
-- Tests: `board.test.mjs`, `ci.test.mjs`, `feedback.test.mjs`, `frames.test.mjs`, `multilevel.test.mjs`, `notes.test.mjs`, `pinned.test.mjs`, `proof.test.mjs`, `pulls.test.mjs`, `retry.test.mjs`, `review.test.mjs`, `work.test.mjs`, `written.test.mjs`
+- Tests: `board.test.mjs`, `ci.test.mjs`, `feedback.test.mjs`, `frames.test.mjs`, `log.test.mjs`, `multilevel.test.mjs`, `notes.test.mjs`, `pinned.test.mjs`, `proof.test.mjs`, `pulls.test.mjs`, `retry.test.mjs`, `review.test.mjs`, `work.test.mjs`, `written.test.mjs`
 
 ## features/board/test/fixtures/
 
@@ -832,6 +837,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `lock.mjs`: A lock that processes share, each taker with its own stale age, wait, and message.
 - `platform.mjs`: Where the kit finds programs and files that sit in different places on Linux, macOS, and Windows: the browser the design tools and the web driver run, ImageMagick, and the font an annotated sheet's l…
 - `process.mjs`: Running things from the kit: the project's own commands, quoted for sh, a program's output, and waiting for a server or a page to come up.
+- `reader.mjs`: A blind reader run by a script: Claude with every tool off, given text from outside on its stdin, its reply back to the script alone.
 - `shell.mjs`: The programs the kit's core runs a project's commands and its own scripts with, the same on every machine: a POSIX shell, and Python 3.
 - `windows.mjs`: Windows' own programs, for the parts of the kit that start, stop, and show things there (docs/platforms/windows.md): tasklist and taskkill for a unit's process tree, PowerShell for the tree's memory…
 - `words.mjs`: Words the choice pages share, and text from others made safe to print.
@@ -844,7 +850,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## shared/test/
 
-- Tests: `cdp.test.mjs`, `envfile.test.mjs`, `json.test.mjs`, `kinds.test.mjs`, `lock.test.mjs`, `platform.test.mjs`, `reachable.test.mjs`, `within.test.mjs`
+- Tests: `cdp.test.mjs`, `envfile.test.mjs`, `json.test.mjs`, `kinds.test.mjs`, `lock.test.mjs`, `platform.test.mjs`, `reachable.test.mjs`, `reader.test.mjs`, `within.test.mjs`
 
 ## shared/test/fixtures/
 

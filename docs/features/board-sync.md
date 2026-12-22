@@ -7,7 +7,7 @@ How the kit shows a project's stories on a monday.com board for its client: the 
 The repo is the source of truth, and the board only shows it.
 
 - **One way.** `wf board sync` pushes stories to the board. Nothing on the board edits a story, a chunk, or a status.
-- **Client comments come back as questions.** A comment on an item becomes an open-questions row, `From` `client (monday)`, through `wf question add`. It never edits the story.
+- **Client comments come back as feedback.** Each thing a comment asks becomes a row of [the feedback log](#the-feedback-log), and an open question where the team must decide, `From` `client (monday)`. It never edits the story.
 - **Nothing is deleted.** A story marked Removed in its story file moves to a "Retired" group, with its item kept.
 - **A removed line is left out.** An acceptance line marked Removed keeps its place in the story file, so no line's ID moves, and the pinned comment shows only the lines still promised.
 
@@ -143,9 +143,14 @@ All in the core plugin, beside `wf question` and `wf decision`.
 | `wf board plan` | A dry run: each item it would create, change, or retire, with the fields that differ, and each acceptance comment, delivery note, restyled note, and client question it would post or edit. Needs the token to read the board, never to write |
 | `wf board sync` | Finds each item by its Story ID column and writes only the fields that changed. Runs in CI on every merge to `main` |
 | `wf board setup [--create]` | Checks the board's columns and status labels against the config; with `--create`, it creates what is missing |
-| `wf board feedback [--json]` | Lists client comments with no bot reply after them, and apart, those edited after they were logged. No state is kept in the repo: the reply marks a comment handled |
-| `wf board feedback --story <ID> --area <id>` | The same for the stories, work items, and areas named, each flag as often as needed, with a count of what is left out. One with no item on the board is an error |
-| `wf board feedback --again` | Lists the comments already handled too, with a story or an area named: the Q-IDs, the day, and whether one may have been missed |
+| `wf board read` | Drafts the comments that wait with the blind reader, run with no tools, and prints the points that pass their checks, as in [The feedback log](#the-feedback-log) |
+| `wf board log` | Lists the log's rows, by story, area, client, day, type, or outcome. Reads no board |
+| `wf board log add <id> …` | Logs the points `read` printed, and adds each question to the open questions log |
+| `wf board log write <id> <type> "<what they ask>"` | Logs a point in the words of a person who read the comment on the board, for one the reader could not draft |
+| `wf board log set <id>.<n> <outcome>` | Sets what came of a row |
+| `wf board feedback [--json]` | Lists the client's comments that wait, and apart, those edited after they were logged |
+| `--story <ID> --area <id> --from <client> --since <day>` | On `read`, `feedback`, and `log`: only the stories, work items, areas, and clients named, each as often as needed, and words changed on that day or after, with a count of what is left out. A name the config or the board lacks is an error |
+| `wf board read --again` | Reads the comments already handled too, with a story, an area, a client, or a day named: the Q-IDs, the day, and whether one may have been missed |
 | `wf board feedback --brief` | Writes the same comments, with the config's role names and the board's story IDs, to `.cache/board/feedback.json` for the blind `feedback-reader` agent, and prints only what is not their words: IDs, stories, whether a guest or the team wrote each, and the counts. No item's name is printed, since a guest can change it |
 | `wf board drafts <file>` | Checks the reader's drafts against their shapes and prints each as a line, or every problem. Reads no board |
 | `wf board reply <id> <Q-ID ...>` | Posts the bot's reply naming the open questions a comment was logged as, in its thread. Refuses a Q-ID not in the open questions log |
@@ -162,14 +167,15 @@ All in the core plugin, beside `wf question` and `wf decision`.
 
 - **The `board-feedback` skill.** Run only as `/board-feedback`, since it posts to the client.
   - The session that runs it holds Bash and edits, so it never reads the comments (SB-3, SEC-MODEL). The board feature's `feedback-reader` agent (`features/board/agents/`) does: it reads only `.cache/board/feedback.json`, the guard refuses it every other file and tool, and it returns one draft a comment as JSON.
-  - Each draft is a question to log, with its Needs role from `decisions` and chunk `none` by default, a note, or an answer to the Q-ID its comment replies to. `wf board drafts` checks each against its shape, the config's roles, and the board's story IDs before anything is logged or posted.
-  - It shows the whole batch in chat, and on a yes runs `wf question add … "client (monday)" <story>`, then one `wf board reply` with every reply.
+  - From v2.26.0 `wf board read` runs the same prompt itself, so the reader's reply never passes through the session either. The agent stays for a computer where `claude` cannot be run.
+  - Each comment is drafted as points, checked against their shape, the config's roles, the board's story IDs, and the open questions, before anything is logged or posted (`features/board/lib/points.mjs`).
+  - It shows the whole batch in chat, and on a yes runs one `wf board log add`, then one `wf board reply` with every reply.
 - **Finding feedback.** A comment, or a reply under the acceptance comment, is a client's when its creator's `kind` is `guest`, as the trial showed. A member's counts on the three exceptions above, marked `from: team`, and gets the bot's team wording: "logged as", "noted", or "noted as the team's answer to".
   - monday's threads are one level deep, so a comment is handled when a bot reply sits in its thread after it. A later guest comment there is new again.
   - A comment whose `edited_at` is after the last bot reply in its thread is listed as edited, with the Q-IDs its replies named, until a reply follows the edit. It is never logged twice. Not `updated_at`, which monday moves for a reply under the comment too: on a live board, all 65 comments with replies had it at or after their last reply, so a comment read as edited once the bot answered it (2026-12-22).
 - **One reply handles the thread's comments before it.** So `wf board reply` refuses a batch that leaves out a waiting comment in a thread it replies in, and one never shown by `wf board feedback` in this checkout or changed since: `.cache/board/read.json` keeps each comment's ID and version, none of its words. When monday stops a batch partway, it names the reply to look for and the command for either case, with `--again`, since their thread may read as handled. After a batch, stopped or not, it reads those items once more, and names a comment that came meanwhile.
-- **A story or an area, never a person or a day.** A thread sits on one item, so a story or an area takes whole threads. A person or a day would split one, and the reply to its part would hide the rest. The whole board is read and narrowed after (`features/board/lib/scope.mjs`), since a guest can edit the Area column and a work item has none.
-- **Looking again.** With no state in the repo, what was done is read from the thread: the bot replies from the first after the comment up to the next comment. Comments that share those replies share their Q-IDs, and fewer replies than comments is marked `missed`. Q-IDs named further down are listed apart, since a second reply always lands at the end. A second reply makes the count come right, so one to an edited comment must name each `missed` comment in its thread too, and one to a handled comment names them in a note: it may be the missed one's first.
+- **A client or a day splits a thread.** A story or an area takes whole threads, since a thread sits on one item. A client or a day may take part of one, and the reply to that part would hide the rest; with the feedback log the rest goes on waiting, since each comment has a row of its own, or the reply is refused. The whole board is read and narrowed after (`features/board/lib/scope.mjs`), since a guest can edit the Area column and a work item has none.
+- **Looking again.** A comment with rows in the log is shown with them. For one from before the log, what was done is read from the thread: the bot replies from the first after the comment up to the next comment. Comments that share those replies share their Q-IDs, and fewer replies than comments is marked `missed`. Q-IDs named further down are listed apart, since a second reply always lands at the end. A second reply makes the count come right, so one to an edited comment must name each `missed` comment in its thread too, and one to a handled comment names them in a note: it may be the missed one's first.
   - Over several stories one run lists 50 handled comments at most, about what the reader takes in one read, and past that names each story with its count.
 
 ### Frames
@@ -228,6 +234,47 @@ The bot posts with the owner's token, so it signs as a helper of its own, friend
 - **One place.** All of its words are in the kit's `features/board/lib/voice.mjs`, with tests.
 - **Found by its marker, not its words.** A bot reply is one by the token's user that starts with 🤖, and the pinned comment is the bot's comment with the heading line. So the wording can change without breaking either.
 - **Testing.** Each command takes an injected `fetch`, as `wf doctor` takes an injected `gh`, so tests run on fixture Markdown and recorded responses, never the network.
+
+### The feedback log
+
+One real run turned 88 of 89 comments into open questions, most of them requests for a change reworded as "Should…?" (2026-12-21). So from v2.26.0 each thing a comment asks is a row of its own in `logs.feedback`, under its story:
+
+```markdown
+| Source | Said | From | Type | What they ask | Outcome | Led to |
+| --- | --- | --- | --- | --- | --- | --- |
+| monday 1234567.1 | 2026-12-22T10:05:12Z | client (acme, monday) | change | Show the minutes left in the lockout message. | planned | CH-12 |
+```
+
+- **Source** is the comment's ID and the point's number, which is all the ID a row needs: no other branch makes the same one for another comment.
+- **Type** is change, fault, question, answer, approval, information, or note, for a comment that asks for nothing.
+- **Outcome** is new, asked, planned, done, declined, later, noted, or same. `Led to` names what it led to, and doc:check holds what each outcome must name.
+- **What they ask** is in the reader's words, at most 40, since later sessions read this file (SEC-MODEL). The check refuses twenty of the comment's words in a row, its author's full name, links, and addresses. A shorter phrase of the client's, or a first name, can pass.
+- **A question still goes in the open questions log,** which blocks chunks and asks roles; its row here holds the Q-ID.
+
+It is also what says a comment was read.
+
+- **Said** is when the comment's words were last changed. A comment with newer words than its row waits again, as edited, whatever its thread holds.
+- **Kept since,** at the top, is when the log began. A comment the bot answered before then is handled, as its thread says. One answered since with no row waits still when its thread has fewer replies than comments; when it has enough, another branch may hold its row, so it is counted by story and not read as new. An edit made since then waits until it is logged, whatever reply follows.
+- **Logged, then answered.** `wf board reply` refuses a comment with no row, or with newer words than its row. It weighs how each waiting comment in the thread would stand after the batch, and refuses one that would hide any.
+- **Logged whole.** A question's ID takes seconds and may fail, so a comment's rows are marked unfinished until its last one is written, and it waits till then. Running the same command again adds nothing twice.
+- **Read against its rows.** A draft holds the rows its comment had when it was read, and `log add` refuses it when the log now holds others, as after a merge.
+- **A project that never logs** keeps the thread rules alone, as before.
+- **Not merged by union.** A row's outcome is edited in place, so two branches that change one row conflict, as they should. Rows are under their story, so new ones seldom do.
+
+The blind reader was tried on 53 comments of a live board, with writes blocked. Every draft passed its checks. One area's 20 comments, which had become questions before, gave 88 points: 71 changes, 11 repeats of another request, 3 answers, and 3 pieces of information (2026-12-22).
+
+### Named clients
+
+`board.clients` tells one client's people from another's, whether they are guests or members:
+
+```json
+"clients": { "acme": ["12345678", "jo@acme.example", "@acme.example"], "beta": ["sam@beta.example"] }
+```
+
+- **By what monday gives,** a user ID or an email, never the display name, which a person sets. An ID wins over an email, and an email over its domain.
+- **Every comment of theirs is read,** and logged as `client (acme, monday)`. A client who is a member is answered as a client, not a teammate.
+- **Emails are asked for only when one is listed.** User IDs alone keep every email out of the config and the read.
+- **It does not keep clients apart.** Everyone on a board reads everything on it, so unrelated clients need a board each, and `board.boardId` holds one.
 
 ### Written words
 
@@ -343,7 +390,9 @@ The `board` section, which every config has; with `board.boardId` empty, the `wf
 | `board.boardId` | `""` | The client's shareable board's number, from its address |
 | `board.tokenEnv` | `"MONDAY_API_TOKEN"` | The environment variable holding the token, a name such as `MONDAY_API_TOKEN`, also read from a gitignored `.env` at the repo root. The token is never in config |
 | `board.bot.name` | `"Orbit"` | The name the bot signs with |
-| `board.readFrom` | `[]` | The emails of the people whose every comment feedback reads, not only one addressed to the bot |
+| `board.readFrom` | `[]` | The emails of the team's people whose every comment feedback reads, not only one addressed to the bot |
+| `board.clients` | `{}` | Each client's label with its people: monday user IDs, emails, or a whole domain, as in [Named clients](#named-clients) |
+| `logs.feedback` | `"docs/log/feedback.md"` | The feedback log |
 | `board.apiVersion` | `"2026-10"` | The monday API version every call sends |
 | `board.branch` | `"main"` | The branch whose pushes run the board-sync workflow |
 | `board.environment` | `"board"` | The GitHub Environment holding the token, limited to `board.branch` |

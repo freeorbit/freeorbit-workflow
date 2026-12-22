@@ -36,7 +36,7 @@
 //   wf try [scenario | set] [--<answer> <value>] [--keep] [--dry-run] [--files]   open the app yourself at a test scenario
 //   wf disk [--dry-run] [GB]            clean only leftovers: each run, or only below GB free
 //   wf github <sync | check | ruleset | labels [--write]>   the .github files from the github config, the ruleset to apply, and the labels
-//   wf board <setup [--create] | plan | sync | feedback [--json | --brief] [--story <ID>] [--area <id>] [--again] | drafts <file> | reply [--again|--edit] <id> <Q-ID ...|--noted|--answered <Q-ID>> [--text <file>] | post <ID> --text <file>>   the client's monday.com board
+//   wf board <setup [--create] | plan | sync | read | feedback [--json | --brief] [--story <ID>] [--area <id>] [--from <client>] [--since <day>] [--again] | drafts <file> | log [add | set] ... | reply [--again|--edit] <id> <Q-ID ...|--noted|--answered <Q-ID>> [--text <file>] | post <ID> --text <file>>   the client's monday.com board
 //   wf signoffs [--chunk <id>] [--bypass "<reason>"]   the questions this branch's chunk still waits on, or an admin's bypass of them
 //   wf decision add <file> "<decision>" "<why>" | supersede <ID> [<ID> ...] <by ID>   the decisions log
 //   wf question add <chunk | none> "<question>" <needs> "<from>" [story IDs ...] [--revisit "<when>"] | resolve <Q-ID> "<decision>" | table | ask <Q-ID> ...   the open questions log, the branch's questions for its pull request, and open questions asked again as they were asked; with a team server, inbox | pull | publish <Q-ID> ...

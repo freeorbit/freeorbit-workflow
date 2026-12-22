@@ -1,4 +1,4 @@
-// The wf commands the board feature adds: `wf board <setup | plan | sync | feedback | drafts | reply | post>`,
+// The wf commands the board feature adds: `wf board <setup | plan | sync | read | feedback | drafts | log | reply | post>`,
 // the client's board on monday.com. bin/wf.mjs takes them in; each loads its code only when run.
 
 import { project } from "../config/lib/config.mjs";

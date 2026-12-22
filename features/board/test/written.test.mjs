@@ -68,7 +68,7 @@ function fake(updates, { fail = () => false, keep = plain, words = {}, hide = (_
       env: { MONDAY_API_TOKEN: "t" }, fetch, sleep: async () => {}, git: () => "", log: (text) => out.push(text),
       writeFile: (path, text) => files.set(slash(path), text),
       readText: (path) => {
-        if (!files.has(slash(path))) throw new Error("no such file");
+        if (!files.has(slash(path))) throw Object.assign(new Error("no such file"), { code: "ENOENT" });
         return files.get(slash(path));
       },
     };

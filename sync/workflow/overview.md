@@ -105,20 +105,20 @@ flowchart TD
 <!-- wf:feature board -->
 ## The client board
 
-The board shows the stories one way, from the repo to monday.com. The repo stays the source of truth, and the client's say comes back as open questions.
+The board shows the stories one way, from the repo to monday.com. The repo stays the source of truth, and the client's say comes back as rows of the feedback log, with an open question where the team must decide.
 
 ```mermaid
 flowchart LR
   repoDocs["Stories, done list, screens.md, built pictures"] --> boardSync["wf board sync, from CI"]
   boardSync --> item["One item per story"]
   item --> comment["The client comments"]
-  comment --> feedback["wf board feedback"]
-  feedback --> triage["board-feedback skill: a Q-ID in open-questions.md"]
+  comment --> feedback["wf board read"]
+  feedback --> triage["board-feedback skill: a row in feedback.md, and a Q-ID for a question"]
   triage --> reply["wf board reply: Orbit says it was logged, or answers in words a person approved"]
   triage --> repoDocs
 ```
 
-- `/board-feedback` reads every comment that waits, or one story's or area's when it is named, and `/board-feedback again <story or area>` those already handled there. It can also post a written answer or a new comment, once a person says yes to the exact words.
+- `/board-feedback` reads every comment that waits, or one story's, area's, client's, or day's when it is named, and `/board-feedback again <story or area>` those already handled there. It can also post a written answer or a new comment, once a person says yes to the exact words.
 - Build status is the repo's, and the last label is Built. Client review belongs to the people and is never synced.
 - The token is a person's own. CI reads it from the `board` GitHub Environment, limited to `main`, and a local run reads it from the environment or a gitignored `.env`.
 - `board.show` switches each extra on or off: delivery notes, frames, built screens, and client questions.
@@ -135,6 +135,7 @@ flowchart LR
 | Where the work stands | `docs/log/build-order.md` and the done list, through `wf doc:facts status` |
 | Agreed decisions | `docs/log/decisions/`, through `wf decision add` |
 | Open questions | `docs/log/open-questions.md`, one table per chunk, through `wf question add` |
+| What the client asked for, and what came of it | `docs/log/feedback.md`, one table per story, through `wf board log` <!-- wf:feature board --> |
 | Review findings | The findings ledger, through `wf ledger` <!-- wf:feature review --> |
 | Issues hit and their fixes | `docs/log/troubleshooting.md` |
 | Synthetic test data | The area's `test-data/` folder and the generator in `testdata.dir` <!-- wf:feature testdata --> |
@@ -149,4 +150,4 @@ flowchart LR
 | Building | `wf app`, `wf try`, `wf testdata`, `wf design render`, `wf check` |
 | Ending a chunk | `wf scan`, `wf ledger`, `wf screens`, `wf done <track>`, `wf signoffs` |
 | Releasing | `wf release` <!-- wf:feature release --> |
-| The client board | `wf board setup`, `wf board plan`, `wf board sync`, `wf board feedback`, `wf board reply` <!-- wf:feature board --> |
+| The client board | `wf board setup`, `wf board plan`, `wf board sync`, `wf board read`, `wf board log`, `wf board reply`, `wf board post` <!-- wf:feature board --> |
