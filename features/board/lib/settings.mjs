@@ -1,6 +1,7 @@
 // Checks on the `board` config that the board commands, wf github, and doc:check share.
 
 import { workItemProblems } from "../../docs/lib/plan.mjs";
+import { clientProblems } from "./clients.mjs";
 import { PROOF_MODES } from "./proof.mjs";
 
 /**
@@ -23,7 +24,7 @@ export function boardProblems(config) {
     const bad = board.readFrom.flatMap((email, at) => (typeof email === "string" && /^[^\s@]+@[^\s@]+$/.test(email.trim()) ? [] : [at]));
     if (bad.length) problems.push(`board.readFrom is a list of emails, such as ["founder@client.com"]; entry ${bad.join(", ")} (counted from 0) is not one`);
   }
-  return [...problems, ...workItemProblems(config)];
+  return [...problems, ...clientProblems(board.clients), ...workItemProblems(config)];
 }
 
 /** Whether any area's work items are on: a plan doc is listed for one. */

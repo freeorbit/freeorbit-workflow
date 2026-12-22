@@ -24,13 +24,16 @@ export const WORDS_MAX = 1500;
 // Characters that show as nothing or reorder what is read, but the line break, and the mark that draws an emoji in colour.
 const HIDDEN = /[^\P{C}\n]|[\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/u;
 // An address with a scheme, a bare one, which monday or a mail program may turn into a link, or a file name, which has the same shape.
-const LINK = /[a-z][a-z0-9+.-]*:\/\/|\bwww\.|\bmailto:|\blocalhost\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[\w-]+(?:\.[\w-]+)+(?:\/\w|:\d)/i;
+export const LINK = /[a-z][a-z0-9+.-]*:\/\/|\bwww\.|\bmailto:|\blocalhost\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[\w-]+(?:\.[\w-]+)+(?:\/\w|:\d)/i;
 const DOTTED = /\b[\w-]{2,}\.(?:[a-z][a-z0-9]+|[A-Z][A-Z0-9]+)\b/;
 const COLOURED = /(?<=\p{Extended_Pictographic})\uFE0F/gu;
 // Two folders and more, or a path from the root or here. A list such as yes/no/maybe has the same shape, so the refusal names what it found.
 const PATH = /(?<=^|\s)(?:\.{0,2}\/?[\w.-]+\/[\w.-]+\/[\w./-]*|\.{0,2}\/[\w.-]+)/m;
-// A date or a ratio, which is no path: 22/12/2026, 4.5/5.
-const NUMBERS = /(?<![\w./])\d{1,4}(?:\.\d{1,2})?(?:\/\d{1,4}(?:\.\d{1,2})?){1,2}(?![\w/])/g;
+// A date, a time, or a ratio, which is no path or address: 22/12/2026, 4.5/5, 4.5:1.
+const NUMBERS = /(?<![\w./])\d{1,4}(?:\.\d{1,2})?(?:[/:]\d{1,4}(?:\.\d{1,2})?){1,2}(?![\w/])/g;
+
+/** Text with each date, time, and ratio as one digit, before it is looked through for links and paths. */
+export const withoutNumbers = (text) => text.replace(NUMBERS, "0");
 // Any ID's look, one joined to a word by a hyphen too, since the kit reads an ID there; and the plain words of that look.
 const ID = /(?<![A-Za-z0-9])[A-Z][A-Z0-9]*(?:-[A-Z][A-Z0-9]*)*-\d+/;
 const NO_ID = /(?<![\w-])(?:COVID-19|UTF-(?:8|16)|ISO-\d+|[QH]\d-\d{4})(?![\w-])/g;
@@ -60,7 +63,7 @@ export function wordsProblems(config, text) {
   const problems = [];
   const laid = blocks(words).flatMap(({ kind, html }) => shownLines(kind === "list" ? html : `<p>${html}</p>`).map((line) => (kind === "list" ? line.slice("- ".length) : line)));
   // Compared in one form, so a wide letter or another hyphen does not hide an ID.
-  const plain = `${words}\n${laid.join("\n")}`.normalize("NFKC").replace(/[\u2010-\u2012\u2212]/g, "-").replace(/[^\S\n]+/g, " ").replace(NUMBERS, "0");
+  const plain = withoutNumbers(`${words}\n${laid.join("\n")}`.normalize("NFKC").replace(/[\u2010-\u2012\u2212]/g, "-").replace(/[^\S\n]+/g, " "));
   const holds = (match, what) => match && problems.push(`holds ${match[0].trim().slice(0, 40)}, which ${what}`);
   if (HIDDEN.test(words.replace(COLOURED, ""))) problems.push("holds a character that does not show, such as a tab or a joined emoji");
   holds(plain.match(LINK) ?? plain.match(DOTTED), "looks like a link, a web address, or a file name");

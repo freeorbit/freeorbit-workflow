@@ -4,6 +4,37 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.26.0: board feedback is logged by type and by client, in a log of its own
+
+Board feedback had one place to go: the open questions log. One project's 89 comments became 146 questions, most of them requests for a change reworded as "Should…?", with nothing to say which client asked. Now each thing a comment asks is a row of a feedback log, with its type, who asked, and what came of it, and only a real question becomes one. Step 3 of the design in `docs/features/board-feedback.md`.
+
+### Upgrading
+
+1. Pin `v2.26.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. The first `wf board log add` makes `docs/log/feedback.md`; commit it with the open questions log. In a public repository, set `logs.feedback` to a path under `.cache/` to keep it out of git; then only that checkout knows what was logged.
+3. To tell clients apart, name them in `board.clients` in `.workflow/config.json`, such as `{ "acme": ["12345678", "@acme.com"] }`: monday user IDs in quotes, emails, or a whole domain. A client's founder in `board.readFrom` moves there. Use IDs in a public repository.
+4. `wf board read` runs the `claude` command on the comments. Where it cannot, the `feedback-reader` agent does the same, as before.
+
+### Added
+
+- **`wf board read`** drafts the comments that wait, 30 at a time, and prints each one's points: a change, fault, question, answer, approval, or information. It joins a request to one made before, and finds the open question a comment answers in any thread. `/board-feedback` uses it.
+- **`wf board log`**: `add` logs the points, and adds each question to the open questions log with its Q-ID; `write` logs one in a person's words, where the reader could not draft it; `set` says what came of a row, such as `planned CH-12`; and alone it lists the rows, by story, area, client, day, type, or outcome.
+- **`board.clients`**: each client's label with its people. Every comment of theirs is read, guest or member, logged as `client (acme, monday)`, and answered as a client.
+- **`--from <client>` and `--since <day>`** on `read`, `feedback`, and `log`, beside `--story` and `--area`.
+- **`logs.feedback`**, `docs/log/feedback.md` by default. `wf doc:check` holds its shape, and leaves alone the IDs and links a client named. A project that sets `docs.history` itself adds the log to it.
+
+### Changed
+
+- **Each comment is handled by its own row** once the log exists, not by any bot reply after it in its thread. A reply to one comment no longer needs every other in its thread answered too, and an edit waits until it is logged again. A comment the bot answered before the log began is as it was, and a project that never logs keeps the old rules.
+- **`wf board reply` takes a logged comment only**, once the log exists.
+- **The reader's drafts** have a new shape, points in place of one kind a comment. A draft that fails its checks no longer takes the good ones with it.
+- **`wf board feedback --json` and `--brief`** say `client` where they said `guest`, with the client's label.
+
+### Security
+
+- **The reader's reply no longer passes through the session** that holds the shell, and its words reach the logs from a file, never a command line. `wf board read` runs it with every tool off and without the monday token.
+- **A reader's text is refused** with a character that does not show, a link, an address, HTML, the author's name, or twenty of the comment's words in a row, as well as what it was refused for before.
+
 ## v2.25.0: the bot answers in words a person approved, changes a reply it gave, and posts a new comment on a story
 
 The bot could say three things to a client: logged as Q-012, noted, and thanks for the answer. What the team understood, what happens next, or why not had to be typed on monday by hand, and a reply it gave could not be changed. Now a reply or a new comment takes words of its own, shown to a person first. Step 2 of the design in `docs/features/board-feedback.md`.

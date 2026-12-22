@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { applyPlan, arrayIn, ASKED, draftProblems, fetchIssues, fixedIssues, LIMITS, numbersOf, planCalls, planProblems, REPO, staleIssues, TEMPLATES, triage, waitingIssues } from "../dev/issues.mjs";
+import { applyPlan, ASKED, draftProblems, fetchIssues, fixedIssues, LIMITS, numbersOf, planCalls, planProblems, REPO, staleIssues, TEMPLATES, triage, waitingIssues } from "../dev/issues.mjs";
+import { arrayIn } from "../shared/reader.mjs";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse("2026-12-17T00:00:00Z");

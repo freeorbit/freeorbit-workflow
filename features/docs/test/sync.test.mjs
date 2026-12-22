@@ -204,6 +204,9 @@ test("the logs table lists each kit log that exists, and words are escaped", () 
   const rows = logRows(config, has).map(([file]) => file);
   assert.deepEqual(rows, [config.logs.questionsResolved, config.buildOrder.done, config.logs.e2eRuns, `${config.logs.decisions}/stack.md`]);
   assert.match(logRows(config, has).at(-1)[1], /in `log\/decisions-closed\/`/);
+  // A feedback log kept out of git is on one computer, so no index names it.
+  const kept = (feedback) => logRows(merge(config, { logs: { feedback } }), (file) => file === feedback).map(([file]) => file);
+  assert.deepEqual([kept("docs/log/feedback.md"), kept(".cache/board/feedback.md")], [["docs/log/feedback.md"], []]);
   assert.ok(table("words", config, () => null, []).includes("| A \\| B | one two |"));
 });
 

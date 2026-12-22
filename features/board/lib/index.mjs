@@ -5,7 +5,9 @@
 //   plan              each item sync would create, change, comment on, or retire
 //   sync              the same, written: only what differs, never a delete
 //   feedback [--json] the client's comments with no bot reply yet (feedback.mjs);
-//                     --story and --area narrow it, and --again adds those handled (scope.mjs)
+//                     --story, --area, --from, and --since narrow it, and --again adds those handled (scope.mjs)
+//   read              the same comments, drafted by the blind reader and checked (read.mjs)
+//   log [add | set]   the feedback log: its rows, points added from the drafts, an outcome set (logcommand.mjs)
 //   feedback --brief  the same, written to .cache/board/feedback.json for the
 //                     blind feedback reader; prints only what is not their words
 //   drafts <file>     the reader's drafts, checked against their shapes
@@ -28,14 +30,20 @@
 // each change is found again by its Story ID, comment marker, or picture name.
 
 import { escapeHtml } from "../../../shared/html.mjs";
+import { arrayIn } from "../../../shared/reader.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
 import { unprovenLine } from "./proof.mjs";
 import { pullsOf, runGit } from "./prs.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 import { createGroup, createItem, createUpdate, editUpdate, mondayClient, readBoard, readSubitems, retryNotFound, whoAmI, uploadFile, clearFiles } from "./monday.mjs";
 import { askedQuestion, deliveredChunks, deliveredMarker, deliveredNote, isBot, isPhaseLead, isPinned, isQuiet, questionNote, quieted } from "./voice.mjs";
-import { boardKeys, briefSummary, checkDrafts, draftLines, FEEDBACK_FILE, feedback, feedbackBrief, feedbackLines, hasBotReply, READ_FILE, readFromEmails, readNow, UNTRUSTED } from "./feedback.mjs";
-import { feedbackArgs, inScope, scopeOf } from "./scope.mjs";
+import { boardKeys, briefSummary, FEEDBACK_FILE, feedback, feedbackBrief, feedbackLines, hasBotReply, READ_FILE, readNow, UNTRUSTED } from "./feedback.mjs";
+import { needsEmails } from "./clients.mjs";
+import { loadLog, runLog, textOr } from "./logcommand.mjs";
+import { aboutEntry, checkDrafts, draftLines, POINTS_FILE } from "./points.mjs";
+import { readComments } from "./read.mjs";
+import { feedbackArgs, inScope, readArgs, scopeOf } from "./scope.mjs";
+import { questionRows } from "../../docs/lib/logs/questions.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileNames, wantedFrames, wantedScreenshots } from "./frames.mjs";
@@ -277,67 +285,104 @@ const writeText = (file, text) => {
   writeFileSync(file, text);
 };
 
+const draftsKept = (root, readText) => JSON.parse(textOr(readText, join(root, POINTS_FILE)) ?? "[]");
+
+/**
+ * The checked drafts kept for `wf board log add`, with when they were read:
+ * these over those before of the same comments, and the newest 500 in all.
+ * One whose draft `failed` is kept without its points, for `wf board log write`.
+ */
+function keepDrafts(root, drafts, failed, { readText, writeFile, now }) {
+  const fresh = [...drafts, ...failed.map((entry) => ({ ...aboutEntry(entry), points: [], failed: true }))].map((draft) => ({ ...draft, readAt: now }));
+  const ids = new Set(fresh.map((draft) => draft.id));
+  writeFile(join(root, POINTS_FILE), `${JSON.stringify([...draftsKept(root, readText).filter((draft) => !ids.has(draft.id)), ...fresh].slice(-500), null, 2)}\n`);
+}
+
 /**
  * `wf board drafts <file>`: the feedback reader's drafts, checked against the
- * brief `feedback --brief` wrote (SB-3). Prints each checked draft as a line
- * for the person, or every problem; resolves to the exit code.
+ * brief `feedback --brief` wrote (SB-3). Prints each checked draft as lines
+ * for the person, and keeps it for `wf board log add`; those that fail are
+ * named with why, and are not kept. Resolves to the exit code.
  */
-export function checkDraftFile(context, file, { log = console.log, readText = (path) => readFileSync(path, "utf8") } = {}) {
-  const read = (path, what) => {
+export function checkDraftFile(context, file, { log = console.log, readText = (path) => readFileSync(path, "utf8"), writeFile = writeText, now = new Date().toISOString() } = {}) {
+  const read = (path, what, parse) => {
     try {
-      return JSON.parse(readText(resolve(context.root, path)));
+      return parse(readText(resolve(context.root, path)));
     } catch (error) {
-      log(`wf board drafts: cannot read ${what} ${path}: ${error.message}`);
+      // A parser's own message quotes the text, which nobody has checked yet.
+      log(`wf board drafts: cannot read ${what} ${path}: ${error instanceof SyntaxError ? "it is not JSON" : error.message}`);
       return undefined;
     }
   };
-  const brief = read(FEEDBACK_FILE, "the brief");
+  const brief = read(FEEDBACK_FILE, "the brief", JSON.parse);
   if (brief === undefined) return 1;
-  const drafts = read(file, "the drafts");
+  // As the reader wrote it, in a code fence or not; no array at all is a problem checkDrafts names.
+  const drafts = read(file, "the drafts", arrayIn);
   if (drafts === undefined) return 1;
   const checked = checkDrafts(brief, drafts);
-  if (checked.problems.length) {
-    for (const problem of checked.problems) log(`problem: ${problem}`);
-    log(`${checked.problems.length} problem${checked.problems.length === 1 ? "" : "s"}; nothing is logged or posted. Ask the reader again, or draft those comments by hand from the board.`);
-    return 1;
-  }
-  for (const line of draftLines(checked.drafts)) log(line);
-  return 0;
+  const whole = checked.problems.some((problem) => problem.id === null);
+  const good = whole ? [] : checked.drafts;
+  const known = new Set(good.map((draft) => draft.id));
+  const failing = [...brief.pending, ...brief.edited, ...brief.handled].filter((entry) => !known.has(entry.id));
+  keepDrafts(context.root, good, failing, { readText, writeFile, now });
+  for (const line of draftLines(good)) log(line);
+  if (!checked.problems.length) return 0;
+  for (const { id, why } of checked.problems) log(`problem: ${id ?? "the drafts"}: ${why}`);
+  log(`${whole ? "None of these drafts is kept" : `No draft of ${failing.map((entry) => entry.id).join(", ")} is kept`}. Ask the reader again for them, or read them on the board and log what they ask with npx --no wf board log write.`);
+  return 1;
 }
 
 /** `wf board feedback`: the comments in the scope its arguments name, as lines, JSON, or the blind reader's brief. */
-async function showFeedback(client, context, board, { asked, scope }, { log, writeFile, readText }) {
+async function showFeedback(client, context, board, { asked, scope, reading }, { log, writeFile, readText, reader, now }) {
   const { config } = context;
   const me = await whoAmI(client);
-  const found = feedback(config, board, me.id);
+  const kept = loadLog(context, readText);
+  const found = feedback(config, board, me.id, kept);
   const shown = inScope(config, found, boardKeys(config, board), scope);
+  const questions = questionRows(context.tracked.includes(config.logs.openQuestions) ? context.files(config.logs.openQuestions) : "");
+  const record = (what) => writeFile(join(context.root, READ_FILE), `${JSON.stringify(readNow(readBefore(context.root, readText), found, what))}\n`);
+  if (reading) {
+    const keep = (drafts, failed) => {
+      keepDrafts(context.root, drafts, failed, { readText, writeFile, now });
+      const passed = new Set(drafts.map((draft) => draft.id));
+      const read = (list) => list.filter((entry) => passed.has(entry.id));
+      record({ pending: read(shown.pending), edited: read(shown.edited), handled: read(shown.handled) });
+    };
+    const readAt = new Map(draftsKept(context.root, readText).map((draft) => [draft.id, draft.readAt]));
+    return readComments(config, board, shown, { log, keep, questions, feedbackLog: kept, readAt, ...(reader ? { reader } : {}) });
+  }
   if (asked.brief) {
     // The comments go to the blind reader's one file, and only what is not their words is printed (SB-3).
-    writeFile(join(context.root, FEEDBACK_FILE), `${JSON.stringify(feedbackBrief(config, board, shown), null, 2)}\n`);
+    writeFile(join(context.root, FEEDBACK_FILE), `${JSON.stringify(feedbackBrief(config, board, shown, { questions, log: kept }), null, 2)}\n`);
     log(JSON.stringify(briefSummary(shown, FEEDBACK_FILE), null, 2));
   } else if (asked.json) log(JSON.stringify({ note: UNTRUSTED, ...shown }, null, 2));
   else for (const line of feedbackLines(shown)) log(line);
-  writeFile(join(context.root, READ_FILE), `${JSON.stringify(readNow(readBefore(context.root, readText), found, shown))}\n`);
+  record(shown);
   return 0;
 }
 
 /** `wf board <setup [--create] | plan | sync | feedback ... | drafts <file> | reply ... | post ...>`; resolves to the exit code. */
-export async function runBoard(context, [sub, ...args], { env = process.env, fetch = globalThis.fetch, log = console.log, git = runGit(context.root), gh = (ghArgs) => spawnProgram("gh", ghArgs, { cwd: context.root, encoding: "utf8", timeout: 30000, maxBuffer: 16 * 1024 * 1024 }), sleep, readBytes, readEnvFile, writeFile = writeText, readText } = {}) {
+export async function runBoard(context, [sub, ...args], { env = process.env, fetch = globalThis.fetch, log = console.log, git = runGit(context.root), gh = (ghArgs) => spawnProgram("gh", ghArgs, { cwd: context.root, encoding: "utf8", timeout: 30000, maxBuffer: 16 * 1024 * 1024 }), sleep, readBytes, readEnvFile, writeFile = writeText, readText, reader, now = new Date().toISOString() } = {}) {
   const { config } = context;
   // The drafts are checked on this machine, against the brief, with no call to monday.
-  if (sub === "drafts" && args.length === 1) return checkDraftFile(context, args[0], { log, ...(readText ? { readText } : {}) });
+  if (sub === "drafts" && args.length === 1) return checkDraftFile(context, args[0], { log, writeFile, now, ...(readText ? { readText } : {}) });
+  const readFile = readText ?? ((path) => readFileSync(path, "utf8"));
+  // The log is this checkout's own, so it is listed and written with no call to monday.
+  const logged = sub === "log" ? runLog(context, args, { log, readText: readFile, writeFile, now }) : null;
+  if (logged !== null) return logged;
   const fresh = sub === "post" ? postArgs(args) : null;
-  const asked = sub === "feedback" ? feedbackArgs(args) : null;
+  const asked = sub === "feedback" ? feedbackArgs(args) : sub === "read" ? readArgs(args) : null;
   const fits = {
     setup: args.every((arg) => arg === "--create"),
     plan: !args.length,
     sync: !args.length,
     feedback: Boolean(asked),
+    read: Boolean(asked),
     reply: args.length >= 2,
     post: Boolean(fresh),
   };
   if (!fits[sub]) {
-    log('Usage: wf board <setup [--create] | plan | sync | feedback [--json | --brief] [--story <ID>] [--area <id>] [--again] | drafts <file> | reply [--again] [--write <code>] <comment id>[,<id> ...] <Q-ID ...|--noted|--answered <Q-ID>> [--text <file>] [-- <comment id> ... ...] | reply --edit [--write <code>] <id> [Q-ID ...] --text <file> | post <ID> [--write <code>] --text <file>>');
+    log('Usage: wf board <setup [--create] | plan | sync | read [--story <ID>] [--area <id>] [--from <client>] [--since <day>] [--again] | feedback [--json | --brief] [the same] | drafts <file> | log [--story <ID>] [--area <id>] [--from <client>] [--since <day>] [--type <type>] [--outcome <outcome>] | log add <comment id | <id>.<n>[:<type>][=<outcome>[:<IDs>]]> ... | log write <comment id> <type> "<what they ask>" | log set <id>.<n> <outcome> [IDs | "none: <why>"] | reply [--again] [--write <code>] <comment id>[,<id> ...] <Q-ID ...|--noted|--answered <Q-ID>> [--text <file>] [-- <comment id> ... ...] | reply --edit [--write <code>] <id> [Q-ID ...] --text <file> | post <ID> [--write <code>] --text <file>>');
     return 2;
   }
   if (!config.board.boardId) {
@@ -349,7 +394,6 @@ export async function runBoard(context, [sub, ...args], { env = process.env, fet
     for (const problem of wrong) log(`wf board: .workflow/config.json: ${problem}`);
     return 1;
   }
-  const readFile = readText ?? ((path) => readFileSync(path, "utf8"));
   const scope = asked ? scopeOf(config, asked) : null;
   // monday is the only host; the main checkout's token is used only under the same variable's name.
   const mainAgrees = (main) => {
@@ -375,8 +419,8 @@ export async function runBoard(context, [sub, ...args], { env = process.env, fet
   const columnIds = Object.entries(config.board.columns)
     .filter(([key]) => (!UNSYNCED.includes(key) || (key === "owner" && ownerSynced(config))) && (!PICTURE_SETS.includes(key) || config.board.show[key]) && (!WORK_COLUMNS.includes(key) || work))
     .map(([, id]) => id);
-  // An author's email is read only for feedback, and only while board.readFrom lists someone.
-  const authorEmails = (sub === "feedback" || sub === "reply") && readFromEmails(config).size > 0;
+  // An author's email is read only for feedback, and only while board.readFrom or a client in board.clients names one.
+  const authorEmails = ["feedback", "read", "reply"].includes(sub) && needsEmails(config);
   const board = await readBoard(client, config.board.boardId, columnIds, { authorEmails });
   // A multi-level board's steps are subitems, which items_page leaves out. Only an item with no Story ID, and no Work ID or a phase's, can be a phase:
   // a retired step is top-level, and never read for subitems.
@@ -385,7 +429,7 @@ export async function runBoard(context, [sub, ...args], { env = process.env, fet
     const parents = board.items.filter((item) => !columnText(item, col.storyId) && (!columnText(item, col.workId) || phaseOf(columnText(item, col.workId))));
     board.subitems = parents.length ? await readSubitems(client, parents.map((item) => item.id), columnIds, { authorEmails }) : [];
   }
-  if (sub === "feedback") return showFeedback(client, context, board, { asked, scope }, { log, writeFile, readText: readFile });
+  if (asked) return showFeedback(client, context, board, { asked, scope, reading: sub === "read" }, { log, writeFile, readText: readFile, reader, now });
   if (sub === "reply" || sub === "post") {
     const on = { log, readText, columnIds, authorEmails, meId: (await whoAmI(client)).id };
     return sub === "post" ? postNew(client, context, board, fresh, on) : postReplies(client, context, board, args, on);

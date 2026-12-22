@@ -61,6 +61,8 @@ export function logRows(config, has) {
     ...areas.map((area) => [areaFile(area), `The ${area.id} area's chunk notes: what a chunk row holds that its row has no room for.`]),
     [logs.openQuestions, "Every question not settled yet, under the chunk it blocks."],
     [logs.questionsResolved, "Open questions that are settled, with the date, so the reason behind a chunk is not lost."],
+    // One kept out of git is on this computer alone, so no index names it.
+    [logs.feedback.startsWith(".cache/") ? "" : logs.feedback, "What the client and the team asked for on the board, one row a point under its story, and what came of it."],
     [buildOrder.done, "Every finished chunk, with what it delivered."],
     [logs.ledger, "The review's open and fixed findings, and the end-to-end tester's as `E2E-`, each with evidence, a rule, and the reviewer's verdict."],
     [logs.ledgerClosed, `One row per closed review finding, linking to its details in \`${path.posix.relative(path.posix.dirname(config.docs.index), logs.ledgerClosedDetails)}/\`, one file per ${logs.ledgerClosedPeriod}; look a finding up by its ID.`],

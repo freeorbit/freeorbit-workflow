@@ -18,10 +18,11 @@
 // call is made here, on this repository only.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { arrayIn, runReader } from "../shared/reader.mjs";
 
 export const REPO = "freeorbit/freeorbit-workflow";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -201,36 +202,13 @@ export function draftProblems(drafts, file) {
   return problems;
 }
 
-/** The JSON array in a model's reply, which may sit inside a code fence; null when there is none. */
-export function arrayIn(reply) {
-  const text = String(reply ?? "");
-  const start = text.indexOf("[");
-  const end = text.lastIndexOf("]");
-  if (start < 0 || end < start) return null;
-  try {
-    return JSON.parse(text.slice(start, end + 1));
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The reader, run headless with every tool, MCP server, setting, and slash
- * command off, from an empty folder, with the issues on stdin. Its reply
- * comes back to this script only.
- */
-export function runReader(file, retry = []) {
-  const system = readFileSync(READER, "utf8");
-  const ask = retry.length ? `Draft the issues on stdin. Your last drafts of them failed these checks; draft them again with these fixed:\n${retry.join("\n")}` : "Draft the issues on stdin.";
-  const empty = mkdtempSync(join(tmpdir(), "issue-reader-"));
-  try {
-    const run = spawnSync("claude", ["-p", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence", "--output-format", "text", "--system-prompt", system, ask], { cwd: empty, input: JSON.stringify(file), encoding: "utf8", timeout: 600000, maxBuffer: 16 * 1024 * 1024 });
-    if (run.error || run.status !== 0) throw new Error(`the reader could not run: ${run.error?.code === "ETIMEDOUT" ? "it timed out" : run.error ? "claude is not installed" : "claude exited with an error; run claude once in a terminal to sign in"}`);
-    return run.stdout;
-  } finally {
-    rmSync(empty, { recursive: true, force: true });
-  }
-}
+/** The issue reader's reply on the fetched issues, run with no tools (shared/reader.mjs); `retry` holds what its last drafts broke. */
+export const readIssues = (file, retry = []) =>
+  runReader({
+    system: readFileSync(READER, "utf8"),
+    ask: retry.length ? `Draft the issues on stdin. Your last drafts of them failed these checks; draft them again with these fixed:\n${retry.join("\n")}` : "Draft the issues on stdin.",
+    input: file,
+  });
 
 /** Keep each checked draft as its own file, so a later run does not overwrite a brief still waiting. */
 function keepDrafts(drafts) {
@@ -247,7 +225,7 @@ function saveFile(file) {
 const draftLine = (d) => `#${d.number} ${d.type}, area: ${d.area}, ${d.verdict}${d.duplicateOf ? ` of #${d.duplicateOf}` : ""}${d.missing.length ? `, missing ${d.missing.join(", ")}` : ""}: ${d.gist}${d.split.length ? `\n${d.split.map((p, i) => `  part ${i + 1}: ${p.type}, area: ${p.area}: ${p.gist}`).join("\n")}` : ""}`;
 
 /** Fetch, read, and check, then the issues whose drafts failed once more; keeps and prints only checked drafts, and says which issues to read by hand. */
-export function triage(numbers, { run = gh, read = runReader, log = console.log, keep = keepDrafts, save = saveFile } = {}) {
+export function triage(numbers, { run = gh, read = readIssues, log = console.log, keep = keepDrafts, save = saveFile } = {}) {
   const { file, lines } = fetchIssues(numbers, run);
   if (!file.issues.length) {
     log("No issue waits for triage.");

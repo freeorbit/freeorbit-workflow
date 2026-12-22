@@ -100,7 +100,7 @@ async function run(args, board, more, texts) {
   const out = [];
   // What feedback shows is kept with the board, for the reply after it.
   board.kept ??= new Map();
-  const code = await runBoard(context(more, texts), args, { env: { MONDAY_API_TOKEN: "tok-0123456789abcdef" }, fetch: board.fetch, log: (line) => out.push(line), git: () => "", sleep: async () => {}, writeFile: (path, text) => board.kept.set(path, text), readText: (path) => board.kept.get(path) });
+  const code = await runBoard(context(more, texts), args, { env: { MONDAY_API_TOKEN: "tok-0123456789abcdef" }, fetch: board.fetch, log: (line) => out.push(line), git: () => "", sleep: async () => {}, writeFile: (path, text) => board.kept.set(path, text), readText: (path) => board.kept.get(path) ?? assert.fail(Object.assign(new Error("no such file"), { code: "ENOENT" })) });
   return { code, out };
 }
 

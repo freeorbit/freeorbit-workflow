@@ -33,7 +33,7 @@ export function merge(base, override) {
 }
 
 // Maps a project fills with its own names, so their keys are not checked.
-export const OPEN = new Set(["decisions", "docs.words", "testdata.commands", "testdata.limits.allow", "design.kinds", "app.databases", "review.languages", "github.check.groups", "app.web.sizes", "screens.stress", "release.commands", "board.workItems.plans", "board.workItems.people"]);
+export const OPEN = new Set(["decisions", "docs.words", "testdata.commands", "testdata.limits.allow", "design.kinds", "app.databases", "review.languages", "github.check.groups", "app.web.sizes", "screens.stress", "release.commands", "board.workItems.plans", "board.workItems.people", "board.clients"]);
 
 /** Keys a kit version took out. A project that still sets one keeps working; the key does nothing. */
 export const RETIRED = new Set(["testdata.limits.checks", "screens.headless", "screens.jobsMax", "screens.display", "board.show.analysisSamples"]);
@@ -237,7 +237,8 @@ export function logGlobs(config) {
   const { logs, buildOrder, docs } = config;
   const union = [`${logs.decisions}/**`, logs.efficiencyLog, logs.troubleshooting, logs.e2eRuns, buildOrder.done, logs.questionsResolved];
   // A hand-written agent file sync kept is a record of then, like research.
-  const history = ["docs/research/**", `${dirname(logs.ledger)}/**`, "docs/log/review-findings*", `${logs.decisionsClosed}/**`, `${logs.efficiencyLog.replace(/\.md$/, "")}*`, "docs/archive/agent-rules-*/**"];
+  // The feedback log holds what a client named, an ID or a link that is not there included.
+  const history = ["docs/research/**", logs.feedback, `${dirname(logs.ledger)}/**`, "docs/log/review-findings*", `${logs.decisionsClosed}/**`, `${logs.efficiencyLog.replace(/\.md$/, "")}*`, "docs/archive/agent-rules-*/**"];
   // A moved log is named itself, never its folder, so the docs beside it keep their own dates.
   const logged = [logs.openQuestions, logs.questionsResolved, logs.troubleshooting, logs.efficiencyLog, logs.e2eRuns, buildOrder.file, buildOrder.done, `${logs.decisions}/**`];
   const moved = [...new Set(logged.filter((path) => !path.startsWith("docs/log/")))];

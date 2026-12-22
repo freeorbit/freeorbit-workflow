@@ -314,7 +314,8 @@ function checkBlocks({ config, tracked, files }, history) {
 function checkDates({ config, files }, docs, today) {
   const written = matcher(config.docs.written);
   return docs
-    .filter(written)
+    // A client's request may name a day to come.
+    .filter((path) => written(path) && path !== config.logs.feedback)
     .flatMap((path) => futureDates(files(path), today).map((hit) => `${path}:${hit.line}: ${hit.date} is after today in every time zone, ${today} at the latest`));
 }
 

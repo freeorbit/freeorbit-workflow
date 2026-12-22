@@ -12,8 +12,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { questionRows } from "../../docs/lib/logs/questions.mjs";
-import { beforeWords, botSaid, feedback, hasBotReply, itemOf, namedIn, READ_FILE } from "./feedback.mjs";
+import { beforeWords, botSaid, feedback, hasBotReply, itemOf, namedIn, READ_FILE, standing } from "./feedback.mjs";
 import { commentDiff, KEPT_WAITS } from "./items.mjs";
+import { loadLog } from "./logcommand.mjs";
 import { createUpdate, editUpdate, readItems, replyTo } from "./monday.mjs";
 import { answeredReply, changedReply, covering, coversOf, loggedReply, MARK, notedReply } from "./voice.mjs";
 import { readWords, saysWords, shownLines, wordsCode, wordsPath, writtenHtml } from "./words.mjs";
@@ -73,19 +74,29 @@ export const readCommand = (story, again) => `npx --no wf board feedback --brief
  * make up the count and take the mark off. For a handled comment the mark's
  * going may be right, since the reply may be its first, so that is said, not
  * refused (markLost).
+ *
+ * With a feedback `log`, one left out may go on waiting by itself, so it is
+ * judged as it would stand once the batch is posted (feedback.mjs standing).
  */
-const threadLeft = (found, replies) => {
+const threadLeft = (found, replies, log) => {
   const named = new Set(replies.flatMap((reply) => reply.entries));
-  const threads = new Set(replies.map((reply) => reply.threadId));
+  const threads = Map.groupBy(replies, (reply) => reply.threadId);
+  const waiting = [...found.pending, ...found.edited].filter((entry) => threads.has(entry.threadId) && !named.has(entry));
+  if (log)
+    return waiting.filter((entry) => {
+      const { comments, bots } = found.threads.get(entry.threadId);
+      const then = [...bots, ...threads.get(entry.threadId).map((reply, n) => ({ id: "", created_at: `9999-12-31T00:00:${String(n).padStart(2, "0")}Z`, text_body: reply.body }))];
+      return standing(comments.find((comment) => comment.id === entry.id), { comments, bots: then }, entry.rows ?? [], log).state === "handled";
+    });
   const twice = new Set(replies.filter((reply) => reply.entries.some((entry) => found.edited.includes(entry))).map((reply) => reply.threadId));
-  return [...[...found.pending, ...found.edited].filter((entry) => threads.has(entry.threadId)), ...found.handled.filter((entry) => entry.missed && twice.has(entry.threadId))].filter((entry) => !named.has(entry));
+  return [...waiting, ...found.handled.filter((entry) => entry.missed && twice.has(entry.threadId) && !named.has(entry))];
 };
 
 /** The refusal of a batch that leaves comments out, saying how to read and name each. */
-const leftWords = (left) => {
+const leftWords = (left, log) => {
   const them = left.length === 1 ? "it" : "them";
-  const reads = new Set(left.map((entry) => readCommand(entry.story, left.some((each) => each.missed && each.story === entry.story))));
-  return `a reply handles every comment before it in its thread, and this batch leaves out ${left.map((entry) => `${entry.id} on ${entry.story}`).join(", ")}; read ${them} with ${[...reads].join(" and ")}, and name ${them} in the batch too${left.some((entry) => entry.missed) ? ", with --again first" : ""}, or leave the thread for later`;
+  const reads = new Set(left.map((entry) => (log ? `npx --no wf board read --story ${entry.story}` : readCommand(entry.story, left.some((each) => each.missed && each.story === entry.story)))));
+  return `a reply handles every comment before it in its thread, and this batch leaves out ${left.map((entry) => `${entry.id} on ${entry.story}`).join(", ")}; read ${them} with ${[...reads].join(" and ")}, ${log ? `log ${them}, ` : ""}and name ${them} in the batch too${left.some((entry) => entry.missed) ? ", with --again first" : ""}, or leave the thread for later`;
 };
 
 /** The `missed` comments whose mark a batch's replies to handled ones in their thread may take off, though they were not what it replied to. */
@@ -104,9 +115,10 @@ export function cameMeanwhile(found, now, threads) {
 /** The feedback entry an ID names: one that waits, new or edited, or with `again` one already handled. */
 function entryOf(found, id, again) {
   const named = (list) => list.find((each) => each.id === String(id));
-  const entry = named(found.pending) ?? named(found.edited) ?? (again ? named(found.handled) : undefined);
-  if (entry) return entry;
   const handled = named(found.handled);
+  // One logged and not answered since is handled, and its first reply is still to come.
+  const entry = named(found.pending) ?? named(found.edited) ?? (again || (handled?.rows && handled.unanswered) ? handled : undefined);
+  if (entry) return entry;
   throw new Error(handled ? `${id} is ${beforeWords(handled)}; to reply to it once more, put --again first` : `${id} is not a new comment from the client or the team; run wf board feedback`);
 }
 
@@ -135,7 +147,7 @@ export function replyFor(config, found, ids, answer, openIds, { repliedItems = n
   const short = entry.botReplied || repliedItems.has(entry.itemId) || (words === null && writtenItems.has(entry.itemId));
   // A teammate gets the bot's team wording, with no thanks for raising it.
   const team = entries.every((each) => each.from === "team");
-  const changed = entries.every((each) => found.edited.includes(each));
+  const changed = entries.every((each) => each.reworded);
   const said = (body) => ({ itemId: entry.itemId, threadId: entry.threadId, body, entry, entries });
   const qids = answer === "--noted" ? [] : answer.answered ? [answer.answered] : answer;
   if (answer.answered) {
@@ -158,8 +170,10 @@ export function replyFor(config, found, ids, answer, openIds, { repliedItems = n
  * since, is refused, not answered unread; null checks none. `words` gives a
  * group's checked text by its file, and `left` takes the comments the batch
  * leaves out, in place of the refusal, for a showing that posts nothing.
+ * With a feedback `log`, a comment is replied to only once it is logged, at
+ * its last words: its row is what says it was read, so `read` is not asked.
  */
-export function replyBatch(config, found, groups, openIds, { again = false, read = null, words = new Map(), left: leftOut = null } = {}) {
+export function replyBatch(config, found, groups, openIds, { again = false, read = null, words = new Map(), left: leftOut = null, log = null } = {}) {
   const seen = new Set();
   const repliedItems = new Set();
   const waiting = new Map([found.pending, found.edited, found.handled].flat().map((entry) => [entry.id, entry.itemId]));
@@ -172,12 +186,14 @@ export function replyBatch(config, found, groups, openIds, { again = false, read
     }
     const reply = replyFor(config, found, ids, answer, openIds, { repliedItems: text ? written : repliedItems, writtenItems, again, words: text ? words.get(text) : null });
     for (const entry of reply.entries)
-      if (read && read.get(entry.id) !== entry.version) throw new Error(`${entry.id} on ${entry.story} was ${read.has(entry.id) ? "changed on the board after it was read" : "never read here"}; read it first, with ${readCommand(entry.story, found.handled.includes(entry))}`);
+      if (log) {
+        if (!entry.rows || found.edited.includes(entry)) throw new Error(`${entry.id} on ${entry.story} ${entry.rows ? "was changed on the board after it was logged" : "is not in the feedback log"}; read it with npx --no wf board read --story ${entry.story}${found.handled.includes(entry) ? " --again" : ""}, then log it: npx --no wf board log add ${entry.id}`);
+      } else if (read && read.get(entry.id) !== entry.version) throw new Error(`${entry.id} on ${entry.story} was ${read.has(entry.id) ? "changed on the board after it was read" : "never read here"}; read it first, with ${readCommand(entry.story, found.handled.includes(entry))}`);
     (text ? written : repliedItems).add(reply.itemId);
     return reply;
   });
-  const left = threadLeft(found, replies);
-  if (left.length && !leftOut) throw new Error(leftWords(left));
+  const left = threadLeft(found, replies, log);
+  if (left.length && !leftOut) throw new Error(leftWords(left, log));
   leftOut?.push(...left);
   return replies;
 }
@@ -249,13 +265,14 @@ export async function postReplies(client, context, board, args, { log, readText,
   const words = new Map(groups.filter((group) => group.text).map(({ text }) => [text, readWords(context, text, readText)]));
   if (write && !words.size) throw new Error("--write goes with --text; the bot's set words are posted without it");
   const showing = words.size > 0 && !write;
-  const found = feedback(config, board, meId);
+  const kept = loadLog(context, readText ?? undefined);
+  const found = feedback(config, board, meId, kept);
   const left = showing ? [] : null;
-  const replies = replyBatch(config, found, groups, openQuestions(context), { again, read: readBefore(context.root, readText ?? ((path) => readFileSync(path, "utf8"))), words, left });
+  const replies = replyBatch(config, found, groups, openQuestions(context), { again, read: readBefore(context.root, readText ?? ((path) => readFileSync(path, "utf8"))), words, left, log: kept });
   const code = wordsCode(writtenOf(groups, words));
   if (showing) {
     for (const reply of replies) for (const line of [`${reply.entry.story}, to ${toWhom(reply)}:`, ...drawn(reply.body), ""]) log(line);
-    if (left.length) log(`Before it is posted: ${leftWords(left)}.`);
+    if (left.length) log(`Before it is posted: ${leftWords(left, kept)}.`);
     log("Nothing is posted yet. Everyone on the board can read these. A line with the Q-IDs is added when they are named, as in <id> Q-012 --text <file>, and the opening is short once the bot has spoken on the item.");
     log(`After a yes to these words, run it again with --write ${code} after reply.`);
     return 0;
@@ -268,7 +285,7 @@ export async function postReplies(client, context, board, args, { log, readText,
     try {
       const { items, lines } = await readBack(client, checks, () => readItems(client, [...new Set(sent.map((reply) => reply.itemId))], columnIds, { authorEmails }));
       for (const line of lines) log(line);
-      for (const entry of cameMeanwhile(found, feedback(config, { items }, meId), new Set(sent.map((reply) => reply.threadId))))
+      for (const entry of cameMeanwhile(found, feedback(config, { items }, meId, kept), new Set(sent.map((reply) => reply.threadId))))
         log(`note    ${entry.id} on ${entry.story} came or changed while the replies were posted, so it may read as handled: read it with ${readCommand(entry.story, true)}`);
       return lines.length ? 1 : 0;
     } catch (error) {

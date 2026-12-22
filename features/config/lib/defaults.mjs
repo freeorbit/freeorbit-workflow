@@ -44,7 +44,7 @@ export const DEFAULTS = {
     // The kit docs this project takes; null takes every one, [] takes none.
     synced: null,
     // Research and past findings quote what was true then, so their links and blocks are not checked.
-    history: ["docs/research/**", "docs/log/review/**", "docs/log/review-findings*", "docs/log/decisions-closed/**", "docs/log/efficiency-log*", "docs/archive/agent-rules-*/**"],
+    history: ["docs/research/**", "docs/log/feedback.md", "docs/log/review/**", "docs/log/review-findings*", "docs/log/decisions-closed/**", "docs/log/efficiency-log*", "docs/archive/agent-rules-*/**"],
     held: ["AGENTS.md", ".claude/skills/*/SKILL.md", ".claude/agents/*.md", "docs/**/*.md"],
     notHeld: ["docs/log/**", "docs/research/**", "docs/archive/agent-rules-*/**"],
     notIndexed: ["docs/archive/agent-rules-*/**"],
@@ -76,6 +76,8 @@ export const DEFAULTS = {
   logs: {
     openQuestions: "docs/log/open-questions.md",
     questionsResolved: "docs/log/questions-resolved.md",
+    // What the client and the team asked for on the board, one row a point; a path under .cache/ keeps it out of git.
+    feedback: "docs/log/feedback.md",
     // Question logs still in the bullet form, before their move into tables; only a ticked item fails in them.
     looseQuestions: [],
     troubleshooting: "docs/log/troubleshooting.md",
@@ -492,6 +494,8 @@ export const DEFAULTS = {
     bot: { name: "Orbit" },
     // The emails of the people whose every board comment feedback reads, not only one addressed to the bot.
     readFrom: [],
+    // Each client's label with its people: monday user IDs, emails, or a whole domain such as "@acme.com". Their comments are read as that client's.
+    clients: {},
     // pullRequests: every pull request of a story's chunks in its pinned comment; off, as a client may not care for them.
     show: { deliveryNotes: true, frames: true, screenshots: true, clientQuestions: true, pullRequests: false },
     // How each acceptance line was checked, from the proof files, in the pinned comment: "off", "summary", or "steps".
@@ -516,6 +520,10 @@ export const REASONS = {
   "board.tokenEnv": "The token is a person's own monday API token, so it lives in an environment variable, a gitignored .env, or a CI secret, never in a committed file.",
   "board.readFrom":
     "A client's founder who is a member on monday, not a guest, writes to the bot without its name first; listing them by the email monday gives, never the name a person sets, reads each of their comments (the owner's call, 2026-12-21).",
+  "board.clients":
+    "Feedback comes from several clients and several addresses, and one label for all of them lost who asked; a user ID keeps an email out of a public repo's config (the owner's call, 2026-12-22).",
+  "logs.feedback":
+    "Most of 89 real comments asked for a change, and with no place of its own each became an open question; a row a point also says each comment was read, which its thread cannot (the owner's call, 2026-12-22).",
   "board.bot.name":
     "The bot posts with the owner's own token, so a name of its own tells the client its friendly, automated replies from the owner's (the owner's call, 2026-11-11).",
   "board.environment":
