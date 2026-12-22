@@ -107,6 +107,15 @@ export const changedReply = (name, qids, { team = false } = {}) => {
   return quoted(team ? `${MARK} ${name}: the change is noted.${where}` : `${MARK} ${name}: thanks, the team has seen your change.${where}`);
 };
 
+/** The line a reply to several comments ends with. A reply handles one comment unless it holds it, so its words never change. */
+export const coversLine = (count) => `This answers ${count} comments here.`;
+
+/** How many comments a bot reply answers, from that line, or 1. */
+export const coversOf = (text) => Number(String(text ?? "").match(/This answers (\d{1,3}) comments here\./)?.[1] ?? 1);
+
+/** A set reply to several comments of one thread at once: its words, then that line, in the same quote. */
+export const covering = (body, count) => (count > 1 ? body.replace(/<\/blockquote>$/, `<p>${coversLine(count)}</p></blockquote>`) : body);
+
 /** The line under the pinned comment's heading. */
 export const pinnedNote = (name) =>
   `I'm ${name}, and I keep this list matched to the project's records. Edits here get replaced, so for a question or a change, just reply below and the team will pick it up.`;

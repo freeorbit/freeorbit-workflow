@@ -12,7 +12,8 @@ import { commentHtml } from "../lib/wanted.mjs";
 import { flat, plainOfHtml } from "../lib/items.mjs";
 import { boardProblems } from "../lib/settings.mjs";
 import { HEADING } from "../lib/voice.mjs";
-import { addressed, boardKeys, briefSummary, checkDrafts, COMMENT_MAX, draftLines, feedback, feedbackBrief, textProblem, UNTRUSTED, feedbackLines, markLost, replyBatch, replyFor, replyGroups } from "../lib/feedback.mjs";
+import { addressed, boardKeys, briefSummary, checkDrafts, COMMENT_MAX, draftLines, feedback, feedbackBrief, textProblem, UNTRUSTED, feedbackLines } from "../lib/feedback.mjs";
+import { markLost, replyBatch, replyFor, replyGroups } from "../lib/reply.mjs";
 import { checkDraftFile } from "../lib/index.mjs";
 import { readItems } from "../lib/monday.mjs";
 import { inScope, scopeOf } from "../lib/scope.mjs";
@@ -225,9 +226,9 @@ test("one reply batch gives an item with no Orbit reply one full reply, then sho
     items: [item("1", "APP-02", [guest("a1", "Can sign out be on every page?", 1), guest("a2", "Thanks for this.", 2)]), item("2", "APP-03", [guest("b1", "Nice.", 3)])],
   };
   assert.deepEqual(replyGroups(["a1", "Q-012", "Q-013", "--", "a2", "--noted", "--", "b1", "--noted"]), [
-    { id: "a1", answer: ["Q-012", "Q-013"] },
-    { id: "a2", answer: "--noted" },
-    { id: "b1", answer: "--noted" },
+    { ids: ["a1"], answer: ["Q-012", "Q-013"], text: null },
+    { ids: ["a2"], answer: "--noted", text: null },
+    { ids: ["b1"], answer: "--noted", text: null },
   ]);
   assert.throws(() => replyGroups(["a1", "--", "a2", "--noted"]), /a1: name the Q-IDs/);
   const open = new Set(["Q-012", "Q-013"]);
@@ -760,7 +761,7 @@ test("a batch monday stops partway says what is left, and --again posts it", asy
   const io = { env: { MONDAY_API_TOKEN: "t" }, fetch, log: () => {}, git: () => "", ...store() };
   const context = { root: "/project", config: cfg, tracked: [], files: () => "" };
   await runBoard(context, ["feedback"], io);
-  await assert.rejects(runBoard(context, ["reply", "a3", "--noted", "--", "a5", "--noted"], io), /busy\. 1 of 2 replies posted\. Look on the board whether a5 on APP-01 got its reply\. If it did, nothing is left\. If it did not: npx --no wf board reply --again a5 --noted$/);
+  await assert.rejects(runBoard(context, ["reply", "a3", "--noted", "--", "a5", "--noted"], io), /busy\. 1 of 2 replies posted\. Look on the board whether a5 on APP-01 got its reply\. If it did, nothing is left\. If not: npx --no wf board reply --again a5 --noted$/);
   failing = false;
   await assert.rejects(runBoard(context, ["reply", "a5", "--noted"], io), /a5 is handled/);
   assert.equal(await runBoard(context, ["reply", "--again", "a5", "--noted"], io), 0);

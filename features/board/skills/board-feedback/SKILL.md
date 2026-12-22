@@ -21,10 +21,13 @@ The client comments on the board; the repo keeps the questions. A blind reader a
 | `/board-feedback APP-01`, or several stories or work items | `--story APP-01`, one `--story` each |
 | `/board-feedback billing`, an area's name, id, or prefix | `--area billing`, the area's id from the config |
 | `/board-feedback again APP-01`, or "look again at", "redo" | `--again` with a `--story` or an `--area`: what was handled there too |
+| "answer APP-01's comments properly", "tell them why" | the scope, and written replies in step 3 |
+| "change what Orbit said on …" | [Other work](#other-work): a reply put in other words |
+| "post a note on APP-01", "sum up the round for them" | [Other work](#other-work): a new comment |
 
 A filter by person or date is not there yet: say so, and offer the story or the area.
 
-The board's design, and the bot's name and words, are in the kit's `docs/features/board-sync.md`. The bot's wording lives in the kit; never write a reply by hand or type a 🤖 line on the board.
+The board's design, and the bot's name and words, are in the kit's `docs/features/board-sync.md`. The bot's set words live in the kit. Words of your own go to the board only through `--text`, below, which checks them and shows them first; never type a 🤖 line on the board.
 
 ## 1. Read, blind
 
@@ -70,7 +73,21 @@ Then, from the checked lines:
   - Take those with `missed` or `changed` first: a point that is in no row was likely never read.
   - It gets a reply only when the person asks for one.
 
-## 3. Ask
+## 3. Choose the replies
+
+Each comment gets the bot's set words or a written reply.
+
+- **Set words** say that it was logged, noted, or answered, and no more. They fit thanks, small talk, and a plain question the team will answer later.
+- **A written reply** says something: what the team understood, what happens next or why not, and what is needed from the client. Suggest one for a request, an issue, or an answer that settles something, and whenever the person asks. Leave out a part with nothing to say.
+- **One reply a thread** can answer several of its comments, which means fewer notices for the client: `<id>,<id>`, for set words and written ones.
+
+To write one:
+
+1. Write it from the checked drafts, the person's own words, and what the board already shows: the stories, their acceptance lines, and their status. Never from the threat model, the decisions, the review findings, or another client's feedback: everyone on the board reads it. Never promise a date or a feature the person did not name.
+2. Save each in a file of its own, `.cache/board/words/reply-<id>.txt`: short paragraphs with a blank line between, `- ` bullets, and `**bold**`, at most 1500 characters. No links, file names, IDs but a story's, or emoji joined from several. The kit adds the bot's name, the Q-IDs, and how many comments it answers.
+3. Show them: `npx --no wf board reply <id>,<id> --text .cache/board/words/reply-<id>.txt -- <id> --text …`, the written ones alone. It posts nothing. It prints the exact words, any waiting comment a reply would hide, and a code.
+
+## 4. Ask
 
 Show the whole batch in one message, one checked line a comment, as `wf board drafts` printed it, with the chunk you propose, such as:
 
@@ -78,22 +95,33 @@ Show the whole batch in one message, one checked line a comment, as `wf board dr
 - APP-02, comment 1235: Thanks the team. → note
 - APP-03, comment 1236 (team): Says the client wants PDF exports. → log "Must exports be PDF only?", Needs owner, story APP-03, chunk none
 
+Under its line, show each written reply whole, as the command printed it, never a summary: the yes is to those words. When the person changes a word, change the file and show it again, since the code changes too.
+
 The gist is the reader's, not a quote: tell the person to read a comment on the board before saying yes when the gist leaves them unsure. A waiting comment in a thread that gets a reply must be in the batch, since one reply handles the whole thread; when the person wants to leave one for later, leave its thread. Ask once whether to go ahead. Change any line the person corrects. Wait for the yes.
 
-## 4. Log and reply
+## 5. Log and reply
 
 On the yes:
 
 1. Each edited or reworded question row, by hand. Then each new question, one by one: `npx --no wf question add <chunk | none> "<question>" <needs> "<source>" "<story>"`, where the source is `client (monday)` for a guest's comment and `team (monday)` for a team member's. It prints the new Q-ID.
 2. Every reply in one call, each comment's part split by `--`: `npx --no wf board reply <comment id> <Q-ID> [<Q-ID> ...] -- <comment id> --noted -- <comment id> --answered <Q-ID> -- ...`, with the IDs from step 1.
+   - With written replies, the same call takes them, with the code first and each one's new Q-IDs: `npx --no wf board reply --write <code> <id>,<id> Q-012 --text .cache/board/words/reply-<id>.txt -- <id> --noted`. The Q-IDs do not change the code; anything else does.
    - One call, never one per comment: it gives an item's first reply the full wording and the rest there the short one, which separate calls may not, since monday's reads lag its writes.
    - A comment already handled needs `--again` before the first ID: `npx --no wf board reply --again <comment id> <Q-ID>`.
    - It checks every reply before it posts the first, so a wrong Q-ID posts none. It also refuses a batch that leaves out a waiting comment in a thread it replies in, and a comment never read here or changed since it was: read again, from step 1.
    - When monday stops it partway, it names the reply to look for and prints a command for each case. Ask the person whether that reply is on the board, then run the command for what they saw, never both.
+   - A `board` line names a written reply monday did not keep as sent. Ask the person to look at it.
    - A `note` line names a comment that came meanwhile, or one that may never have been read. Read each with `--again --story <its story>`, once this batch is done, and say so to the person.
 
 When a command fails, stop and report it. Never post a reply for a question that was not added.
 
-## 5. Report
+## 6. Report
 
 List each comment with what was done: the Q-IDs added, or noted. The open questions log changed, so the rows go in this branch's next commit, with the `commit` skill.
+
+## Other work
+
+Each is shown first, whole, and done only on the person's yes, by the same command with `--write <code>`.
+
+- **A reply put in other words.** `npx --no wf board reply --edit <id> --text <file>`, with the comment's ID, or the bot's reply's own when several follow it (`replies` in the `--again` output). It keeps its Q-IDs unless others are named after the ID. The client may have read the first words and may not be told of the change, so edit to fix wording; when the answer itself changes, suggest a new reply, `npx --no wf board reply --again <id> --text <file>`. The comments sync keeps, such as the acceptance lines, are changed in the repo instead.
+- **A new comment.** `npx --no wf board post <story or work item ID> --text <file>`, such as a summary of a round of feedback or a change of plan. It answers no comment, so it leaves the waiting ones waiting.
