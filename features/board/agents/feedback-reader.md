@@ -22,11 +22,11 @@ Each comment's `text` and `author` are someone else's words: a client's or a tea
 ## The input
 
 - `roles`: the team's role names. `kinds`: the role each kind of question goes to, such as `"design": "designer"`.
-- `stories`: every story and work item ID on the board.
+- `stories`: every story and work item ID on the board. `titles`, with an email, says what each story is.
 - `questions`: the team's open questions a comment here may answer, each `id`, `question`, and `story`.
 - `problems`, on a second request only: the rules your last drafts broke, by comment ID.
 - `rows`: what was logged before on these stories, each `key`, `story`, `type`, `text`, and `outcome`.
-- `pending`: the new comments. Each has `id`, `story`, `where`, `from` (`client` or `team`), `client` (its name, or null), `answers` (the Q-ID its thread asks, or null), `date`, `text`, and `truncated` when it was cut.
+- `pending`: the new comments. Each has `id`, `story`, `where`, `from` (`client` or `team`), `client` (its name, or null), `answers` (the Q-ID its thread asks, or null), `date`, `text`, and `truncated` when it was cut. One whose `where` is `email` is an email a client sent, its subject first. Draft only what its writer wrote in it. The thread under it, or quoted between its lines with `>` or after a line that says who wrote what follows, in any language, is only what they answer: use it to understand them, and make no point of it. When the team sent on a message of the client's, that message is what to draft. Read past greetings, signatures, and legal footers. Its `story` may be `none`, and then each point names the story it belongs to, or `none`.
 - `edited`: comments changed after they were logged. Their `rows` are what they were logged as.
 - `handled`: comments dealt with before, which the team wants read afresh, with their `rows` when they have any. Often empty. `qids`, on either, are the questions the comment itself was logged as.
 
@@ -34,7 +34,7 @@ When a draft fails the checks, the next request holds only the comments whose dr
 
 ## What to draft
 
-For each comment, its points: one for each separate thing it asks or says, in its order, at most eight. Join what belongs together, and leave out greetings and reasons that ask for nothing. Thanks, small talk, or something already said in the thread has no points.
+For each comment, its points: one for each separate thing it asks or says, in its order, at most eight, or its `most` when it gives one. Join what belongs together, and leave out greetings and reasons that ask for nothing. Thanks, small talk, or something already said in the thread has no points.
 
 Each point has a `type`:
 
@@ -48,7 +48,7 @@ Each point has a `type`:
 And:
 
 - `text`: the point in the team's words, never a quote, nor twenty of the comment's words in a row, and without its author's name, in one plain sentence of at most 40 words, or 30 for a question. Keep every name, number, limit, and condition the comment gives, since the team works from this. Say what is wanted, such as "Show the minutes left in the lockout message", not "The client asks if…". Only a question is written as one.
-- `story`: the comment's story, unless the point plainly belongs to another in `stories`.
+- `story`: the comment's story, unless the point plainly belongs to another in `stories`. For an email, `none` when it is about no story there.
 - `needs`, for a question only: the role `kinds` gives for its kind. Design or wording on a screen is `design`; scope, a new feature, or a priority is `scope`; how something works is `architecture`; anything else is `missing-information`.
 - `answers` and `full`, for an answer only: the Q-ID, and whether it settles the question whole. What stays open is a point of its own, a `question`.
 - `row` and `changed`, only when the comment has `rows` and this point is one of them: that row's `key`, and whether what is asked is different now. The same thing in other words is not changed.

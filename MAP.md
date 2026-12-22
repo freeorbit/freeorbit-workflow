@@ -341,7 +341,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/board/
 
-- `commands.mjs`: The wf commands the board feature adds: `wf board <setup | plan | sync | read | feedback | drafts | log | reply | post>`, the client's board on monday.com.
+- `commands.mjs`: The wf commands the board feature adds: `wf board <setup | plan | sync | read | feedback | drafts | log | mail | reply | post>`, the client's board on monday.com.
 - `docchecks.mjs`: What the board adds to doc:check: the feedback log's shape, and its settings, while a board is set, as the board-sync workflow and its shell step would carry them.
 - `feature.json`
 - `files.mjs`: The files the board writes into a project: the board-sync workflow, which `wf github sync` writes while a board is set and the board is on.
@@ -354,12 +354,15 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## features/board/lib/
 
 - `clients.mjs`: Who wrote a comment: a named client, from `board.clients`, a guest it does not name, or the team.
+- `due.mjs`: `wf board log due`: the requests whose work is finished while their row still says planned or asked, so the client has not been told.
 - `feedback.mjs`: `wf board feedback`: the client's comments on the board, read back as open questions (docs/features/board-sync.md).
 - `frames.mjs`: The frame pictures on each story's item, while board.show.frames is on, and the built screens on a Built story's item, while board.show.screenshots is on (docs/features/board-sync.md).
 - `index.mjs`: `wf board setup | plan | sync`: the project's stories, and the work items of any listed plan doc (work.mjs), shown on a monday.com board, one way (docs/features/board-sync.md).
 - `items.mjs`: What the story sync (index.mjs) and the work sync (work.mjs) share: an item's column text, a diff line cut to fit, a pinned comment planned, written, compared with what monday kept, and checked after…
-- `log.mjs`: The feedback log: each thing the client or the team asked for on the board, one row a point, under its story's heading (docs/features/board-sync.md#the-feedback-log):
+- `log.mjs`: The feedback log: each thing the client or the team asked for on the board, or a client in an email, one row a point, under its story's heading (docs/features/board-sync.md#the-feedback-log):
 - `logcommand.mjs`: `wf board log`: the feedback log listed, points added to it from the checked drafts, and a row's outcome set.
+- `mail.mjs`: An email file taken apart: who it says it is from, when, its subject, and its text, the thread under it too.
+- `mailcommand.mjs`: `wf board mail`: a client's email, saved to a file by a person, drafted by the blind reader as a comment is, for `wf board log add`.
 - `monday.mjs`: A small monday.com GraphQL client for `wf board`.
 - `points.mjs`: The feedback reader's drafts: each comment's gist and its points, one for each thing it asks or says, checked against their shape before anything is logged or posted (SB-3).
 - `proof.mjs`: How each acceptance line of a story was checked, for its pinned comment while board.proof is on: read from the proof file `wf done chunk` commits for each of its chunks (docs/lib/logs/proof.mjs), eac…
@@ -382,7 +385,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/board/test/
 
-- Tests: `board.test.mjs`, `ci.test.mjs`, `feedback.test.mjs`, `frames.test.mjs`, `log.test.mjs`, `multilevel.test.mjs`, `notes.test.mjs`, `pinned.test.mjs`, `proof.test.mjs`, `pulls.test.mjs`, `retry.test.mjs`, `review.test.mjs`, `work.test.mjs`, `written.test.mjs`
+- Tests: `board.test.mjs`, `ci.test.mjs`, `feedback.test.mjs`, `frames.test.mjs`, `log.test.mjs`, `mail.test.mjs`, `multilevel.test.mjs`, `notes.test.mjs`, `pinned.test.mjs`, `proof.test.mjs`, `pulls.test.mjs`, `retry.test.mjs`, `review.test.mjs`, `work.test.mjs`, `written.test.mjs`
 
 ## features/board/test/fixtures/
 

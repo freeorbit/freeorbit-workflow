@@ -148,6 +148,9 @@ All in the core plugin, beside `wf question` and `wf decision`.
 | `wf board log add <id> …` | Logs the points `read` printed, and adds each question to the open questions log |
 | `wf board log write <id> <type> "<what they ask>"` | Logs a point in the words of a person who read the comment on the board, for one the reader could not draft |
 | `wf board log set <id>.<n> <outcome>` | Sets what came of a row |
+| `wf board log due` | Lists the requests that are finished or answered and not closed, as in [Closing the loop](#closing-the-loop) |
+| `wf board mail <file> --from <client>` | Drafts a client's email from its file, as in [Email](#email). `--story` names its story, and `--again` reads one logged before |
+| `wf board mail --answer <id> --text <file>` | Checks an answer's words and prints them, for a person to send |
 | `wf board feedback [--json]` | Lists the client's comments that wait, and apart, those edited after they were logged |
 | `--story <ID> --area <id> --from <client> --since <day>` | On `read`, `feedback`, and `log`: only the stories, work items, areas, and clients named, each as often as needed, and words changed on that day or after, with a count of what is left out. A name the config or the board lacks is an error |
 | `wf board read --again` | Reads the comments already handled too, with a story, an area, a client, or a day named: the Q-IDs, the day, and whether one may have been missed |
@@ -245,7 +248,7 @@ One real run turned 88 of 89 comments into open questions, most of them requests
 | monday 1234567.1 | 2026-12-22T10:05:12Z | client (acme, monday) | change | Show the minutes left in the lockout message. | planned | CH-12 |
 ```
 
-- **Source** is the comment's ID and the point's number, which is all the ID a row needs: no other branch makes the same one for another comment.
+- **Source** is the comment's ID, or an email's, and the point's number, which is all the ID a row needs: no other branch makes the same one for another comment.
 - **Type** is change, fault, question, answer, approval, information, or note, for a comment that asks for nothing.
 - **Outcome** is new, asked, planned, done, declined, later, noted, or same. `Led to` names what it led to, and doc:check holds what each outcome must name.
 - **What they ask** is in the reader's words, at most 40, since later sessions read this file (SEC-MODEL). The check refuses twenty of the comment's words in a row, its author's full name, links, and addresses. A shorter phrase of the client's, or a first name, can pass.
@@ -262,6 +265,31 @@ It is also what says a comment was read.
 - **Not merged by union.** A row's outcome is edited in place, so two branches that change one row conflict, as they should. Rows are under their story, so new ones seldom do.
 
 The blind reader was tried on 53 comments of a live board, with writes blocked. Every draft passed its checks. One area's 20 comments, which had become questions before, gave 88 points: 71 changes, 11 repeats of another request, 3 answers, and 3 pieces of information (2026-12-22).
+
+### Closing the loop
+
+The bot tells a client their comment was logged. Nothing told them when what they asked for was built.
+
+- **Worked out, not kept.** A row says what it led to, so `wf board log due` lists each that is still planned or asked while all of that is finished: a chunk once every lane is in the done list, a story once every chunk that lists it is, and a question once it is in the resolved log (`features/board/lib/due.mjs`). A chunk that was split waits for its parts too.
+- **Agreed on what is built.** Most feedback is on built stories, and a change planned under one would read as finished at once. So `log add` and `log set` refuse to plan a row under work that is all done, and ask for the chunk that will take it.
+- **Closing is the outcome.** Setting the row to `done`, or to what the answer made of it, takes it off the list. There is no second mark for "told", so a row is closed after its reply, and one nobody will answer is closed too.
+- **Everyone who asked.** The rows marked the same as it are listed with it, since each came from a person who has not been told.
+- **What cannot say when.** A decision and a work item do not say when what they led to is built, so a row planned under those alone, or under `none: <how>`, is named for a person to judge. One that names a story, a chunk, or a question the project does not have is named too.
+- **Not the delivery note.** Sync's note says a story is built, to everyone. This answers one person's request, in words a person approved.
+- `wf board read` ends with how many there are.
+
+### Email
+
+A client's email is feedback too, and other clients must not see it on the board.
+
+- **A file, not a mailbox.** A person saves the email as `.eml`, or its text as `.txt`, and says whose it is. The kit signs in to no mailbox and sends no mail.
+- **The same reader.** `wf board mail` hands its text to the blind reader, with the stories' titles, since an email seldom names one. Its points are checked and logged as a comment's are, as `client (acme, email)`, with `mail` and an ID made from the email's own, so the same email saved twice is one.
+- **Whose it is.** Anyone can write a From line, so it proves nothing. The command says whether the address is one of that client's in `board.clients`, and never prints it. The address is read before the name is decoded, so one written inside a name is not taken for it.
+- **What is read** (`features/board/lib/mail.mjs`). Its readable text, plain before HTML, the thread under it too. Which words are the client's is the blind reader's to say: each mail program marks a thread its own way, in its own language, and rules that cut it lost the client's words in one and kept the team's in another. Attachments are counted, not read. Each pass over the text is linear, and a header, the depth, and the parts are bounded, since the file is a stranger's.
+- **Which email it is.** Its ID is made from the client, the email's own ID, its sender, and its day, so the same email saved twice is one, and no email takes another client's place. One with no ID of its own goes by its words and its story.
+- **Kept from other clients.** `wf board reply` refuses its ID, since everyone on the board reads a reply, and sync never asks a question it raised there. The reader is not given one client's emailed rows for another's draft, nor for the board's.
+- **Answered by email.** `--answer` checks the words as a post's are, and prints them.
+- **No comment edits.** An email does not change, so `--again` reads one afresh only when asked.
 
 ### Named clients
 

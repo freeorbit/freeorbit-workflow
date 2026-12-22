@@ -78,14 +78,14 @@ export function drafted(brief, ask) {
 export const claudeReads = (tokenEnv, run = runReader) => (brief) =>
   run({ system: readerPrompt(), ask: `Draft the comments in the JSON on stdin.${brief.problems ? " Your last drafts of these broke the rules its problems list; draft them again with those fixed." : ""}`, input: brief, without: [tokenEnv] });
 
-/** `wf board read`: drafts what waits in the scope, prints the checked drafts, and hands them to `keep`; resolves to the exit code. */
-export function readComments(config, board, shown, { log, keep, questions, feedbackLog, readAt, reader = claudeReads(config.board.tokenEnv) }) {
+/** `wf board read`: drafts what waits in the scope, prints the checked drafts, then what it left out and `closing`, and hands the drafts to `keep`; resolves to the exit code. */
+export function readComments(config, board, shown, { log, keep, questions, feedbackLog, readAt, closing = [], reader = claudeReads(config.board.tokenEnv) }) {
   const { batch, waiting, handled } = firstOf(shown, readAt);
   const total = batch.pending.length + batch.edited.length + batch.handled.length;
   if (!total) {
     const where = scopeWords(shown.scope);
     log(`Nothing new from the client or the team${where ? ` on ${where}` : ""}.`);
-    for (const line of leftOutLines(shown)) log(line);
+    for (const line of [...leftOutLines(shown), ...closing]) log(line);
     return 0;
   }
   log(`Reading ${total} comment${total === 1 ? "" : "s"}, which takes a few minutes.`);
@@ -94,7 +94,7 @@ export function readComments(config, board, shown, { log, keep, questions, feedb
   for (const line of draftLines(drafts)) log(line);
   if (waiting) log(`${waiting} more wait for the next run, once these are logged.`);
   if (handled) log(`${handled} more were handled before; the next run with --again reads them.`);
-  for (const line of leftOutLines(shown)) log(line);
+  for (const line of [...leftOutLines(shown), ...closing]) log(line);
   if (!failed.length) return 0;
   for (const { id, why } of problems) log(`problem: ${id ?? "the reply"}: ${why}`);
   log(`No draft of ${failed.map((entry) => `${entry.id} on ${entry.story}`).join(", ")} passed its checks; read ${failed.length === 1 ? "it" : "them"} on the board, then log what it asks with npx --no wf board log write.`);

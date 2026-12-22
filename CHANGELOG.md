@@ -4,6 +4,27 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.27.0: clients are told when what they asked for is built, and their emails are feedback too
+
+The bot told a client their request was logged, and nobody told them when it was built. And feedback that came by email had no way in but to be typed on the board, where every other guest reads it. Now the requests whose work is finished are listed until they are closed, and a client's email is read from a file and logged as a comment is. Step 4, the last, of the design in `docs/features/board-feedback.md`.
+
+### Upgrading
+
+1. Pin `v2.27.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Nothing to set. An email is taken from a client named in `board.clients`.
+
+### Added
+
+- **`wf board log due`** lists the requests that are finished, by the done list and the build order, or whose question is resolved, while their row still says planned or asked, with who else asked for the same. Setting the row's outcome closes it. `wf board read` ends with how many there are, and `/board-feedback` drafts the reply for each.
+- **`wf board mail <file> --from <client>`** drafts a client's email, saved as `.eml` or its text as `.txt`, with the blind reader, for `wf board log add`. What the client wrote is told from the thread under it, and attachments are counted, not read. It opens no mailbox.
+- **`wf board mail --answer <id> --text <file>`** checks an answer's words and prints them for a person to send. An email is never answered on the board.
+- **`wf board log set`** takes several rows at once, with commas between them.
+
+### Changed
+
+- **A row is not planned under work that is finished.** A change to a built story would read as done the moment it was agreed, so `wf board log add` and `set` ask for the chunk that will take it, or for how it will be done: `planned "none: a quick fix"`.
+- **A question a client's email raised** is not asked on the board, whatever its Needs says; `wf board plan` names it.
+
 ## v2.26.0: board feedback is logged by type and by client, in a log of its own
 
 Board feedback had one place to go: the open questions log. One project's 89 comments became 146 questions, most of them requests for a change reworded as "Should…?", with nothing to say which client asked. Now each thing a comment asks is a row of a feedback log, with its type, who asked, and what came of it, and only a real question becomes one. Step 3 of the design in `docs/features/board-feedback.md`.

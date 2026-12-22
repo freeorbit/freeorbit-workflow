@@ -7,7 +7,9 @@
 //   feedback [--json] the client's comments with no bot reply yet (feedback.mjs);
 //                     --story, --area, --from, and --since narrow it, and --again adds those handled (scope.mjs)
 //   read              the same comments, drafted by the blind reader and checked (read.mjs)
-//   log [add | set]   the feedback log: its rows, points added from the drafts, an outcome set (logcommand.mjs)
+//   log [add | set]   the feedback log: its rows, points added from the drafts, an outcome set (logcommand.mjs);
+//                     log due lists those finished and not closed (due.mjs)
+//   mail <file>       a client's email, from a file, drafted the same way (mailcommand.mjs)
 //   feedback --brief  the same, written to .cache/board/feedback.json for the
 //                     blind feedback reader; prints only what is not their words
 //   drafts <file>     the reader's drafts, checked against their shapes
@@ -39,7 +41,7 @@ import { createGroup, createItem, createUpdate, editUpdate, mondayClient, readBo
 import { askedQuestion, deliveredChunks, deliveredMarker, deliveredNote, isBot, isPhaseLead, isPinned, isQuiet, questionNote, quieted } from "./voice.mjs";
 import { boardKeys, briefSummary, FEEDBACK_FILE, feedback, feedbackBrief, feedbackLines, hasBotReply, READ_FILE, readNow, UNTRUSTED } from "./feedback.mjs";
 import { needsEmails } from "./clients.mjs";
-import { loadLog, runLog, textOr } from "./logcommand.mjs";
+import { dueIn, loadLog, runLog, textOr } from "./logcommand.mjs";
 import { aboutEntry, checkDrafts, draftLines, POINTS_FILE } from "./points.mjs";
 import { readComments } from "./read.mjs";
 import { feedbackArgs, inScope, readArgs, scopeOf } from "./scope.mjs";
@@ -47,6 +49,7 @@ import { questionRows } from "../../docs/lib/logs/questions.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileNames, wantedFrames, wantedScreenshots } from "./frames.mjs";
+import { mailArgs, runMail } from "./mailcommand.mjs";
 import { postArgs, postNew, postReplies, readBefore } from "./reply.mjs";
 import { boardProblems, ownerSynced, workItemsOn } from "./settings.mjs";
 import { phaseOf } from "../../docs/lib/ids/ids.mjs";
@@ -143,6 +146,10 @@ function planNotes(live, byId, meId, changes) {
 /** Each open client question, asked once on each live story it names. */
 function planQuestions(questions, liveIds, byId, meId, changes, notes) {
   for (const question of questions) {
+    if (question.mailed) {
+      notes.push(`${question.id} was raised by a client's email, which others on the board must not read, so it is not posted`);
+      continue;
+    }
     if (!question.stories.length) {
       notes.push(`${question.id} asks the client but names no story, so it is not posted`);
       continue;
@@ -348,8 +355,10 @@ async function showFeedback(client, context, board, { asked, scope, reading }, {
       const read = (list) => list.filter((entry) => passed.has(entry.id));
       record({ pending: read(shown.pending), edited: read(shown.edited), handled: read(shown.handled) });
     };
+    const due = kept ? dueIn(context, kept.rows, readText).due.length : 0;
+    const closing = due ? [`${due} request${due === 1 ? " is" : "s are"} finished or answered and not closed: npx --no wf board log due lists ${due === 1 ? "it" : "them"}.`] : [];
     const readAt = new Map(draftsKept(context.root, readText).map((draft) => [draft.id, draft.readAt]));
-    return readComments(config, board, shown, { log, keep, questions, feedbackLog: kept, readAt, ...(reader ? { reader } : {}) });
+    return readComments(config, board, shown, { log, keep, questions, feedbackLog: kept, readAt, closing, ...(reader ? { reader } : {}) });
   }
   if (asked.brief) {
     // The comments go to the blind reader's one file, and only what is not their words is printed (SB-3).
@@ -370,6 +379,9 @@ export async function runBoard(context, [sub, ...args], { env = process.env, fet
   // The log is this checkout's own, so it is listed and written with no call to monday.
   const logged = sub === "log" ? runLog(context, args, { log, readText: readFile, writeFile, now }) : null;
   if (logged !== null) return logged;
+  // An email is read from its file, with no call to monday.
+  const mail = sub === "mail" ? mailArgs(args) : null;
+  if (mail) return runMail(context, mail, { log, readText, readFile, ...(readBytes ? { readBytes } : {}), now, reader, keep: (drafts, failed) => keepDrafts(context.root, drafts, failed, { readText: readFile, writeFile, now }) });
   const fresh = sub === "post" ? postArgs(args) : null;
   const asked = sub === "feedback" ? feedbackArgs(args) : sub === "read" ? readArgs(args) : null;
   const fits = {
@@ -382,7 +394,7 @@ export async function runBoard(context, [sub, ...args], { env = process.env, fet
     post: Boolean(fresh),
   };
   if (!fits[sub]) {
-    log('Usage: wf board <setup [--create] | plan | sync | read [--story <ID>] [--area <id>] [--from <client>] [--since <day>] [--again] | feedback [--json | --brief] [the same] | drafts <file> | log [--story <ID>] [--area <id>] [--from <client>] [--since <day>] [--type <type>] [--outcome <outcome>] | log add <comment id | <id>.<n>[:<type>][=<outcome>[:<IDs>]]> ... | log write <comment id> <type> "<what they ask>" | log set <id>.<n> <outcome> [IDs | "none: <why>"] | reply [--again] [--write <code>] <comment id>[,<id> ...] <Q-ID ...|--noted|--answered <Q-ID>> [--text <file>] [-- <comment id> ... ...] | reply --edit [--write <code>] <id> [Q-ID ...] --text <file> | post <ID> [--write <code>] --text <file>>');
+    log('Usage: wf board <setup [--create] | plan | sync | read [--story <ID>] [--area <id>] [--from <client>] [--since <day>] [--again] | feedback [--json | --brief] [the same] | drafts <file> | log [--story <ID>] [--area <id>] [--from <client>] [--since <day>] [--type <type>] [--outcome <outcome>] | log add <comment id | <id>.<n>[:<type>][=<outcome>[:<IDs>]]> ... | log write <comment id> <type> "<what they ask>" | log due [the same as log] | mail <file.eml | file.txt> --from <client> [--story <ID>] [--again] | mail --answer <email id> --text <file> | log set <id>.<n>[,<id>.<n>] <outcome> [IDs | "none: <why>"] | reply [--again] [--write <code>] <comment id>[,<id> ...] <Q-ID ...|--noted|--answered <Q-ID>> [--text <file>] [-- <comment id> ... ...] | reply --edit [--write <code>] <id> [Q-ID ...] --text <file> | post <ID> [--write <code>] --text <file>>');
     return 2;
   }
   if (!config.board.boardId) {

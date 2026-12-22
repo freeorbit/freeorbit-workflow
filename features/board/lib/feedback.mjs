@@ -17,7 +17,7 @@
 
 import { askedQuestion, coversOf, deliveredChunks, isBot, isPhaseLead, isPinned } from "./voice.mjs";
 import { columnText } from "./items.mjs";
-import { authorIn } from "./clients.mjs";
+import { authorIn, isMailed } from "./clients.mjs";
 import { stamp } from "./log.mjs";
 import { UPDATES_MAX } from "./monday.mjs";
 import { leftOutLines, scopeWords } from "./scope.mjs";
@@ -307,18 +307,31 @@ export const QUESTION_KINDS = ["design", "scope", "architecture", "missing-infor
  * comments in the scope, with the role names and story IDs a draft may use.
  * Only the blind reader reads it; the session that holds Bash sees `briefSummary`.
  */
-export function feedbackBrief(config, board, shown, { questions = [], log = null } = {}) {
+export const feedbackBrief = (config, board, shown, given) =>
+  // A work item's Work ID stands with the story IDs, so a draft can log a reply against its step.
+  briefOf(config, boardKeys(config, board).sort(), shown, given);
+
+/**
+ * The reader's brief on these comments, or an email, with the `stories` a
+ * point may name. `all` gives it every open question and row, not only those
+ * of the entries' stories, for an email that names none, and `titles` says
+ * what each story is, so its points find theirs.
+ */
+export function briefOf(config, stories, shown, { questions = [], log = null, all = false, titles = null } = {}) {
   const roles = (config.roles ?? []).filter((role) => role !== "client");
   const kinds = Object.fromEntries(QUESTION_KINDS.map((kind) => [kind, [config.decisions?.[kind] ?? []].flat()[0] ?? null]));
-  // A work item's Work ID stands with the story IDs, so a draft can log a reply against its step.
   const { pending, edited, handled } = shown;
   const entries = [...pending, ...edited, ...handled];
-  const here = new Set(entries.map((entry) => entry.story));
+  const about = new Set(entries.map((entry) => entry.story));
+  const here = { has: (story) => all || about.has(story) };
   // The rows on these stories, so a request made before is joined to its row, not logged twice.
-  const rows = (log?.rows ?? []).filter((row) => here.has(row.story)).toSorted((a, b) => a.said.localeCompare(b.said)).slice(-ROWS_MAX).map(({ key, story, type, text, outcome }) => ({ key, story, type, text, outcome }));
+  // What one client wrote by email is not for a draft about another, nor about the board, which others read.
+  const mailed = new Set(entries.filter((entry) => entry.channel === "email").map((entry) => `client (${entry.client}, email)`));
+  const mayTell = (row) => !isMailed(row.from) || mailed.has(row.from);
+  const rows = (log?.rows ?? []).filter((row) => here.has(row.story) && mayTell(row)).toSorted((a, b) => a.said.localeCompare(b.said)).slice(-ROWS_MAX).map(({ key, story, type, text, outcome }) => ({ key, story, type, text, outcome }));
   // The open questions on these stories, and any a comment names, so an answer finds its question in any thread.
-  const asked = questions.filter((row) => row.story.split(/,\s*/).some((id) => here.has(id)) || entries.some((entry) => entry.answers === row.id || entry.text.includes(row.id))).map(({ id, question, story }) => ({ id, question, story }));
-  return { note: UNTRUSTED, roles, kinds, stories: boardKeys(config, board).sort(), questions: asked, rows, pending, edited, handled };
+  const asked = questions.filter(mayTell).filter((row) => row.story.split(/,\s*/).some((id) => here.has(id)) || entries.some((entry) => entry.answers === row.id || entry.text.includes(row.id))).map(({ id, question, story }) => ({ id, question, story }));
+  return { note: UNTRUSTED, roles, kinds, stories, ...(titles ? { titles } : {}), questions: asked, rows, pending, edited, handled };
 }
 
 /**

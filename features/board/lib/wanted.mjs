@@ -4,6 +4,7 @@
 
 import { escapeAttribute, escapeHtml } from "../../../shared/html.mjs";
 import { projectStories } from "../../docs/lib/stories.mjs";
+import { isMailed } from "./clients.mjs";
 import { statusOf, storiesDone, storyRows } from "./status.mjs";
 import { repoUrl } from "../../git/lib/remote.mjs";
 import { chunkPrs, storyPr } from "./prs.mjs";
@@ -49,13 +50,13 @@ export function commentHtml(story, botName = "Orbit", pulls = null, proof = null
   return `<blockquote><p>${MARK} ${escapeHtml(pinnedNote(botName))}</p></blockquote><p><strong>${HEADING}</strong></p><p>${inline(story.as)}</p>${items ? `<ul>${items}</ul>` : ""}${pullsHtml(pulls)}${proofHtml(proof)}`;
 }
 
-/** The open questions the client answers, each { id, question, stories }; a Story of none names no story. */
+/** The open questions the client answers, each { id, question, stories, mailed }; a Story of none names no story, and `mailed` is one a client's email raised, which is never asked on the board. */
 export function clientQuestions({ config, tracked, files }) {
   if (!tracked.includes(config.logs.openQuestions)) return [];
   const prefixes = config.areas.map((area) => area.prefix).filter(Boolean);
   return questionRows(files(config.logs.openQuestions))
     .filter((row) => row.needs === CLIENT && /^Q-\d{3,}$/.test(row.id))
-    .map((row) => ({ id: row.id, question: row.question, stories: [...storyIds(row.story, prefixes)] }));
+    .map((row) => ({ id: row.id, question: row.question, stories: [...storyIds(row.story, prefixes)], mailed: isMailed(row.from) }));
 }
 
 /**

@@ -6,12 +6,12 @@
 import { storyPattern } from "../../docs/lib/ids/ids.mjs";
 import { fromCell } from "./clients.mjs";
 import { beforeWords } from "./feedback.mjs";
-import { POINT_WORDS, stamp, TYPES } from "./log.mjs";
+import { MAIL_ID, POINT_WORDS, stamp, TYPES } from "./log.mjs";
 import { LINK, withoutNumbers } from "./words.mjs";
 
 /** The checked drafts, which `wf board log add` logs from, so no text of the reader's goes through a shell. */
 export const POINTS_FILE = ".cache/board/points.json";
-/** The most points one comment takes. */
+/** The most points one comment takes; an email's entry says its own `most`. */
 const POINTS_MAX = 8;
 /** The most words a question's text takes, for the questions log's own limit. */
 const QUESTION_WORDS = 30;
@@ -138,8 +138,9 @@ export function checkDrafts(brief, drafts) {
     if (gist) bad(`gist ${gist}`);
     const change = edited ? aboutProblem(brief, entry, draft.change, POINT_WORDS) : null;
     if (change) bad(`change ${change}`);
-    if (!Array.isArray(draft.points) || draft.points.length > POINTS_MAX) {
-      bad(`points is a list of at most ${POINTS_MAX}`);
+    const most = entry.most ?? POINTS_MAX;
+    if (!Array.isArray(draft.points) || draft.points.length > most) {
+      bad(`points is a list of at most ${most}`);
       continue;
     }
     // A point that is one of the comment's rows keeps its number; a new one takes the next.
@@ -180,7 +181,7 @@ const pointLine = (point, home) => {
 /** The checked drafts as lines for the person: a comment's gist, then each point with its key and the outcome it would be logged with. */
 export function draftLines(drafts) {
   return drafts.flatMap((draft) => [
-    `${draft.story}, ${draft.id}, ${draft.from}${draft.before ? ` (${draft.before})` : ""}: ${draft.gist}${draft.truncated ? " (cut: read the rest on the board)" : ""}`,
+    `${draft.story}, ${draft.id}, ${draft.from}${draft.before ? ` (${draft.before})` : ""}: ${draft.gist}${draft.truncated ? ` (cut: read the rest ${MAIL_ID.test(draft.id) ? "in the email" : "on the board"})` : ""}`,
     ...(draft.change ? [`  changed: ${draft.change}`] : []),
     ...(draft.points.length ? draft.points.map((point) => pointLine(point, draft.story)) : ["  nothing to do → noted"]),
     ...(draft.unmatched?.length ? [`  no longer in it: ${draft.unmatched.join(", ")}`] : []),

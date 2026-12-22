@@ -115,7 +115,7 @@ test("doc:check names each row off its shape", () => {
     [good.replace("| none |", ""), /cells, not 7/],
   ]) assert.match(logProblems("l", text(line)).join("\n"), why, line);
   assert.match(logProblems("l", text(good).replace(/^Kept since.*$/m, "")).join("\n"), /"Kept since <time>" is gone/);
-  for (const [outcome, ledTo, fits] of [["planned", "CH-12-fe, D-APP-003", true], ["planned", "soon", false], ["declined", "none", false], ["declined", "none: not now", true], ["done", "none", true], ["asked", "Q-012", true], ["same", "1.2", true], ["same", "none", false]]) assert.equal(ledProblem(outcome, ledTo) === null, fits, `${outcome} ${ledTo}`);
+  for (const [outcome, ledTo, fits] of [["planned", "CH-12-fe, D-APP-003", true], ["planned", "soon", false], ["planned", "none: a quick fix", true], ["declined", "none", false], ["declined", "none: not now", true], ["done", "none", true], ["asked", "Q-012", true], ["same", "1.2", true], ["same", "none", false]]) assert.equal(ledProblem(outcome, ledTo) === null, fits, `${outcome} ${ledTo}`);
 });
 
 test("with a log each comment is handled by its own row, whatever its thread holds", () => {
@@ -575,4 +575,11 @@ test("a bad board.clients stops the command, and a read asks monday for emails o
   claudeReads("MONDAY_API_TOKEN", (what) => ((asked = what), "[]"))({ pending: [], problems: ["x"] });
   assert.deepEqual(asked.without, ["MONDAY_API_TOKEN"]);
   assert.match(asked.ask, /broke the rules its problems list/);
+});
+
+test("a read ends with how many requests are finished and not closed", async () => {
+  const done = "# Done\n\n| Chunk | Title | Stories | Status | For the client |\n| --- | --- | --- | --- | --- |\n| CH-01 | A | APP-01 | Done | Built. |\n";
+  const log = withRows(emptyLog(at(0)), [row("90.1", { outcome: "planned", ledTo: "CH-01" }), row("91.1")]);
+  const { run } = project(boardOf(item("1", "APP-01", [])), { more: { "docs/log/feedback.md": log, [config().buildOrder.done]: done } });
+  assert.match((await run("read")).out, /^1 request is finished or answered and not closed: npx --no wf board log due lists it\.$/m);
 });

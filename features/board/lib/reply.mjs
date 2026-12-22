@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { questionRows } from "../../docs/lib/logs/questions.mjs";
 import { beforeWords, botSaid, feedback, hasBotReply, itemOf, namedIn, READ_FILE, standing } from "./feedback.mjs";
 import { commentDiff, KEPT_WAITS } from "./items.mjs";
+import { MAIL_ID } from "./log.mjs";
 import { loadLog } from "./logcommand.mjs";
 import { createUpdate, editUpdate, readItems, replyTo } from "./monday.mjs";
 import { answeredReply, changedReply, covering, coversOf, loggedReply, MARK, notedReply } from "./voice.mjs";
@@ -114,6 +115,7 @@ export function cameMeanwhile(found, now, threads) {
 
 /** The feedback entry an ID names: one that waits, new or edited, or with `again` one already handled. */
 function entryOf(found, id, again) {
+  if (MAIL_ID.test(id)) throw new Error(`${id} came by email, so it is answered by email, never on the board: npx --no wf board mail --answer ${id} --text <file>`);
   const named = (list) => list.find((each) => each.id === String(id));
   const handled = named(found.handled);
   // One logged and not answered since is handled, and its first reply is still to come.
@@ -126,7 +128,7 @@ function entryOf(found, id, again) {
 function checkOpen(qids, openIds) {
   for (const id of qids) {
     if (!QID.test(id)) throw new Error(`${id} is not a Q-ID such as Q-012`);
-    if (!openIds.has(id)) throw new Error(`${id} is not in the open questions log; add it with wf question add first`);
+    if (!openIds.has(id)) throw new Error(`${id} is not in the open questions log; add it with wf question add first, or leave it out when it is resolved`);
   }
 }
 
