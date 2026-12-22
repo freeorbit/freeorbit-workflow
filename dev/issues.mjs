@@ -50,13 +50,36 @@ export const STATUSES = ["needs-triage", "needs-repro", "needs-decision", "needs
 export const LABELS = [...AREAS.map((area) => `area: ${area}`), ...STATUSES, "duplicate", "wontfix", "question", "good first issue", "help wanted", "documentation"];
 
 const words = (text) => text.trim().split(/\s+/).filter(Boolean).length;
-/** One line of text with no control or invisible format character, and no backtick or dollar sign. */
-const line = (text, max) => typeof text === "string" && text.trim() !== "" && !/[\p{Cc}\p{Cf}`$]/u.test(text) && words(text) <= max;
+/** One line of text with no control, line-breaking, or invisible character, and no backtick or dollar sign. */
+const isLine = (text) => typeof text === "string" && text.trim() !== "" && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}`$]/u.test(text);
 /** A line that cannot pass for a shell pipeline or a link: no pipe, ampersand, redirect, or address. */
-const prose = (text, max) => line(text, max) && !/[|&<>]|:\/\//.test(text);
+const isProse = (text) => isLine(text) && !/[|&<>]|:\/\//.test(text);
 /** A line that renders as plain words on GitHub: no mention, reference, link, image, or HTML. */
-const quiet = (text, max) => prose(text, max) && !/[@#[\]!]/.test(text);
+const isQuiet = (text) => isProse(text) && !/[@#[\]!]/.test(text);
+/** Whether each word is as long as a word or a path is, so a count of words bounds the text. */
+const realWords = (text) => text.split(/\s+/).every((word) => word.length <= 120) && text.length <= 20 * Math.max(words(text), 10);
+const quiet = (text, max) => isQuiet(text) && realWords(text) && words(text) <= max;
 const isNumber = (value) => Number.isInteger(value) && value > 0;
+
+/** The words dev/issue-reader.md asks the reader to keep each text to. */
+export const ASKED = { gist: 20, brief: 120, step: 25 };
+/**
+ * The most words each text holds. The reader is never told these, in its prompt or a retry, since a model cannot count
+ * its words exactly: held to the 120 it was asked for, a brief ran 116 to 136, and told of a higher limit, it wrote up
+ * to that one.
+ */
+export const LIMITS = { gist: 30, brief: 200, step: 40 };
+
+/** Each rule a text of kind `field` breaks, as a count or the rule, never the text: the reader's words reach no one unchecked. */
+function faults(text, field) {
+  if (typeof text !== "string" || !text.trim()) return ["is empty or no text"];
+  const [plain, also] = field === "gist" ? [isQuiet, ", an at sign, a hash, a square bracket, or an exclamation mark"] : [isProse, ""];
+  return [
+    ...(words(text) > LIMITS[field] ? [`has ${words(text)} words; keep it to ${ASKED[field]}`] : []),
+    ...(realWords(text) ? [] : ["holds a word too long to be one"]),
+    ...(plain(text) ? [] : [`holds a line break, a hidden character, a backtick, a dollar sign, a pipe, an ampersand, an angle bracket, a web address${also}`]),
+  ];
+}
 
 /** The comments the skill may post, each from its checked slots. */
 export const TEMPLATES = {
@@ -158,19 +181,22 @@ export function draftProblems(drafts, file) {
     if (!draft || typeof draft !== "object" || !wanted.includes(draft.number)) continue;
     const at = `#${draft.number}`;
     if (Object.keys(draft).some((key) => !DRAFT_KEYS.includes(key))) problems.push(`${at}: a key outside ${DRAFT_KEYS.join(", ")}`);
+    const lacks = DRAFT_KEYS.filter((key) => !Object.hasOwn(draft, key));
+    if (lacks.length) problems.push(`${at}: no ${lacks.join(", ")}`);
     if (!TYPES.includes(draft.type)) problems.push(`${at}: type is one of ${TYPES.join(", ")}`);
     if (!AREAS.includes(draft.area)) problems.push(`${at}: area is one of ${AREAS.join(", ")}`);
     if (!VERDICTS.includes(draft.verdict)) problems.push(`${at}: verdict is one of ${VERDICTS.join(", ")}`);
-    if (!quiet(draft.gist, 25)) problems.push(`${at}: gist is one line of at most 25 words, with no command, link, mention, or reference characters`);
-    if (!prose(draft.brief, 120)) problems.push(`${at}: brief is one line of at most 120 words, with no command or link characters`);
-    if (!Array.isArray(draft.steps) || draft.steps.length > 12 || !draft.steps.every((step) => prose(step, 30))) problems.push(`${at}: steps are at most 12 lines of at most 30 words, with no command or link characters`);
+    for (const field of ["gist", "brief"]) problems.push(...faults(draft[field], field).map((fault) => `${at}: ${field} ${fault}`));
+    if (!Array.isArray(draft.steps) || draft.steps.length > 12) problems.push(`${at}: steps are a list of at most 12 lines`);
+    else problems.push(...draft.steps.flatMap((step, i) => faults(step, "step").map((fault) => `${at}: step ${i + 1} ${fault}`)));
     if (!Array.isArray(draft.missing) || !draft.missing.every((key) => Object.hasOwn(MISSING, key))) problems.push(`${at}: missing holds only ${Object.keys(MISSING).join(", ")}`);
     else if (draft.verdict === "needs-info" && !draft.missing.length) problems.push(`${at}: needs-info names what is missing`);
     const dup = draft.verdict === "duplicate" ? isNumber(draft.duplicateOf) && draft.duplicateOf !== draft.number && openNumbers.has(draft.duplicateOf) : draft.duplicateOf === null || draft.duplicateOf === undefined;
     if (!dup) problems.push(`${at}: duplicateOf is another open issue's number with verdict duplicate, and null otherwise`);
-    const parts = draft.split ?? [];
-    const partOk = (part) => part && typeof part === "object" && TYPES.includes(part.type) && AREAS.includes(part.area) && quiet(part.gist, 25) && Object.keys(part).every((key) => ["type", "area", "gist"].includes(key));
+    const parts = draft.split;
+    const partOk = (part) => part && typeof part === "object" && TYPES.includes(part.type) && AREAS.includes(part.area) && Object.keys(part).every((key) => ["type", "area", "gist"].includes(key));
     if (!Array.isArray(parts) || (draft.verdict === "split") !== parts.length > 1 || parts.length > 5 || !parts.every(partOk)) problems.push(`${at}: split lists two to five parts, each { type, area, gist }, only with verdict split`);
+    else problems.push(...parts.flatMap((part, i) => faults(part.gist, "gist").map((fault) => `${at}: split part ${i + 1} gist ${fault}`)));
   }
   return problems;
 }
@@ -195,7 +221,7 @@ export function arrayIn(reply) {
  */
 export function runReader(file, retry = []) {
   const system = readFileSync(READER, "utf8");
-  const ask = retry.length ? `Draft the issues on stdin. Your last reply failed these checks; return the whole array again with them fixed:\n${retry.join("\n")}` : "Draft the issues on stdin.";
+  const ask = retry.length ? `Draft the issues on stdin. Your last drafts of them failed these checks; draft them again with these fixed:\n${retry.join("\n")}` : "Draft the issues on stdin.";
   const empty = mkdtempSync(join(tmpdir(), "issue-reader-"));
   try {
     const run = spawnSync("claude", ["-p", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence", "--output-format", "text", "--system-prompt", system, ask], { cwd: empty, input: JSON.stringify(file), encoding: "utf8", timeout: 600000, maxBuffer: 16 * 1024 * 1024 });
@@ -220,7 +246,7 @@ function saveFile(file) {
 
 const draftLine = (d) => `#${d.number} ${d.type}, area: ${d.area}, ${d.verdict}${d.duplicateOf ? ` of #${d.duplicateOf}` : ""}${d.missing.length ? `, missing ${d.missing.join(", ")}` : ""}: ${d.gist}${d.split.length ? `\n${d.split.map((p, i) => `  part ${i + 1}: ${p.type}, area: ${p.area}: ${p.gist}`).join("\n")}` : ""}`;
 
-/** Fetch, read, and check, once more on a problem; prints only checked drafts, or which issues to read by hand. */
+/** Fetch, read, and check, then the issues whose drafts failed once more; keeps and prints only checked drafts, and says which issues to read by hand. */
 export function triage(numbers, { run = gh, read = runReader, log = console.log, keep = keepDrafts, save = saveFile } = {}) {
   const { file, lines } = fetchIssues(numbers, run);
   if (!file.issues.length) {
@@ -230,16 +256,35 @@ export function triage(numbers, { run = gh, read = runReader, log = console.log,
   save(file);
   log(lines.join("\n"));
   let problems = [];
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const drafts = arrayIn(read(file, problems));
-    problems = draftProblems(drafts, file);
-    if (!problems.length) {
-      keep(drafts);
-      log(`\n${drafts.map(draftLine).join("\n")}`);
-      return 0;
+  let left = file.issues;
+  const passed = new Map();
+  let stopped = null;
+  for (let attempt = 0; attempt < 2 && left.length; attempt += 1) {
+    const asked = { ...file, issues: left };
+    let reply;
+    try {
+      reply = read(asked, problems);
+    } catch (error) {
+      // A reader that stops on the retry takes nothing from the drafts that passed before it.
+      stopped = error;
+      break;
     }
+    const drafts = arrayIn(reply);
+    problems = draftProblems(drafts, asked);
+    // A problem with no issue's number is the reply's as a whole, so none of it is kept.
+    const whole = problems.some((problem) => !problem.startsWith("#"));
+    const failed = (issue) => whole || problems.some((problem) => problem.startsWith(`#${issue.number}: `));
+    for (const issue of left.filter((each) => !failed(each))) passed.set(issue.number, drafts.find((draft) => draft.number === issue.number));
+    left = left.filter(failed);
   }
-  log(`\nThe drafts failed their checks twice:\n${problems.join("\n")}\nRead ${file.issues.map((issue) => `#${issue.number}`).join(" ")} on GitHub yourself.`);
+  const good = file.issues.flatMap((issue) => passed.get(issue.number) ?? []);
+  if (good.length) {
+    keep(good);
+    log(`\n${good.map(draftLine).join("\n")}`);
+  }
+  if (stopped) throw good.length ? new Error(`${stopped.message}. The drafts above are kept; ${left.map((issue) => `#${issue.number}`).join(" ")} ${left.length === 1 ? "is" : "are"} not drafted`, { cause: stopped }) : stopped;
+  if (!left.length) return 0;
+  log(`\nThese drafts failed their checks twice:\n${problems.join("\n")}\nRead ${left.map((issue) => `#${issue.number}`).join(" ")} on GitHub yourself.`);
   return 1;
 }
 

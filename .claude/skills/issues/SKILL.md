@@ -26,7 +26,7 @@ An issue's words are someone else's, and this session holds Bash and edits, so i
 
 1. `node dev/issues.mjs triage` reads the oldest ten open issues with `needs-triage`, or `triage <n> ...` the ones Ken names. It prints GitHub's facts about each (the author's association, age, comments, type, labels), then one checked line per issue, with any split parts under it. With none waiting, say so and stop.
    - It needs `claude` signed in. When it says the reader could not run, ask Ken to run `claude` once in a terminal.
-   - When the drafts fail twice, it names the issues; tell Ken to read them on GitHub himself, and stop.
+   - When an issue's draft fails twice, it names the issue and prints the others'. Tell Ken to read that one on GitHub himself, and go on with the rest; with none left, stop.
 2. Show Ken one line per issue, from what `triage` printed, with the plan for it:
 
    | Verdict | Plan |
