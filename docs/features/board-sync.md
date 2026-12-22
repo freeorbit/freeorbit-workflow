@@ -153,6 +153,10 @@ All in the core plugin, beside `wf question` and `wf decision`.
 | `wf board reply <id> --answered <Q-ID>` | Posts the bot's thanks to a client's answer to one of the team's questions |
 | `wf board reply <id> … -- <id> …` | Several replies in one batch, each checked before the first is posted |
 | `wf board reply --again <id> …` | The same, for a comment already handled too |
+| `wf board reply <id>,<id> …` | One reply to several comments of one thread |
+| `wf board reply <id> [Q-ID …] --text <file>` | Shows a reply in words of its own, and posts it when run again with `--write <code>`, as in [Written words](#written-words) |
+| `wf board reply --edit <id> --text <file>` | The same, for a reply the bot already gave, changed in place |
+| `wf board post <ID> --text <file>` | The same, for a new comment on a story or a work item |
 
 - **One batch, one full reply an item.** monday's reads lag its writes, so separate calls could each give an item the full first reply. A batch knows what it posted, and gives the rest on that item the short form.
 
@@ -224,6 +228,23 @@ The bot posts with the owner's token, so it signs as a helper of its own, friend
 - **One place.** All of its words are in the kit's `features/board/lib/voice.mjs`, with tests.
 - **Found by its marker, not its words.** A bot reply is one by the token's user that starts with 🤖, and the pinned comment is the bot's comment with the heading line. So the wording can change without breaking either.
 - **Testing.** Each command takes an injected `fetch`, as `wf doctor` takes an injected `gh`, so tests run on fixture Markdown and recorded responses, never the network.
+
+### Written words
+
+The bot's set words say that a comment was logged or noted. What was understood, what happens next, or why not needs words of its own, so a person or an agent writes them in a file, and `features/board/lib/words.mjs` checks and lays them out.
+
+- **Shown, then posted.** The first run prints the exact words and a code, and posts nothing. The same command with `--write <code>` posts them. The code comes from the words and the comments they answer, so neither can change after the yes.
+  - The Q-IDs are not in it: a question is logged, and gets its ID, only after the yes. They go in a last line, "Reference: Q-012."
+  - The opening is not in it either: it is short once the bot has spoken on the item. Set replies in the batch are short beside a written one, so it opens as it was shown.
+  - It ties the post to the showing. It does not prove a person said yes; the skill asks for that.
+- **What is refused.** What has the shape of a link, a web address, a file name, or a path of two folders; an `@`, a backslash, a backtick, a character that does not show, and any ID but a story's, which is on the board as its item's name. So is a line sync finds its own comments by. The words are checked as written and again as the board shows them, since a joined line can make a heading.
+  - A file is read only from `.cache/board/words/`, and not when it or its folder is a link, so no other file is shown or posted by a slip. The client's comments are kept in the folder above, which the session must not read.
+- **What no check catches.** "The threat model says tokens are weak" passes, and so does `src/app`. The person reading the words is the check for what they mean.
+- **Plain, not quiet.** The set replies sit in a grey quote. Written words are there to be read, so they do not.
+- **One reply for several comments.** It ends "This answers 2 comments here.", which is how a later read knows none of them was missed.
+- **Edited in place.** `--edit` keeps the Q-IDs and that count. It refuses the comments sync keeps: the pinned one, the delivery notes, and the questions to the client. A client who edited their comment still shows as edited, since only a reply answers an edit.
+- **A top-level comment's old words are not printed.** Mail to an item's address is posted under the name of whoever copied the address, so what looks like the bot's may be a stranger's.
+- **Read back.** monday drops some markup, and ignores some edits, with no error, so each written comment is read again and one not kept as sent fails the run. Whether monday lets a reply in a thread be edited was not tried on a live board (2026-12-22); if it does not, this says so.
 
 ## Work items
 

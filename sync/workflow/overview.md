@@ -114,11 +114,11 @@ flowchart LR
   item --> comment["The client comments"]
   comment --> feedback["wf board feedback"]
   feedback --> triage["board-feedback skill: a Q-ID in open-questions.md"]
-  triage --> reply["wf board reply: Orbit says it was logged"]
+  triage --> reply["wf board reply: Orbit says it was logged, or answers in words a person approved"]
   triage --> repoDocs
 ```
 
-- `/board-feedback` reads every comment that waits, or one story's or area's when it is named, and `/board-feedback again <story or area>` those already handled there.
+- `/board-feedback` reads every comment that waits, or one story's or area's when it is named, and `/board-feedback again <story or area>` those already handled there. It can also post a written answer or a new comment, once a person says yes to the exact words.
 - Build status is the repo's, and the last label is Built. Client review belongs to the people and is never synced.
 - The token is a person's own. CI reads it from the `board` GitHub Environment, limited to `main`, and a local run reads it from the environment or a gitignored `.env`.
 - `board.show` switches each extra on or off: delivery notes, frames, built screens, and client questions.

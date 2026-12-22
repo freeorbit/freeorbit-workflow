@@ -9,7 +9,9 @@
 //   feedback --brief  the same, written to .cache/board/feedback.json for the
 //                     blind feedback reader; prints only what is not their words
 //   drafts <file>     the reader's drafts, checked against their shapes
-//   reply [--again] <id> <Q-ID ...|--noted|--answered <Q-ID>> [-- <id> ...]   the bot's replies, in voice.mjs's words
+//   reply [--again] <id> <Q-ID ...|--noted|--answered <Q-ID>> [-- <id> ...]   the bot's replies, in voice.mjs's words;
+//                     --text <file> gives a reply its own, and --edit puts one it gave in other words (reply.mjs)
+//   post <ID> --text <file>   a new comment of the bot's on a story
 //
 // A story's item is found by its Story ID column, and a work item's by its
 // Work ID column, so neither sync reaches the other's items. Its name is `<ID> · <title>`, its
@@ -30,15 +32,14 @@ import { featuresOn } from "../../config/lib/switches.mjs";
 import { unprovenLine } from "./proof.mjs";
 import { pullsOf, runGit } from "./prs.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
-import { createGroup, createItem, createUpdate, editUpdate, mondayClient, readBoard, readItems, readSubitems, retryNotFound, whoAmI, uploadFile, clearFiles } from "./monday.mjs";
+import { createGroup, createItem, createUpdate, editUpdate, mondayClient, readBoard, readSubitems, retryNotFound, whoAmI, uploadFile, clearFiles } from "./monday.mjs";
 import { askedQuestion, deliveredChunks, deliveredMarker, deliveredNote, isBot, isPhaseLead, isPinned, isQuiet, questionNote, quieted } from "./voice.mjs";
-import { boardKeys, briefSummary, cameMeanwhile, checkDrafts, draftLines, FEEDBACK_FILE, feedback, feedbackBrief, feedbackLines, groupArgs, hasBotReply, markLost, READ_FILE, readCommand, readFromEmails, readNow, replyBatch, replyGroups, UNTRUSTED } from "./feedback.mjs";
+import { boardKeys, briefSummary, checkDrafts, draftLines, FEEDBACK_FILE, feedback, feedbackBrief, feedbackLines, hasBotReply, READ_FILE, readFromEmails, readNow, UNTRUSTED } from "./feedback.mjs";
 import { feedbackArgs, inScope, scopeOf } from "./scope.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileNames, wantedFrames, wantedScreenshots } from "./frames.mjs";
-import { replyTo } from "./monday.mjs";
-import { questionRows } from "../../docs/lib/logs/questions.mjs";
+import { postArgs, postNew, postReplies, readBefore } from "./reply.mjs";
 import { boardProblems, ownerSynced, workItemsOn } from "./settings.mjs";
 import { phaseOf } from "../../docs/lib/ids/ids.mjs";
 import { tokenFrom } from "../../../shared/envfile.mjs";
@@ -320,75 +321,23 @@ async function showFeedback(client, context, board, { asked, scope }, { log, wri
   return 0;
 }
 
-/** The comments `wf board feedback` has shown here, as a Map of ID to version, or none when it has not run. */
-function readBefore(root, readText) {
-  try {
-    return new Map(Object.entries(JSON.parse(readText(join(root, READ_FILE)))));
-  } catch {
-    return new Map();
-  }
-}
-
-/** Where monday stopped a batch: how far it got, and the command for what is left, whether or not the failed reply reached the board. */
-function stoppedWords(groups, replies, at) {
-  const { id, story } = replies[at].entry;
-  // A comment left in a thread that got a reply now reads as handled, so only --again takes it.
-  const command = (rest) => `npx --no wf board reply --again ${groupArgs(rest)}`;
-  const rest = groups.slice(at + 1);
-  return `${at} of ${replies.length} replies posted. Look on the board whether ${id} on ${story} got its reply. If it did, ${rest.length ? `post the rest: ${command(rest)}` : "nothing is left"}. If it did not: ${command(groups.slice(at))}`;
-}
-
-/** `wf board reply [--again] ...`: the bot's replies, all checked before the first is posted. */
-async function postReplies(client, context, board, args, { log, readText, columnIds, authorEmails }) {
-  const { config } = context;
-  const me = await whoAmI(client);
-  const found = feedback(config, board, me.id);
-  const present = new Set(context.tracked);
-  const openIds = new Set(present.has(config.logs.openQuestions) ? questionRows(context.files(config.logs.openQuestions)).map((row) => row.id) : []);
-  const again = args[0] === "--again";
-  const groups = replyGroups(again ? args.slice(1) : args);
-  // Every reply is checked before the first is posted, so a bad one posts none.
-  const replies = replyBatch(config, found, groups, openIds, { again, read: readBefore(context.root, readText) });
-  // A comment that came while replies were posted reads as handled too, so their threads are read once more.
-  const noteMeanwhile = async (sent) => {
-    try {
-      const items = await readItems(client, [...new Set(sent.map((reply) => reply.itemId))], columnIds, { authorEmails });
-      for (const entry of cameMeanwhile(found, feedback(config, { items }, me.id), new Set(sent.map((reply) => reply.threadId))))
-        log(`note    ${entry.id} on ${entry.story} came or changed while the replies were posted, so it may read as handled: read it with ${readCommand(entry.story, true)}`);
-    } catch (error) {
-      log(`note    whether a comment came while the replies were posted was not checked: ${error.message}`);
-    }
-  };
-  for (const entry of markLost(found, replies)) log(`note    ${entry.id} on ${entry.story} is marked as maybe never read, and this batch may take the mark off: read it with ${readCommand(entry.story, true)}`);
-  for (const [i, reply] of replies.entries()) {
-    try {
-      await replyTo(client, reply.itemId, reply.threadId, reply.body);
-    } catch (error) {
-      // The failed reply may be on the board too, so its thread is read again with those before it.
-      await noteMeanwhile(replies.slice(0, i + 1));
-      throw new Error(`${error.message}. ${stoppedWords(groups, replies, i)}`, { cause: error });
-    }
-    log(`replied on ${reply.entry.story} to ${reply.entry.from === "team" ? "the team" : "the client"}'s comment ${reply.entry.id}: ${reply.body.replace(/<[^>]+>/g, "")}`);
-  }
-  await noteMeanwhile(replies);
-  return 0;
-}
-
-/** `wf board <setup [--create] | plan | sync | feedback ... | drafts <file> | reply ...>`; resolves to the exit code. */
+/** `wf board <setup [--create] | plan | sync | feedback ... | drafts <file> | reply ... | post ...>`; resolves to the exit code. */
 export async function runBoard(context, [sub, ...args], { env = process.env, fetch = globalThis.fetch, log = console.log, git = runGit(context.root), gh = (ghArgs) => spawnProgram("gh", ghArgs, { cwd: context.root, encoding: "utf8", timeout: 30000, maxBuffer: 16 * 1024 * 1024 }), sleep, readBytes, readEnvFile, writeFile = writeText, readText } = {}) {
   const { config } = context;
   // The drafts are checked on this machine, against the brief, with no call to monday.
   if (sub === "drafts" && args.length === 1) return checkDraftFile(context, args[0], { log, ...(readText ? { readText } : {}) });
+  const fresh = sub === "post" ? postArgs(args) : null;
   const asked = sub === "feedback" ? feedbackArgs(args) : null;
   const fits = {
     setup: args.every((arg) => arg === "--create"),
     plan: !args.length,
     sync: !args.length,
     feedback: Boolean(asked),
-    reply: args.length >= (args[0] === "--again" ? 3 : 2),
+    reply: args.length >= 2,
+    post: Boolean(fresh),
   };
   if (!fits[sub]) {
-    log('Usage: wf board <setup [--create] | plan | sync | feedback [--json | --brief] [--story <ID>] [--area <id>] [--again] | drafts <file> | reply [--again] <comment id> <Q-ID ...|--noted|--answered <Q-ID>> [-- <comment id> ... ...]>');
+    log('Usage: wf board <setup [--create] | plan | sync | feedback [--json | --brief] [--story <ID>] [--area <id>] [--again] | drafts <file> | reply [--again] [--write <code>] <comment id>[,<id> ...] <Q-ID ...|--noted|--answered <Q-ID>> [--text <file>] [-- <comment id> ... ...] | reply --edit [--write <code>] <id> [Q-ID ...] --text <file> | post <ID> [--write <code>] --text <file>>');
     return 2;
   }
   if (!config.board.boardId) {
@@ -437,7 +386,10 @@ export async function runBoard(context, [sub, ...args], { env = process.env, fet
     board.subitems = parents.length ? await readSubitems(client, parents.map((item) => item.id), columnIds, { authorEmails }) : [];
   }
   if (sub === "feedback") return showFeedback(client, context, board, { asked, scope }, { log, writeFile, readText: readFile });
-  if (sub === "reply") return postReplies(client, context, board, args, { log, readText: readFile, columnIds, authorEmails });
+  if (sub === "reply" || sub === "post") {
+    const on = { log, readText, columnIds, authorEmails, meId: (await whoAmI(client)).id };
+    return sub === "post" ? postNew(client, context, board, fresh, on) : postReplies(client, context, board, args, on);
+  }
   if (sub === "setup") return setupBoard(client, config, board, columnIds, args.includes("--create"), log);
   const me = await whoAmI(client);
   // Every pull request of a chunk, while the switch is on; the older ones through gh, which says why it could not.

@@ -341,7 +341,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/board/
 
-- `commands.mjs`: The wf commands the board feature adds: `wf board <setup | plan | sync | feedback | drafts | reply>`, the client's board on monday.com.
+- `commands.mjs`: The wf commands the board feature adds: `wf board <setup | plan | sync | feedback | drafts | reply | post>`, the client's board on monday.com.
 - `docchecks.mjs`: What the board adds to doc:check: its settings, while a board is set, as the board-sync workflow and its shell step would carry them.
 - `feature.json`
 - `files.mjs`: The files the board writes into a project: the board-sync workflow, which `wf github sync` writes while a board is set and the board is on.
@@ -353,19 +353,21 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/board/lib/
 
-- `feedback.mjs`: `wf board feedback` and `wf board reply`: the client's comments on the board, read back as open questions (docs/features/board-sync.md).
+- `feedback.mjs`: `wf board feedback`: the client's comments on the board, read back as open questions (docs/features/board-sync.md).
 - `frames.mjs`: The frame pictures on each story's item, while board.show.frames is on, and the built screens on a Built story's item, while board.show.screenshots is on (docs/features/board-sync.md).
 - `index.mjs`: `wf board setup | plan | sync`: the project's stories, and the work items of any listed plan doc (work.mjs), shown on a monday.com board, one way (docs/features/board-sync.md).
 - `items.mjs`: What the story sync (index.mjs) and the work sync (work.mjs) share: an item's column text, a diff line cut to fit, a pinned comment planned, written, compared with what monday kept, and checked after…
 - `monday.mjs`: A small monday.com GraphQL client for `wf board`.
 - `proof.mjs`: How each acceptance line of a story was checked, for its pinned comment while board.proof is on: read from the proof file `wf done chunk` commits for each of its chunks (docs/lib/logs/proof.mjs), eac…
 - `prs.mjs`: Each finished chunk's pull request, from git history: the squash commit that added the chunk's row to the done list ends its subject with "(#N)", as GitHub writes it, and a merge commit says "Merge p…
+- `reply.mjs`: `wf board reply` and `wf board post`: what the bot says to the client's comments, in its set words (voice.mjs) or in words a person approved (words.mjs), a reply it gave before put in other words, an…
 - `scope.mjs`: Which of the board's comments one `wf board feedback` shows: the stories and areas `--story` and `--area` name, and with `--again` those already handled there.
 - `settings.mjs`: Checks on the `board` config that the board commands, wf github, and doc:check share.
 - `setup.mjs`: `wf board setup [--create]`: the board's columns, status labels, done labels, rollups, and grouped views against the config, and with --create, what is missing made and what differs fixed.
 - `status.mjs`: A story's status for the board, from the build order (docs/features/board-sync.md#status):
 - `voice.mjs`: Everything the board's bot says, in one place.
 - `wanted.mjs`: What the board should hold, from the repo: each story's values and its acceptance comment, and the client's open questions.
+- `words.mjs`: Words a person or an agent writes for the bot to post on the board, as a reply or a new comment: read from a file, checked, laid out, and shown before they are posted (docs/features/board-sync.md#wri…
 - `work.mjs`: Work items on the board: the work of an area that is not a story, from its plan doc (docs/features/board-sync.md#work-items).
 - `workflow.mjs`: The board-sync workflow, which `wf github sync` writes through the board's files.mjs, and the steps that install a project's packages in it.
 
@@ -375,7 +377,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/board/test/
 
-- Tests: `board.test.mjs`, `ci.test.mjs`, `feedback.test.mjs`, `frames.test.mjs`, `multilevel.test.mjs`, `notes.test.mjs`, `pinned.test.mjs`, `proof.test.mjs`, `pulls.test.mjs`, `retry.test.mjs`, `review.test.mjs`, `work.test.mjs`
+- Tests: `board.test.mjs`, `ci.test.mjs`, `feedback.test.mjs`, `frames.test.mjs`, `multilevel.test.mjs`, `notes.test.mjs`, `pinned.test.mjs`, `proof.test.mjs`, `pulls.test.mjs`, `retry.test.mjs`, `review.test.mjs`, `work.test.mjs`, `written.test.mjs`
 
 ## features/board/test/fixtures/
 

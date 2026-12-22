@@ -1,6 +1,6 @@
 # More flexible board feedback
 
-How the client's feedback on the monday.com board could be fetched by story or area, kept as more than questions, answered in full sentences, and told apart by client. Research and a proposal, 2026-12-22. Step 1 of the [build order](#build-order) is built in v2.24.0; what follows says how it was before. How it works today is in [board-sync.md](board-sync.md#delivery-notes-and-client-questions).
+How the client's feedback on the monday.com board could be fetched by story or area, kept as more than questions, answered in full sentences, and told apart by client. Research and a proposal, 2026-12-22. Of the [build order](#build-order), step 1 is built in v2.24.0 and step 2 in v2.25.0; what follows says how it was before. How it works today is in [board-sync.md](board-sync.md#delivery-notes-and-client-questions).
 
 **Recommendation:** widen the flow there is (option 1), and give it a small feedback log (a cut-down option 2). Build it in four steps, targeted fetching and a second look at handled comments first.
 
@@ -199,7 +199,7 @@ Each entry is a monday user ID, an email, or a whole domain. A comment is then l
 Each step is useful alone, and the work can stop after any of them.
 
 1. **Targeted fetching, and looking again. Built in v2.24.0.** `--story` and `--area`, the counts, and what was left out. `wf board reply` refuses a batch that would hide a waiting comment in its thread, and names it. Item and author names are no longer printed to the session. `again` lists the handled comments of a story or area, and an edited comment stops showing once it is dealt with.
-2. **Written replies and posts. Medium.** The text check, a preview of the final words, `wf board reply` with text from a file, `--edit` for a reply already posted, and `wf board post`.
+2. **Written replies and posts. Built in v2.25.0.** The text check, a preview of the final words, `wf board reply` with text from a file, `--edit` for a reply already posted, and `wf board post`.
 3. **Types, the log, and named clients. Medium to large.** Together, since a new type needs somewhere to go. Handling becomes one comment at a time, so `--from` and `--since` are safe. Each row keeps which version of a comment was read, so a story done over shows only what differs. The reader is run by a `wf` command, as `dev/issues.mjs` runs the issue reader, so its raw reply never passes through the session. First try the types on comments sorted by hand.
 4. **Closing the loop, and email. Medium.** Each run ends with the requests now built, and a reply drafted for each. Email files, if they are wanted.
 

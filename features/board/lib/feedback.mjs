@@ -1,5 +1,5 @@
-// `wf board feedback` and `wf board reply`: the client's comments on the
-// board, read back as open questions (docs/features/board-sync.md).
+// `wf board feedback`: the client's comments on the board, read back as open
+// questions (docs/features/board-sync.md). reply.mjs answers them.
 //
 // A comment is the client's when its creator's kind is `guest`. A team
 // member's counts too when it answers one of the bot's questions, as a reply
@@ -11,11 +11,11 @@
 // handled once a bot reply (voice.mjs isBot) sits in its thread after it, so
 // the repo keeps no state and the client sees no ids. One bot reply therefore
 // handles every comment before it in its thread, so a reply that leaves one
-// of them out is refused (threadLeft). A comment changed after the last bot
+// of them out is refused (reply.mjs threadLeft). A comment changed after the last bot
 // reply is listed apart, with the Q-IDs its replies named, until a reply
 // follows the change. scope.mjs narrows the whole to a story or an area.
 
-import { answeredReply, askedQuestion, changedReply, isBot, isPhaseLead, isPinned, loggedReply, notedReply } from "./voice.mjs";
+import { askedQuestion, coversOf, deliveredChunks, isBot, isPhaseLead, isPinned } from "./voice.mjs";
 import { columnText } from "./items.mjs";
 import { UPDATES_MAX } from "./monday.mjs";
 import { leftOutLines, scopeWords } from "./scope.mjs";
@@ -39,10 +39,33 @@ function keyedItems(config, board) {
 /** The ID of every synced item on the board, a story's or a work item's. */
 export const boardKeys = (config, board) => [...new Set(keyedItems(config, board).map(({ itemKey }) => itemKey))];
 
+/**
+ * Everything the bot said on the synced items: { id, story, itemId, item,
+ * inThread, text }, and `sync`, true for a comment sync keeps itself, the
+ * pinned one, a delivery note, or a question to the client.
+ */
+export function botSaid(config, board, meId) {
+  return keyedItems(config, board).flatMap(({ item, itemKey: story }) =>
+    item.updates.flatMap((top) =>
+      [top, ...(top.replies ?? [])]
+        .filter((update) => isBot(update, meId))
+        .map((update) => ({ id: update.id, story, itemId: item.id, item, inThread: update !== top, text: update.text_body, sync: update === top && (isPinned(top, meId) || Boolean(askedQuestion(top.text_body)) || deliveredChunks(top.text_body).length > 0) })),
+    ),
+  );
+}
+
+/** The item a story's or a work item's ID names on the board. Throws when none holds it, or two do, as a guest who types into the column can make it. */
+export function itemOf(config, board, key) {
+  const [found, second] = keyedItems(config, board).filter(({ itemKey }) => itemKey === key);
+  if (!found) throw new Error(`${key} has no item on the board`);
+  if (second) throw new Error(`two items hold the ID ${key}, ${found.item.id} and ${second.item.id}; clear it on the one that is not the kit's`);
+  return found.item;
+}
+
 const after = (a, b) => String(a ?? "") > String(b ?? "");
 
 /** The Q-IDs some bot replies name, each once. */
-const namedIn = (replies) => [...new Set(replies.flatMap((bot) => String(bot.text_body).match(/\bQ-\d{3,}\b/g) ?? []))];
+export const namedIn = (replies) => [...new Set(replies.flatMap((bot) => String(bot.text_body).match(/\bQ-\d{3,}\b/g) ?? []))];
 
 /**
  * What the bot did with one comment, from its thread, or null while no bot
@@ -52,7 +75,8 @@ const namedIn = (replies) => [...new Set(replies.flatMap((bot) => String(bot.tex
  *
  *   qids     named by the replies from the first after it up to the next comment
  *   later    named by the replies after those, which may be its own when it was replied to again
- *   missed   those first replies are fewer than the comments they followed, and no later
+ *   replies  the IDs of every reply after it
+ *   missed   those first replies answer fewer comments than they followed, and no later
  *            reply makes up for it, so one of those comments may never have been read
  */
 function answered(comment, comments, bots) {
@@ -65,12 +89,14 @@ function answered(comment, comments, bots) {
   const following = bots.slice(at);
   const own = following.filter((bot) => next === undefined || !after(bot.created_at, next));
   const qids = namedIn(own);
+  const covered = (list) => list.reduce((sum, bot) => sum + coversOf(bot.text_body), 0);
   return {
     at: first.created_at,
     last: bots.at(-1).created_at,
     qids,
     later: namedIn(following.slice(own.length)).filter((id) => !qids.includes(id)),
-    missed: sharing.length > own.length && from.length > following.length,
+    replies: following.map((bot) => bot.id),
+    missed: sharing.length > covered(own) && from.length > covered(following),
   };
 }
 
@@ -84,12 +110,6 @@ export const READ_FILE = ".cache/board/read.json";
 export function readNow(before, found, shown) {
   const still = new Set([found.pending, found.edited, found.handled].flat().map((entry) => entry.id));
   return Object.fromEntries([...[...before].filter(([id]) => still.has(id)), ...[shown.pending, shown.edited, shown.handled].flat().map((entry) => [entry.id, entry.version])]);
-}
-
-/** The comments that came, or changed, in the threads replied in while a batch was posted: `now` read after it, `found` before. */
-export function cameMeanwhile(found, now, threads) {
-  const before = new Map([found.pending, found.edited, found.handled].flat().map((entry) => [entry.id, entry.version]));
-  return [now.pending, now.edited, now.handled].flat().filter((entry) => threads.has(entry.threadId) && before.get(entry.id) !== entry.version);
 }
 
 /**
@@ -188,88 +208,13 @@ export function feedback(config, board, meId) {
         };
         const done = answered(comment, read.map((each) => each.comment), bots);
         if (!done) found.pending.push(entry);
-        else if (after(entry.version, done.last)) found.edited.push({ ...entry, qids: done.qids, later: done.later });
-        else found.handled.push({ ...entry, qids: done.qids, later: done.later, handledAt: done.at, missed: done.missed, changed: after(entry.version, done.at) });
+        else if (after(entry.version, done.last)) found.edited.push({ ...entry, qids: done.qids, later: done.later, replies: done.replies });
+        else found.handled.push({ ...entry, qids: done.qids, later: done.later, replies: done.replies, handledAt: done.at, missed: done.missed, changed: after(entry.version, done.at) });
       }
     }
   }
   return found;
 }
-
-/**
- * `wf board reply`'s arguments as groups, one per comment, split on `--`:
- * `<id> Q-012 Q-013 -- <id2> --noted`. Each group is { id, answer }.
- */
-export function replyGroups(args) {
-  const groups = [];
-  let current = [];
-  for (const arg of [...args, "--"]) {
-    if (arg !== "--") current.push(arg);
-    else if (current.length) {
-      const [id, ...rest] = current;
-      if (!rest.length) throw new Error(`${id}: name the Q-IDs it was logged as, or --noted`);
-      if (rest[0] === "--answered") {
-        if (rest.length !== 2) throw new Error(`${id}: --answered takes the one Q-ID the comment answers`);
-        groups.push({ id, answer: { answered: rest[1] } });
-      } else groups.push({ id, answer: rest.length === 1 && rest[0] === "--noted" ? "--noted" : rest });
-      current = [];
-    }
-  }
-  return groups;
-}
-
-/**
- * The comments a batch leaves out that its replies would hide: one still
- * waiting in a thread it replies in, which would read as handled, and one
- * marked `missed` where an edited comment gets its second reply, which would
- * make up the count and take the mark off. For a handled comment the mark's
- * going may be right, since the reply may be its first, so that is said, not
- * refused (markLost).
- */
-const threadLeft = (found, replies) => {
-  const named = new Set(replies.map((reply) => reply.entry.id));
-  const threads = new Set(replies.map((reply) => reply.threadId));
-  const twice = new Set(replies.filter((reply) => found.edited.includes(reply.entry)).map((reply) => reply.threadId));
-  return [...[...found.pending, ...found.edited].filter((entry) => threads.has(entry.threadId)), ...found.handled.filter((entry) => entry.missed && twice.has(entry.threadId))].filter((entry) => !named.has(entry.id));
-};
-
-/** The command that shows a story's comments to the blind reader, those already handled too when `again`. */
-export const readCommand = (story, again) => `npx --no wf board feedback --brief${again ? " --again" : ""} --story ${story}`;
-
-/** The `missed` comments whose mark a batch's replies to handled ones in their thread may take off, though they were not what it replied to. */
-export function markLost(found, replies) {
-  const named = new Set(replies.map((reply) => reply.entry.id));
-  const threads = new Set(replies.filter((reply) => found.handled.includes(reply.entry)).map((reply) => reply.threadId));
-  return found.handled.filter((entry) => entry.missed && threads.has(entry.threadId) && !named.has(entry.id));
-}
-
-/**
- * Every reply in one batch, checked before any is posted. The second and later
- * replies on an item are short, from what the batch itself posts, so the read
- * lag never gives one item two full replies. `again` lets it reply to a
- * comment already handled. `read` holds the version of each comment a
- * `wf board feedback` here has shown, by its ID, so one not shown, or changed
- * since, is refused, not answered unread; null checks none.
- */
-export function replyBatch(config, found, groups, openIds, { again = false, read = null } = {}) {
-  const seen = new Set();
-  const repliedItems = new Set();
-  const replies = groups.map(({ id, answer }) => {
-    if (seen.has(id)) throw new Error(`${id} is named twice`);
-    seen.add(id);
-    const reply = replyFor(config, found, id, answer, openIds, { repliedItems, again });
-    if (read && read.get(id) !== reply.entry.version) throw new Error(`${id} on ${reply.entry.story} was ${read.has(id) ? "changed on the board after it was read" : "never read here"}; read it first, with ${readCommand(reply.entry.story, found.handled.includes(reply.entry))}`);
-    repliedItems.add(reply.itemId);
-    return reply;
-  });
-  const left = threadLeft(found, replies);
-  if (left.length)
-    throw new Error(`a reply handles every comment before it in its thread, and this batch leaves out ${left.map((entry) => `${entry.id} on ${entry.story}`).join(", ")}; read ${left.length === 1 ? "it" : "them"} with ${[...new Set(left.map((entry) => readCommand(entry.story, left.some((each) => each.missed && each.story === entry.story))))].join(" and ")}, and name ${left.length === 1 ? "it" : "them"} in the batch too${left.some((entry) => entry.missed) ? ", with --again first" : ""}, or leave the thread for later`);
-  return replies;
-}
-
-/** A reply's arguments again, as `replyGroups` reads them, to post what a stopped batch left. */
-export const groupArgs = (groups) => groups.map(({ id, answer }) => `${id} ${answer.answered ? `--answered ${answer.answered}` : [answer].flat().join(" ")}`).join(" -- ");
 
 const who = (entry) => (entry.from === "team" ? "team" : "client");
 
@@ -277,7 +222,7 @@ const who = (entry) => (entry.from === "team" ? "team" : "client");
 const loggedWords = ({ qids, later }, none) => `${qids.join(", ") || none}${later.length ? `; later replies in its thread name ${later.join(", ")}` : ""}`;
 
 /** What the bot did with a handled comment before, in brackets for its line. */
-const beforeWords = ({ qids, later, handledAt, missed, changed }) =>
+export const beforeWords = ({ qids, later, handledAt, missed, changed }) =>
   [
     `handled ${handledAt.slice(0, 10)}, ${qids.length ? "as " : ""}${loggedWords({ qids, later }, "noted")}`,
     changed ? "changed after its first reply" : "",
@@ -311,37 +256,6 @@ export function feedbackLines(shown) {
   return [...out, ...sections, ...none, ...leftOutLines(shown)];
 }
 
-/**
- * The reply to post for a comment that waits, new or edited, or with `again`
- * one already handled: { itemId, threadId, body, entry }. `answer` is a list
- * of Q-IDs, each open in the questions log, or "--noted".
- */
-export function replyFor(config, found, updateId, answer, openIds, { repliedItems = new Set(), again = false } = {}) {
-  const named = (list) => list.find((each) => each.id === String(updateId));
-  const edited = named(found.edited);
-  const entry = named(found.pending) ?? edited ?? (again ? named(found.handled) : undefined);
-  if (!entry) {
-    const handled = named(found.handled);
-    throw new Error(handled ? `${updateId} is ${beforeWords(handled)}; to reply to it once more, put --again first` : `${updateId} is not a new comment from the client or the team; run wf board feedback`);
-  }
-  const name = config.board.bot.name;
-  // Short once the item holds a bot reply, or got one earlier in this batch, which monday's reads may not show yet.
-  const short = entry.botReplied || repliedItems.has(entry.itemId);
-  // A teammate gets the bot's team wording, with no thanks for raising it.
-  const team = entry.from === "team";
-  if (answer === "--noted") return { itemId: entry.itemId, threadId: entry.threadId, body: edited ? changedReply(name, [], { team }) : notedReply(name, { short, team }), entry };
-  if (answer?.answered) {
-    if (entry.answers !== answer.answered) throw new Error(`${updateId} answers ${entry.answers ?? "no question of the team's"}, not ${answer.answered}`);
-    return { itemId: entry.itemId, threadId: entry.threadId, body: answeredReply(name, answer.answered, { team }), entry };
-  }
-  if (!answer.length) throw new Error("name the Q-IDs it was logged as, or --noted");
-  for (const id of answer) {
-    if (!/^Q-\d{3,}$/.test(id)) throw new Error(`${id} is not a Q-ID such as Q-012`);
-    if (!openIds.has(id)) throw new Error(`${id} is not in the open questions log; add it with wf question add first`);
-  }
-  return { itemId: entry.itemId, threadId: entry.threadId, body: edited ? changedReply(name, answer, { team }) : loggedReply(name, answer, { short, team }), entry };
-}
-
 /** The kinds of question the reader sorts a comment into, each answered by the role `decisions` names for it. */
 export const QUESTION_KINDS = ["design", "scope", "architecture", "missing-information"];
 
@@ -369,8 +283,8 @@ export function briefSummary(shown, file) {
     reader: "feedback-reader",
     scope,
     pending: shown.pending.map(plain),
-    edited: shown.edited.map((entry) => ({ ...plain(entry), qids: entry.qids, later: entry.later })),
-    handled: shown.handled.map((entry) => ({ ...plain(entry), qids: entry.qids, later: entry.later, handledAt: entry.handledAt, missed: entry.missed, changed: entry.changed })),
+    edited: shown.edited.map((entry) => ({ ...plain(entry), qids: entry.qids, later: entry.later, replies: entry.replies })),
+    handled: shown.handled.map((entry) => ({ ...plain(entry), qids: entry.qids, later: entry.later, replies: entry.replies, handledAt: entry.handledAt, missed: entry.missed, changed: entry.changed })),
     areas,
     outside,
     handledHere,

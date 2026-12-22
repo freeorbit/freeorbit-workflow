@@ -4,6 +4,33 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.25.0: the bot answers in words a person approved, changes a reply it gave, and posts a new comment on a story
+
+The bot could say three things to a client: logged as Q-012, noted, and thanks for the answer. What the team understood, what happens next, or why not had to be typed on monday by hand, and a reply it gave could not be changed. Now a reply or a new comment takes words of its own, shown to a person first. Step 2 of the design in `docs/features/board-feedback.md`.
+
+### Upgrading
+
+1. Pin `v2.25.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync`.
+2. Nothing to set. The bot's set replies are as they were.
+3. The first time, try a written reply and an edit on a comment that matters little. Neither was posted to a live board before this release.
+
+### Added
+
+- **`wf board reply <id> [Q-ID ...] --text <file>`** answers in the file's words: paragraphs, `- ` bullets, and `**bold**`, at most 1500 characters. The first run shows the exact words and a code, and posts nothing. The same command with `--write <code>` posts them, and only them.
+- **`wf board reply --edit <id> --text <file>`** puts a reply the bot gave in other words, in place, and keeps its Q-IDs. It takes the comment's ID, or the reply's own when several follow the comment.
+- **`wf board post <ID> --text <file>`** puts a new comment on a story or a work item. It answers no comment, and the same words are refused twice on one item.
+- **`wf board reply <id>,<id> ...`** answers several comments of one thread with one reply, in set words or its own, so the client gets one notice.
+- **`/board-feedback`** suggests a written reply for a request or an issue, shows it whole before the yes, and takes "change what Orbit said on ..." and "post a note on APP-01".
+
+### Changed
+
+- **`wf board feedback --brief --again`** lists the IDs of the bot's `replies` to each comment, for an edit.
+
+### Security
+
+- **What a written reply may hold.** The words come only from a file under `.cache/board/words/`, and are refused with what looks like a link, a web or email address, a file name or path, code, a character that does not show, or an ID but a story's. No check knows every address or what words mean, so the person reads them whole.
+- **Read back.** A written comment monday did not keep as sent fails the run, and says how it differs.
+
 ## v2.24.0: board feedback for one story or area, a second look at what was handled, and no comment hidden by a reply
 
 `wf board feedback` read every comment that waited or none, and one already handled could not be read again. One bot reply also marks every earlier comment in its thread as handled, so a reply to one could hide another nobody had read. Now a run takes one story or area, `--again` brings back what was handled there, and a reply that would hide a comment is refused. Step 1 of the design in `docs/features/board-feedback.md`.
