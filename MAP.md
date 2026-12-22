@@ -78,6 +78,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## docs/features/
 
 - `ask-blocks.md`: How an ask page grows from a list of questions into a page made of parts: text, numbers, tables, diffs, charts, and the questions among them.
+- `board-feedback.md`: How the client's feedback on the monday.com board could be fetched by story or area, kept as more than questions, answered in full sentences, and told apart by client.
 - `board-sync.md`: How the kit shows a project's stories on a monday.com board for its client: the design `wf board` was built from, from v0.32.0, kept current with it.
 - `check-groups.md`: Why the check workflow splits into groups, what it does by default, and what was weighed and left out.
 - `later-questions.md`: A question marked "Later" on an ask page keeps the options, reasons, and recommendation it was asked with, and the people who answer it see where it came from.
@@ -359,6 +360,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `monday.mjs`: A small monday.com GraphQL client for `wf board`.
 - `proof.mjs`: How each acceptance line of a story was checked, for its pinned comment while board.proof is on: read from the proof file `wf done chunk` commits for each of its chunks (docs/lib/logs/proof.mjs), eac…
 - `prs.mjs`: Each finished chunk's pull request, from git history: the squash commit that added the chunk's row to the done list ends its subject with "(#N)", as GitHub writes it, and a merge commit says "Merge p…
+- `scope.mjs`: Which of the board's comments one `wf board feedback` shows: the stories and areas `--story` and `--area` name, and with `--again` those already handled there.
 - `settings.mjs`: Checks on the `board` config that the board commands, wf github, and doc:check share.
 - `setup.mjs`: `wf board setup [--create]`: the board's columns, status labels, done labels, rollups, and grouped views against the config, and with --create, what is missing made and what differs fixed.
 - `status.mjs`: A story's status for the board, from the build order (docs/features/board-sync.md#status):

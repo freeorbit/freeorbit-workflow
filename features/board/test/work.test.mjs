@@ -488,7 +488,7 @@ test("feedback reads a guest's comment on a step as it reads one on a story, key
   await run(["sync"], monday);
   workOf(monday, "W-APP-02").updates.push({ id: "c1", body: "Sent them today.", text_body: "Sent them today.", creator_id: "55", creator: { name: "Glen", kind: "guest" }, created_at: "2026-11-21T01:00:00Z", replies: [] });
   const out = [];
-  assert.equal(await runBoard(context(), ["feedback"], { env: { MONDAY_API_TOKEN: TOKEN }, fetch: monday.fetch, log: (line) => out.push(line), git: () => "" }), 0);
+  assert.equal(await runBoard(context(), ["feedback"], { env: { MONDAY_API_TOKEN: TOKEN }, fetch: monday.fetch, log: (line) => out.push(line), git: () => "", writeFile: () => {} }), 0);
   assert.ok(out.includes("W-APP-02  1.2 Get the lockout policy from the client"), out.join("\n"));
   assert.ok(out.includes("  > Sent them today."));
   const board = { items: [], subitems: [{ id: "5", name: "Phase", column_values: [{ id: "work_id", text: "W-APP-P1" }], updates: [{ id: "u1", text_body: "🤖 I'm Orbit\nAbout this phase\nLead.", creator_id: "7", replies: [{ id: "r1", text_body: "Why?", creator: { kind: "guest" }, created_at: "b" }] }] }] };
