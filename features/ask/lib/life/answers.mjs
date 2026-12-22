@@ -2,7 +2,8 @@
 // Markdown for the agent and the record, and turned into rows of the
 // decisions and open-questions logs.
 
-import { addDecision } from "../../../docs/lib/logs/decisions.mjs";
+import { idBatch, want } from "../../../docs/lib/ids/reserve.mjs";
+import { addDecision, decisionFiles } from "../../../docs/lib/logs/decisions.mjs";
 import { addQuestion, askedOn } from "../../../docs/lib/logs/questions.mjs";
 import { CHUNK_ID } from "../../../docs/lib/lanes.mjs";
 import { stillToDo } from "../buildorder.mjs";
@@ -392,6 +393,19 @@ export function recordAnswers(root, config, spec, record, date, later = [], done
     }
     return recorded.get(`${spec.id}#${question}`);
   };
+  // Every ID the page needs, reserved in one go at the first, since each reservation is a few seconds on the network.
+  const take = idBatch(root, config, () => {
+    const count = new Map();
+    const files = decisionFiles(config);
+    for (const q of spec.questions) {
+      const value = answers[q.id];
+      const file = files.find((each) => each.id === q.record);
+      if (value?.decide === "later") {
+        if (!recordedAs(q.id)) count.set("Q", (count.get("Q") ?? 0) + 1);
+      } else if (value && file && value.choice != null && !S.inNote(value)) count.set(`D-${file.prefix}`, (count.get(`D-${file.prefix}`) ?? 0) + 1);
+    }
+    return [...count].map(([series, n]) => want(series === "Q" ? "question" : "decision", series, { count: n, next: 1 }));
+  });
   for (const q of spec.questions) {
     const value = answers[q.id];
     if (!value) continue;
@@ -416,7 +430,7 @@ export function recordAnswers(root, config, spec, record, date, later = [], done
         const onDate = again.startsWith("date:") ? again.slice(5) : "";
         const revisit = chunk !== "none" ? "" : onDate ? `on ${onDate}` : `the next ask about ${spec.id}`;
         const note = [value.note ? clip(value.note) : "", chunk !== "none" && onDate ? `Ask again on ${onDate}.` : ""].filter(Boolean).join(" ");
-        const id = addQuestion(root, config, { chunk, question: clip(q.text), needs, from: spec.from || "developer", date, revisit, note, asked: { page: spec.id, question: q.id } });
+        const id = addQuestion(root, config, { chunk, question: clip(q.text), needs, from: spec.from || "developer", date, revisit, note, asked: { page: spec.id, question: q.id } }, take);
         lines.push(`${q.id}: open question ${id}, for ${needs}`);
         // The questions left for later, for a caller that sends them on, such as to a team server.
         later.push({ qid: id, question: q, needs, note: value.note ?? "", chunk });
@@ -427,7 +441,7 @@ export function recordAnswers(root, config, spec, record, date, later = [], done
         const picks = Array.isArray(value.choice) ? value.choice : [value.choice];
         const decision = `${clip(q.text)} ${picks.map((id) => labelOf(q, id)).join(", ")}${value.other ? `: ${clip(value.other)}` : ""}`;
         const why = clip(value.note || picks.map((id) => q.options.find((each) => each.id === id)?.why).filter(Boolean).join("; ") || `chosen on the ask page ${spec.id}`);
-        lines.push(`${q.id}: ${addDecision(root, config, q.record, decision, why, date)}`);
+        lines.push(`${q.id}: ${addDecision(root, config, q.record, decision, why, date, take)}`);
       } else if (spec.template === "signoff" && spec.chunk && ACCEPTANCE_ID.test(q.id) && WALKED.has(value.choice)) {
         // The day it was recorded: the answer's own time is the browser's to say.
         walks.set(q.id, { chunk: spec.chunk, verdict: value.choice, who: who(q.id), date, note: clip(value.note ?? "") });

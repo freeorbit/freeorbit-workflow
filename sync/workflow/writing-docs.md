@@ -105,7 +105,7 @@ Learn what the documents hold before deciding what to build.
 
 - **A phase.** A `## Phase N. Title` heading, numbered 1, 2, 3 in order, a new one last. Under it a one-sentence lead, then the table. Other `##` sections are the team's and are not read.
 - **A step.** `ID`, then `Step`, `Who`, and `Status`. `Leaves behind` and `Unblocks` are optional.
-  - `ID` is `W-<prefix>-<nn>`, never reused. A step keeps it when renumbered, so its board item keeps the client's replies.
+  - `ID` is `W-<prefix>-<nn>`, from `npx wf id next work <area>`, never reused. A step keeps it when renumbered, so its board item keeps the client's replies.
   - `Step` is the step's number under its phase, then what is done.
   - `Unblocks` lists the story IDs the step unblocks, comma-separated.
 - **Status.** One of these words, then a comma or colon and anything the client should read, such as `Later: after 1.7`.

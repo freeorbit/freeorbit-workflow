@@ -1,6 +1,6 @@
 {
   "name": "freeorbit-workflow",
-  "version": "2.20.0",
+  "version": "2.21.0",
   "description": "The Freeorbit agent workflow: one Claude Code plugin, wf, shared with OpenCode, and the scripts it runs.",
   "license": "MIT",
   "type": "module",

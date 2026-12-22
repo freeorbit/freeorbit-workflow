@@ -38,7 +38,8 @@ The project's test-data commands run through `npx wf testdata <command> <area> [
 
 The designer's volume is counted by the tool, never left to its judgement. On every run:
 
-1. **Before.** Run `npx wf testdata budget <area> <ids>` and paste its `Budget:` block into the prompt, as it prints it. It holds counts, limits, and the next free IDs, not rules, so the designer stays blind.
+1. **Before.** Run `npx wf testdata budget <area> <ids>` and paste its `Budget:` block into the prompt, as it prints it. It holds counts, limits, and the IDs reserved for this run, not rules, so the designer stays blind.
+   - Those IDs are given again until they are in the spec, so run one designer at a time for an area.
 2. **After.** Save what the designer returned to `.cache/testdata/<area>-return.md` and run `npx wf testdata delta <area> <that file>`.
    - It refuses, as not checked, a file left empty, and a delta with no `Need:` line or without the sections its `Need:` names, since a return not saved whole is under every cap. Save the whole return again, or run the designer again if it is lost.
    - It fails when the return holds more than `testdata.limits.questions` questions, more than `testdata.limits.propose` proposed acceptance lines for a story, or any check row.

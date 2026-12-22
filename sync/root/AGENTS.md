@@ -60,6 +60,7 @@ Efficiency that leads to our outcome is how we work, in every chat and every tas
 - **Issues.** An issue that took real debugging gets an entry in [troubleshooting.md]({{logs.troubleshooting}}) in the same change, including one fixed by a workaround or left open. Search the log before debugging a symptom that looks familiar.
 - **Search before you read.** Find the entry, then read only that.
   - `npx wf id <ID>` says what an ID is, where it is defined, and every line that cites it, in docs and code. The patterns are in [ids.md]({{docs.workflow}}/ids.md).
+  - A new ID written by hand, such as a story's or a chunk's, comes from `npx wf id next <kind> [area]`, never from counting on: another branch may have that number.
   - `npx wf doc:find <ID, date, or heading> [path]` prints each section, row, or bullet that starts with it. Grep for a word inside an entry.
   - A log in `docs/log/`: never read one whole. The one exception is the efficiency log, read whole at its check.
   - Any other doc: read it whole when you need how it fits together (a review, a design change, a debug that crosses sections), or you would search it three or more times. Over about 15 KB, which `npx wf doc:facts growth` lists, read by section.

@@ -2,7 +2,9 @@
 // branch, defines too, for something else. Each branch takes "the next free
 // one in its checkout", so two branches made side by side take the same
 // decision, finding, or question numbers, and the second merge renumbers them
-// by hand (Freeorbit, 2026-11-19 and 2026-11-21). Fetching main cannot see a
+// (Freeorbit, 2026-11-19 and 2026-11-21). reserve.mjs keeps that from happening;
+// this finds what still slips by: an ID taken by hand, by an older kit, or
+// with no way to reach origin. Fetching main cannot see a
 // branch not yet merged, so every open remote branch is read too.
 //
 // An ID is defined where doc:check and `wf id` say it is: the first cell of a
@@ -19,6 +21,7 @@ import { spawnSync } from "node:child_process";
 import { join, posix } from "node:path";
 
 import { idKinds, kindIn } from "./ids.mjs";
+import { SILENT } from "./seen.mjs";
 import { CHUNK_ID } from "../lanes.mjs";
 import { matcher, readText } from "../../../config/lib/config.mjs";
 import { gitProgram } from "../../../../shared/shell.mjs";
@@ -104,11 +107,11 @@ export function definedIn(entries, config) {
 }
 
 /** Git, with no prompt for a password and a time limit, so a check never waits on the network for good. */
-const run = (root, args, extra = {}) =>
-  spawnSync(gitProgram(), args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 60_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, ...extra });
+export const run = (root, args, extra = {}) =>
+  spawnSync(gitProgram(), args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 60_000, env: { ...process.env, ...SILENT }, ...extra });
 
 /** Git's answer, or an error that says what failed. */
-function must(root, args) {
+export function must(root, args) {
   const res = run(root, args);
   if (res.status === 0) return res.stdout;
   throw new Error(`git ${args[0]} failed: ${String(res.stderr || res.error?.message || `exit ${res.status}`).trim()}`);
@@ -157,6 +160,22 @@ export function newIds(root, config, base, ref = null, only = null) {
   return new Map([...found].filter(([id]) => !before.has(id)));
 }
 
+/** Origin's names for this branch itself, and for no branch: origin/HEAD. */
+function ownRefs(root) {
+  const own = new Set(["origin/HEAD", "origin", `origin/${run(root, ["branch", "--show-current"]).stdout.trim()}`]);
+  const upstream = run(root, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"]);
+  if (upstream.status === 0) own.add(upstream.stdout.trim());
+  return own;
+}
+
+/** The IDs that came with an open branch this one is built on, each with that branch: a Map. They are its to renumber. */
+export function idsBelow(root, config) {
+  const main = `origin/${config.design.base}`;
+  const own = ownRefs(root);
+  const refs = must(root, ["for-each-ref", "--merged=HEAD", `--no-merged=${main}`, "--format=%(refname:short)", "refs/remotes/origin"]).split("\n").filter((ref) => ref && !own.has(ref));
+  return new Map(refs.flatMap((ref) => [...newIds(root, config, must(root, ["merge-base", main, ref]).trim(), ref).keys()].map((id) => [id, ref])));
+}
+
 /**
  * Each ID this branch defines anew that main, or an open remote branch,
  * defines anew too, by other words, as { clashes: [{ id, refs }], notes }.
@@ -175,9 +194,7 @@ export function idClashes(root, config, { fetch = true } = {}) {
   if (run(root, ["rev-parse", "--verify", "--quiet", main]).status !== 0) return { clashes: [], notes: [...notes, `No ${main} yet, so no other branch to check against.`] };
   const mine = newIds(root, config, must(root, ["merge-base", main, "HEAD"]).trim());
   if (!mine.size) return { clashes: [], notes };
-  const own = new Set(["origin/HEAD", "origin", `origin/${run(root, ["branch", "--show-current"]).stdout.trim()}`]);
-  const upstream = run(root, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"]);
-  if (upstream.status === 0) own.add(upstream.stdout.trim());
+  const own = ownRefs(root);
   // Branches whose work HEAD holds already share nothing new with it.
   const refs = must(root, ["for-each-ref", "--no-merged=HEAD", "--format=%(refname:short)", "refs/remotes/origin"]).split("\n").filter((ref) => ref && !own.has(ref));
   const clashes = new Map();
@@ -202,6 +219,6 @@ export function clashLines({ clashes, notes }) {
   return [
     ...out,
     ...clashes.map(({ id, refs }) => `${id}: also new on ${refs.join(", ")}`),
-    `${clashes.length} ${clashes.length === 1 ? "ID clashes" : "IDs clash"}: renumber them here to the next ones free on every branch, then run this again.`,
+    `${clashes.length} ${clashes.length === 1 ? "ID clashes" : "IDs clash"}: renumber them with npx wf id renumber --write, then run this again.`,
   ];
 }

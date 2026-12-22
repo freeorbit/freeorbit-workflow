@@ -53,7 +53,7 @@ The `Budget:` block is counted by the project's tool, and it is a limit, not a g
 
 - **Fixtures.** Each story's line says how many edge-case fixtures it holds across the whole area, some in files you were not given, and how many it may. A story with no room gets none: merge a new case into a row with axes, or make it a class of its input. A fixture counts for every story it cites.
 - **Questions and proposed acceptance lines.** The block gives the most you may return of each, the most important first.
-- **Next free IDs.** The block gives the next rule, gap, and dataset ID. Number on from them.
+- **Next free IDs.** The block gives the run of rule, gap, and dataset IDs reserved for you, or the next one of each. Number on from the first, and never past the last of a run: another branch may hold the next.
 - **Rank what you return.** Put first what would cost the user most if wrong. Leave out what nobody would change a story for.
 
 Volume is a cost. A short spec that is read beats a complete one that is skimmed.
@@ -82,7 +82,7 @@ The area's rules come first: `core.md`, `formats.md`, and the flow area's own ru
   - Propose nothing an accepted rule or another story's line already says.
   - The proof table, `| Line | By |`, is the main agent's. Leave it alone.
 - **About a page a file.** Keep each file to about `testdata.limits.lines` lines. A flow area past a page becomes a folder: `README.md`, `rules.md`, `data.md`, `states.md`, `gaps.md`, and one topic file per part of the flow. A part under about 15 lines goes in a sibling.
-- **Every ID carries the area's prefix**: rules `R-<prefix>-NN`, gaps `G-<prefix>-NN`, datasets `### DS-<prefix>-NN.`, each the area's next free number, never reused. A fixture, state, or input name is unique across the app too: follow the pattern the area's files already use, else start it with the area or flow, such as `gmail-move-`.
+- **Every ID carries the area's prefix**: rules `R-<prefix>-NN`, gaps `G-<prefix>-NN`, datasets `### DS-<prefix>-NN.`, each numbered on from the Budget block's, never reused. A fixture, state, or input name is unique across the app too: follow the pattern the area's files already use, else start it with the area or flow, such as `gmail-move-`.
 - **Dropped stays dropped.** The README's `## Dropped` table lists rows the owner dropped. Never propose one again, under its ID or in other words.
 - **A glossary.** A domain word an owner might not know gets a row in the area's `glossary.md`: `| Term | Plain meaning |`.
 - **Reuse.** A new story mostly adds its ID to existing rules, datasets, and input classes. Do not invent a new persona, mailbox, or seed when a dataset that already covers the story can take it.

@@ -1,6 +1,6 @@
 // The wf commands of the docs, always on: `wf doc:find`, `wf doc:facts`, and `wf doc:check`, the docs' entries, facts,
-// and checks; `wf docs sync | languages`, the kit's docs kept in step; `wf id`, where an ID is defined and cited, and
-// its clashes; and `wf decision` and `wf question`, the logs. bin/wf.mjs takes them in; each loads its code only when
+// and checks; `wf docs sync | languages`, the kit's docs kept in step; `wf id`, where an ID is defined and cited, its
+// clashes, and the next one; and `wf decision` and `wf question`, the logs. bin/wf.mjs takes them in; each loads its code only when
 // run.
 
 import { relative, resolve, sep } from "node:path";
@@ -69,7 +69,7 @@ export const commands = {
     return 0;
   },
 
-  /** `wf id <ID> [--all]`: where an ID is defined, and every place that cites it. */
+  /** `wf id`: where an ID is defined and cited, or with a word first, its clashes, the next one, and renumbering. */
   async id(args) {
     if (args.includes("--clashes")) {
       const { idClashes, clashLines } = await import("./lib/ids/clash.mjs");
@@ -78,9 +78,23 @@ export const commands = {
       for (const line of clashLines(found)) console.log(line);
       return found.clashes.length ? 1 : 0;
     }
+    if (args[0] === "next") {
+      const { runNext } = await import("./lib/ids/next.mjs");
+      const root = projectRoot();
+      return runNext(root, loadConfig(root), args.slice(1));
+    }
+    if (args[0] === "renumber") {
+      const stray = strayArgs(args.slice(1), (arg) => arg === "--write" || arg === "--no-fetch", "wf id renumber [--write] [--no-fetch]");
+      if (stray) return stray;
+      const { renumber } = await import("./lib/ids/renumber.mjs");
+      const root = projectRoot();
+      const { lines, left } = renumber(root, loadConfig(root), { write: args.includes("--write"), fetch: !args.includes("--no-fetch") });
+      for (const line of lines) console.log(line);
+      return left ? 1 : 0;
+    }
     const target = args.find((a) => !a.startsWith("--"));
     if (!target) {
-      console.log("Usage: wf id <ID> [--all]   such as R-GM-119, C-GM-41, GM-07, D-GM-101, Q-113, or a fixture's name; the patterns are in docs/workflow/ids.md\n       wf id --clashes [--no-fetch]   the IDs this branch adds that main or an open branch adds too");
+      console.log("Usage: wf id <ID> [--all]   such as R-GM-119, C-GM-41, GM-07, D-GM-101, Q-113, or a fixture's name; the patterns are in docs/workflow/ids.md\n       wf id --clashes [--no-fetch]   the IDs this branch adds that main or an open branch adds too\n       wf id next <kind> [area] [--count <n>]   reserve the next ID of a kind, so no other branch takes it\n       wf id renumber [--write]   give this branch's clashing IDs new ones, where this branch wrote them");
       return 2;
     }
     const { findId, idLines } = await import("./lib/ids/find.mjs");

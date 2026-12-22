@@ -98,7 +98,11 @@ export function budgetLines(result, limits) {
   for (const f of result.flows) lines.push(`- ${f.name}: fixtures ${room(f.fixtures, f.cap)}`);
   lines.push(`- At most ${limits.propose} proposed acceptance lines a story and ${limits.questions} questions in all, the most important first; anything past that is cut.`);
   lines.push(`- A file holds about ${limits.lines} lines, and a flow area about ${limits.areaKB} KB.`);
-  if (result.next?.R) lines.push(`- Next free IDs: ${result.next.R} for a rule, ${result.next.G} for a gap, ${result.next.DS} for a dataset.`);
+  if (result.next) {
+    const run = (letter, one, many) => (result.block?.[letter] ? `${result.block[letter]} for ${many}` : result.next[letter] ? `${result.next[letter]} for a ${one}` : null);
+    const ids = [run("R", "rule", "rules"), run("G", "gap", "gaps"), run("DS", "dataset", "datasets")].filter(Boolean);
+    if (ids.length) lines.push(`- Next free IDs: ${ids.join(", ")}.${Object.keys(result.block ?? {}).length ? " A run is reserved for you: use none past its last." : ""}`);
+  }
   if (result.over.length) {
     lines.push("", "Over budget:");
     for (const each of result.over) lines.push(`  ${each.text}`);

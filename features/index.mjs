@@ -101,7 +101,7 @@ export const ALWAYS_ON = {
   agents: [],
   docs: ["ai-tools", "asking", "branches", "build-order", "efficiency", "four-steps", "ids", "overview", "tools", "writing-docs", "root/AGENTS", "root/CLAUDE"],
   gates: ["onBranch", "quickPaths", "quickCheck", "fullCheck", "docCheck", "signoffs", "chunkNamed", "followUpDone", "rowFound", "waitsDone", "contractCheck", "contractBreaking", "idClashes", "modelMatches"],
-  config: ["project", "team", "kind", "people", "roles", "scopes", "areas", "decisions", "docs", "stories", "buildOrder", "logs", "efficiency", "decisionTopics", "design", "github", "tracks", "check", "lanes", "branches", "commits", "ai", "hooks", "growth", "extensions", "features", "ask"],
+  config: ["project", "team", "kind", "people", "roles", "scopes", "areas", "decisions", "docs", "ids", "stories", "buildOrder", "logs", "efficiency", "decisionTopics", "design", "github", "tracks", "check", "lanes", "branches", "commits", "ai", "hooks", "growth", "extensions", "features", "ask"],
 };
 
 /** Parts that were switchable features and are always on now: ask, since v2.1.0. */

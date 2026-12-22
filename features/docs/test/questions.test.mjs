@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { emptyOpen, emptyResolved } from "../lib/logs/questions.mjs";
-import { addQuestion, noteAnswer, blockingRows, storyList, insertRow, looseBullets, nextId, questionCounts, questionProblems, questionRows, resolveQuestion, revisitTriggers, untiedRows } from "../lib/logs/questions.mjs";
+import { addQuestion, noteAnswer, blockingRows, storyList, insertRow, looseBullets, nextNumber, questionCounts, questionProblems, questionRows, resolveQuestion, revisitTriggers, untiedRows } from "../lib/logs/questions.mjs";
 import { status } from "../lib/facts.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -111,8 +111,8 @@ test("only rows under a chunk's heading block a merge", () => {
 });
 
 test("the next ID is past every one in both logs", () => {
-  assert.equal(nextId([fixture("open.md"), fixture("resolved.md")]), "Q-015");
-  assert.equal(nextId(["", ""]), "Q-001");
+  assert.equal(nextNumber([fixture("open.md"), fixture("resolved.md")]), 15);
+  assert.equal(nextNumber(["", ""]), 1);
 });
 
 test("a row goes into its heading's table, which is made in place of None. or before the untied heading", () => {
@@ -181,7 +181,7 @@ test("a row a union merge put below another branch's answer bullet is still the 
   // Branch A added Q-002 and its answer; main added Q-003; git's union merge keeps both, A's first.
   const merged = `# Resolved questions\n\n${head}\n| Q-001 | One? | owner | developer | none | 2026-11-01 | 2026-11-02 | none: done |\n| Q-002 | Two? | owner | developer | none | 2026-11-01 | 2026-11-03 | none: done |\n\n- **Q-002.** Answer (ana, on the team server, 2026-11-03): yes\n| Q-003 | Three? | owner | developer | none | 2026-11-01 | 2026-11-03 | none: done |\n`;
   assert.deepEqual(questionRows(merged).map((row) => row.id), ["Q-001", "Q-002", "Q-003"]);
-  assert.equal(nextId([merged]), "Q-004", "no ID is given twice");
+  assert.equal(nextNumber([merged]), 4, "no ID is given twice");
   assert.deepEqual(check({ [RESOLVED]: merged }), []);
   // A paragraph still ends a table, as a heading does.
   assert.deepEqual(questionRows(`${head}\n| Q-001 | One? | owner | developer | none | 2026-11-01 | 2026-11-02 | none: done |\n\nA note.\n| Q-009 | Stray? |`).map((row) => row.id), ["Q-001"]);

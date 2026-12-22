@@ -35,6 +35,9 @@ export const DESCRIPTIONS = {
   "docs.longDecisions": "Decisions files still in their long form, before their shortening pass; their cells are not counted.",
   "docs.union": "Logs whose rows are only added, never edited in place, so they merge by union in .gitattributes. Unless set, it follows where logs.* and buildOrder.* keep them.",
 
+  ids: "How new IDs get their numbers.",
+  "ids.shared": "Whether a new ID's number is reserved in the shared counter on origin, the ref refs/wf/ids, so branches made side by side never take the same one. Off, nothing is pushed, and a new ID takes the next number after every branch and worktree this clone has.",
+
   stories: "Where the user stories are.",
   "stories.files": "The story files; each `### <PREFIX>-NN.` heading in them defines a story others may cite.",
 
