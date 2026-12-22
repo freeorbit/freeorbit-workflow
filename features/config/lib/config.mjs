@@ -133,6 +133,7 @@ export function valueProblems(config, given = config) {
   // How long archived fixed findings are kept: no limit, or a number of days or weeks.
   if (typeof config.logs?.ledgerKeepFor !== "string" || !/^(?:[1-9]\d{0,3}[dw])?$/.test(config.logs.ledgerKeepFor)) problems.push(`logs.ledgerKeepFor is "" for no limit, or a number of days or weeks, such as "90d" or "12w", not ${JSON.stringify(config.logs?.ledgerKeepFor)}`);
   if (config.logs?.ledgerKeepFor && config.logs?.ledgerKeep !== "archive") problems.push(`logs.ledgerKeepFor is "${config.logs.ledgerKeepFor}", but logs.ledgerKeep is "${config.logs?.ledgerKeep}", which keeps nothing to age; set it to "archive", or leave ledgerKeepFor out`);
+  if (typeof config.ids?.shared !== "boolean") problems.push(`ids.shared is true or false, not ${JSON.stringify(config.ids?.shared)}`);
   if (typeof config.review?.prComment !== "boolean") problems.push(`review.prComment is true or false, not ${JSON.stringify(config.review?.prComment)}`);
   // The scripts the e2e tester may eval in the page: the guard's rule (evalsOf), which blocks the tester on any other value.
   const evals = config.e2e?.evals;

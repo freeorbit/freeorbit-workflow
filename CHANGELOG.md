@@ -4,6 +4,36 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.21.0: a new ID is reserved in a counter the team shares, so branches made side by side never take the same one
+
+Each branch took the next free number in its own checkout, so two branches made side by side took the same decision, question, finding, or chunk ID, and the second to merge renumbered its own by hand, sometimes onto a number a third branch had. Now `wf` reserves each number first, in one counter on `origin` that every clone, worktree, and agent shares.
+
+### Upgrading
+
+1. Pin `v2.21.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync`.
+   - **No ID changes.** The counter starts past every number on any branch and worktree the first run can see. Nothing is migrated.
+   - **`wf decision add`, `wf question add`, `wf ledger add`, `wf ask record`, and `wf testdata budget` now push to `origin`**, one small commit to the ref `refs/wf/ids`, which is no branch and no tag. Each takes about three seconds more. The push skips the project's pre-push hook. Set `ids.shared` to `false` to push nothing.
+   - **A branch still on an older version** takes its next number as before, so it can clash until it has this one. `wf id --clashes` still finds it.
+   - **Numbers skip** when work is dropped, or when a test-data run uses fewer than it was given. An ID was never promised to follow the last.
+2. Where an ID is written by hand, a story, a chunk, or a plan step, take it from `npx wf id next`.
+
+### Added
+
+- **The shared counter** (`features/docs/lib/ids/reserve.mjs`, design in `docs/features/shared-ids.md`). A push goes in only while the counter is as it was read, so of two at once one is refused and reads again. With no network, no right to push, or after a minute of others going first, the number is the next past everything in sight, and a line on stderr says it is not reserved.
+- **`wf id next <kind> [area] [--count <n>]`** reserves the next ID of any kind and prints it.
+- **`wf id renumber [--write]`** gives this branch's clashing IDs new, reserved ones, only on the lines this branch added. Without `--write` it lists them. A chunk with no letters before its number, such as `37n` or `38`, a plan's phase, and an ID that came with an open branch this one is built on are left for a person.
+- **`ids.shared`**, on by default.
+
+### Changed
+
+- **`wf testdata budget` gives the designer a run of IDs**, such as `R-GM-13 to R-GM-32`, reserved for it. What is left is kept in `.cache/id-blocks.json` for the next run in that checkout.
+- **`wf ledger add` takes `--first <ID>`** in `ledger.py`, the reserved ID a prefix starts from.
+
+### Fixed
+
+- **`wf id --clashes` never asks for a password**: a desktop's password window opened when git held no sign-in for `origin`.
+- **A decisions file past `D-<prefix>-999`** is in order with `D-<prefix>-1000` on top; the order was compared as text.
+
 ## v2.20.0: board feedback reads a comment that starts with the bot's name and a comma, and every comment of a person board.readFrom lists
 
 A team member's comment reached `wf board feedback` only when it started with the bot's name and a colon, such as `Orbit: …`. A board's team wrote `Orbit, please …` instead, and every such comment was skipped without a word. Now a comma counts as a colon does. A client's founder may also be a monday member, not a guest, and write to the bot without its name first; `board.readFrom` lists such people by email, and each of their comments is read until the bot replies, as a guest's is.

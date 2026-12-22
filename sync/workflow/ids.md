@@ -15,9 +15,33 @@ npx wf id gmail-move-file-saved --all
 
 `wf id` says what kind of ID it is, where it is defined, and every line that cites it, grouped as spec, docs, logs, tests, and code. It matches the whole ID only: `R-GM-1` is never found inside `R-GM-12`. Use it before searching by hand. Without `--all` it lists the first 15 citations.
 
-`npx wf id --clashes` lists each ID this branch adds that main, or another open branch, adds too, by a different line. A branch takes the next free number in its own checkout, so branches made side by side can take the same one.
+## Taking a new one
 
-Run it before a pull request, and renumber each clash to the next one free on every branch. `wf done` runs it too, and fails on a clash.
+A new ID's number is reserved before it is used, in one counter every clone, worktree, and agent shares, so branches made side by side never take the same one. Never count on by hand from what a file holds.
+
+- `npx wf decision add`, `npx wf question add`, and `npx wf ask record` reserve their own.
+- `npx wf ledger add` reserves each finding's. <!-- wf:feature review -->
+- `npx wf testdata budget` reserves a run of rule, gap, and dataset IDs for the designer. <!-- wf:feature testdata -->
+- For one written by hand, take it from `npx wf id next`: `story`, `work`, `rule`, `gap`, or `dataset` with an area, or `chunk`. `--count 3` gives three in a row.
+
+```sh
+npx wf id next story uplink
+npx wf id next chunk --count 3
+```
+
+The counter is a ref on `origin`, `refs/wf/ids`: no branch, so nothing merges it, and rules on branches do not cover it. A number reserved and not used is skipped, never given again. `ids.shared` in the config turns it off.
+
+When a line says an ID **is not reserved**, `origin` could not be reached or refused the push. The ID is the next one in sight, and may still clash.
+
+## Clashes
+
+`npx wf id --clashes` lists each ID this branch adds that main, or another open branch, adds too, by a different line. Run it before a pull request. `wf done` runs it too, and fails on a clash.
+
+One can still slip by: an ID counted by hand, one not reserved, or one from a branch on a kit before v2.21.0.
+
+`npx wf id renumber` lists where this branch wrote each clashing ID, and with `--write` gives each a reserved one there. Run it before main or the other branch is merged in, while the ID still means one thing here.
+
+It changes files only: a commit message, a pull request, the board, or an ask page keeps the old ID.
 
 ## The kinds
 

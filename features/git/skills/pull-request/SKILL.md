@@ -21,7 +21,7 @@ Propose the pull request once. This proposal is the only ask.
 
 Run `git status`, the branch tracking, `git log <base>..HEAD`, and `git diff <base>...HEAD`. Judge from the commits on the branch, not from the task description.
 
-Then run `npx wf id --clashes`. It lists each ID this branch adds, such as a decision, a finding, or a question, that the base branch or another open branch adds too. Renumber each to the next one free on every branch, commit, and run it again before proposing; `wf done` runs it as well.
+Then run `npx wf id --clashes`. It lists each ID this branch adds, such as a decision, a finding, or a question, that the base branch or another open branch adds too. Give each a new one with `npx wf id renumber --write`, look over what it changed, commit, and run the check again before proposing; `wf done` runs it as well.
 
 With `review.gates.pr` on, run `npx wf review check --base "$(git rev-parse origin/<base>)"` before pushing, as CI runs it with the pull request's base. While it fails, run the `code-review-ledger` skill at HEAD, at the depth it names, and commit the ledger, so CI's review job passes; a push after that needs another run.
 

@@ -4,7 +4,7 @@
 // when the page is built, and code shown from the project.
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,6 +21,8 @@ import { RULES } from "../lib/rules.mjs";
 import { normalize } from "../lib/spec.mjs";
 import { codeFile as fileOf } from "../lib/sources.mjs";
 import { answersPath, askDir } from "../lib/life/store.mjs";
+import { merge } from "../../config/lib/config.mjs";
+import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { serve } from "../lib/view/serve.mjs";
 
@@ -95,6 +97,22 @@ test("record writes no decision for a question answered in its note alone, and s
   const { answers } = check(spec, { q1: { note: "Neither." } });
   const lines = recordAnswers(root, { logs: {} }, spec, answers, "2026-11-23");
   assert.deepEqual(lines, ["q1: answered in its note alone, so no decision was written; record it by hand if it is one"]);
+});
+
+test("record reserves every ID its page needs in one go", () => {
+  const top = mkdtempSync(join(tmpdir(), "wf-ask-more-ids-"));
+  const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  git(top, "init", "-q", "--bare", "origin.git");
+  git(top, "clone", "-q", "origin.git", "work");
+  const root = join(top, "work");
+  mkdirSync(join(root, "docs/log"), { recursive: true });
+  writeFileSync(join(root, "docs/log/open-questions.md"), "# Open questions\n\n## Not tied to a chunk yet\n\nNone.\n");
+  const config = merge(DEFAULTS, { areas: [{ id: "app", prefix: "APP", docs: "docs/app" }] });
+  const { spec } = normalize(page({ questions: [choice("q1", { record: "app" }), choice("q2", { record: "app" }), choice("q3"), choice("q4", { record: "workflow" })] }));
+  const { answers } = check(spec, { q1: { choice: "a" }, q2: { choice: "b" }, q3: { decide: "later" }, q4: { choice: "a" } });
+  const lines = recordAnswers(root, config, spec, answers, "2026-12-22");
+  assert.deepEqual(lines, ["q1: D-APP-001", "q2: D-APP-002", "q3: open question Q-001, for owner", "q4: D-WF-001"]);
+  assert.equal(git(join(top, "origin.git"), "rev-list", "--count", "refs/wf/ids"), "1");
 });
 
 // --- asking for more ------------------------------------------------------------------

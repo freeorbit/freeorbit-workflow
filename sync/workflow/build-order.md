@@ -64,7 +64,7 @@ A chunk can be split so a front-end and a back-end developer build it at once, e
 
 1. At the end of the area's Step 3, list its stories and what each needs: shared pieces, libraries, the network, and other stories. A shared piece that does not exist yet is a story of the area that owns it, and gets a chunk there.
 2. Group whole stories into chunks, and order them by the rules above.
-3. Add the rows to the log's Chunks table with the next free ids, counting those in the done list, a short Title, the Who role, and the area. Ids name a chunk and are not always the build sequence. A row that goes ahead of a not-started chunk says so.
+3. Add the rows to the log's Chunks table with ids from `npx wf id next chunk --count <n>`, a short Title, the Who role, and the area. Ids name a chunk and are not always the build sequence. A row that goes ahead of a not-started chunk says so.
 4. In the area's file, under `## Chunk notes`, a `### <chunk>` note can hold what the row has no room for. The file holds only a line saying what it is, and these notes.
 5. Ask the owner once about the order, along with any chunks it adds to other areas, with the rest of the questions.
    - On an ask page, it is a `rank` question on the same page as the rest.

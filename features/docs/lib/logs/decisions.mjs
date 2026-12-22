@@ -7,12 +7,13 @@
 // An ID is D-<prefix>-NNN, the area's story prefix or the topic's own, and is
 // never reused. A superseded row moves, with its status, to the same-named
 // file under logs.decisionsClosed. Docs cite a decision by its ID, which
-// `wf doc:find D-GM-034` finds. `wf decision add` assigns the next ID and
+// `wf doc:find D-GM-034` finds. `wf decision add` reserves the next ID and
 // checks the length, and doc:check holds the rest.
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { idBatch } from "../ids/reserve.mjs";
 import { ownText, syncedFiles } from "../sync/sync.mjs";
 import { cell, words } from "../table.mjs";
 import { readText } from "../../../config/lib/config.mjs";
@@ -20,6 +21,9 @@ import { readText } from "../../../config/lib/config.mjs";
 export const HEADER = ["| ID | Date | Decision | Why | Status |", "| --- | --- | --- | --- | --- |"];
 const ROW = /^\| (D-[A-Z]+-\d{3,}) \| (\d{4}-\d{2}-\d{2}) \| (.*) \| (.*) \| ([^|]*) \|$/;
 export const ID = /\bD-([A-Z]+)-(\d{3,})\b/g;
+
+/** A decision's number: 34 for D-GM-034. Compared as a number, since D-GM-1000 comes after D-GM-999. */
+const numberOf = (id) => Number(id.split("-")[2]);
 
 /** Every decisions file: one per area with a prefix, then one per topic. */
 export function decisionFiles(config) {
@@ -78,20 +82,30 @@ export function insertOrdered(text, row) {
   let at = header + 1;
   for (; at < lines.length && lines[at].startsWith("|"); at += 1) {
     const [, otherId, otherDate] = lines[at].match(ROW) ?? [];
-    if (otherDate && (otherDate < date || (otherDate === date && otherId < id))) break;
+    if (otherDate && (otherDate < date || (otherDate === date && numberOf(otherId) < numberOf(id)))) break;
   }
   lines.splice(at, 0, row);
   return lines.join("\n");
 }
 
-/** The next free number for a file, past every ID in it and its closed file. */
-export function nextId(file, texts) {
-  const numbers = texts.flatMap((text) => rows(text).map((row) => Number(row.id.split("-")[2])));
-  return `D-${file.prefix}-${String(Math.max(0, ...numbers) + 1).padStart(3, "0")}`;
+/** A decisions file with its rows newest on top, by date and then ID; rows already in order stay as they are. */
+export function inOrder(text) {
+  const lines = text.split("\n");
+  const at = lines.flatMap((line, i) => (ROW.test(line) ? [i] : []));
+  const sorted = at.map((i) => ({ line: lines[i], id: lines[i].match(ROW)[1], date: lines[i].match(ROW)[2] })).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : numberOf(b.id) - numberOf(a.id)));
+  at.forEach((i, n) => {
+    lines[i] = sorted[n].line;
+  });
+  return lines.join("\n");
 }
 
-/** Add a decision to a file; returns its ID. Throws when a cell is too long. */
-export function addDecision(root, config, fileId, decision, why, date) {
+/** The next number in a file here, past every ID in it and its closed file; the one it gets is reserve.mjs's to say. */
+export function nextNumber(texts) {
+  return Math.max(0, ...texts.flatMap((text) => rows(text).map((row) => numberOf(row.id)))) + 1;
+}
+
+/** Add a decision to a file; returns its ID, from `take`, reserved. Throws when a cell is too long. */
+export function addDecision(root, config, fileId, decision, why, date, take = idBatch(root, config)) {
   const file = decisionFiles(config).find((each) => each.id === fileId);
   if (!file) throw new Error(`no decisions file ${fileId}; one of ${decisionFiles(config).map((each) => each.id).join(", ")}`);
   const limit = config.docs.cellWords;
@@ -101,8 +115,11 @@ export function addDecision(root, config, fileId, decision, why, date) {
   }
   const path = join(root, file.path);
   const closedPath = join(root, file.closed);
-  const text = existsSync(path) ? readText(path) : emptyFile(file);
-  const id = nextId(file, [text, existsSync(closedPath) ? readText(closedPath) : ""]);
+  const now = () => [existsSync(path) ? readText(path) : emptyFile(file), existsSync(closedPath) ? readText(closedPath) : ""];
+  if (!now()[0].split("\n").includes(HEADER[1])) throw new Error(`${file.path} has no decisions table header`);
+  const id = take("decision", `D-${file.prefix}`, nextNumber(now()));
+  // Read again: an ID takes seconds to reserve, and another run here may have added its own row by now.
+  const [text] = now();
   mkdirSync(join(root, config.logs.decisions), { recursive: true });
   writeFileSync(path, insertTop(text, `| ${id} | ${date} | ${cell(decision)} | ${cell(why)} | active |`));
   return id;
@@ -155,7 +172,7 @@ export function decisionProblems({ config, files, tracked }, history) {
         if (!row.id.startsWith(`D-${file.prefix}-`)) problems.push(`${path}:${row.line}: ${row.id} does not belong in ${file.id}, whose IDs are D-${file.prefix}-NNN`);
         if (defined.has(row.id)) problems.push(`${path}:${row.line}: ${row.id} is also at ${defined.get(row.id)}; give one the next free ID`);
         defined.set(row.id, `${path}:${row.line}`);
-        if (last && (row.date > last.date || (row.date === last.date && row.id > last.id))) problems.push(`${path}:${row.line}: ${row.id} is newer than the row above it; newest goes on top`);
+        if (last && (row.date > last.date || (row.date === last.date && numberOf(row.id) > numberOf(last.id)))) problems.push(`${path}:${row.line}: ${row.id} is newer than the row above it; newest goes on top`);
         if (closed && !/^(superseded by|moved to) D-[A-Z]+-\d{3,}$|^reversed\b/.test(row.status)) problems.push(`${path}:${row.line}: a closed row's status is "superseded by <ID>", "moved to <ID>", or "reversed"`);
         if (!closed && row.status !== "active") problems.push(`${path}:${row.line}: ${row.id} is ${row.status}; move it with wf decision supersede`);
         if (!config.docs.longDecisions.includes(file.id)) {

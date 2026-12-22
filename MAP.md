@@ -84,6 +84,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `personal-settings.md`: Each person on an ask page or the team server keeps their own settings: how pages look and read, what their inbox shows, and what they are told.
 - `review-gates.md`: How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done.
 - `screen-runs.md`: Two more runs for the chunk-end screen review, for when shared code reaches most screens.
+- `shared-ids.md`: How a new ID gets a number no other branch takes.
 - `story-proof.md`: How a story's item on the board shows how the story was proven, and every pull request that built it.
 - `team-server.md`: Ask pages, shared by a team working apart and by its client: one server everyone reaches over HTTPS, which keeps every page and answer on its own disk.
 
@@ -459,6 +460,10 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `clash.mjs`: `wf id --clashes`: the IDs this branch defines that main, or another open branch, defines too, for something else.
 - `find.mjs`: `wf id <ID> [--all]`: where an ID is defined, and every place that cites it, across the docs, the logs, the spec, and the code.
 - `ids.mjs`: Every ID the workflow makes, in one place: its kind, its pattern, an example, what it names, and where it is defined, and the patterns that find one inside text.
+- `next.mjs`: `wf id next <kind> [area] [--count <n>]`: reserve the next ID of a kind a person or an agent writes by hand, such as a story, a chunk, or a plan step, and print it.
+- `renumber.mjs`: `wf id renumber [--write]`: give each ID of this branch that clashes (clash.mjs) a new, reserved one, wherever this branch wrote it.
+- `reserve.mjs`: The shared ID counter: the last number each series was given, kept on origin in the ref refs/wf/ids, so branches made side by side never take the same one.
+- `seen.mjs`: The highest number each run of IDs has reached anywhere this clone can see: every branch, origin's and its own, and every worktree's files, uncommitted ones included.
 
 ## features/docs/lib/logs/
 
@@ -485,7 +490,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/docs/test/
 
-- Tests: `cells.test.mjs`, `check.test.mjs`, `chunk-questions.test.mjs`, `cli.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `docs-screens.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `questions.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `stories.test.mjs`, `sync.test.mjs`, `union.test.mjs`
+- Tests: `cells.test.mjs`, `check.test.mjs`, `chunk-questions.test.mjs`, `cli.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `docs-screens.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `questions.test.mjs`, `renumber.test.mjs`, `reserve.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `stories.test.mjs`, `sync.test.mjs`, `union.test.mjs`
 
 ## features/docs/test/fixtures/questions/
 
@@ -777,6 +782,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `checks.mjs`: doc:check's checks of each area's test-data folder: the problems that fail it and the warnings it prints, as index.mjs's header lists them.
 - `cli.mjs`: `wf testdata`: the one place its steps are chosen (runTestdataCommand), and the kit's own steps: `review`, `drop`, `budget`, `delta`, and `prune` on an area's spec as a whole, `merge` and `fold`, `re…
 - `drop.mjs`: `wf testdata drop <area> <ID>...
+- `idblocks.mjs`: The runs of rule, gap, and dataset IDs `wf testdata budget` reserves for the test-data designer, who writes its own IDs and can reach no counter.
 - `index.mjs`: `wf testdata`: the project's test-data steps, named in `testdata.commands` in its config, run with the rest of the arguments after them.
 - `merge.mjs`: `wf testdata merge <folder> [--write]` and `wf testdata fold <file> <sibling> [--write]`: fewer test-data files, every row kept.
 - `proof.mjs`: `wf testdata proof --chunk <id>`: the chunk's part of its proof file, how each acceptance line and accepted rule of its stories was proven, from the chunk trace (trace.mjs), each test by its name, an…
@@ -791,7 +797,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/testdata/test/
 
-- Tests: `budget.test.mjs`, `checks.test.mjs`, `drop.test.mjs`, `ids.test.mjs`, `merge.test.mjs`, `owner.test.mjs`, `proof.test.mjs`, `testdata.test.mjs`, `trace.test.mjs`
+- Tests: `budget.test.mjs`, `checks.test.mjs`, `drop.test.mjs`, `idblocks.test.mjs`, `ids.test.mjs`, `merge.test.mjs`, `owner.test.mjs`, `proof.test.mjs`, `testdata.test.mjs`, `trace.test.mjs`
 
 ## features/tracks/
 

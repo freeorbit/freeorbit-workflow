@@ -139,6 +139,17 @@ class Ledger(unittest.TestCase):
         self.assertIn("Here \\| there.", self.ledger.read_text())
         self.assert_in_step()
 
+    def test_add_starts_at_the_reserved_id_when_it_is_past_the_ledgers_own(self):
+        def item(prefix):
+            return dict(prefix=prefix, title="New", severity="Low", confidence="High", rule="CS-MOD",
+                        where="`a.rs:1`", evidence="E.", why="W.", suggestion="S.")
+        path = Path(self.folder.name, "new.json")
+        path.write_text(json.dumps([item("SEC"), item("E2E"), item("SEC")]))
+        result = self.run_tool("--date", "2026-02-02", "add", str(path), "--first", "SEC-040", "--first", "E2E-001")
+        self.assertEqual(result.stdout.split(), ["SEC-040", "E2E-001", "SEC-041"])
+        self.assertEqual(self.run_tool("add", str(path), "--first", "SEC-002").stdout.split()[0], "SEC-042", "never below what the ledger holds")
+        self.assert_in_step()
+
     def test_add_numbers_many_findings_from_one_read_and_files_them_as_one_at_a_time_does(self):
         def item(prefix, title):
             return dict(prefix=prefix, title=title, severity="Low", confidence="High", rule="CS-MOD",

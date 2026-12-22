@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
+
+import { scratchProject } from "../../../test/fixtures/kit.mjs";
 
 import { ledgerState } from "../choose.mjs";
 import { allDetails, deferral, lightRunCount, openFindings, stateCommit, stateLine, summaryRows } from "../lib/ledger.mjs";
@@ -82,4 +87,21 @@ test("a finding is open while proposed, accepted, or deferred, as ledger.py coun
   assert.equal(openFindings(text)[0].title, "t \\| 1", "an escaped pipe stays escaped in its cell; ask's table unescapes it");
   assert.deepEqual(openFindings(""), []);
   assert.deepEqual(openFindings(undefined), []);
+});
+
+test("wf ledger add gives each finding a reserved ID, past what another branch took", () => {
+  const { root, wf } = scratchProject();
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: root, encoding: "utf8" });
+  const hub = `${root}-origin.git`;
+  git("init", "-q", "--bare", hub);
+  git("remote", "add", "origin", hub);
+  mkdirSync(join(root, "docs/log/review"), { recursive: true });
+  writeFileSync(join(root, "docs/log/review/findings.md"), `${LEDGER.replace("## Open\n\n### SEC-002", "### Fixed, waiting for review\n\nNone.\n\n## Open\n\n### SEC-002").replace("| [MOD-001](#mod-001) | Low | fixed | Done | `b.js:1` |\n", "")}`);
+  writeFileSync(join(root, "docs/log/review/closed.md"), "# Closed findings\n\n## Summary\n\n| ID | Severity | Status | Title | Where |\n| --- | --- | --- | --- | --- |\n");
+  assert.equal(wf("id", "next", "finding", "SEC").stdout, "SEC-003\n", "taken by another branch, say");
+  const finding = (prefix) => ({ prefix, title: "New", severity: "Low", confidence: "High", rule: "CS-MOD", where: "`a.js:1`", evidence: "E.", why: "W.", suggestion: "S." });
+  writeFileSync(join(root, "new.json"), JSON.stringify([finding("SEC"), finding("MOD"), finding("SEC")]));
+  const added = wf("ledger", "add", "new.json");
+  assert.deepEqual([added.status, added.stdout.trim().split(/\s+/)], [0, ["SEC-004", "MOD-001", "SEC-005"]], added.stderr);
+  assert.match(readFileSync(join(root, "docs/log/review/findings.md"), "utf8"), /### SEC-005/);
 });

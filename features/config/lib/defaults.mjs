@@ -62,6 +62,8 @@ export const DEFAULTS = {
     // Logs whose rows are only added, never edited in place, merge by union; a row edited on two branches would come out twice.
     union: ["docs/log/decisions/**", "docs/log/efficiency-log.md", "docs/log/troubleshooting.md", "docs/log/e2e-runs.md", "docs/log/chunks-done.md", "docs/log/questions-resolved.md"],
   },
+  // Each new ID's number is reserved in the shared counter on origin, refs/wf/ids, so branches made side by side never take the same one.
+  ids: { shared: true },
   stories: {
     files: ["docs/app/user-stories.md", "docs/plugins/*/user-stories.md"],
   },

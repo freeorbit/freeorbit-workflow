@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Edit the review ledger, so a finding's rows stay in step and in the right group.
 
-    ledger.py add <findings.json>     add new findings, each given its next ID
+    ledger.py add <findings.json> [--first ID]
+                                      add new findings, each given its next ID
     ledger.py set <ID> [--status S] [--severity S] [--where W]
                        [--note TEXT] [--decision TEXT] [--fixed-in TEXT]
     ledger.py state --last TEXT [--deep TEXT] [--light "| range | date | mode |"]
@@ -192,10 +193,12 @@ def add(args, ledger, closed):
     texts = (ledger, closed.summary, *closed.files.values())
     # Each prefix's last number, read from the files once, then counted on for each finding.
     last = {}
+    # Or from the number `wf ledger` reserved for it, so another branch takes none of them.
+    first = {prefix: int(number) for prefix, number in (each.rsplit("-", 1) for each in args.first or [])}
     summary_rows, blocks = [], []
     for item in json.loads(Path(args.file).read_text(encoding="utf-8")):
         prefix = item["prefix"]
-        last[prefix] = last[prefix] + 1 if prefix in last else next_number(prefix, *texts)
+        last[prefix] = last[prefix] + 1 if prefix in last else max(next_number(prefix, *texts), first.get(prefix, 1))
         finding = f"{prefix}-{last[prefix]:03d}"
         rows = {
             "Status": "proposed",
@@ -488,7 +491,9 @@ def main():
     parser.add_argument("--keep", choices=["drop", "archive"], default="drop")
     parser.add_argument("--keep-for", default="")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("add").add_argument("file")
+    new = commands.add_parser("add")
+    new.add_argument("file")
+    new.add_argument("--first", action="append", metavar="ID", help="the first ID to give its prefix, such as SEC-085, when it is past the ledger's own next one")
     change = commands.add_parser("set")
     change.add_argument("id")
     for option in ["--status", "--severity", "--where", "--note", "--decision", "--fixed-in"]:

@@ -17,6 +17,8 @@
 //   wf testdata <route|stale|covered|index|journeys|e2e-files|refresh-close> <area> ...   the project's test-data steps
 //   wf id <ID> [--all]                 where an ID is defined, and every place that cites it
 //   wf id --clashes [--no-fetch]       the IDs this branch adds that main or an open branch adds too
+//   wf id next <kind> [area] [--count <n>]   reserve the next ID of a kind, so no other branch takes it
+//   wf id renumber [--write]           give this branch's clashing IDs new ones, where this branch wrote them
 //   wf testdata trace [area] [--all]   spec rows no code names, and tests that name no row or story
 //   wf testdata trace --chunk <id> [--all]   a chunk's lines and rules: proven, walk, later, disputed, or proven by nothing
 //   wf testdata rename-ids [area] [--write] [--all]   qualify old IDs with their area: R-12 to R-GM-12

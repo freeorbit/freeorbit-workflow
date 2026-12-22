@@ -19,6 +19,7 @@ import { runProof } from "./proof.mjs";
 import { dropRows, dropsFromAnswers } from "./drop.mjs";
 import { citingFiles } from "./trace.mjs";
 import { budget, budgetLines, checkDelta, grown } from "./budget.mjs";
+import { idBlocks } from "./idblocks.mjs";
 import { builtStories, pruneChecks, pruneLines } from "./prune.mjs";
 import { readJsonFile } from "../../../shared/json.mjs";
 import { flagValue, git } from "../../../shared/process.mjs";
@@ -106,6 +107,9 @@ export function runBudget(root, ctx, args, log = console.log) {
     return 2;
   }
   const found = budget(ctx, areaId, ids.flatMap((each) => each.split(",")).filter(Boolean));
+  // --check only judges; a run for the designer's prompt gives it numbers no other branch can take.
+  const { prefix } = ctx.config.areas.find((area) => area.id === areaId) ?? {};
+  if (prefix && !args.includes("--check")) Object.assign(found, idBlocks(root, ctx.config, prefix, found.next));
   for (const line of budgetLines(found, ctx.config.testdata.limits)) log(line);
   return args.includes("--check") && found.over.length ? 1 : 0;
 }

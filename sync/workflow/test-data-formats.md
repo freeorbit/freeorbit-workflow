@@ -41,7 +41,7 @@ A one-file flow area has the same parts as `##` sections: `## Rules`, `## Datase
 | R-GM-09 | Money and limits | product | Estimates are asserted only by how they relate, never by a price | GM-36, GM-37 | 2026-11-13 | |
 ```
 
-- **ID.** `R-<prefix>-NN`, such as `R-GM-09`: the area's prefix and the next free number in the area, never reused.
+- **ID.** `R-<prefix>-NN`, such as `R-GM-09`: the area's prefix and a number reserved for it, never reused: `npx wf testdata budget` gives the designer a run of them, and `npx wf id next rule <area>` one.
 - **Rule.** One line a reader takes in at once. A rule two flow areas need goes in `core.md`.
 - **Accepted.** The day the reviewer accepted these words. A proposed rule sits under `## Proposed rules` in the same table shape, with `new`, and the reviewer accepts a category's rows together.
 - **A change to an accepted rule** is proposed the same way: its own ID, Accepted `edit`, and the new wording in full, or `Remove: <why>`. Accepting it replaces the row and sets a new date. A rule is never edited in place, so its date always covers its words.
@@ -162,7 +162,7 @@ A `| ID | Check | ... |` table is from when the designer wrote checks, and none 
 
 ## Datasets
 
-`### DS-GM-22. Short name`, the area's prefix and the next free number, then `Covers:` with story IDs and `Starts from:` with journey states. A two-column table gives the seed, the data, and where it is checked. Short paragraphs say what it holds and what a passing run shows.
+`### DS-GM-22. Short name`, the area's prefix and a reserved number, then `Covers:` with story IDs and `Starts from:` with journey states. A two-column table gives the seed, the data, and where it is checked. Short paragraphs say what it holds and what a passing run shows.
 
 ## Journey states
 

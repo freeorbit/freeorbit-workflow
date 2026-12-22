@@ -8,7 +8,7 @@
 // `- **Q-012.** ...`. An ID is Q-NNN, one counter across both files, and is
 // never reused. An answered question leaves the open file in the same pass:
 // its answer goes in the decisions log, and its row moves to the resolved
-// file with the date and the decision it led to. `wf question add` assigns the
+// file with the date and the decision it led to. `wf question add` reserves the
 // next ID, `wf question resolve` moves a row, and doc:check holds the rest.
 //
 // A question under "Not tied to a chunk yet" blocks nothing, so nothing would
@@ -23,6 +23,7 @@ import { join } from "node:path";
 import { findChunk, readBuildOrder } from "../shape.mjs";
 import { cell, words } from "../table.mjs";
 import { escapeRe, keyedPrefixes, workIdSource } from "../ids/ids.mjs";
+import { idBatch } from "../ids/reserve.mjs";
 import { readText } from "../../../config/lib/config.mjs";
 
 export const OPEN_HEADER = ["| ID | Question | Needs | From | Story | Raised |", "| --- | --- | --- | --- | --- | --- |"];
@@ -91,10 +92,9 @@ export function looseBullets(text) {
     .filter((each) => /^[-*] /.test(each.text) && !DETAIL.test(each.text));
 }
 
-/** The next free ID, past every one in the texts. */
-export function nextId(texts) {
-  const numbers = texts.flatMap((text) => questionRows(text).filter((row) => ID.test(row.id)).map((row) => Number(row.id.slice(2))));
-  return `Q-${String(Math.max(0, ...numbers) + 1).padStart(3, "0")}`;
+/** The next number past every question in the texts; the one a question gets is reserve.mjs's to say. */
+export function nextNumber(texts) {
+  return Math.max(0, ...texts.flatMap((text) => questionRows(text).filter((row) => ID.test(row.id)).map((row) => Number(row.id.slice(2))))) + 1;
 }
 
 /** Whether `who` is a role from config.roles, with or without a specialty. */
@@ -314,12 +314,12 @@ export function insertRow(text, heading, title, row) {
 const read = (path) => (existsSync(path) ? readText(path) : "");
 
 /**
- * Add an open question; returns its ID. `chunk` is a chunk ID or "none". Throws on a cell the check would refuse.
+ * Add an open question; returns its ID, from `take`, reserved. `chunk` is a chunk ID or "none". Throws on a cell the check would refuse.
  * `revisit`, for an untied question only, writes its `Revisit when:` detail bullet.
  * `note`, such as an ask page's note on a question left for later, goes under
  * that bullet, or is the detail bullet itself when there is no trigger.
  */
-export function addQuestion(root, config, { chunk, question, needs, from, story = "none", date, title = "", revisit = "", note = "", asked = null }) {
+export function addQuestion(root, config, { chunk, question, needs, from, story = "none", date, title = "", revisit = "", note = "", asked = null }, take = idBatch(root, config)) {
   // A chunk's question comes back at that chunk; only an untied one needs a trigger.
   if (revisit && chunk !== "none") throw new Error(`a revisit trigger is for an untied question; one under ${chunk} comes back at that chunk`);
   const prefixes = config.areas.map((area) => area.prefix).filter(Boolean);
@@ -328,11 +328,14 @@ export function addQuestion(root, config, { chunk, question, needs, from, story 
   const resolvedPath = join(root, config.logs.questionsResolved);
   const openText = read(openPath);
   if (!openText) throw new Error(`no ${config.logs.openQuestions}; wf init writes it`);
-  const id = nextId([openText, read(resolvedPath)]);
-  const row = { id, question: cell(question ?? ""), needs, from, story: story || "none", raised: date, line: 0 };
-  const problems = rowProblems(config, "", row, prefixes).map((problem) => problem.replace(/^:0: /, ""));
+  // Checked before an ID is taken, so a refused row uses none; the ID in its place is any that is well formed.
+  const row = { id: "Q-000", question: cell(question ?? ""), needs, from, story: story || "none", raised: date, line: 0 };
+  const problems = rowProblems(config, "", row, prefixes).map((problem) => problem.replace(/^:0: /, "").replace(/^Q-000 /, ""));
   if (problems.length) throw new Error(problems.join("; "));
-  let out = insertRow(openText, heading, title, `| ${row.id} | ${row.question} | ${row.needs} | ${row.from} | ${row.story} | ${row.raised} |`);
+  const id = take("question", "Q", nextNumber([openText, read(resolvedPath)]));
+  row.id = id;
+  // Read again: an ID takes seconds to reserve, and another run here may have added its own row by now.
+  let out = insertRow(read(openPath), heading, title, `| ${row.id} | ${row.question} | ${row.needs} | ${row.from} | ${row.story} | ${row.raised} |`);
   const trigger = String(revisit).replace(/\s+/g, " ").trim();
   const said = String(note).replace(/\s+/g, " ").trim();
   // The first on the detail bullet, the rest under it: the trigger runs to the end of its line.
