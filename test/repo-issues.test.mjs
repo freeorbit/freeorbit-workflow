@@ -104,6 +104,8 @@ test("a plan takes only known labels, types, templates, checked slots, and plain
   assert.match(problem({ comment: { template: "free", text: "hi" } }), /template is one of/);
   assert.match(problem({ comment: { template: "constructor" } }), /template is one of/);
   assert.match(problem({ comment: { template: "confirmed", test: "../etc/passwd" } }), /test is not valid/);
+  assert.match(problem({ comment: { template: "confirmed", test: "features/../test/x.test.mjs" } }), /test is not valid/);
+  for (const file of ["shared/test/x.test.mjs", "features/testdata/test/proof-check.test.mjs"]) assert.deepEqual(planProblems([{ number: 7, comment: { template: "confirmed", test: file } }]), [], file);
   assert.match(problem({ comment: { template: "triaged", area: "core", note: "x" } }), /no slot note/);
   for (const reason of ["see $HOME", "ask @someone", "see #12", "read [this](https://x.example)", "<b>no</b>", "![x](y)"]) assert.match(problem({ comment: { template: "wontfix", reason } }), /reason is not valid/, reason);
   assert.equal(problem({ comment: { template: "wontfix", reason: "it belongs in the project, not the kit." } }), "");

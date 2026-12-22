@@ -69,7 +69,7 @@ export const TEMPLATES = {
   accepted: { slots: { where: (v) => v === "next" || v === "roadmap" }, text: (s) => (s.where === "next" ? "Accepted for a coming version." : `Accepted, and on the [roadmap](https://github.com/${REPO}/blob/main/ROADMAP.md) for later.`) },
   // The reason is the maintainer's own words from chat; it renders as plain words, never a mention or a link.
   wontfix: { slots: { reason: (v) => quiet(v, 60) }, text: (s) => `Thanks for raising it. It is not planned: ${s.reason}` },
-  confirmed: { slots: { test: (v) => typeof v === "string" && /^test\/[\w.-]+\.test\.mjs$/.test(v) }, text: (s) => `Reproduced on \`main\`, as a failing test in \`${s.test}\`. The pull request that fixes it closes this issue when it merges.` },
+  confirmed: { slots: { test: (v) => typeof v === "string" && /^(?:(?:shared|features\/[a-z0-9-]+)\/)?test\/[\w.-]+\.test\.mjs$/.test(v) }, text: (s) => `Reproduced on \`main\`, as a failing test in \`${s.test}\`. The pull request that fixes it closes this issue when it merges.` },
   "cant-reproduce": { slots: {}, text: () => "We could not reproduce this on `main` from the steps given. Could you add a small example of the project setup it needs, and the exact command and output?" },
   duplicate: { slots: { of: isNumber }, text: (s) => `This looks like a duplicate of #${s.of}. Say what differs if it is not.` },
   question: { slots: {}, text: () => `Thanks. A question gets a better home in [Discussions](https://github.com/${REPO}/discussions), where others can find the answer.` },

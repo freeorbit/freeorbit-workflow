@@ -266,3 +266,13 @@ test("once every check of wf done chunk passed, testdata writes the chunk's proo
   run(config, "done", ["quick"], { ...quick, files: () => ["docs/a.md"] });
   assert.ok(!quick.ran.some((line) => line.includes("testdata proof")), "only a chunk has a proof");
 });
+
+test("wf done chunk names the chunk it is closing to the checks it runs, and nothing else does", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-tracks-closing-"));
+  const said = (track, phase, gate, key, chunk) => {
+    const cfg = merge(DEFAULTS, { tracks: { [key]: 'test "${WF_CLOSING:-none}" = CH-02' } });
+    return steps(root, cfg, track, phase, chunk).find((step) => Array.isArray(step) && step[0] === gate)[1]().status;
+  };
+  assert.equal(said("chunk", "done", "the project's full check passes", "fullCheck", "CH-02"), "OK");
+  assert.equal(said("quick", "done", "the project's quick check passes", "check", undefined), "FAIL");
+});

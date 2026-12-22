@@ -164,6 +164,9 @@ test("with check groups, the workflow runs a job for each group, and one job nam
   const slowOnly = config({ ...GROUPED, check: { ...GROUPED.check, groups: {} } }, { check: { steps: [{ name: "web", command: "b", group: "web" }, { name: "e2e", command: "c", group: "web", slow: true, paths: ["web/**"] }] } });
   assert.deepEqual(syncGithub(root, slowOnly, { write: true }).problems, []);
   assert.doesNotMatch(readFileSync(join(root, ".github/workflows/check.yml"), "utf8"), /fetch-depth/, "a slow step with paths does not run on a pull request, so nothing reads the history");
+  const docs = config({ ...GROUPED, check: { ...GROUPED.check, groups: {} } }, { check: { steps: [{ name: "docs", command: "npx --no wf doc:check" }, { name: "web", command: "b", group: "web" }] } });
+  assert.deepEqual(syncGithub(root, docs, { write: true }).problems, []);
+  assert.equal(readFileSync(join(root, ".github/workflows/check.yml"), "utf8").match(/wf doc:check finds the chunks .*\n {10}fetch-depth: 2\n/g)?.length, 1, "the group that runs wf doc:check reads the base's done list, and no other does");
   assert.doesNotMatch(job("group-rest"), /playwright|apt-get/, "only the group that needs a toolchain installs it");
   const analysis = job("group-analysis");
   assert.match(analysis, /uses: actions\/cache@[0-9a-f]{40} # v\d+\.\d+\.\d+\n {8}env:\n {10}SEGMENT_DOWNLOAD_TIMEOUT_MINS: "3"\n {8}with:\n {10}path: ~\/\.cache\/wf-apt\n {10}key: apt-\$\{\{ runner\.os \}\}-\$\{\{ steps\.image\.outputs\.image \}\}-[0-9a-f]{12}\n/, "the packages kept, keyed on the runner image and the list");

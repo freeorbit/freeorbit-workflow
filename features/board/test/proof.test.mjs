@@ -10,6 +10,7 @@ import { withPart, withWalks } from "../../docs/lib/logs/proof.mjs";
 import { boardProblems } from "../lib/settings.mjs";
 import { plainOfHtml } from "../lib/items.mjs";
 import { wanted } from "../lib/wanted.mjs";
+import { unprovenLine } from "../lib/proof.mjs";
 import { checkedLine, deliveredNote } from "../lib/voice.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -125,4 +126,14 @@ test("the delivery note says how many lines were checked, when it is given", () 
   assert.match(deliveredNote("Orbit", ["You can sign in."], ["CH-01"], { count: { checked: 3, total: 5 } }), /<p>You can sign in\.<\/p><p>3 of its 5 acceptance criteria were checked; the pinned comment says how\.<\/p><p>Have a look/);
   assert.match(deliveredNote("Orbit", ["x"], ["CH-01"], { short: true, count: { checked: 3, total: 5 } }), /<p>3 of its 5 .*<\/p><p>Set Client review/);
   assert.equal(deliveredNote("Orbit", ["x"], ["CH-01"], { count: null }), deliveredNote("Orbit", ["x"], ["CH-01"]));
+});
+
+test("a built story no proof file names is said in the run, while board.proof is on; its comment only leaves the part out", () => {
+  const walks = withWalks("", "CH-01-fe", new Map([["APP-01.3", { chunk: "CH-01-fe", verdict: "done", who: "Sam, owner", date: "2026-12-20", note: "" }]]));
+  const story = app01("summary", { "docs/log/proof/CH-01-fe.md": walks });
+  assert.equal(story.unproven, true, "walks and no table");
+  assert.match(unprovenLine([story]), /^note {4}1 built story shows no word of how it was checked, since no committed proof file says how its lines were proven: APP-01\. /);
+  assert.doesNotMatch(unprovenLine([story], { writes: false }), /wf testdata/, "with testdata off, its command is not named");
+  assert.equal(unprovenLine([app01("summary"), app01("off", {})]), null);
+  assert.match(unprovenLine(Array.from({ length: 12 }, (_, i) => ({ id: `APP-${i + 10}`, unproven: true }))), /^note {4}12 built stories show .* APP-19, and 2 more\. /);
 });

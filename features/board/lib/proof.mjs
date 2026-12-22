@@ -69,6 +69,14 @@ function sayLine(config, found, kept, steps, clean, own) {
   return { mark: "unchecked", said: PROOF_SAID.notYet() };
 }
 
+/** The line `wf board plan` and `sync` print for the built stories no proof file says anything of, from what `wanted` gives, or null with none; `writes` while testdata, whose command writes one, is on. */
+export function unprovenLine(want, { writes = true } = {}) {
+  const ids = want.filter((story) => story.unproven).map((story) => story.id);
+  if (!ids.length) return null;
+  const named = `${ids.slice(0, 10).join(", ")}${ids.length > 10 ? `, and ${ids.length - 10} more` : ""}`;
+  return `note    ${ids.length} built ${ids.length === 1 ? "story shows" : "stories show"} no word of how ${ids.length === 1 ? "it was" : "they were"} checked, since no committed proof file says how ${ids.length === 1 ? "its" : "their"} lines were proven: ${named}${writes ? ". npx wf testdata proof --chunk <id> writes a chunk's" : ""}`;
+}
+
 /**
  * A reader of the proof files for every story of one run: each file read and split once, whatever number
  * of stories its chunk has, and the work item check built once. `read` gives a tracked file's text, or "".

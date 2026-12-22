@@ -27,9 +27,11 @@ const DEPTH = {
   all: "          # A check step with paths runs only when the branch changes them, found from its merge-base with the base.\n          fetch-depth: 0\n",
   // A group's job reads the pull request's merge commit and the base it merges into, as the changes job does.
   pr: "          # A check step with paths runs only when the pull request changes them, found from its merge commit and its base.\n          fetch-depth: 2\n",
+  // wf doc:check reads the done list at the base, so the job that runs it has that commit too.
+  docs: "          # wf doc:check finds the chunks the pull request finishes from its merge commit and its base.\n          fetch-depth: 2\n",
 };
 
-/** The checkout step, with `depth` all, pr, or none: how much history a check step with paths reads. */
+/** The checkout step, with `depth` all, pr, docs, or none: how much history a check step with paths, or wf doc:check, reads. */
 export const checkout = (depth) => `      - uses: ${ACTIONS.checkout}
         with:
 ${DEPTH[depth] ?? ""}          # No later step pushes, so the token is not kept in .git/config for them.

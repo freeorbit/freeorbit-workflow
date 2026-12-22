@@ -188,6 +188,7 @@ Move the chunk's row in [build-order.md]({{path:buildOrder.file}}#chunks): to Wa
   - A low-risk line with a `walk` row is on it too. The low-risk lines with no test and no row get one line of text with their count, and no check each.
   - Give the page the chunk, as `chunk`, and each check the line's ID, as `id`. `npx wf ask record` then keeps each walk in the chunk's proof file, under `npx wf config logs.proof`: the verdict, who walked it, when, and the note. The line's By still becomes `walked <chunk>` by hand.
 - Once every check of `npx wf done chunk` passes, it writes the chunk's part of that proof file: how each acceptance line and rule was proven, a test by its name, a walk as it was signed off. Commit it with the chunk; a rerun writes the same file.
+  - `npx wf doc:check` fails a chunk the branch moves to the done list while that file leaves out an acceptance line. <!-- wf:feature testdata -->
 
 After the commit, propose the chunk's pull request with the `pull-request` skill. Its body lists the questions asked in the chunk, from `npx wf question table`, so each question asked in chat along the way is logged with `npx wf question add` when it is asked. It is squash-merged on the owner's yes, as in [branches.md](branches.md).
 

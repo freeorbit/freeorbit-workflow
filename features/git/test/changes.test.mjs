@@ -43,3 +43,20 @@ test("on a pull request in CI, the changed files are those its merge commit adds
   git("checkout", "-q", "HEAD^1");
   assert.equal(branchChanges(root, "trunk", pr), null, "a commit that is not a merge has no pull request to read");
 });
+
+test("on a pull request whose workflow checks out the branch's own head, a merge of main into it is not taken for GitHub's", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-tracks-head-"));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: root, encoding: "utf8" }).trim();
+  const add = (path) => { writeFileSync(join(root, path), "x\n"); git("add", "."); git("commit", "-qm", path); };
+  git("init", "-q", "-b", "main");
+  add("a.md");
+  git("checkout", "-qb", "core/x");
+  add("app.rs");
+  git("checkout", "-q", "main");
+  add("b.md");
+  git("checkout", "-q", "core/x");
+  git("merge", "-q", "--no-ff", "-m", "main into it", "main");
+  const pr = { GITHUB_EVENT_NAME: "pull_request" };
+  assert.deepEqual(branchChanges(root, "main", { ...pr, GITHUB_SHA: "0".repeat(40) }), ["app.rs"], "the branch's change, not what main brought");
+  assert.deepEqual(branchChanges(root, "main", { ...pr, GITHUB_SHA: git("rev-parse", "HEAD") }), ["b.md"], "GitHub's own merge commit is read from its first parent");
+});

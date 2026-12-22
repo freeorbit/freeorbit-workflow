@@ -4,6 +4,27 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.22.0: doc:check fails a chunk closed with no proof of its acceptance lines, and the board names built stories with none
+
+`wf done chunk` writes how each acceptance line was proven, and nothing else could tell whether it ran. A chunk whose row was moved to the done list by hand had no such table, or a file with only its walks, and passed `wf doc:check`, `wf signoffs`, and `wf review check`, locally and in CI. With `board.proof` on, the story's comment then left the part out with no word. Now `wf doc:check` fails such a chunk, and `wf board plan` and `sync` name the built stories with no proof.
+
+### Upgrading
+
+1. Pin `v2.22.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf github sync`.
+   - **An open branch that already moved a chunk to the done list by hand** fails `wf doc:check` until its proof is written: run `npx wf done chunk <id>`, or `npx wf testdata proof --chunk <id>`, which writes the table alone and says "not proven" where nothing proves a line, and commit the file. Chunks done on the base already are left alone.
+   - **With check groups**, the sync has the job that runs `wf doc:check` check out two commits, so it can read the base's done list. A step that runs it through a script of another name is not seen: put `wf doc:check` in the step's command. Without the base it warns that it cannot tell, and does not fail.
+   - **`testdata.chunkChecks`** eases this as it does the chunk end: `"warn"` makes it a warning, `"off"` turns it off. A project with no test-data spec is not checked.
+
+### Added
+
+- **`wf doc:check`** fails a chunk the branch adds to the done list whose proof file, under `logs.proof`, is missing or has no row for an acceptance line of its stories, and names the lines and the commands that write it. A new row whose chunk cell is not an ID alone, such as `**CH-12**`, fails too, since no file can be found for it.
+- **`wf board plan` and `wf board sync`** print one line naming the built stories whose proof no committed file holds, while `board.proof` is on. The client's comment is unchanged.
+
+### Changed
+
+- **`wf done chunk`** sets `WF_CLOSING` for the checks it runs, so a `wf doc:check` among them asks for no proof: that run writes it at its end, and the next `wf doc:check` holds it.
+- **What a branch changed, on a pull request in CI**, is read from the merge base when the workflow checked out the branch's own head, not GitHub's merge commit. A merge of `main` into the branch was taken for GitHub's, so `wf check` could skip a step whose files changed.
+
 ## v2.21.1: the review gate fails when git cannot read the base's config, rather than taking it for none
 
 From v2.15.2 on, `npx wf review check --base` took a base's config that git lists but cannot fetch for a base with no config: the defaults, where the gate is off. So the check passed with no review. It happens in a private repository whose checkout leaves out what each file holds (`filter: blob:none`), when the pull request's config differs from the base's. The `review.yml` that v2.13.0 to v2.15.2 wrote checks out that way; the one written since v2.15.3 does not. Now the check fails, and says why.
