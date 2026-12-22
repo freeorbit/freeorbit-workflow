@@ -4,6 +4,36 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.24.0: board feedback for one story or area, a second look at what was handled, and no comment hidden by a reply
+
+`wf board feedback` read every comment that waited or none, and one already handled could not be read again. One bot reply also marks every earlier comment in its thread as handled, so a reply to one could hide another nobody had read. Now a run takes one story or area, `--again` brings back what was handled there, and a reply that would hide a comment is refused. Step 1 of the design in `docs/features/board-feedback.md`.
+
+### Upgrading
+
+1. Pin `v2.24.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync`.
+2. Nothing to set. The first run may list fewer edited comments, since a reply under a comment no longer counts as an edit.
+3. A script that reads `wf board feedback --brief` finds no `item` in its entries now: an item's name is a guest's to change. `wf board reply` prints the comment's ID, not its author's name.
+
+### Added
+
+- **`wf board feedback --story <ID>` and `--area <id>`**, each as often as needed, read those stories, work items, and areas alone. An area is named by its id or prefix, and takes its work items too. A story or area with no item on the board is an error, never "no new comments".
+- **`--again`**, with a story or an area, lists the comments already handled there too: when, as which Q-IDs, whether it was edited since, and whether its thread had fewer replies than comments, so it may never have been read. Over 50 across several stories, it names the stories to take one by one. `wf board reply --again <id> ...` replies to one.
+- **`/board-feedback APP-01`, `/board-feedback billing`, and `/board-feedback again APP-01`** do the same from chat. With no scope and more than 15 comments waiting, it gives the counts by area and asks which first.
+- **What a run leaves out is counted**: comments outside the scope, those handled, those on items with no Story ID or Work ID, the team's own, and items with 100 comments, whose older ones monday does not give.
+- **A reply to an edited comment**: "thanks, the team has seen your change. It is under Q-004, and the team will reply here." Its row is still updated by hand.
+
+### Fixed
+
+- **A reply no longer hides a comment.** `wf board reply` refuses a batch that leaves out a waiting comment in a thread it replies in, and names it. It also refuses a comment `wf board feedback` never showed in this checkout, or one changed since, so run it before the first reply after upgrading. A comment that comes while a batch is posted is named after it.
+- **A comment is edited only when its words are.** The kit read `updated_at`, which monday also moves for a reply under a comment, so a top-level comment could read as edited as soon as the bot answered it, on every run. It reads `edited_at` now.
+- **An edited comment stops showing** once a reply follows the edit. Before, nothing cleared it.
+- **An edited comment names the Q-IDs of all the replies after it**, up to the next comment. A batch of replies in one thread gave each comment the first reply's Q-IDs.
+- **A batch monday stops partway** says how many replies were posted, which one to look for on the board, and the command for either case.
+
+### Security
+
+- **An item's name and a comment's author** are no longer printed by `wf board feedback --brief` and `wf board reply`, so a guest's own words do not reach the session that runs them.
+
 ## v2.23.0: an admin can end a chunk past a full check only CI can pass, with the reason on record
 
 `wf done chunk` runs the project's full check and takes its exit code. In a project with a few tests that only CI can run, such as one that needs a tool the laptop's system does not package, it could never pass there. The chunk was then closed by hand, which skipped the other checks and the proof file too. Now a repository admin can bypass the full check alone, with a reason that is kept.

@@ -14,10 +14,13 @@ export const UPLOAD_MS = 180_000;
 /** A comment's author: the email too only when asked, while board.readFrom lists someone, so a board that lists no one reads no one's email. */
 const CREATOR = (authorEmails) => `creator { name kind${authorEmails ? " email" : ""} }`;
 
+/** The most of an item's top-level comments one read asks for, monday's own limit for a page, newest first. */
+export const UPDATES_MAX = 100;
+
 const ITEM_FIELDS = (columns, { authorEmails = false } = {}) => `id name group { id title }
   column_values(ids: ${JSON.stringify(columns)}) { id text value }
-  updates(limit: 100) { id body text_body creator_id ${CREATOR(authorEmails)} created_at updated_at pinned_to_top { item_id }
-    replies { id text_body creator_id ${CREATOR(authorEmails)} created_at updated_at } }`;
+  updates(limit: ${UPDATES_MAX}) { id body text_body creator_id ${CREATOR(authorEmails)} created_at edited_at pinned_to_top { item_id }
+    replies { id text_body creator_id ${CREATOR(authorEmails)} created_at edited_at } }`;
 
 /** The waits, in milliseconds, before each retry of a call on something just made. */
 export const NOT_FOUND_WAITS = [500, 1000, 2000, 4000];
@@ -120,6 +123,17 @@ export async function readBoard(client, boardId, columnIds, { authorEmails = fal
   }
   // A board from monday's project template is multi-level, where a new status column rolls up child items.
   return { id: board.id, name: board.name, kind: board.board_kind, multiLevel: board.hierarchy_type === "multi_level", columns: board.columns, groups: board.groups, views: board.views ?? [], items };
+}
+
+/** The most items one call by ID gives, monday's own limit. */
+export const ITEMS_MAX = 100;
+
+/** Some items by ID, as readBoard gives them, read ITEMS_MAX at a time. */
+export async function readItems(client, itemIds, columnIds, { authorEmails = false } = {}) {
+  const out = [];
+  for (let i = 0; i < itemIds.length; i += ITEMS_MAX)
+    out.push(...((await client.call(`query ($i: [ID!]) { items(ids: $i, limit: ${ITEMS_MAX}) { ${ITEM_FIELDS(columnIds, { authorEmails })} } }`, { i: itemIds.slice(i, i + ITEMS_MAX).map(String) })).items ?? []));
+  return out;
 }
 
 /** How many parents one read of subitems asks for. */

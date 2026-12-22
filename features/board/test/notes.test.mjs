@@ -73,7 +73,7 @@ function monday() {
       return ok({ change_multiple_column_values: { id: v.i } });
     }
     if (op === "create_update") {
-      const update = { id: `u${state.next++}`, body: v.b, text_body: plain(v.b), creator_id: "7", creator: { name: "Owner", kind: "member" }, created_at: now(), updated_at: now(), pinned_to_top: [], replies: [] };
+      const update = { id: `u${state.next++}`, body: v.b, text_body: plain(v.b), creator_id: "7", creator: { name: "Owner", kind: "member" }, created_at: now(), edited_at: now(), pinned_to_top: [], replies: [] };
       if (v.p) item.updates.find((each) => each.id === v.p).replies.push(update);
       else item.updates.unshift(update);
       state.posts.push({ item: item.values.story_id, body: v.b, reply: Boolean(v.p) });
@@ -97,7 +97,9 @@ function monday() {
 
 async function run(args, board, more, texts) {
   const out = [];
-  const code = await runBoard(context(more, texts), args, { env: { MONDAY_API_TOKEN: "tok-0123456789abcdef" }, fetch: board.fetch, log: (line) => out.push(line), git: () => "", sleep: async () => {} });
+  // What feedback shows is kept with the board, for the reply after it.
+  board.kept ??= new Map();
+  const code = await runBoard(context(more, texts), args, { env: { MONDAY_API_TOKEN: "tok-0123456789abcdef" }, fetch: board.fetch, log: (line) => out.push(line), git: () => "", sleep: async () => {}, writeFile: (path, text) => board.kept.set(path, text), readText: (path) => board.kept.get(path) });
   return { code, out };
 }
 
@@ -157,7 +159,7 @@ test("the client's reply to a question is shown as its answer, and thanked with 
   await run(["sync"], board);
   const item = board.state.items.find((each) => each.values.story_id === "APP-02");
   const question = item.updates.find((update) => update.text_body.includes("(Q-012)"));
-  question.replies.push({ id: "g1", text_body: "Yes, top right please.", creator_id: "50", creator: { name: "Dana Client", kind: "guest" }, created_at: "2026-11-11T11:00:00Z", updated_at: "2026-11-11T11:00:00Z" });
+  question.replies.push({ id: "g1", text_body: "Yes, top right please.", creator_id: "50", creator: { name: "Dana Client", kind: "guest" }, created_at: "2026-11-11T11:00:00Z", edited_at: "2026-11-11T11:00:00Z" });
   const shown = await run(["feedback", "--json"], board);
   const found = JSON.parse(shown.out[0]);
   assert.deepEqual(found.pending.map((entry) => `${entry.id} ${entry.where} ${entry.answers}`), ["g1 answer to Q-012 Q-012"]);

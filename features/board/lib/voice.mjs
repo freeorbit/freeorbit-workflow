@@ -97,6 +97,16 @@ export const loggedReply = (name, qids, { short = false, team = false } = {}) =>
 export const notedReply = (name, { short = false, team = false } = {}) =>
   quoted(team ? `${MARK} ${name}: noted.` : short ? `${MARK} ${name}: thanks, the team has seen this.` : `${MARK} ${name} here. Thanks, the team has seen this. Nothing to add to the list for this one, but every comment gets read.`);
 
+/**
+ * The reply to a comment changed after the bot replied to it, once the change
+ * is dealt with, so it stops showing as edited: the questions that hold it,
+ * or none when it needs no question. Always short, since the bot has replied there.
+ */
+export const changedReply = (name, qids, { team = false } = {}) => {
+  const where = qids.length ? ` ${qids.length === 1 ? "It is" : "It is all"} under ${ids(qids)}${team ? "" : ", and the team will reply here"}.` : "";
+  return quoted(team ? `${MARK} ${name}: the change is noted.${where}` : `${MARK} ${name}: thanks, the team has seen your change.${where}`);
+};
+
 /** The line under the pinned comment's heading. */
 export const pinnedNote = (name) =>
   `I'm ${name}, and I keep this list matched to the project's records. Edits here get replaced, so for a question or a change, just reply below and the team will pick it up.`;

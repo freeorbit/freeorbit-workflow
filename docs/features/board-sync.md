@@ -144,12 +144,15 @@ All in the core plugin, beside `wf question` and `wf decision`.
 | `wf board sync` | Finds each item by its Story ID column and writes only the fields that changed. Runs in CI on every merge to `main` |
 | `wf board setup [--create]` | Checks the board's columns and status labels against the config; with `--create`, it creates what is missing |
 | `wf board feedback [--json]` | Lists client comments with no bot reply after them, and apart, those edited after they were logged. No state is kept in the repo: the reply marks a comment handled |
-| `wf board feedback --brief` | Writes the same comments, with the config's role names and the board's story IDs, to `.cache/board/feedback.json` for the blind `feedback-reader` agent, and prints only what is not their words: IDs, stories, and who wrote each |
+| `wf board feedback --story <ID> --area <id>` | The same for the stories, work items, and areas named, each flag as often as needed, with a count of what is left out. One with no item on the board is an error |
+| `wf board feedback --again` | Lists the comments already handled too, with a story or an area named: the Q-IDs, the day, and whether one may have been missed |
+| `wf board feedback --brief` | Writes the same comments, with the config's role names and the board's story IDs, to `.cache/board/feedback.json` for the blind `feedback-reader` agent, and prints only what is not their words: IDs, stories, whether a guest or the team wrote each, and the counts. No item's name is printed, since a guest can change it |
 | `wf board drafts <file>` | Checks the reader's drafts against their shapes and prints each as a line, or every problem. Reads no board |
 | `wf board reply <id> <Q-ID ...>` | Posts the bot's reply naming the open questions a comment was logged as, in its thread. Refuses a Q-ID not in the open questions log |
 | `wf board reply <id> --noted` | Posts the bot's "noted" reply to a comment that needs no question, so it stops showing as new |
 | `wf board reply <id> --answered <Q-ID>` | Posts the bot's thanks to a client's answer to one of the team's questions |
 | `wf board reply <id> … -- <id> …` | Several replies in one batch, each checked before the first is posted |
+| `wf board reply --again <id> …` | The same, for a comment already handled too |
 
 - **One batch, one full reply an item.** monday's reads lag its writes, so separate calls could each give an item the full first reply. A batch knows what it posted, and gives the rest on that item the short form.
 
@@ -159,7 +162,11 @@ All in the core plugin, beside `wf question` and `wf decision`.
   - It shows the whole batch in chat, and on a yes runs `wf question add … "client (monday)" <story>`, then one `wf board reply` with every reply.
 - **Finding feedback.** A comment, or a reply under the acceptance comment, is a client's when its creator's `kind` is `guest`, as the trial showed. A member's counts on the three exceptions above, marked `from: team`, and gets the bot's team wording: "logged as", "noted", or "noted as the team's answer to".
   - monday's threads are one level deep, so a comment is handled when a bot reply sits in its thread after it. A later guest comment there is new again.
-  - A comment whose `updated_at` is after its bot reply is listed as edited, with the Q-IDs the reply named, and is never logged twice.
+  - A comment whose `edited_at` is after the last bot reply in its thread is listed as edited, with the Q-IDs its replies named, until a reply follows the edit. It is never logged twice. Not `updated_at`, which monday moves for a reply under the comment too: on a live board, all 65 comments with replies had it at or after their last reply, so a comment read as edited once the bot answered it (2026-12-22).
+- **One reply handles the thread's comments before it.** So `wf board reply` refuses a batch that leaves out a waiting comment in a thread it replies in, and one never shown by `wf board feedback` in this checkout or changed since: `.cache/board/read.json` keeps each comment's ID and version, none of its words. When monday stops a batch partway, it names the reply to look for and the command for either case, with `--again`, since their thread may read as handled. After a batch, stopped or not, it reads those items once more, and names a comment that came meanwhile.
+- **A story or an area, never a person or a day.** A thread sits on one item, so a story or an area takes whole threads. A person or a day would split one, and the reply to its part would hide the rest. The whole board is read and narrowed after (`features/board/lib/scope.mjs`), since a guest can edit the Area column and a work item has none.
+- **Looking again.** With no state in the repo, what was done is read from the thread: the bot replies from the first after the comment up to the next comment. Comments that share those replies share their Q-IDs, and fewer replies than comments is marked `missed`. Q-IDs named further down are listed apart, since a second reply always lands at the end. A second reply makes the count come right, so one to an edited comment must name each `missed` comment in its thread too, and one to a handled comment names them in a note: it may be the missed one's first.
+  - Over several stories one run lists 50 handled comments at most, about what the reader takes in one read, and past that names each story with its count.
 
 ### Frames
 
