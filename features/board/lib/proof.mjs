@@ -45,7 +45,7 @@ function testName(by, clean) {
 
 /**
  * A line's mark and words, from the row the latest lane's file gives it and the line's latest walk, each with `at`,
- * its lane's place in reading order. A walk counts for a row only when it is as late: a walk kept in an earlier
+ * its lane's place in reading order, and the row with whether its chunk's full check was bypassed. A walk counts for a row only when it is as late: a walk kept in an earlier
  * lane's file never marks a later lane's row, save for a row that says the line was walked, which names it.
  */
 function sayLine(config, found, kept, steps, clean, own) {
@@ -57,7 +57,7 @@ function sayLine(config, found, kept, steps, clean, own) {
   if (!row) return { mark: "unchecked", said: PROOF_SAID.unchecked() };
   // An objection on the sign-off page as late as the row stands over a test, as over a walk.
   if (walk?.verdict === "object") return objected();
-  if (how === "test" || how.startsWith("test of ")) return { mark: "checked", said: PROOF_SAID.test(steps ? testName(row.by, clean) : "") };
+  if (how === "test" || how.startsWith("test of ")) return { mark: "checked", said: PROOF_SAID[found.bypassed ? "covered" : "test"](steps ? testName(row.by, clean) : "") };
   if (how === "objected") return objected();
   if (how === "walked") return { mark: "checked", said: PROOF_SAID.walked(walk ? person() : {}) };
   if (how === "walk") return walk?.verdict === "done" ? { mark: "checked", said: PROOF_SAID.walked(person()) } : { mark: "coming", said: PROOF_SAID.toWalk() };
@@ -109,7 +109,7 @@ export function storyProof(reader, story, lanes, mode) {
   [...new Set(ordered.map((lane) => lane.chunk))].forEach((chunk, at) => {
     const found = CHUNK_ID.test(chunk) ? reader.file(chunk) : null;
     if (!found) return;
-    for (const [id, row] of found.rows) rows.set(id, { row, at });
+    for (const [id, row] of found.rows) rows.set(id, { row, at, bypassed: found.bypassed });
     for (const [id, walk] of found.walks) if (!walks.has(id) || walk.date >= walks.get(id).walk.date) walks.set(id, { walk, at });
   });
   const own = new Set(lanes.map((lane) => lane.chunk));

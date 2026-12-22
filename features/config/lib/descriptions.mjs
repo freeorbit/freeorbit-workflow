@@ -63,7 +63,7 @@ export const DESCRIPTIONS = {
   "logs.decisions": "The folder of decisions files, one per area and topic.",
   "logs.decisionsClosed": "The folder of superseded decisions, beside the active ones.",
   "logs.e2eRuns": "One row per end-to-end test run, to judge whether the tester earns its cost.",
-  "logs.proof": "The folder of the chunks' proof files, one per chunk: how each acceptance line was proven, written by wf done chunk, and the walks signed off, kept by wf ask record.",
+  "logs.proof": "The folder of the chunks' proof files, one per chunk: how each acceptance line was proven, written by wf done chunk, the walks signed off, kept by wf ask record, and a bypass of the full check, with who, when, and why.",
 
   efficiency: "The efficiency check.",
   "efficiency.checkEvery": "The efficiency log is read whole at its check, every this many finished chunks.",

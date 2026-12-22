@@ -29,10 +29,10 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { words } from "../../docs/lib/table.mjs";
 import { CHUNK_ID, laneOf } from "../../docs/lib/lanes.mjs";
 import { blockingRows, questionRows } from "../../docs/lib/logs/questions.mjs";
 import { textAt } from "../../docs/lib/logs/chunkQuestions.mjs";
+import { bypassProblem, bypasser, ghEnv, reasonProblem, runGh } from "./bypass.mjs";
 import { chunkRow } from "./tracks.mjs";
 import { lf, projectReader, readText } from "../../config/lib/config.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
@@ -43,9 +43,6 @@ export const PR_BODY = "the pull request";
 
 const NEEDS = /^\s*[-*]\s+\[( |x|X)\]\s+needs\s+([a-z][a-z-]*(?::[a-z-]+)?)\s*:\s*(.+)$/;
 const BYPASS = /^\s*[-*]\s+\[[xX]\]\s+bypassed by @([A-Za-z0-9-]+) on (\d{4}-\d{2}-\d{2}): (.+) \((Q-\d{3,}(?:, Q-\d{3,})*)\)\s*$/;
-
-/** gh run in the project, as { status, stdout, error }. */
-export const runGh = (root) => (args) => spawnProgram("gh", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 
 /** The chunk a question log heading names, such as CH-03 for "CH-03: Risk register". */
 const headingChunk = (heading) => String(heading).split(":")[0].trim();
@@ -89,22 +86,6 @@ export function bypassLines(body) {
     .map((line) => line.match(BYPASS))
     .filter(Boolean)
     .map((match) => ({ handle: match[1], date: match[2], reason: match[3].trim(), ids: match[4].split(", ") }));
-}
-
-/** Whether gh says `handle` is an admin of this repository now; false with no gh, no sign-in, or no answer. */
-export function isAdmin(gh, handle) {
-  const out = gh(["api", `repos/{owner}/{repo}/collaborators/${handle}/permission`, "-q", ".permission"]);
-  return !out.error && out.status === 0 && out.stdout.trim() === "admin";
-}
-
-/** Whether `handle` is one of the project's people, ignoring case as GitHub does. */
-const knownHandle = (config, handle) => (config.people ?? []).some((person) => person.handle && person.handle.toLowerCase() === handle.toLowerCase());
-
-/** Why a bypass line does not count, or null when it does. */
-export function bypassProblem(config, gh, line) {
-  if (!knownHandle(config, line.handle)) return `@${line.handle} is not one of the project's people`;
-  if (!isAdmin(gh, line.handle)) return `gh does not confirm @${line.handle} is a repository admin now (no gh, no sign-in, or not an admin)`;
-  return null;
 }
 
 const holderNames = (config, role) =>
@@ -165,16 +146,11 @@ export function signoffs(config, texts, io = {}) {
  * one of the people and a repository admin. Throws with the reason when not.
  */
 export function bypassLine(config, texts, reason, date, gh, scope = {}) {
-  const count = words(reason);
-  if (!count) throw new Error("a bypass needs a reason");
-  if (count > config.docs.cellWords) throw new Error(`the reason has ${count} words; keep it to ${config.docs.cellWords}`);
-  if (/[()\n]/.test(reason)) throw new Error("the reason has no brackets or line breaks");
+  const wrong = reasonProblem(config, reason) ?? (/[()]/.test(reason) ? "the reason has no brackets or line breaks" : null);
+  if (wrong) throw new Error(wrong);
   const ids = [...new Set(texts.flatMap(([source, text]) => openNeeds(text, source, scope)).map((need) => need.id).filter(Boolean))];
   if (!ids.length) throw new Error("no open chunk question to bypass; a `- [ ] needs` line in the body is ticked, not bypassed");
-  const who = gh(["api", "user", "-q", ".login"]);
-  if (who.error || who.status !== 0 || !who.stdout.trim()) throw new Error("gh is not installed or not signed in, so no admin can be confirmed");
-  const handle = who.stdout.trim();
-  const problem = bypassProblem(config, gh, { handle });
+  const { handle, problem } = bypasser(config, gh);
   if (problem) throw new Error(problem);
   return `- [x] bypassed by @${handle} on ${date}: ${reason.trim()} (${ids.join(", ")})`;
 }
@@ -209,7 +185,7 @@ export function branchScope(root, config, named, io = {}) {
  * line to the body when asked, then print what still waits on the branch's
  * chunk. Returns the exit code.
  */
-export function runSignoffs(root, config, argv, today) {
+export function runSignoffs(root, config, argv, today, { gh = runGh(root) } = {}) {
   const at = argv.indexOf("--chunk");
   if (at !== -1 && !argv[at + 1]) {
     console.log('Usage: wf signoffs [--chunk <id>] [--bypass "<reason>"]');
@@ -222,8 +198,9 @@ export function runSignoffs(root, config, argv, today) {
   // No open questions log yet is no question.
   if (existsSync(log)) texts.push([config.logs.openQuestions, readText(log)]);
   // The branch's pull request's body, when there is one and gh can read it.
-  const gh = runGh(root);
   const read = gh(["pr", "view", "--json", "body"]);
+  // A gh that is there and gave no answer is not "no pull request": its open needs lines would pass unread.
+  if (read.error && read.error.code !== "ENOENT") throw new Error(`gh did not answer when asked for this branch's pull request (${read.error.code ?? read.error.message}), so its open sign-offs cannot be read; run it again`);
   // No pull request for this branch, or no gh, is no body.
   let pr;
   try {
@@ -246,7 +223,7 @@ export function runSignoffs(root, config, argv, today) {
     if (body === null) throw new Error("no pull request for this branch, or no gh; open the pull request first");
     const line = bypassLine(config, texts, args[1], today, gh, scope);
     const fresh = `${body.replace(/\s+$/, "")}\n\n${line}\n`;
-    const edit = spawnProgram("gh", ["pr", "edit", "--body-file", "-"], { cwd: root, input: fresh, encoding: "utf8" });
+    const edit = spawnProgram("gh", ["pr", "edit", "--body-file", "-"], { cwd: root, input: fresh, encoding: "utf8", env: ghEnv() });
     if (edit.status !== 0) throw new Error(`gh pr edit failed: ${(edit.stderr || edit.error?.message || "").trim()}`);
     console.log(`Added to the pull request's body: ${line}`);
     texts.splice(texts.findIndex(([source]) => source === PR_BODY), 1, [PR_BODY, fresh]);

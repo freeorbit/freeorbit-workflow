@@ -94,6 +94,14 @@ A pull request merged before the `Track:` rule has no line to read.
   - **A cell that is no ID is said.** A row moved by hand may read `**CH-12**`, for which no file can be found.
   - **It follows `testdata.chunkChecks`:** a failure, a warning, or nothing.
 
+- **A bypass is on record**, since v2.23.0. A full check with tests only CI can run never passes on a laptop, so the chunk was closed by hand and its proof never written. `wf done chunk <id> --bypass-full-check "<reason>"` lets the full check, and no other gate, fail (`features/tracks/lib/bypass.mjs`).
+  - **Who.** The signed-in `gh` user, one of `people` and an admin of the repository now, as for `wf signoffs --bypass`; in a solo project, the one person. It is settled before any check runs.
+  - **Where.** A `## Bypassed` part of the file, with who, when, and why, so the pull request's review sees it. The tracks write it, so it is kept with testdata off too. It is written only once every other gate passed.
+  - **Only when needed.** The full check still runs. When it passes, no bypass is kept, and an earlier one is taken out. A rerun with the same reason keeps the first date, so the file stays the same.
+  - **A follow-up keeps it.** The chunk was merged past the check, so a later fix leaves that on record, and a bypass of its own goes in a row below.
+  - **Never called a pass.** The file's opening says the full check was bypassed, and the board says "Covered by a test.", not "Checked by a test.", for that chunk's lines.
+  - **Not read from CI.** Accepting a green run there would mean showing it ran the same code, with the same command; the reason names the run, and the admin answers for it.
+
 Per story, each acceptance line, by its ID:
 
 | Line | How it was proven | By |
