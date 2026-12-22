@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
@@ -11,6 +12,7 @@ import { depsLine } from "../lib/scan.mjs";
 import { linkedDeps, reviewCoversHead, reviewedAfter, runCovers, runReviewCheck } from "../lib/gate.mjs";
 import { gates } from "../gates.mjs";
 
+const WF = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
 const LEDGER = "docs/log/review/findings.md";
 const ledger = (last, deep, deferred = "none.") => `# Review findings\n\nLast reviewed: ${last}\nDeep reviewed: ${deep}\nDeferred: ${deferred}\n\n## Summary\n`;
 
@@ -242,6 +244,43 @@ test("with the base given, a base git does not hold, or whose config does not pa
   const broken = git("rev-parse", "HEAD");
   git("reset", "-q", "--hard", head);
   assert.equal(run(root, "off", { base: broken }).code, 1, "never the pull request's own config, off");
+});
+
+test("a base whose config git lists but cannot read, as in a checkout with filter: blob:none, fails, and is never taken for one with no config", () => {
+  const { root, commit } = repo();
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  commit({ ".workflow/config.json": JSON.stringify({ review: { gates: { pr: "light" } } }) }, "the base's gate is light");
+  const base = git("rev-parse", "HEAD");
+  commit({ ".workflow/config.json": JSON.stringify({ review: { gates: { pr: "off" } }, logs: { ledger: "mine.md" } }), "mine.md": ledger("abcdef1 on 2026-12-21, diff.", "none."), "src/a.js": "2\n" }, "the branch turns its own gate off, and names a ledger of its own");
+  assert.match(run(root, "off", { base }).out, /^FAIL .*findings\.md is not here/, "read, the base's gate holds");
+  // What the base's file holds is gone, and the remote that promised it cannot be reached, as in CI with no token kept.
+  const blob = git("rev-parse", `${base}:.workflow/config.json`);
+  rmSync(join(root, ".git", "objects", blob.slice(0, 2), blob.slice(2)));
+  const unread = /^FAIL the base's config at [0-9a-f]{7} cannot be read here.*filter: blob:none.*npx wf github sync/;
+  assert.match(run(root, "off", { base }).out, unread);
+  git("remote", "add", "origin", "file:///nonexistent");
+  for (const [key, value] of [["core.repositoryformatversion", "1"], ["extensions.partialClone", "origin"], ["remote.origin.promisor", "true"], ["remote.origin.partialclonefilter", "blob:none"]]) git("config", key, value);
+  const partial = run(root, "off", { base });
+  assert.equal(partial.code, 1);
+  assert.match(partial.out, unread);
+  const comment = spawnSync(process.execPath, [WF, "review", "comment", "--base", base], { cwd: root, encoding: "utf8" });
+  assert.match(comment.stdout, /\*\*Review gate: fails\.\*\*/, comment.stderr);
+  assert.doesNotMatch(comment.stdout, /abcdef1/, "never the ledger the pull request's own config names");
+});
+
+test("a base whose .workflow is a link fails, since the config behind it is not read, and one with other files there has the defaults", () => {
+  const { root, commit } = repo();
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  commit({ ".workflow/notes.md": "notes\n" }, "a .workflow with no config");
+  assert.match(run(root, "light", { base: git("rev-parse", "HEAD") }).out, /^review\.gates\.pr is off at the base/);
+  // The link as git keeps it, with none on disk, which Windows may refuse to make.
+  git("rm", "-rq", "--cached", ".workflow");
+  const link = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: root, encoding: "utf8", input: "elsewhere" }).trim();
+  git("update-index", "--add", "--cacheinfo", `120000,${link},.workflow`);
+  git("-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "a linked .workflow");
+  const linked = run(root, "off", { base: git("rev-parse", "HEAD") });
+  assert.equal(linked.code, 1, linked.out);
+  assert.match(linked.out, /^FAIL the base's config at .* cannot be read here/);
 });
 
 /**

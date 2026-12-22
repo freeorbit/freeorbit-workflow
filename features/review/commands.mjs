@@ -16,10 +16,12 @@ async function reviewCommentCommand(args) {
     console.log(USAGE);
     return 2;
   }
-  const { configAt } = await import("./lib/gate.mjs");
+  const { DEFAULTS } = await import("../config/lib/defaults.mjs");
+  const { baseSettings } = await import("./lib/gate.mjs");
   const { runReviewComment } = await import("./lib/comment.mjs");
   const root = projectRoot();
-  return runReviewComment(root, configAt(root, base) ?? loadConfig(root), { base, post, pr });
+  // Never the pull request's own config, whose ledger paths it could choose; the comment then says the gate fails.
+  return runReviewComment(root, baseSettings(root, base) ?? DEFAULTS, { base, post, pr });
 }
 
 export const commands = {
