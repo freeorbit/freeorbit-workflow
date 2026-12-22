@@ -40,6 +40,8 @@ const capitalised = (text) => text.charAt(0).toUpperCase() + text.slice(1);
  */
 export const PROOF_SAID = {
   test: (name) => (name ? `Checked by a test: ${name}.` : "Checked by a test."),
+  // A test proves the line, in a chunk whose full check was bypassed: the words do not say it passed.
+  covered: (name) => (name ? `Covered by a test: ${name}.` : "Covered by a test."),
   walked: (walk) => `Walked${walker(walk) ? ` by ${walker(walk)}` : ""}${on(walker(walk), walk.date)}${withNote(walk.note)}.`,
   objected: (walk) => {
     const by = walker(walk);

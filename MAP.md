@@ -806,12 +806,13 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/tracks/lib/
 
+- `bypass.mjs`: Who may bypass a gate, and why: a repository admin among the project's people, as gh says now, with a reason.
 - `signoffs.mjs`: `wf signoffs`: the questions this branch still waits on, so no merge is proposed past one (W-12).
-- `tracks.mjs`: `wf ready <track> [chunk]` and `wf done <track> [chunk]`: the facts a track needs before work starts and before its pull request, each OK, FAIL, or SKIP, then the judgement items for the agent to ans…
+- `tracks.mjs`: `wf ready <track> [chunk]` and `wf done <track> [chunk]`: the facts a track needs before work starts and before its pull request, each OK, FAIL, SKIP, or BYPASS, then the judgement items for the agen…
 
 ## features/tracks/test/
 
-- Tests: `lanes.test.mjs`, `signoffs-cli.test.mjs`, `signoffs.test.mjs`, `tracks.test.mjs`
+- Tests: `bypass.test.mjs`, `lanes.test.mjs`, `signoffs-cli.test.mjs`, `signoffs.test.mjs`, `tracks.test.mjs`
 
 ## shared/
 

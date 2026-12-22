@@ -4,6 +4,26 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.23.0: an admin can end a chunk past a full check only CI can pass, with the reason on record
+
+`wf done chunk` runs the project's full check and takes its exit code. In a project with a few tests that only CI can run, such as one that needs a tool the laptop's system does not package, it could never pass there. The chunk was then closed by hand, which skipped the other checks and the proof file too. Now a repository admin can bypass the full check alone, with a reason that is kept.
+
+### Upgrading
+
+1. Pin `v2.23.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync`. Nothing changes until someone gives the new flag.
+
+### Added
+
+- **`wf done chunk <id> --bypass-full-check "<reason>"`** ends a chunk though `tracks.fullCheck` fails. Every other check must still pass.
+  - **Who:** the signed-in `gh` user, while the config's `people` lists them and `gh` confirms they are an admin of the repository now, the rule of `wf signoffs --bypass`. In a solo project, the one person, with no `gh` needed. One that does not count stops before any check runs, and says why.
+  - **On record:** the chunk's proof file, under `logs.proof`, gets a Bypassed part with who, when, and why, committed with the chunk. `wf testdata proof` and `wf ask record` keep it.
+  - **Only when needed:** the full check still runs. When it passes, no bypass is kept, and an earlier one is taken out of the file. A run with `--follow-up` leaves the chunk's own bypass, and adds a row for its own.
+  - **On the board**, with `board.proof` on, a line of such a chunk that a test proves reads "Covered by a test.", not "Checked by a test.", so the client is not told it passed. It still counts as checked.
+
+### Security
+
+- **`wf signoffs`** asks `gh` about the project's own repository, never the one `GH_REPO` names, when it reads the pull request, confirms an admin's bypass, and writes it. Each question waits 30 seconds at most, and a `gh` that does not answer about the pull request fails the command, never passes as no open sign-off.
+
 ## v2.22.0: doc:check fails a chunk closed with no proof of its acceptance lines, and the board names built stories with none
 
 `wf done chunk` writes how each acceptance line was proven, and nothing else could tell whether it ran. A chunk whose row was moved to the done list by hand had no such table, or a file with only its walks, and passed `wf doc:check`, `wf signoffs`, and `wf review check`, locally and in CI. With `board.proof` on, the story's comment then left the part out with no word. Now `wf doc:check` fails such a chunk, and `wf board plan` and `sync` name the built stories with no proof.

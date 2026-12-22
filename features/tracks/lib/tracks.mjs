@@ -1,11 +1,13 @@
 // `wf ready <track> [chunk]` and `wf done <track> [chunk]`: the facts a track
-// needs before work starts and before its pull request, each OK, FAIL, or
-// SKIP, then the judgement items for the agent to answer itself. Three
+// needs before work starts and before its pull request, each OK, FAIL, SKIP,
+// or BYPASS, then the judgement items for the agent to answer itself. Three
 // tracks fit the ceremony to the change:
 //
 //   quick  a docs or tool fix: no chunk start or end, no review
 //   chunk  a few whole stories: chunk start, build, chunk end; with --follow-up,
-//          a fix to a chunk already done, its row left in the done list
+//          a fix to a chunk already done, its row left in the done list; with
+//          --bypass-full-check "<reason>", an admin's word past a full check that
+//          cannot pass here, kept in the chunk's proof file
 //   area   a new area: the four steps, then its chunks
 //
 // It runs the project's own commands, from `tracks` and the rest of the
@@ -13,19 +15,22 @@
 // gates come from their features, and skip while those are off.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { lf, matcher } from "../../config/lib/config.mjs";
+import { lf, matcher, readText } from "../../config/lib/config.mjs";
 import { chunkRows, findChunk } from "../../docs/lib/shape.mjs";
 import { CHUNK_ID, chunkId, laneOf, waitsOn } from "../../docs/lib/lanes.mjs";
+import { proofPath, readProofFile, withBypass } from "../../docs/lib/logs/proof.mjs";
 import { nameForm } from "../../git/lib/hooks.mjs";
 import { branchChanges } from "../../git/lib/changes.mjs";
 import { gitProgram, shell } from "../../../shared/shell.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
+import { localToday } from "../../../shared/dates.mjs";
 import { fail, ok, passes, skip } from "../../../shared/checkresult.mjs";
 import { everyHook, hooks } from "../../index.mjs";
+import { fullCheckBypass } from "./bypass.mjs";
 
 const WF = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
 
@@ -52,8 +57,8 @@ function rowOf(ctx) {
 }
 
 
-/** The outside calls a check makes; a test passes stand-ins in `io`. */
-function context(root, config, track, phase, chunk, io, flags = []) {
+/** The outside calls a check makes; a test passes stand-ins in `io`. `bypass` is the full check's, { who, date, reason }, or null. */
+function context(root, config, track, phase, chunk, io, flags = [], bypass = null) {
   // The chunk wf done is closing, so a doc:check among the checks it runs asks for no proof yet: it is written once they all pass.
   const { WF_CLOSING: _, ...outer } = process.env;
   const env = phase === "done" && track === "chunk" && chunk ? { ...outer, WF_CLOSING: chunk } : outer;
@@ -63,6 +68,7 @@ function context(root, config, track, phase, chunk, io, flags = []) {
     phase,
     chunk,
     flags,
+    bypass,
     sh: io.sh ?? ((command) => spawnSync(shell(), ["-c", command], { cwd: root, encoding: "utf8", env })),
     // The kit's own steps run with no shell, so an argument is never parsed as a command.
     // This kit's own wf, run by this Node: no npx, which Windows has only as npx.cmd, and no second package lookup.
@@ -106,7 +112,11 @@ const OWN = {
     return fail(`it changes ${outside.slice(0, 5).join(", ")}${more}: use the chunk track`);
   }],
   quickCheck: ["the project's quick check passes", (ctx) => command(ctx, "the quick check", ctx.config.tracks.check)],
-  fullCheck: ["the project's full check passes", (ctx) => command(ctx, "the full check", ctx.config.tracks.fullCheck)],
+  fullCheck: ["the project's full check passes", (ctx) => {
+    const ran = command(ctx, "the full check", ctx.config.tracks.fullCheck);
+    const { bypass } = ctx;
+    return ran.status === "FAIL" && bypass ? { status: "BYPASS", note: `${ran.note}; bypassed by ${bypass.who} on ${bypass.date}: ${bypass.reason}` } : ran;
+  }],
   docCheck: ["docs are in step", (ctx) => (passes(ctx.wf(["doc:check"])) ? ok() : fail("`wf doc:check` failed"))],
   // The chunk named, so its questions and those the branch raised hold its merge; with none, only those the branch raised.
   signoffs: ["no open sign-offs", (ctx) => {
@@ -250,16 +260,16 @@ export const LANE_ASKS = {
 
 /**
  * The steps for a track and phase: [label, run] pairs, where run returns
- * { status: "OK" | "FAIL" | "SKIP", note }, and plain strings, the questions
- * for the agent to answer.
+ * { status: "OK" | "FAIL" | "SKIP" | "BYPASS", note }, and plain strings, the
+ * questions for the agent to answer. Only the full check is ever bypassed.
  */
-export function steps(root, config, track, phase, chunk, io = {}, flags = []) {
+export function steps(root, config, track, phase, chunk, io = {}, flags = [], bypass = null) {
   const lane = track === "chunk" && laneOf(chunk ?? "");
   const base = LISTS[track]?.[phase];
   if (!base) throw new Error(`no ${phase} list for track ${track}; one of ${TRACKS.join(", ")}`);
   const asks = lane && Object.hasOwn(LANE_ASKS[phase], lane.lane) ? LANE_ASKS[phase][lane.lane] : [];
   const list = [...base, ...asks];
-  const ctx = context(root, config, track, phase, chunk, io, flags);
+  const ctx = context(root, config, track, phase, chunk, io, flags, bypass);
   const on = io.featuresOn ?? featuresOn(config, root);
   // A question about a feature that is off is not asked: the test-data refresh with testdata off, say.
   // A follow-up's chunk is done, so its row has nowhere to move.
@@ -274,8 +284,36 @@ export function steps(root, config, track, phase, chunk, io = {}, flags = []) {
   });
 }
 
+const BYPASS_FLAG = "--bypass-full-check";
+
+/** The words after the track with the bypass and its reason taken out: { rest, reason }, `reason` null when it is not given, or undefined when it has no words after it or is given twice. */
+function takeBypass(args) {
+  const at = args.indexOf(BYPASS_FLAG);
+  if (at < 0) return { rest: args, reason: null };
+  const reason = args[at + 1];
+  const rest = args.filter((_, i) => i !== at && i !== at + 1);
+  return { rest, reason: reason?.startsWith("--") || rest.includes(BYPASS_FLAG) ? undefined : reason };
+}
+
+/**
+ * Keep the full check's bypass in the chunk's proof file, or take out an earlier one once the check passed; a follow-up
+ * leaves how the chunk itself was closed as it is. The file written, or null.
+ */
+function keepBypass(root, config, chunk, bypass, keep) {
+  const path = proofPath(config, chunk);
+  const full = join(root, path);
+  const before = existsSync(full) ? readText(full) : "";
+  if (!bypass && (keep || !readProofFile(before, chunk).bypassed)) return null;
+  const after = withBypass(before, chunk, bypass, { keep });
+  if (after === before) return null;
+  mkdirSync(dirname(full), { recursive: true });
+  writeFileSync(full, after);
+  return path;
+}
+
 /** Run a track's list and print it; resolves to 1 when any step failed. */
-export function runTrack(root, config, phase, [track, ...rest], io = {}, log = console.log) {
+export function runTrack(root, config, phase, [track, ...args], io = {}, log = console.log) {
+  const { rest, reason } = takeBypass(args);
   // A flag may come before or after the chunk.
   const flags = rest.filter((arg) => arg.startsWith("--"));
   const named = rest.filter((arg) => !arg.startsWith("--"));
@@ -284,14 +322,22 @@ export function runTrack(root, config, phase, [track, ...rest], io = {}, log = c
   const known = !lane || config.lanes.names.includes(lane.lane);
   // --agreed accepts a breaking contract change, so it belongs only to a lane's wf done; --follow-up, to a chunk's.
   const flagFits = (flag) => (flag === "--agreed" ? phase === "done" && track === "chunk" && lane : flag === "--follow-up" && track === "chunk" && chunk !== undefined);
-  const flagsFit = flags.every(flagFits) && new Set(flags).size === flags.length;
+  const bypassFits = reason === null || (reason !== undefined && phase === "done" && track === "chunk" && chunk !== undefined);
+  const flagsFit = flags.every(flagFits) && new Set(flags).size === flags.length && bypassFits;
   if (!TRACKS.includes(track) || named.length > 1 || (chunk !== undefined && !CHUNK_ID.test(chunk)) || !known || !flagsFit) {
-    log(`Usage: wf ${phase} <${TRACKS.join(" | ")}> [chunk] [--agreed] [--follow-up], a chunk such as CH-01 or a lane such as CH-01-fe (${config.lanes.names.join(", ")}); --agreed only with wf done chunk <lane>; --follow-up with a chunk already done`);
+    log(`Usage: wf ${phase} <${TRACKS.join(" | ")}> [chunk] [--agreed] [--follow-up] [${BYPASS_FLAG} "<reason>"], a chunk such as CH-01 or a lane such as CH-01-fe (${config.lanes.names.join(", ")}); --agreed only with wf done chunk <lane>; --follow-up with a chunk already done; ${BYPASS_FLAG} only with wf done chunk <chunk>, by a repository admin`);
     return 2;
   }
+  // Whether the bypass counts is settled before any check runs, since the full check can take long.
+  const bypass = reason === null ? null : fullCheckBypass(root, config, reason, { ...(io.gh ? { gh: io.gh } : {}), today: io.today ?? localToday() });
+  if (bypass?.problem) {
+    log(`The full check is not bypassed: ${bypass.problem}.`);
+    return 1;
+  }
   let failed = 0;
+  let full = null;
   const judgement = [];
-  for (const step of steps(root, config, track, phase, chunk, io, flags)) {
+  for (const step of steps(root, config, track, phase, chunk, io, flags, bypass)) {
     if (typeof step === "string") {
       judgement.push(step);
       continue;
@@ -299,6 +345,7 @@ export function runTrack(root, config, phase, [track, ...rest], io = {}, log = c
     const [label, check] = step;
     const { status, note } = check();
     if (status === "FAIL") failed += 1;
+    if (label === CHECKS.fullCheck[0]) full = status;
     log(`${status.padEnd(4)} ${label}${note ? `: ${note}` : ""}`);
   }
   // Once every check passed, each feature that keeps a record of the chunk end writes it, such as testdata's proof file.
@@ -310,6 +357,12 @@ export function runTrack(root, config, phase, [track, ...rest], io = {}, log = c
       if (status === "FAIL") failed += 1;
       if (status !== "SKIP") log(`${wrote ? "WROTE" : status.padEnd(4)} ${id}'s record of the chunk end${note ? `: ${note}` : ""}`);
     }
+  }
+  // The bypass is kept only once every other check passed; a full check that passed needs none, and takes an earlier one out.
+  if (!failed && bypass && full !== "BYPASS") log(`NOTE the full check ${full === "OK" ? "passed" : "is not set, in tracks.fullCheck"}, so the bypass is not kept`);
+  if (!failed && track === "chunk" && phase === "done" && chunk && (full === "BYPASS" || full === "OK")) {
+    const wrote = keepBypass(root, config, chunk, full === "BYPASS" ? bypass : null, flags.includes("--follow-up"));
+    if (wrote) log(full === "BYPASS" ? `WROTE ${wrote}: the full check's bypass; commit it with the chunk, and say it in the pull request` : `WROTE ${wrote}: the full check passed, so its earlier bypass is taken out; commit it`);
   }
   for (const question of judgement) log(`ASK  ${question}`);
   log(failed ? `${failed} to fix before ${phase === "ready" ? "starting" : "the pull request"}.` : `Ready for ${phase === "ready" ? "work" : "the pull request"}; answer each ASK yourself.`);

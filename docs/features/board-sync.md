@@ -78,7 +78,7 @@ With `board.show.pullRequests` on, the pinned comment ends with every pull reque
 With `board.proof` on, the pinned comment ends with how each of the story's acceptance lines was checked, from the proof files `wf done chunk` commits for its chunks ([story-proof.md](story-proof.md)).
 
 - **Shape.** A bold "How it was checked: 4 of 5" heading, counting the lines checked by a test or walked, then a bullet per line still promised: its mark, its words, and how. It follows the pull requests.
-  - ✓ "Checked by a test." or "Walked by Sam, the owner, on 20 Dec."
+  - ✓ "Checked by a test." or "Walked by Sam, the owner, on 20 Dec."; "Covered by a test." in a chunk whose full check was bypassed, so the client is not told it passed
   - … "Coming in CH-15.", when CH-15 is one of the story's own chunks, else "Coming in a later chunk."; or "Waiting for a walk-through."
   - ✗ "Being looked at again: a check and the line disagree.", or an objection on the sign-off page, said with who objected.
   - – "Not checked on its own.", for a low-risk line, or one no file names; "Not checked yet." for one nothing proved, as warn mode lets through.

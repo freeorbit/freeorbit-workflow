@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { withPart, withWalks } from "../../docs/lib/logs/proof.mjs";
+import { withBypass, withPart, withWalks } from "../../docs/lib/logs/proof.mjs";
 import { boardProblems } from "../lib/settings.mjs";
 import { plainOfHtml } from "../lib/items.mjs";
 import { wanted } from "../lib/wanted.mjs";
@@ -136,4 +136,13 @@ test("a built story no proof file names is said in the run, while board.proof is
   assert.doesNotMatch(unprovenLine([story], { writes: false }), /wf testdata/, "with testdata off, its command is not named");
   assert.equal(unprovenLine([app01("summary"), app01("off", {})]), null);
   assert.match(unprovenLine(Array.from({ length: 12 }, (_, i) => ({ id: `APP-${i + 10}`, unproven: true }))), /^note {4}12 built stories show .* APP-19, and 2 more\. /);
+});
+
+test("in a chunk whose full check was bypassed, a line a test proves is covered, never said to be checked", () => {
+  const bypassed = withBypass(FE, "CH-01-fe", { who: "@sam", date: "2026-12-22", reason: "CI alone has gitleaks" });
+  const story = app01("steps", { "docs/log/proof/CH-01-fe.md": bypassed, "docs/log/proof/CH-01-be.md": BE });
+  assert.match(story.text, /Covered by a test: matches the email in any case\./);
+  assert.match(story.text, /✓ Given 5 failed tries .* Checked by a test: refuses the sixth try\./, "the other lane's full check passed");
+  assert.doesNotMatch(story.text, /gitleaks|bypass/i, "the client reads none of it");
+  assert.deepEqual(story.checked, { checked: 4, total: 5 });
 });

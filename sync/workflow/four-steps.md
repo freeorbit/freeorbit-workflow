@@ -82,7 +82,7 @@ When a frame, story, or architecture note changes, update the matching doc in th
 
 Each change takes one of three tracks, so the ceremony fits its size.
 
-- `npx wf ready <track> [chunk]` runs the scripted checks before work starts, and `npx wf done <track> [chunk]` before the pull request. Each check prints OK, FAIL, or SKIP.
+- `npx wf ready <track> [chunk]` runs the scripted checks before work starts, and `npx wf done <track> [chunk]` before the pull request. Each check prints OK, FAIL, or SKIP, and a bypassed full check BYPASS.
 - Each ASK line is a judgement the agent answers itself, and raises with the owner when the answer is no.
 
 | Track | For | Steps |
@@ -131,6 +131,9 @@ Before the commit proposal, in this order. The parts below say how.
 5. `npx wf testdata trace --chunk <chunk>` lists no held line or rule proven by nothing. <!-- wf:feature testdata -->
 6. Move the chunk's row, and give the owner each `walk` line to sign off, as below.
 7. Run `npx wf done chunk <chunk>`. Fix each FAIL and answer each ASK. It runs the full check again as the gate, but not a step with `paths` that passed above with the same inputs. It also checks that the migrations build each data model the chunk's datamodel pages approved (`npx wf ask model-check --chunk <chunk>`).
+   - When the full check fails only for tests that can run nowhere but CI, and they passed there, a repository admin may bypass it: `npx wf done chunk <chunk> --bypass-full-check "<reason>"`. In a solo project, the one person may.
+   - The reason names the tests and the CI run they passed in. Every other check still holds, and the chunk's proof file keeps who, when, and why.
+   - Never bypass on your own: only when the owner asks, or says yes to it and gives the reason in chat.
 8. Commit with the `commit` skill, then propose the pull request with the `pull-request` skill.
 
 <!-- wf:feature review -->
