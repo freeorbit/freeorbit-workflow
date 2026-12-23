@@ -27,6 +27,7 @@ function motion(motionLevel, { reduce = false } = {}) {
     window: {},
     document: { documentElement: { dataset: { motion: motionLevel } }, startViewTransition: undefined },
     matchMedia: () => ({ matches: reduce, addEventListener() {} }),
+    getComputedStyle: () => ({ opacity: "0.4" }),
     performance: { now: () => 0 },
     requestAnimationFrame: (f) => sandbox.frames.push(f),
     frames: [],
@@ -90,6 +91,54 @@ test("coming in fades, and only in full motion rises; off, nothing starts and th
   let whole = 0;
   motion("full").M.whole(() => whole++);
   assert.equal(whole, 1, "with no view transitions, a whole-page change is made at once");
+});
+
+/** An element that opens and closes: `full` px high while shown, `now` px while a move is part way, and what the moves did to it. */
+function folding(full) {
+  const el = { shown: true, now: null, started: [], get offsetHeight() { return el.now ?? (el.shown ? full : 0); } };
+  el.animate = (frames, opts) => {
+    const a = { frames, opts, onfinish: null, cancelled: false, cancel() { a.cancelled = true; el.now = null; } };
+    el.started.push(a);
+    return a;
+  };
+  return el;
+}
+
+test("a reveal turned round part way ends as last asked, from the height it had reached", () => {
+  const { M } = motion("full");
+  const el = folding(200);
+  const apply = (shown) => { el.shown = shown; };
+  M.reveal(el, false, apply);
+  const [closing] = el.started;
+  el.now = 80;
+  M.reveal(el, true, apply);
+  assert.equal(closing.cancelled, true, "the closing move stops");
+  closing.onfinish?.();
+  assert.equal(el.shown, true, "and can no longer hide what was opened again");
+  assert.equal(el.started[1].frames[0].height, "80px");
+  assert.equal(el.started[1].frames[1].height, "200px");
+  // And the other way: closed while it opens.
+  el.now = 120;
+  M.reveal(el, false, apply);
+  assert.equal(el.started[1].cancelled, true);
+  assert.equal(el.started[2].frames[0].height, "120px");
+  el.started[2].onfinish();
+  assert.equal(el.shown, false);
+  // A move that ended is not turned round: the next one starts from nothing.
+  M.reveal(el, true, apply);
+  assert.equal(el.started[3].frames[0].height, "0px");
+});
+
+test("in subtle motion a reveal only fades", () => {
+  const { M } = motion("subtle");
+  const el = folding(200);
+  const apply = (shown) => { el.shown = shown; };
+  M.reveal(el, false, apply);
+  assert.deepEqual(plain(el.started[0].frames), [{ opacity: 1 }, { opacity: 0 }]);
+  el.started[0].onfinish();
+  assert.equal(el.shown, false);
+  M.reveal(el, true, apply);
+  assert.deepEqual(plain(el.started[1].frames), [{ opacity: 0 }, { opacity: 1 }]);
 });
 
 test("a number counts from what it said to what it says, and ends exact", () => {

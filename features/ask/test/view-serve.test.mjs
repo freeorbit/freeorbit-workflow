@@ -360,6 +360,15 @@ test("the registry keeps projects by key, and drops a root that is no longer a p
   assert.deepEqual(Object.keys(projects(env)), [ka]);
 });
 
+test("a page built before the kit is installed, with no config, is served; a root with neither is not a project", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-ask-new-"));
+  const env = { WF_STATE_DIR: mkdtempSync(join(tmpdir(), "wf-ask-state-")) };
+  const key = register(root, env);
+  assert.deepEqual(projects(env), {}, "nothing there yet");
+  mkdirSync(join(root, ".cache", "view", "ask", "setup"), { recursive: true });
+  assert.deepEqual(Object.keys(projects(env)), [key]);
+});
+
 test("who asks names the repository, the branch, the worktree, and the session", () => {
   const root = mkdtempSync(join(tmpdir(), "wf-ask-who-"));
   spawnSync("git", ["init", "-q", "-b", "main"], { cwd: root });

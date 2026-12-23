@@ -4,6 +4,23 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.27.1: setup and the features page leave a project that works
+
+Five faults found while designing a settings page ([docs/features/settings-page.md](docs/features/settings-page.md)): setup could leave a project broken from its first run, and switching features on a page could undo a hand edit or leave a workflow behind.
+
+### Upgrading
+
+1. Pin `v2.27.1` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Nothing to set. If you turned a feature off on a page before, run `npx wf github check`: it names a workflow that stayed behind, and `npx wf github sync` removes it. If you applied a branch ruleset while the feature was on, apply it again from `npx wf github ruleset`, as it may still require the check that went.
+
+### Fixed
+
+- **`wf init` refuses a feature without what it needs,** such as `e2e` with no stack picked, before it writes anything. It used to set the project up, and `wf doctor` failed.
+- **`wf features --from` no longer undoes a hand edit.** A switch changed in the config after the page was built is kept, and said, when the page left it alone. One changed to different words in both stops the write, with exit 2. And a features page built again starts from the config as it is, not from the picks sent before.
+- **`wf features --from --write` brings the GitHub files in step too.** It used to leave the workflow of a feature turned off, whose check then failed each pull request. It also says when the branch ruleset must be applied again, and to run `wf doc:check`.
+- **An ask page built before the kit is installed is served.** Its address used to give a 404 until `.workflow/config.json` was there.
+- **A follow-up question taken away and brought back at once stays.** The move that closed it used to hide it again when it ended. In subtle motion it now only fades.
+
 ## v2.27.0: clients are told when what they asked for is built, and their emails are feedback too
 
 The bot told a client their request was logged, and nobody told them when it was built. And feedback that came by email had no way in but to be typed on the board, where every other guest reads it. Now the requests whose work is finished are listed until they are closed, and a client's email is read from a file and logged as a comment is. Step 4, the last, of the design in `docs/features/board-feedback.md`.

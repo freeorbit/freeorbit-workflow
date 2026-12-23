@@ -29,6 +29,9 @@ const registryFile = (env) => join(stateDir(env), "view-projects.json");
 // The registry as last read, by its file and time, so the server's every request does not parse it again (P-1).
 let kept = { file: "", at: "", raw: {} };
 
+/** Whether a root is still a project: it has the kit's config, or ask pages built before it had one, as while the kit is being set up. */
+const isProject = (root) => existsSync(join(root, ".workflow", "config.json")) || existsSync(join(root, VIEW_DIR, "ask"));
+
 /** The registered projects, by key, keeping only roots that are still a project. */
 export function projects(env = process.env) {
   const file = registryFile(env);
@@ -45,7 +48,7 @@ export function projects(env = process.env) {
   const out = {};
   for (const [key, entry] of Object.entries(raw ?? {})) {
     const root = entry?.root;
-    if (typeof root !== "string" || !existsSync(join(root, ".workflow", "config.json"))) continue;
+    if (typeof root !== "string" || !isProject(root)) continue;
     if (projectKey(root) !== key) continue;
     out[key] = { key, root, view: join(root, VIEW_DIR), name: String(entry.name ?? basename(root)) };
   }
