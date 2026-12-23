@@ -46,7 +46,7 @@ flowchart LR
 
 - `.workflow/config.json` drives everything. `npx wf config` prints the project's settings over the kit's defaults, or one with `npx wf config <key>`, and [config.md](config.md) says what each does, its default, and why.
 - Change a setting with `npx wf config set <key> <value>`, which checks it and shows the diff, then again with `--write`. It keeps the file's layout, brings the docs, agent files, and GitHub files in step, and says what is left by hand. `npx wf config unset <key>` goes back to the default.
-- To look through the features and their main settings, or change several, ask on a page: `npx wf config --ask | npx wf ask page -`, then `npx wf config --from settings`, and again with `--write`.
+- To look through the features and their main settings, or change several, ask on a page: `npx wf config --ask | npx wf ask page -`, then `npx wf config --from settings`, and again with `--write`. The `workflow-config` skill does it, and suggests what fits the project.
 - The skills call `wf` for anything that can be counted or checked, so a model judges facts instead of re-deriving them.
 - A blind agent sees only what its prompt allows, so its finding is not shaped by the code or the frame it checks. In Claude Code the guard hook enforces that; OpenCode runs no hooks, so there its prompt is the limit.
 
@@ -56,7 +56,7 @@ One Claude Code plugin, `wf`, holds every skill, blind agent, and the guard; eac
 
 | Feature | What it adds | Detail |
 | --- | --- | --- |
-| Always on | The guard, ask pages, and the commit, pull-request, doc-find, handoff, handoff-resume, workflow-init, workflow-doctor, and ask-page skills | [ai-tools.md](ai-tools.md), [branches.md](branches.md) |
+| Always on | The guard, ask pages, and the commit, pull-request, doc-find, handoff, handoff-resume, workflow-config, workflow-init, workflow-doctor, and ask-page skills | [ai-tools.md](ai-tools.md), [branches.md](branches.md) |
 | review | The `code-review-ledger` skill and the read-only `code-reviewer` agent, with the findings ledger | [code-standards.md](code-standards.md), [performance-standards.md](performance-standards.md), [data-standards.md](data-standards.md) <!-- wf:feature review --> |
 | design, screens | Frames as HTML or exported PNG, their review pictures, and the screen review with the `screen-reader` agent | [four-steps.md](four-steps.md#step-2-design-frames) <!-- wf:feature design --> |
 | testdata | The `test-data-designer` agent and a seeded generator, so development never uses real personal data | [test-data-process.md](test-data-process.md) <!-- wf:feature testdata --> |

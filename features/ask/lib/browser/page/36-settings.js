@@ -48,16 +48,19 @@
   /** The control of one setting: cards to pick from, a line to type in, each saying which value is now, the default, and recommended. */
   function settingControl(q, f) {
     if (f.kind === "rows") return rowsControl(q, f);
+    if (f.kind === "whole") return wholeControl(q, f);
     const id = `s-${q.id}-${f.id}`;
-    const rec = f.recommended?.value;
+    // What is recommended may come while the page is open, from the agent, so its marks are drawn, never built in.
+    const rec = () => f.recommended?.value;
     const is = (value, x) => (Array.isArray(value) ? value.includes(x) : value === x);
     if (f.kind === "choice" || f.kind === "many") {
       const many = f.kind === "many";
       const inputs = f.options.map((o) => h("input", { type: many ? "checkbox" : "radio", name: id, value: o.id,
         onchange: (e) => setTo(q, f, many ? f.options.filter((x) => (x.id === o.id ? e.target.checked : is(S.settingValue(f, A, q.id) || [], x.id))).map((x) => x.id) : o.id) }));
+      const recTags = f.options.map(() => tag("rec", "★ Recommended"));
       const el = h("div", { class: `set-opts ${f.options.some((o) => o.why) ? "" : "plain"}` }, f.options.map((o, i) => h("label", { class: "set-opt" }, inputs[i], h("span", { class: "set-opt-label" }, o.label), o.why ? h("span", { class: "set-opt-why" }, o.why) : null,
-        h("span", { class: "set-tags" }, is(f.value, o.id) && !stepped ? tag("now", "Now") : null, is(f.normal, o.id) ? tag("default", "Default") : null, f.recommended && is(rec, o.id) ? tag("rec", "★ Recommended") : null))));
-      return { el, focus: () => (inputs.find((i) => i.checked) ?? inputs[0]).focus({ preventScroll: true }), draw: (value) => inputs.forEach((i) => { i.checked = is(value, i.value); }) };
+        h("span", { class: "set-tags" }, is(f.value, o.id) && !stepped ? tag("now", "Now") : null, is(f.normal, o.id) ? tag("default", "Default") : null, recTags[i]))));
+      return { el, focus: () => (inputs.find((i) => i.checked) ?? inputs[0]).focus({ preventScroll: true }), draw: (value) => inputs.forEach((input, i) => { input.checked = is(value, input.value); recTags[i].hidden = !(f.recommended && is(rec(), input.value)); }) };
     }
     const lists = f.kind === "list" || f.kind === "numbers";
     // What is no number stays as it was typed, so it is said to be wrong, here and in a draft read back.
@@ -73,13 +76,17 @@
       oninput: (e) => setTo(q, f, typed(e.target.value), true) });
     const err = h("span", { class: "field-err", id: `${id}-err`, role: "status" });
     const mark = (kind, words, value) => S.sameValue(value, "") ? null : h("span", { class: "set-mark" }, tag(kind, words), h("span", null, S.settingWords(f, value)));
+    const recWords = h("span");
+    const recMark = h("span", { class: "set-mark" }, tag("rec", "★ Recommended"), recWords);
     const el = h("div", { class: "set-line" }, h("div", { class: "set-input" }, input, f.unit ? h("span", { class: "muted small" }, f.unit) : null, lists ? h("span", { class: "muted small" }, "Commas between") : null),
-      h("div", { class: "set-tags" }, S.sameValue(f.value, f.normal) || stepped ? null : mark("now", "Now", f.value), mark("default", "Default", f.normal), f.recommended && !S.sameValue(rec, f.normal) ? mark("rec", "★ Recommended", rec) : null), err);
+      h("div", { class: "set-tags" }, S.sameValue(f.value, f.normal) || stepped ? null : mark("now", "Now", f.value), mark("default", "Default", f.normal), recMark), err);
     return {
       el, focus: () => input.focus({ preventScroll: true }),
       draw: (value, problem) => {
         // What is typed stays as it is typed: only a value set some other way is written into the field.
         if (document.activeElement !== input || !S.sameValue(typed(input.value), value)) input.value = text(value);
+        recMark.hidden = !f.recommended || S.sameValue(rec(), f.normal);
+        recWords.textContent = f.recommended ? S.settingWords(f, rec()) : "";
         err.textContent = problem;
         input.setAttribute("aria-invalid", String(Boolean(problem)));
       },
@@ -92,13 +99,20 @@
     const control = settingControl(q, f);
     const was = h("span", { class: "set-was" });
     const undoBtn = h("button", { class: "link set-undo", type: "button", "aria-label": stepped ? `Use the default for ${f.label}` : `Undo the change to ${f.label}`, onclick: () => { setTo(q, f, f.value); control.focus(); } }, stepped ? "Use the default" : "Undo");
-    const useBtn = f.recommended ? h("button", { class: "link", type: "button", "aria-label": `Use the recommendation for ${f.label}`, onclick: () => { setTo(q, f, f.recommended.value); control.focus(); } }, "Use it") : null;
+    const useBtn = h("button", { class: "link", type: "button", "aria-label": `Use the recommendation for ${f.label}`, onclick: () => { setTo(q, f, f.recommended.value); control.focus(); } }, "Use it");
+    const whyText = h("span");
+    const whyFrom = h("span", { class: "muted" });
+    const why = h("p", { class: "set-why", hidden: true }, h("span", { class: "set-star", "aria-hidden": "true" }, "★"), h("span", null, whyText, whyFrom, " ", useBtn));
+    // What to read before it is taken, which a recommendation may bring while the page is open.
+    const careText = h("p", { class: "set-care", hidden: true });
+    let told = null;
     const el = h("fieldset", { class: `set-field ${f.kind === "rows" ? "of-rows" : ""}`, "data-setting": f.id },
       h("legend", { class: "sr" }, f.label),
       h("div", { class: "set-head" }, h("span", { class: "set-label", id: `${id}-label` }, f.label), h("code", { class: "set-key" }, f.id), was, undoBtn),
       f.help ? h("p", { class: "set-help", id: `${id}-help` }, f.help) : null,
       control.el,
-      f.recommended ? h("p", { class: "set-why" }, h("span", { class: "set-star", "aria-hidden": "true" }, "★"), h("span", null, f.recommended.why, f.recommended.from ? h("span", { class: "muted" }, ` ${f.recommended.from}.`) : null, " ", useBtn)) : null);
+      careText,
+      why);
     let shownNow;
     return {
       el, focus: control.focus,
@@ -112,7 +126,18 @@
         const found = f.start?.from && S.sameValue(value, f.start.value);
         was.textContent = !moved ? "" : !stepped ? `● Changed, was ${S.settingWords(f, f.value)}` : found ? `● ${f.start.from}` : S.sameValue(f.normal, "") ? "" : "● Not the default";
         undoBtn.hidden = !moved || (stepped && S.sameValue(f.normal, ""));
-        if (useBtn) useBtn.style.visibility = S.sameValue(value, f.recommended.value) ? "hidden" : "";
+        const rec = f.recommended;
+        careText.hidden = !f.care;
+        careText.textContent = f.care ?? "";
+        if (!S.sameJson(rec, told)) {
+          why.hidden = !rec;
+          whyText.textContent = rec?.why ?? "";
+          whyFrom.textContent = rec?.from ? ` ${rec.from}.` : "";
+          // One the agent just brought comes in; those there from the start are.
+          if (rec && built && !firstSuggested) M.enter(why);
+          told = rec ? { ...rec } : rec;
+        }
+        if (rec) useBtn.style.visibility = (f.kind === "whole" ? S.sameJson : S.sameValue)(value, rec.value) ? "hidden" : "";
         control.draw(value, problem);
         const show = S.settingShown(q, f, A);
         if (show !== shownNow) {
@@ -139,10 +164,21 @@
     const chips = h("div", { class: "set-chips" });
     const hint = h("div", { class: "set-hint" });
     const hintText = h("span", { class: "grow" });
+    const switchWhy = h("span", { class: "grow" });
+    const switchUse = h("button", { class: "btn", type: "button", onclick: () => { turn(q, q.switch.recommended.on); toggle.focus({ preventScroll: true }); } });
+    const switchRec = h("div", { class: "set-hint set-hint-rec", hidden: true }, h("span", { class: "set-star", "aria-hidden": "true" }, "★"), switchWhy, switchUse);
     if (q.switch) hint.append(hintText, h("button", { class: "btn", type: "button", onclick: () => { turn(q, true); toggle.focus({ preventScroll: true }); } }, "Turn on"));
     const fields = q.fields.map((f) => settingField(q, f));
     settingUis.set(q.id, new Map(q.fields.map((f, i) => [f.id, fields[i]])));
-    const body = h("div", { class: "set-in" }, q.switch ? hint : null, fields.map((f) => f.el), h("div", { class: "meta" }));
+    const meta = h("div", { class: "meta" });
+    const body = h("div", { class: "set-in" }, q.switch ? [switchRec, hint] : null, fields.map((f) => f.el), meta);
+    /** A setting the agent brought, after the row's own. */
+    ui.addField = (f) => {
+      const one = settingField(q, f);
+      fields.push(one);
+      settingUis.get(q.id).set(f.id, one);
+      meta.before(one.el);
+    };
     moreFor(q, ui, body);
     replyThread(q, ui, body);
     // Asking in a closed row opens it first, since nothing in one that is closed takes focus.
@@ -171,11 +207,13 @@
       ui.el.classList.toggle("off", !on);
       ui.el.classList.toggle("changed", turned || mine > 0);
       const because = state.because[q.id] && rowName(state.because[q.id]);
+      const rec = q.switch?.recommended;
       const brought = Object.keys(state.because).filter((id) => state.because[id] === q.id).map(rowName);
       const list = [
         !on && !turned && needs.length ? ["", `Needs ${needs.join(", ")}`] : null,
         turned ? ["changed", on ? (because ? `● On for ${because}` : `● Turned on${brought.length ? `, with ${brought.join(", ")}` : ""}`) : because ? `● Off with ${because}` : "● Turned off"] : null,
         mine && !flat ? ["changed", stepped ? `● ${mine} not the default` : `● ${mine} changed`] : null,
+        rec && rec.on !== on ? ["", `★ Suggested ${rec.on ? "on" : "off"}`] : null,
         gaps && (!flat || attempted) ? ["gap", `! ${gaps} to fill in`] : null,
       ].filter(Boolean);
       if (said !== JSON.stringify(list)) {
@@ -184,7 +222,9 @@
         chips.replaceChildren(...list.map(([kind, text]) => h("span", { class: `chip ${kind ? `chip-${kind}` : ""}` }, text)));
         if (!first && list.length) M.enter(chips);
       }
-      hint.hidden = on;
+      switchRec.hidden = !rec || rec.on === on;
+      if (rec) { switchWhy.textContent = `The agent suggests turning this ${rec.on ? "on" : "off"}: ${rec.why}${rec.care ? ` ${rec.care}` : ""}`; switchUse.textContent = rec.on ? "Turn on" : "Turn off"; }
+      hint.hidden = on || !switchRec.hidden;
       const why = q.switch?.start && !q.switch.start.on ? q.switch.start.from : "";
       if (!on) hintText.textContent = why ? `Off. ${why}` : needs.length ? `Off. Turning it on turns on ${needs.join(" and ")} too.` : fields.length ? "Off. Turn it on to change these." : "Off.";
       fields.forEach((f) => f.draw(on, state));
@@ -195,26 +235,51 @@
         ui.unfold = false;
         const busy = document.activeElement?.closest?.(".set-row");
         toldOf = (stepped && q.step !== stepAt) || Boolean(busy && busy !== ui.el && document.activeElement.matches("input, textarea"));
-        if (toldOf) toast(`The agent answered under ${q.text}.`, "Show it", () => { ui.open(true); go(q.id, true); });
+        if (toldOf) toast(`The agent answered under ${q.text}.`, "Show it", () => { openNow(q.id); go(q.id, true); });
         else ui.open(true);
       }
       ui.drawMore?.();
       ui.drawReplies?.();
     };
-    ui.takeRec = () => takeSettings(q);
+    ui.takeRec = () => {
+      if (takeSettings(q)) return true;
+      // One to be read first is shown, not taken.
+      const s = q.switch?.recommended;
+      const turn = s?.care && s.on !== S.settingsState(qs, A).on[q.id];
+      const f = turn ? null : q.fields.find((each) => (each.care || each.kind === "whole") && each.recommended && !(each.kind === "whole" ? S.sameJson : S.sameValue)(S.settingValue(each, A, q.id), each.recommended.value));
+      if (!turn && (!f || !S.settingsState(qs, A).on[q.id])) return false;
+      seeSetting(q, f);
+      toast("Read this one, then Use it.");
+      return true;
+    };
     return ui.el;
+  }
+
+  /** Open a row at once, with no fold to wait for, so what is in it can be scrolled to. */
+  function openNow(id) {
+    const ui = uis.get(id);
+    if (ui.isOpen) return;
+    const fold = ui.el.querySelector(".set-fold");
+    fold.style.transition = "none";
+    ui.open(true);
+    fold.getBoundingClientRect();
+    fold.style.transition = "";
   }
 
   /** Take the recommendations of one row, or of every row that is on, as one step to undo. */
   function takeSettings(only = null) {
-    const list = S.recommendedSettings(qs, A).filter(({ q }) => !only || q.id === only.id);
-    if (!list.length) return false;
+    const mine = only ? ({ q }) => q.id === only.id : atOnce;
+    if (!S.recommendedSwitches(qs, A).some(mine) && !S.recommendedSettings(qs, A).some(mine)) return false;
     snapshot();
-    for (const { q, f } of list) S.setSetting(A, q, f, f.recommended.value);
-    changed(list[0].q.id);
-    toast(`Used ${plural(list.length, "recommendation")}.`, "Undo", undo);
+    const taken = S.takeRecommended(qs, A, mine);
+    changed(taken[0].q.id);
+    toast(`Used ${plural(taken.length, "recommendation")}.`, "Undo", undo);
     return true;
   }
+  // In a set-up, only what is on the step beside the button: the facts typed in the first are not written over from the next.
+  const atOnce = ({ q }) => !stepped || q.step === 2;
+  /** How many would be taken at once, with those that taking one of them brings. */
+  const recommendedCount = () => S.takeRecommended(qs, structuredClone(A), atOnce).length;
   const useAllBtn = h("button", { class: "btn", type: "button", onclick: () => { takeSettings(); settingsHead.focus({ preventScroll: true }); } });
   const settingsHead = h("h2", { tabindex: "-1" }, stepped ? "Features" : "Settings");
 
@@ -227,6 +292,11 @@
   const changePanel = h("aside", { class: "set-changes", "aria-label": changeHead.textContent }, h("div", { class: "set-changes-head" }, changeHead, changeCount), changeList, changeNone, gapBtn,
     h("p", { class: "muted small" }, ...(stepped ? ["Nothing is written until you have checked it all in the last step, and the agent has shown you the files."] : ["Apply writes these to ", h("code", null, ".workflow/config.json"), ", then brings the docs, agent files, and GitHub files in step."])));
 
+  /** Whether a change is what the agent suggests, however it came to be picked. */
+  const ofAgent = (c) => {
+    const f = settingOf(c);
+    return f ? f.recommended?.by === "agent" && S.sameJson(f.recommended.value, c.now) : byId.get(c.row).switch.recommended?.on === (c.now === "on");
+  };
   /** The changes drawn in place: a line that stays is the same element, a new one comes in, and one undone goes. */
   function drawChanges(all) {
     // Beside a set-up's features go their own changes; what the first step asks is in the last.
@@ -240,7 +310,7 @@
       if (fresh) changeEls.set(at(c), el = h("li"));
       const q = byId.get(c.row);
       const isSwitch = c.id === q.switch?.id;
-      const said = JSON.stringify([c.was, c.now, c.because]);
+      const said = JSON.stringify([c.was, c.now, c.because, ofAgent(c)]);
       if (el.dataset.said !== said) {
         el.dataset.said = said;
         const back = () => {
@@ -249,7 +319,7 @@
           changeHead.focus({ preventScroll: true });
         };
         el.replaceChildren(h("b", null, nameOf(c)), c.because ? h("span") : h("button", { class: "link", type: "button", "aria-label": `Undo ${nameOf(c)}`, onclick: back }, "Undo"),
-          h("span", { class: "change-words" }, h("span", { class: "sr" }, "from "), h("s", null, wasWords(c)), h("span", { "aria-hidden": "true" }, " → "), h("span", { class: "sr" }, " to "), nowWords(c), c.because ? h("span", { class: "muted" }, c.now === "on" ? ` · for ${rowName(c.because)}` : ` · it needs ${rowName(c.because)}`) : null));
+          h("span", { class: "change-words" }, h("span", { class: "sr" }, "from "), h("s", null, wasWords(c)), h("span", { "aria-hidden": "true" }, " → "), h("span", { class: "sr" }, " to "), nowWords(c), c.because ? h("span", { class: "muted" }, c.now === "on" ? ` · for ${rowName(c.because)}` : ` · it needs ${rowName(c.because)}`) : ofAgent(c) ? h("span", { class: "muted" }, " · as the agent suggests") : null));
       }
       if (changeList.children[i] !== el) changeList.insertBefore(el, changeList.children[i] ?? null);
       if (fresh && built) M.enter(el);
@@ -270,7 +340,7 @@
     attempted = true;
     settingsDraw();
     if (stepped) showStep(byId.get(first.row).step);
-    uis.get(first.row).open(true);
+    openNow(first.row);
     const field = settingUis.get(first.row).get(first.id);
     field.el.scrollIntoView({ block: "center", behavior: M.level() === 2 ? "smooth" : "auto" });
     field.focus();
@@ -282,7 +352,8 @@
     for (const q of qs) uis.get(q.id)?.draw?.(state);
     drawChanges(state);
     if (stepped) drawCheck(state);
-    const n = S.recommendedSettings(qs, A).length;
+    const n = recommendedCount();
+    drawSuggestions(state);
     useAllBtn.style.visibility = n ? "" : "hidden";
     useAllBtn.textContent = `Use ${plural(n, "recommendation")}`;
   }

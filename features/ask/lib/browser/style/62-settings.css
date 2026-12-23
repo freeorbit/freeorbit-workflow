@@ -68,7 +68,7 @@
 .set-opt-label { font-weight: 600; }
 .set-opt-why { grid-column: 2; font-size: 12px; line-height: 16px; color: var(--text-2); }
 .set-opt .set-tags { grid-column: 1 / -1; margin-top: 7px; }
-.set-tags:empty { display: none; }
+.set-tags:not(:has(> :not([hidden]))) { display: none; }
 .set-tags { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; line-height: 16px; color: var(--text-2); }
 .set-opt .set-tags { gap: 4px; }
 .set-mark { display: inline-flex; gap: 6px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
@@ -76,7 +76,7 @@
 .set-tag-default { border-style: dashed; }
 .set-tag-now { border-color: var(--line-3); font-weight: 600; }
 .set-tag-rec { border-color: var(--accent); background: var(--panel); color: var(--text); font-weight: 600; }
-.set-line { display: grid; gap: 8px; }
+.set-line { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .set-input { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .set-input input[type="text"] { width: min(360px, 100%); }
 .set-input input[aria-invalid="true"] { border-color: var(--bad); }
@@ -84,6 +84,17 @@
 .set-star { color: var(--accent); }
 .set-in > .meta { margin-left: 4px; }
 .set-in > .meta .more-btn { color: var(--accent); }
+
+/* What the agent suggests: at the setting as the kit's own recommendations are, and in a list under its reply. */
+.set-hint-rec { background: var(--accent-soft); color: var(--text); }
+.set-care { margin: 9px 0 0; font-size: 13px; line-height: 18px; color: var(--warn); }
+.set-diff { max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 10px 12px; background: var(--sunk); border-radius: var(--r-card); font: 12px/18px var(--mono); }
+.set-diff .d-add { color: var(--ok); }
+.set-diff .d-del { color: var(--bad); }
+.suggested { list-style: none; margin: 6px 0 0; padding: 0; }
+.suggested li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 0 8px; padding: 6px 0; font-size: 13px; line-height: 18px; }
+.suggested li, .set-why, .set-hint-rec { overflow-wrap: anywhere; }
+.sug-acts { display: inline-flex; gap: 10px; align-items: start; }
 
 /* Setting a project up: the first step's rows are panels that stay open, and a list has a card for each of its rows. */
 .set-first { max-width: 780px; }
@@ -141,4 +152,6 @@
   .set-item { grid-template-columns: minmax(0, 1fr); }
   .set-said { grid-template-columns: minmax(0, 1fr) auto; }
   .set-said dd { grid-row: 2; grid-column: 1 / -1; }
+  .suggested li { grid-template-columns: 14px minmax(0, 1fr); }
+  .sug-acts { grid-column: 2; flex-wrap: wrap; }
 }

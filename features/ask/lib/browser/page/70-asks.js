@@ -53,7 +53,7 @@
     qs.forEach((q, i) => shownQ(q) && out.push({ t: `${i + 1}. ${q.text}`, s: stateOf(q) || "open", run: () => go(q.id, true) }));
     if (qs.some((q) => recs(q).length)) out.push({ t: "Take all recommendations", k: "⇧R", run: takeAll });
     if (shared) for (const o of shared.options) out.push({ t: `Mark every open as ${o.label}`, run: () => markAs(o) });
-    if (settings && S.recommendedSettings(qs, A).length) out.push({ t: "Use every recommendation", k: "⇧R", run: takeAll });
+    if (settings && recommendedCount()) out.push({ t: "Use every recommendation", k: "⇧R", run: takeAll });
     if (!settings) out.push({ t: "Select all, or none", k: "⇧X", run: selectAll });
     if (!pages && !table) out.push({ t: "Expand all", k: "E", run: () => setFold("none") }, { t: "Collapse all", k: "⇧E", run: () => setFold("all") }, ...(settings ? [] : [{ t: "Fold answered questions", run: () => setFold("auto") }]));
     if (hasRail) out.push({ t: look.rail === "closed" ? "Show the list of questions" : "Hide the list of questions", k: "B", s: "beside the page, on a wide window", run: toggleRail });

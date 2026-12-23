@@ -166,3 +166,15 @@ test("a new row says nothing is wrong yet, whatever was left in the one before i
   await click("#q-people .btn", "Add a person");
   assert.deepEqual(await errors(), [], "after an undo too");
 });
+
+test("the features' recommendations taken at once leave what was typed in the first step", async () => {
+  const { addMore } = await import("../lib/life/more.mjs");
+  const { view, spec } = await openPage(setup());
+  await type(`[id="s-project-project"]`, "Acme");
+  await next();
+  addMore(view, spec, "app", { recommend: [{ row: "project", id: "project", value: "Acme Two", why: "x" }, { row: "app", id: "features.app", value: "on", why: "x" }] });
+  await until(`document.querySelectorAll("#q-app .suggested li").length === 2`, "the suggestions", 9000);
+  await click(".set-lead .btn", "Use ");
+  assert.equal(await js(`document.querySelector('#q-app [role="switch"]').checked`), true);
+  assert.equal(await js(`document.querySelector('[id="s-project-project"]').value`), "Acme");
+});

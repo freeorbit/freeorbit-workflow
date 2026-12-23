@@ -159,7 +159,11 @@ export function initAnswers(spec, sent, tag, base = "") {
   let config = {};
   for (const { row, id, now } of state.changes) {
     const q = spec.questions.find((each) => each.id === row);
-    if (q.switch?.id !== id && !["project", "people", "areas"].includes(id) && now !== "") config = put(config, id.split("."), stored(id, now));
+    if (q.switch?.id === id || ["project", "people", "areas"].includes(id)) continue;
+    const field = q.fields.find((each) => each.id === id);
+    // Empty is a field left empty, but a value like any other in what the agent proposed whole.
+    if (field.kind === "whole") config = put(config, field.keys, now);
+    else if (now !== "") config = put(config, id.split("."), stored(id, now));
   }
   for (const feature of FEATURES.filter(({ auto }) => auto.setting)) {
     const auto = Boolean(value(feature.auto.setting));

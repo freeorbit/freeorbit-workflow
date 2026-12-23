@@ -206,6 +206,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `35-answers.js`: One part of the ask page's script.
 - `36-settings.js`: One part of the ask page's script.
 - `37-setup.js`: One part of the ask page's script.
+- `38-suggest.js`: One part of the ask page's script.
 - `40-bulk.js`: One part of the ask page's script.
 - `45-launch.js`: One part of the ask page's script.
 - `50-navigation.js`: One part of the ask page's script.
@@ -430,13 +431,18 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `roles.mjs`: Who decides what.
 - `set.mjs`: `wf config set <key> <value> [<key> <value> ...]` and `wf config unset <key> ...`: change settings in .workflow/config.json without opening it.
 - `settingspage.mjs`: `wf config --ask [row]`: the settings page's spec, for `wf ask page -`: a row for each feature with its switch and its main settings, then the parts that are always on, each setting with what it is n…
+- `suggest.mjs`: What the agent recommends on an open settings page, `wf ask more settings <row> --recommend`, checked before the person sees it: each a real setting, a value it can hold, and a reason.
 - `switches.mjs`: Which features are on in a project: its switches in .workflow/config.json, and under "auto" whether its .claude/settings.json enables the wf plugin.
 - `types.mjs`: What kind of value each setting takes: text, a number, true or false, a list of one of them, or a group.
 - `write.mjs`: The one writer of .workflow/config.json: a list of edits, { path, value } or { path, unset: true }, each path dotted, turned into the file's next text and everything that would be wrong with it, befo…
 
+## features/config/skills/workflow-config/
+
+- `SKILL.md`: Changes how this project uses the workflow kit, its features and settings in .workflow/config.json.
+
 ## features/config/test/
 
-- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `refs.test.mjs`, `roles.test.mjs`, `set.test.mjs`, `settingspage.test.mjs`, `types.test.mjs`, `write.test.mjs`
+- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `refs.test.mjs`, `roles.test.mjs`, `set.test.mjs`, `settingspage.test.mjs`, `suggest.test.mjs`, `types.test.mjs`, `write.test.mjs`
 
 ## features/design/
 

@@ -63,7 +63,7 @@ export function imageSize(buf) {
  * page's own parts in file order, which run as one function. The parts, by
  * file name: 10 the frame (helpers, the look, the answers and undo, header,
  * popovers, outline, settings), 20 pictures, 30 a question, 35 the richer
- * answers, 36 a settings page and 37 its steps, 40 bulk answers, 45 a launch page's command, 50 moving around,
+ * answers, 36 a settings page, 37 its steps, and 38 what the agent suggests on it, 40 bulk answers, 45 a launch page's command, 50 moving around,
  * 60 sending, 70 other asks with the command palette and keys, 75 a live
  * page, replies, history, changes, steps, and saying a page waits, 77
  * asking the agent for more, 78 working together on a team server, 79
