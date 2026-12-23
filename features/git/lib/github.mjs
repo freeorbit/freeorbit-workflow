@@ -410,19 +410,23 @@ export function checkWorkflowState(root, config) {
   return { level: "warn", note: "check.yml is hand-written while github.checkWorkflow is off; check groups can write it: give each step its group in check.steps, turn github.checkWorkflow on, and run npx wf github sync" };
 }
 
-/** Compare, or with `write` bring in step, every generated file. Returns the problems and how many changed. */
-export function syncGithub(root, config, { write = false } = {}) {
+/**
+ * Compare, or with `write` bring in step, every generated file: { problems, changed, files }. `files` is each one that is
+ * written, replaced, or removed, or without `write` would be, as { file, what, problem }; none when a setting is wrong,
+ * which stops them all. `on` is the features on, for a project whose files do not say yet.
+ */
+export function syncGithub(root, config, { write = false, on = featuresOn(config, root) } = {}) {
   // A group's names, packages, and setup lines go into the workflow and its shell steps, so settings with a problem write nothing.
   // The repository's name goes into the issue forms' links, so with none they are not written.
   const settings = [...checkSettingsProblems(config, root), ...issueSettingsProblems(config)];
-  if (settings.length) return { problems: settings, changed: 0 };
+  if (settings.length) return { problems: settings, changed: 0, files: [] };
   // A feature that is on may hold its own settings that write nothing while wrong, as the board's names do.
-  const on = featuresOn(config, root);
   for (const feature of hooks("files", on)) {
     const found = feature.problems?.({ root, config }) ?? [];
-    if (found.length) return { problems: found, changed: 0 };
+    if (found.length) return { problems: found, changed: 0, files: [] };
   }
   const problems = [];
+  const files = [];
   let changed = 0;
   // An old file is replaced while its successor's switch is on; with it off, it is removed as any switched-off file is.
   const replaced = REPLACED.map(([path, by]) => [path, false, null, { replacedBy: config.github.issueTemplates ? by : null }]);
@@ -436,6 +440,7 @@ export function syncGithub(root, config, { write = false } = {}) {
     const current = existsSync(file) ? readText(file) : null;
     const state = fileState(path, current, enabled, text, options);
     if (!state) continue;
+    if (state.write || state.remove) files.push({ file: path, what: state.remove ? "removed" : current === null ? "written" : "replaced", problem: state.problem });
     if (write && state.write) {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, text());
@@ -446,7 +451,7 @@ export function syncGithub(root, config, { write = false } = {}) {
     } else problems.push(state.problem);
   }
   problems.push(...unpinnedActions(root));
-  return { problems, changed };
+  return { problems, changed, files };
 }
 
 /**

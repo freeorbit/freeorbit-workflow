@@ -112,6 +112,26 @@ export function agentFiles(root) {
 export const remoteBase = (git) => git(["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]).trim();
 
 /**
+ * The branch the project's work lands on, for setting it up: a remote's default, origin's first; else a main, then a
+ * master, on a remote or here; else the only branch there is, as in a repository just made on another name. "" where
+ * none of these says, since a branch in hand among others is as likely a piece of work.
+ */
+export function landingBranch(git) {
+  const listed = (...args) => git(args).split("\n").map((line) => line.trim()).filter(Boolean);
+  const remotes = listed("remote").sort((a, b) => (b === "origin") - (a === "origin"));
+  for (const remote of remotes) {
+    const head = git(["symbolic-ref", "--quiet", "--short", `refs/remotes/${remote}/HEAD`]).trim();
+    if (head) return head.slice(remote.length + 1);
+  }
+  for (const name of ["main", "master"]) {
+    if (listed("for-each-ref", "--format=%(refname)", `refs/heads/${name}`, ...remotes.map((remote) => `refs/remotes/${remote}/${name}`)).length) return name;
+  }
+  const here = listed("for-each-ref", "--format=%(refname:short)", "refs/heads");
+  const now = git(["symbolic-ref", "--quiet", "--short", "HEAD"]).trim();
+  return here.length === 0 || (here.length === 1 && here[0] === now) ? now : "";
+}
+
+/**
  * What an existing repository already does, read from git and its files, with what init would set for each: its base
  * branch, the forms its last 50 branches take, how its last 50 commit subjects start, its agent files, and its hook
  * runner. `git` runs a git command in the root; one that fails reads as "", so a repository with no remote, no

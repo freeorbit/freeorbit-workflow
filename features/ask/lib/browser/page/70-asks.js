@@ -97,7 +97,7 @@
   const keysDialog = h("dialog", { class: "keys", "aria-label": "Keyboard shortcuts" }, h("h2", null, "Keyboard"), h("table", null, h("tbody", null, KEYS.map(([k, t]) => h("tr", null, h("td", null, h("kbd", null, k)), h("td", null, t))))), h("p", { class: "muted small keys-foot" }, "Keys work when no text field has focus; Esc leaves one."));
   document.addEventListener("keydown", (e) => {
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key === "Enter") { e.preventDefault(); if (panel) panel.querySelector(".btn.primary").click(); else trySend(); return; }
+    if (mod && e.key === "Enter") { e.preventDefault(); if (e.repeat) return; if (panel) panel.querySelector(".btn.primary").click(); else trySend(); return; }
     if (mod && (e.key === "k" || e.key === "K")) { if (off.has("palette")) return; e.preventDefault(); openPalette(); return; }
     // The first Tab on a page goes to the current question's answer, not through the header.
     if (e.key === "Tab" && !e.shiftKey && !mod && !e.altKey && document.activeElement === document.body && !panel && !receiptShown && !document.querySelector("dialog[open]")) {
@@ -118,7 +118,8 @@
     document.body.classList.add("keys");
     if (receiptShown) { if (e.key === "Enter") { const n = nextAsk(); if (n) location.assign(n.href); } return; }
     if (panel && e.key === "Enter") { e.preventDefault(); panel.querySelector(".btn.primary").click(); return; }
-    const ui = uis.get(current) ?? uis.get(qs[0]?.id) ?? {};
+    // In a set-up, a row on another step is not the one the keys act on.
+    const ui = (stepped && byId.get(current)?.step !== stepAt ? null : uis.get(current) ?? uis.get(qs[0]?.id)) ?? {};
     const k = e.key;
     const keyMap = {
       j: () => step(1), k: () => step(-1), J: () => step(1), K: () => step(-1),

@@ -85,6 +85,33 @@
 .set-in > .meta { margin-left: 4px; }
 .set-in > .meta .more-btn { color: var(--accent); }
 
+/* Setting a project up: the first step's rows are panels that stay open, and a list has a card for each of its rows. */
+.set-first { max-width: 780px; }
+.set-row.flat { border-style: solid; }
+.set-row.flat::before { display: none; }
+.set-row.flat .set-top { padding-bottom: 8px; }
+.set-list { display: grid; gap: 8px; }
+/* A list is its row's one question, so the row's name is enough. */
+.set-field.of-rows .set-label, .set-field.of-rows .set-key { display: none; }
+.set-item { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 10px 12px; align-items: start; padding: 12px; border: 1px solid var(--line-2); border-radius: var(--r-card); background: var(--app); }
+.set-cell { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.set-cell.wide, .set-gone { grid-column: 1 / -1; }
+.set-cell label, .set-cell legend { padding: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-2); }
+.set-cell input[aria-invalid="true"] { border-color: var(--bad); }
+.set-boxes { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.set-boxes label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 400; color: var(--text); cursor: pointer; }
+.set-boxes input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+.set-gone { justify-self: start; }
+.set-line > .field-err { margin: 0; }
+.set-check section { margin-bottom: 12px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 10px; }
+.set-check h3 { margin: 0 0 4px; font-size: 14px; line-height: 20px; }
+.set-check dl { margin: 0; }
+.set-said { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 4px 14px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 19px; }
+.set-said:first-child { border-top: 0; }
+.set-said dt { color: var(--text-2); }
+.set-said dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.set-check ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 20px; }
+
 /* What will change: beside the rows while there is room, and under them on a narrow window, where the footer's count leads to it. */
 .set-changes { position: sticky; top: calc(var(--head) + 24px); max-height: calc(100vh - var(--head) - var(--foot) - 48px); overflow: auto; padding: 14px 16px 16px; background: var(--panel); border: 1px solid var(--line-2); border-radius: 10px; }
 .set-changes-head { display: flex; align-items: center; justify-content: space-between; }
@@ -111,4 +138,7 @@
   .set-in { margin: 0 12px; }
   .set-opts { grid-template-columns: minmax(0, 1fr); }
   .set-label { width: 100%; }
+  .set-item { grid-template-columns: minmax(0, 1fr); }
+  .set-said { grid-template-columns: minmax(0, 1fr) auto; }
+  .set-said dd { grid-row: 2; grid-column: 1 / -1; }
 }

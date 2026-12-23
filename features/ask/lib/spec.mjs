@@ -113,8 +113,8 @@ export function normalize(raw, custom = {}, ctx = {}) {
   if (model && sections && !sections.some((s) => s.blocks.some((b) => b.type === "erd"))) problems.push("a datamodel page with blocks of its own places its model with an erd block, such as { \"type\": \"erd\" }");
   // A step-by-step page shows one section at a time, each a step.
   const steps = raw.steps === true;
-  if (steps && !sections) problems.push("a step-by-step page gives its steps as sections");
-  if (steps && def.layout !== "list") problems.push(`a ${template} page shows ${def.layout === "pages" ? "one frame" : "its rows"} at a time already; steps need a list layout`);
+  if (steps && !sections && template !== "settings") problems.push("a step-by-step page gives its steps as sections");
+  if (steps && def.layout !== "list" && template !== "settings") problems.push(`a ${template} page shows ${def.layout === "pages" ? "one frame" : "its rows"} at a time already; steps need a list layout`);
   // A live page shows what the agent says while a step runs (npx wf ask live); a status page always is one.
   const live = (template === "status" || raw.live === true) && !off.has("live");
   const spec = {
@@ -132,7 +132,7 @@ export function normalize(raw, custom = {}, ctx = {}) {
   if (model) { const { sql: _, ...kept } = model; spec.model = kept; }
   if (steps) spec.steps = true;
   // A settings page is another page each time it is asked for, so answers given before the config changed are never taken for picks over it; and it opens on the row asked for.
-  if (template === "settings") Object.assign(spec, { asked: str(raw.asked), open: str(raw.open) });
+  if (template === "settings") Object.assign(spec, { asked: str(raw.asked), open: str(raw.open), notes: list(raw.notes).map(str).filter(Boolean) });
   if (live) spec.live = true;
   // A page kept on this machine, though the config names a team server. Where a page lives is not part of the page,
   // so buildPage marks it after the hash, as it does who asks.

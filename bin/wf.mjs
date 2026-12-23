@@ -48,7 +48,8 @@
 //   wf tools          what this computer has of tools.md, and whether the branch hooks are on
 //   wf check [--all | --slow] [--fresh] [--group <name>] [--list-groups] [--stream]  the project's checks from check.steps, one line each
 //   wf hooks <install | pre-commit | pre-push>   the git hooks that hold branches.md
-//   wf init <answers.json> | --survey [--json]   set up a project from the workflow-init skill's answers, or read what a repository already does
+//   wf init --ask | wf ask page -    then    wf init --from setup [--base <branch>] [--write]   set a project up from a page in three steps
+//   wf init <answers.json> [--dry-run] | --survey [--json]   set up a project from the workflow-init skill's answers, or read what a repository already does
 //   wf doctor         whether the project's set-up is whole
 //   wf team <serve | invite | revoke | members>   the team server, and an admin's invites on it
 //   wf screens <--light | --targeted | --deep | --sample @<file> | <screen> ... | scope | --brief | --accept | ...>   the screen check

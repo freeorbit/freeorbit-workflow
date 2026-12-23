@@ -4,7 +4,20 @@ The Freeorbit agent workflow as one installable Claude Code plugin, `wf`, the sc
 
 For how the plugin, the `wf` command, the docs, GitHub, the app, and the client board fit together, start with [sync/workflow/overview.md](sync/workflow/overview.md).
 
+## Set up a project
+
+In a clone of the project, new or not, add the plugin for Claude Code, start it, and run `/wf:workflow-init`:
+
+```sh
+claude plugin marketplace add freeorbit/freeorbit-workflow --scope project
+claude plugin install wf@freeorbit-workflow --scope project
+```
+
+It asks on one page, in three steps, who is on the project, what it is made of, and which features to use, begun with what the repository shows. It then lists every file it would write, and writes them only on your yes. Without Claude Code, `wf init --ask` and `wf init --from setup` do the same ([Commands](#commands)).
+
 ## Install in a project
+
+The same by hand, or a part of it:
 
 1. Add the package, pinned to the latest tag, the top `## vX.Y.Z` in [CHANGELOG.md](CHANGELOG.md):
 
@@ -76,7 +89,9 @@ The plugin's PreToolUse hook keeps the blind agents (`e2e-tester`, `test-data-de
 | `wf tools` | What this computer has of the tables in `tools.md`, failing only for a required tool, and whether the branch hooks are on |
 | `wf check [--all \| --slow] [--fresh] [--group <name>] [--list-groups] [--stream]` | The project's checks from `check.steps`, one line each with test counts; a slow step runs only with `--all` or `--slow`, a step with `paths` only when the branch changes a matching file (whatever changed with `--all`), and each output is saved under `check.logs`. `--group` runs one group, as one parallel job of the check workflow does, and `--list-groups` names each with its last time; in CI, each step's output shows as it runs. `--fresh` runs a step that passed before with the same inputs, which is otherwise not run again. The design is in `docs/features/check-groups.md` |
 | `wf hooks <install \| pre-commit \| pre-push>` | Writes two shims to `.workflow/hooks/` and points `core.hooksPath` at them; they refuse a commit or push to a protected branch (`branches.protected`) and a push of a branch not named `<scope>/<slug>`, or as `branches.pattern` says, then run the runner `hooks.chain` names |
-| `wf init <answers.json> \| --survey [--json]` | `--survey` reads what a repository already does, read only. Otherwise it sets up a new project from the `workflow-init` skill's answers: the config, the logs, each area's first docs, the docs index, the package scripts, and the Claude Code settings, then the docs, agent settings, hooks, and the `.github` files the config turns on. It keeps every file that exists |
+| `wf init --ask` | The page that sets a project up, for `wf ask page -`, in three steps: this project, its features, and a check. It starts from what the repository shows, and needs no install or config first |
+| `wf init --from setup [--base <branch>] [--write]` | What the page's answers would write: the config, and each file written, merged, kept, replaced, or left; with `--write`, the set-up itself |
+| `wf init <answers.json> [--dry-run] \| --survey [--json]` | `--survey` reads what a repository already does, read only. Otherwise it sets up a new project from the `workflow-init` skill's answers: the config, the logs, each area's first docs, the docs index, the package scripts, and the Claude Code settings, then the docs, agent settings, hooks, and the `.github` files the config turns on. It keeps every file that exists |
 | `wf doctor` | Whether a project's set-up is whole: the config, the kit's pin and install, the plugin, the docs, the agent settings, the tools, the hooks, and GitHub |
 | `wf question add <chunk \| none> "<question>" <needs> "<from>" [story IDs ...] [--revisit "<when>"]`, `wf question resolve <Q-ID> "<decision>"`, `wf question table`, `wf question inbox \| pull \| publish <Q-ID>` | The open questions log, one table per chunk: the next Q-ID across both logs, and moving an answered row to the resolved log with the date and the decisions it led to. `table` prints the questions this branch asked or answered, with each answer and its decision IDs, for a chunk's pull request body. doc:check holds the shape, the IDs, the roles, and that nothing ticked stays open. `--revisit` gives an untied question its trigger, which `wf doc:facts status` lists. With a team server, `inbox` lists the asks waiting on you there, and `pull` notes the answers to this branch's questions under each, and `publish` puts one question on the team server for its role |
 | `wf board read [--story <ID>] [--area <id>] [--from <client>] [--since <day>] [--again]`, `wf board log [add <id> ... \| write <id> <type> "<text>" \| set <id>.<n> <outcome> \| due]`, `wf board mail <file> --from <client> [--story <ID>]`, `wf board feedback [--json \| --brief]`, `wf board drafts <file>`, `wf board reply [--again] <id>[,<id>] <Q-ID ...> \| --noted \| --answered <Q-ID> [--text <file>] [-- <id> ...]`, `wf board reply --edit <id> --text <file>`, `wf board post <ID> --text <file>` | What the client asks on the board, and the bot's replies. `read` runs Claude with no tools on the comments that wait and prints each one's points, checked: a change, fault, question, answer, approval, or information. `log add` keeps them in the feedback log, a row a point with who asked and what came of it, and adds each question to the open questions; `log` lists the rows by story, client, type, or outcome, and `log due` those finished and not closed. `mail` drafts a client's email from a saved file the same way, and never answers one on the board. `feedback` lists the comments themselves. The bot's replies go in one batch: the open questions each was logged as, or noted. The flags narrow each to a story, an area, a client in `board.clients`, or a day, and `--again` adds what was handled there. `--text` gives a reply words of its own, `--edit` puts one the bot gave in other words, and `post` puts a new comment on a story; each is checked, shown, and posted only when run again with the code it printed. `--brief` writes the comments for the blind `feedback-reader` agent and prints none of their words; `drafts` checks the agent's drafts against their shapes. The `board-feedback` skill does it all after a yes in chat. The bot signs as `board.bot.name`, Orbit by default |

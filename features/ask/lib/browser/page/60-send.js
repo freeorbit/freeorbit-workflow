@@ -17,7 +17,7 @@
   let panel = null;
   function trySend() {
     if (sent && receiptShown) return;
-    if (settings) return settingsGap() ? undefined : send();
+    if (settings) return (stepped && nextStep()) || settingsGap() ? undefined : send();
     const open = qs.filter(isOpen);
     if (!open.length) return send();
     panel?.remove();
@@ -77,7 +77,11 @@
       const wait = Math.min(30, 2 ** retry);
       sendState("error", `Can't reach the server; your answers are kept here. Trying again in ${wait} s.`);
       clearTimeout(retryTimer);
-      retryTimer = setTimeout(send, wait * 1000);
+      retryTimer = setTimeout(() => {
+        // A set-up is sent from its last step, which shows it all, so one gone back to is not sent behind the person's back.
+        if (stepped && (stepAt < STEPS.length || settingsGap())) sendState("error", "Not sent yet: send it from the last step.");
+        else send();
+      }, wait * 1000);
     }
   }
   let receiptShown = false;

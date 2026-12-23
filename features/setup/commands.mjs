@@ -46,36 +46,17 @@ export const commands = {
       console.log(rest.includes("--json") ? JSON.stringify(found, null, 2) : surveyLines(found).join("\n"));
       return 0;
     }
-    const { reconcile } = await import("./lib/ai.mjs");
-    const { syncGithub } = await import("../git/lib/github.mjs");
-    const { install } = await import("../git/lib/hooks.mjs");
-    const { answerProblems, writeStarter } = await import("./lib/init.mjs");
-    const { syncDocs } = await import("../docs/lib/sync/sync.mjs");
-    if (!file) {
-      console.log("Usage: wf init <answers.json>, which the workflow-init skill writes; or wf init --survey [--json], what an existing repository already does.");
+    if (file === "--ask" || file === "--from") {
+      const { runSetupPage } = await import("./lib/setup.mjs");
+      return runSetupPage(projectRoot(), [file, ...rest]);
+    }
+    if (!file || file.startsWith("--")) {
+      console.log("Usage: wf init --ask | wf ask page -, then wf init --from setup [--write]; wf init <answers.json> [--dry-run]; or wf init --survey [--json], what an existing repository already does.");
       return 2;
     }
-    const root = process.cwd();
     const { readJsonFile } = await import("../../shared/json.mjs");
-    const answers = readJsonFile(file);
-    const { existsSync } = await import("node:fs");
-    const { join } = await import("node:path");
-    const found = answerProblems(answers, { kept: existsSync(join(root, ".workflow", "config.json")) });
-    if (found.length) {
-      for (const problem of found) console.error(problem);
-      return 1;
-    }
-    for (const [path, what] of writeStarter(root, answers)) console.log(`${path}: ${what}`);
-    const config = loadConfig(root);
-    for (const path of syncDocs(root, config, undefined, { note: (line) => console.log(line) })) console.log(`${path}: written`);
-    const { problems } = await reconcile(root, { write: true, tools: config.ai.tools });
-    for (const problem of problems) console.error(problem);
-    for (const line of install(root)) console.log(line);
-    const github = syncGithub(root, config, { write: true });
-    for (const problem of github.problems) console.error(problem);
-    if (github.changed) console.log(`.github: ${github.changed} written`);
-    console.log("Next: install the packages, then add the kit's marketplace and its wf plugin in Claude Code, restart it, and run npx wf doctor.");
-    return problems.length || github.problems.length ? 1 : 0;
+    const { sayPlan, setUp } = await import("./lib/setup.mjs");
+    return (rest.includes("--dry-run") ? sayPlan : setUp)(process.cwd(), readJsonFile(file));
   },
 
   async doctor() {

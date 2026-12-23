@@ -205,6 +205,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `30-question.js`: One part of the ask page's script.
 - `35-answers.js`: One part of the ask page's script.
 - `36-settings.js`: One part of the ask page's script.
+- `37-setup.js`: One part of the ask page's script.
 - `40-bulk.js`: One part of the ask page's script.
 - `45-launch.js`: One part of the ask page's script.
 - `50-navigation.js`: One part of the ask page's script.
@@ -337,7 +338,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/ask/test/
 
-- Tests: `answers.test.mjs`, `ask.test.mjs`, `blocks.test.mjs`, `choose.test.mjs`, `erd-life.test.mjs`, `erd.test.mjs`, `grouping.test.mjs`, `harness.test.mjs`, `later.test.mjs`, `limits.test.mjs`, `live-poll.test.mjs`, `live.test.mjs`, `markdown.test.mjs`, `more.test.mjs`, `motion.test.mjs`, `page-browser.test.mjs`, `page-more-browser.test.mjs`, `page-script.test.mjs`, `parts.test.mjs`, `prune.test.mjs`, `richer.test.mjs`, `settings-browser.test.mjs`, `settings.test.mjs`, `view-serve.test.mjs`, `wait-rebuild.test.mjs`, `waiting.test.mjs`, `walks.test.mjs`
+- Tests: `answers.test.mjs`, `ask.test.mjs`, `blocks.test.mjs`, `choose.test.mjs`, `erd-life.test.mjs`, `erd.test.mjs`, `grouping.test.mjs`, `harness.test.mjs`, `later.test.mjs`, `limits.test.mjs`, `live-poll.test.mjs`, `live.test.mjs`, `markdown.test.mjs`, `more.test.mjs`, `motion.test.mjs`, `page-browser.test.mjs`, `page-more-browser.test.mjs`, `page-script.test.mjs`, `parts.test.mjs`, `prune.test.mjs`, `richer.test.mjs`, `settings-browser.test.mjs`, `settings.test.mjs`, `setup-browser.test.mjs`, `view-serve.test.mjs`, `wait-rebuild.test.mjs`, `waiting.test.mjs`, `walks.test.mjs`
 
 ## features/ask/test/fixtures/
 
@@ -715,6 +716,8 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `doctor.mjs`: `wf doctor`: whether a project's set-up is whole, one line each, OK, FAIL, WARN, or SKIP: the config, the kit's pin in package.json, the Claude Code settings, the Claude Code plugins installed for th…
 - `init.mjs`: `wf init <answers.json>`: set up a new project from the answers the workflow-init skill collects.
 - `plugins.mjs`: The Claude Code plugins installed for a project, against the kit's pinned tag.
+- `setup.mjs`: Sets a project up from init's answers: the starter files, the kit's docs, the agent settings, the branch hooks, and the GitHub files.
+- `setuppage.mjs`: `wf init --ask`: the settings page in three steps, to set a project up: who is on it and what it is made of, its features, and a check of it all, begun with what the repository shows; and `wf init --…
 - `starters.mjs`: The starter files `wf init` would have made for a feature turned on later, or for an area added later: a screen list for design, the runs log for e2e, the threat model and the hot paths doc for the r…
 - `survey.mjs`: `wf init --survey`: what an existing repository already does, read only, so the workflow-init skill recommends it rather than the kit's defaults: how its branches are named, how its commit subjects s…
 - `tools.mjs`: `wf tools`: what this computer has of the list in the project's tools.md, the kit's table and the project's own.
@@ -729,7 +732,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/setup/test/
 
-- Tests: `ai.test.mjs`, `init.test.mjs`, `plugins.test.mjs`, `survey.test.mjs`, `tools.test.mjs`
+- Tests: `ai.test.mjs`, `init.test.mjs`, `plugins.test.mjs`, `setuppage.test.mjs`, `survey.test.mjs`, `tools.test.mjs`
 
 ## features/setup/test/fixtures/claude/v1/plugins/
 

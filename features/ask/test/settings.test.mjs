@@ -116,3 +116,20 @@ test("the server keeps what the page may send, and refuses what it could not", (
   assert.match(send({ review: { fields: { "features.review": "maybe" } } }).problems.join(), /features\.review is not one of its settings/);
   assert.match(send({ review: { fields: { "check.steps": "x" } } }).problems.join(), /check\.steps is not one of its settings/);
 });
+
+test("a list of rows is held to its columns, shapes, and roles, and a wrong one is no start", () => {
+  const list = { id: "people", kind: "rows", columns: [{ id: "name", must: true, unique: true }, { id: "email", shape: "email" }, { id: "roles", must: true, cover: true, options: ["owner", "developer"] }] };
+  const page = (more) => normalize({ ...RAW, open: undefined, features: [{ id: "people", text: "People", fields: [{ ...list, ...more }] }] });
+  assert.deepEqual(page({ start: { value: [{ name: "Ana" }] } }).problems, []);
+  for (const value of ["abc", 5, [null], [{ nope: "1" }]]) assert.match(page({ start: { value } }).problems.join(), /start is a list of rows/, JSON.stringify(value));
+  assert.match(page({ columns: [{ id: "a" }, { id: "a" }] }).problems.join(), /column ids repeat/);
+  assert.match(page({ columns: [{ id: "a", shape: "^(a+)+$" }] }).problems.join(), /shape is one of email, /, "a spec brings no pattern of its own");
+  const f = page({}).spec.questions[0].fields[0];
+  const said = (value) => plain(RULES.rowsProblems(f, value)).map((p) => p.problem);
+  assert.deepEqual(said([{ name: "Ana" }]), [], "one alone holds every role");
+  assert.deepEqual(said([{ name: "Ana", roles: ["owner"] }, { name: "Ana ", email: "x", roles: ["owner"] }]), ["Used above already.", "An email address.", "Nobody has developer."]);
+  assert.deepEqual(said([{ name: "Ana", roles: 5 }, { name: "Fen", roles: ["owner", "developer"] }]), ["Some of the choices."], "a posted value of another kind is named, and throws nothing");
+  const named = normalize({ ...RAW, open: undefined, features: [{ id: "p", text: "P", fields: [{ id: "project", label: "Name", must: "always" }] }] }).spec.questions;
+  assert.equal(plain(RULES.settingsState(named, { p: { fields: { project: "   " } } })).missing.length, 1, "spaces are no name");
+  assert.deepEqual([RULES.derived({ derive: "prefix" }, "web-app"), RULES.derived({ derive: "prefix" }, "shop"), RULES.derived({ derive: "docs" }, "Web App")], ["WA", "SHO", "docs/web-app"]);
+});

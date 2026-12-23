@@ -20,7 +20,14 @@
     railRefresh();
     session.set(`wf-ask:pos:${key}:${spec.id}`, { id, y: scrollY });
   }
-  const step = (d) => { const list = live(); const i = list.findIndex((q) => q.id === current); const q = list[Math.max(0, Math.min(list.length - 1, (i < 0 ? 0 : i) + d))]; if (q) go(q.id, true); };
+  const step = (d) => {
+    // In a set-up the keys stay on the step shown; its last has no rows.
+    const list = live().filter((q) => !stepped || q.step === stepAt);
+    const i = list.findIndex((q) => q.id === current);
+    const q = i < 0 && stepped ? list[0] : list[Math.max(0, Math.min(list.length - 1, (i < 0 ? 0 : i) + d))];
+    if (!q) return false;
+    go(q.id, true);
+  };
   const nextOpen = () => {
     const i = qs.findIndex((q) => q.id === current);
     const q = [...qs.slice(i + 1), ...qs.slice(0, i + 1)].find(isOpen);
