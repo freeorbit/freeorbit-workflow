@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { merge } from "../lib/config.mjs";
 import { DEFAULTS } from "../lib/defaults.mjs";
 import { FEATURE_IDS, featureStates } from "../../index.mjs";
-import { chosenSwitches, featuresSpec, planSwitches, withSwitches } from "../lib/featurespage.mjs";
+import { chosenSwitches, featuresSpec, planSwitches, switchEdits } from "../lib/featurespage.mjs";
 import { RULES } from "../../ask/lib/rules.mjs";
 import { normalize } from "../../ask/lib/spec.mjs";
 import { adviceProblems, groupingAdvice, lengthProblems } from "../../ask/lib/advice.mjs";
@@ -51,10 +51,9 @@ test("the picks become switches, a feature left unpicked keeps its own, and a pi
   assert.deepEqual(planSwitches(config, null, { ...switches, review: "auto" }).problems, []);
 });
 
-test("the config keeps its other settings, and writes only the switches that are not auto", () => {
-  const raw = { project: "demo", features: { release: "off" }, team: "solo" };
-  assert.deepEqual(JSON.parse(withSwitches(raw, { review: "auto", design: "off", release: "auto" })), { project: "demo", features: { design: "off" }, team: "solo" });
-  assert.deepEqual(JSON.parse(withSwitches(raw, Object.fromEntries(FEATURE_IDS.map((id) => [id, "auto"])))), { project: "demo", team: "solo" });
+test("only the switches that move are edits, so the config writer leaves every other setting as it is", () => {
+  const config = merge(DEFAULTS, { features: { release: "off", team: "on" } });
+  assert.deepEqual(switchEdits(config, { ...config.features, design: "off", release: "auto" }), [{ path: "features.design", value: "off" }, { path: "features.release", value: "auto" }]);
 });
 
 test("wf features --ask prints the page, and --from applies its answers, refusing a pick that leaves a need off", () => {
@@ -196,6 +195,16 @@ test("an action the project's own workflow names by a tag is said, and does not 
   assert.equal(applied.status, 0, applied.stdout + applied.stderr);
   assert.match(applied.stdout, /ci\.yml:4: actions\/checkout@v4 is not pinned/);
   assert.match(applied.stdout, /are in step/);
+});
+
+test("a feature turned on from the page is offered its starter files, by a command that makes them", () => {
+  const { root, wf } = answered({ project: "demo", areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], features: { design: "off" } }, { design: "auto" });
+  const applied = wf("features", "--from", "features", "--write");
+  assert.equal(applied.status, 0, applied.stdout + applied.stderr);
+  const [, command] = /docs\/app\/design\/screens\.md\. To have it made: npx wf (.+)$/m.exec(applied.stdout);
+  assert.equal(command, "config set features.design auto --starters --write");
+  assert.equal(wf(...command.split(" ")).status, 0);
+  assert.ok(existsSync(join(root, "docs/app/design/screens.md")));
 });
 
 test("a project still on the 1.x plugins gets no workflow for a feature the move switches off", () => {

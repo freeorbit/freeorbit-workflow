@@ -102,14 +102,8 @@ export function planSwitches(config, plugins, switches) {
   return { switches, changes, problems: requireProblems(after) };
 }
 
-/** The project's config file text with `features` set to `switches`, auto ones left out; the key goes when all are auto. */
-export function withSwitches(raw, switches) {
-  const set = Object.fromEntries(Object.entries(switches).filter(([, value]) => value !== "auto"));
-  const next = { ...raw };
-  if (Object.keys(set).length) next.features = set;
-  else delete next.features;
-  return `${JSON.stringify(next, null, 2)}\n`;
-}
+/** The switches that move, as the config writer's edits: auto is the default, so it is left out of the file. */
+export const switchEdits = (config, switches) => FEATURES.filter(({ id }) => switches[id] !== switchNow(config, id)).map(({ id }) => ({ path: `features.${id}`, value: switches[id] }));
 
 /**
  * `wf features --ask [id]` prints the page's spec, for `npx wf ask page -`; `wf features --from <id> [--write]` reads
@@ -121,16 +115,16 @@ export function withSwitches(raw, switches) {
  * was built, or a file it cannot read.
  */
 export async function runFeaturesPage(root, args, log = console.log) {
-  const { existsSync, mkdirSync, readFileSync, writeFileSync } = await import("node:fs");
+  const { existsSync } = await import("node:fs");
   const { join } = await import("node:path");
-  const { loadConfig, parseJson } = await import("./config.mjs");
-  const { reconcile } = await import("../../setup/lib/ai.mjs");
-  const { enabledPlugins, featuresOn } = await import("./switches.mjs");
+  const { loadConfig } = await import("./config.mjs");
+  const { enabledPlugins } = await import("./switches.mjs");
+  const { planEdits, writePlan } = await import("./write.mjs");
+  const { syncAll } = await import("./aftersync.mjs");
+  const { offerLines, startersFor } = await import("./set.mjs");
   const { answersPath, ID, readSpec } = await import("../../ask/lib/life/store.mjs");
   const { readJsonFile } = await import("../../../shared/json.mjs");
   const { VIEW_DIR } = await import("../../ask/lib/view/view.mjs");
-  const { syncDocs } = await import("../../docs/lib/sync/sync.mjs");
-  const { ruleset, rulesetBlocked, syncGithub, unpinnedActions } = await import("../../git/lib/github.mjs");
   const [flag, id = PAGE_ID, ...rest] = args;
   // The id names a file under .cache/view, so it is a page id or nothing.
   if (!ID.test(id)) {
@@ -187,38 +181,33 @@ export async function runFeaturesPage(root, args, log = console.log) {
     return 1;
   }
   for (const line of changes) log(line);
+  const edits = switchEdits(config, switches);
+  let plan;
+  try {
+    plan = planEdits(root, edits, plugins);
+  } catch (error) {
+    log(`wf features: ${error.message}`);
+    return 2;
+  }
+  for (const problem of plan.problems) log(`FAIL ${problem}`);
+  if (plan.problems.length) {
+    log("Nothing written.");
+    return 1;
+  }
+  const command = `npx wf config set ${edits.map(({ path, value }) => `${path} ${value}`).join(" ")} --starters --write`;
+  for (const line of offerLines(startersFor(root, plan, edits, plugins), command)) log(line);
   if (!write) {
     log(changes.length ? "A dry run; --write applies it, then runs wf docs sync, wf ai:sync, and wf github sync." : "The picks change nothing.");
     return 0;
   }
-  const rulesOf = (each) => JSON.stringify(ruleset(each, featuresOn(each, root)));
-  // Against the switches the page was built with, so one turned off by hand since counts, and so does a run again after a sync failed.
-  const rulesBefore = rulesOf({ ...config, features: { ...config.features, ...built } });
-  if (changes.length) {
-    const file = join(root, ".workflow", "config.json");
-    const raw = existsSync(file) ? parseJson(readFileSync(file, "utf8")) : {};
-    mkdirSync(join(root, ".workflow"), { recursive: true });
-    writeFileSync(file, withSwitches(raw, switches));
-    log(".workflow/config.json: features written");
-  } else log("The picks change nothing in the config; the docs, agent files, and GitHub files are synced to it anyway.");
+  try {
+    writePlan(plan);
+  } catch (error) {
+    log(`wf features: ${error.message}`);
+    return 2;
+  }
   // Synced even when the switches were already written, so a run a failed sync stopped can be run again to finish.
-  const next = loadConfig(root);
-  // The ruleset is on GitHub, out of a sync's reach: one applied before may require a check whose workflow goes below.
-  if (!rulesetBlocked(next) && rulesBefore !== rulesOf(next)) log("The branch ruleset now requires other checks: if this repository has one, apply it again from npx wf github ruleset.");
-  const notes = [];
-  for (const path of syncDocs(root, next, undefined, { note: (line) => notes.push(line) })) log(`${path}: written`);
-  for (const line of notes) log(line);
-  const { problems: left } = await reconcile(root, { write: true, tools: next.ai.tools });
-  // A feature's workflow comes and goes with it, so one left behind never fails the pull requests that follow. The config
-  // is read again, as ai:sync moves a project off the 1.x plugins by writing its switches there.
-  const github = syncGithub(root, loadConfig(root), { write: true });
-  if (github.changed) log(`.github: ${github.changed} updated`);
-  // An action the project's own workflows name by a tag is worth saying, and is not the switches' doing.
-  const own = unpinnedActions(root);
-  for (const line of own) log(line);
-  const problemsLeft = [...left, ...github.problems.filter((line) => !own.includes(line))];
-  for (const line of problemsLeft) log(line);
-  if (problemsLeft.length) return 1;
-  log("Docs, agent files, and GitHub files are in step. Run npx wf doc:check, which names any link of yours to a doc a switch took away, then commit .workflow/config.json and what sync changed.");
-  return 0;
+  log(changes.length ? ".workflow/config.json: features written" : "The picks change nothing in the config; the docs, agent files, and GitHub files are synced to it anyway.");
+  // Against the switches the page was built with, so one turned off by hand since counts, and so does a run again after a sync failed.
+  return syncAll(root, { ...config, features: { ...config.features, ...built } }, log);
 }

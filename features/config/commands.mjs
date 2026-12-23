@@ -1,5 +1,5 @@
 // The wf commands of the config, always on: `wf config`, the project's settings over the kit's defaults, or one of
-// them; `wf roles`, who decides what; and `wf features`, which features are on and why, `check <id>` for a skill, and
+// them, with `set` and `unset` to change them; `wf roles`, who decides what; and `wf features`, which features are on and why, `check <id>` for a skill, and
 // the page that switches them. bin/wf.mjs takes them in; each loads its code only when run.
 
 import { loadConfig, projectRoot } from "./lib/config.mjs";
@@ -19,7 +19,12 @@ export const commands = {
     return lines.some((line) => line.error) ? 1 : 0;
   },
 
-  async config([key]) {
+  async config([key, ...rest]) {
+    // Before the config is loaded: these mend one that does not load.
+    if (key === "set" || key === "unset") {
+      const { runConfigSet } = await import("./lib/set.mjs");
+      return runConfigSet(projectRoot(), key, rest);
+    }
     const config = loadConfig(projectRoot());
     // One setting by its dotted path, such as commits.subject, prints just its value, for a skill to read.
     if (key) {

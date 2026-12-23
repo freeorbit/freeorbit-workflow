@@ -23,6 +23,7 @@
 
 import { spawnSync } from "node:child_process";
 
+import { CHOICES } from "../../config/lib/config.mjs";
 import { bare, cellsOf, isSeparator } from "../../docs/lib/table.mjs";
 import { projectCommand } from "../../../shared/process.mjs";
 import { shell } from "../../../shared/shell.mjs";
@@ -45,7 +46,7 @@ export function runTestdata(root, config, name, args) {
 }
 
 /** The kinds a project or an area can be, as project-kinds.md describes them. */
-export const KINDS = ["app", "domain-product", "data-pipeline", "integration", "catalog"];
+export const KINDS = Object.keys(CHOICES.kind);
 
 /** The rule categories the kit ships. A project adds its own with testdata.categories. */
 export const CATEGORIES = [

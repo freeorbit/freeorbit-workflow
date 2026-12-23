@@ -408,10 +408,12 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/config/
 
-- `commands.mjs`: The wf commands of the config, always on: `wf config`, the project's settings over the kit's defaults, or one of them; `wf roles`, who decides what; and `wf features`, which features are on and why,…
+- `commands.mjs`: The wf commands of the config, always on: `wf config`, the project's settings over the kit's defaults, or one of them, with `set` and `unset` to change them; `wf roles`, who decides what; and `wf fea…
 
 ## features/config/lib/
 
+- `aftersync.mjs`: Brings a project in step with a config just written: its docs, its agent files, and its GitHub files, as `wf docs sync`, `wf ai:sync`, and `wf github sync` do; and says what no sync can do, such as t…
+- `areas.mjs`: What an area's entry in the config must be: an id and a story prefix the kit's IDs and folders can carry, and a docs folder inside the project.
 - `config.mjs`: Loads a project's .workflow/config.json over the kit's defaults, and finds the project from where the agent or person runs, never from the kit's own location (K0: an installed kit lives elsewhere).
 - `defaults.mjs`: The kit's defaults, each with the reason it has that value.
 - `descriptions.mjs`: What each setting in .workflow/config.json does, one sentence a key.
@@ -419,11 +421,14 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `featurespage.mjs`: `wf features --ask`: an ask page with one choice per feature, auto, on, or off, each saying what it does now and what turning it off removes; and `wf features --from <ask id> [--write]`, which reads…
 - `refs.mjs`: A project's own names: its branch pattern, and how a commit subject starts.
 - `roles.mjs`: Who decides what.
+- `set.mjs`: `wf config set <key> <value> [<key> <value> ...]` and `wf config unset <key> ...`: change settings in .workflow/config.json without opening it.
 - `switches.mjs`: Which features are on in a project: its switches in .workflow/config.json, and under "auto" whether its .claude/settings.json enables the wf plugin.
+- `types.mjs`: What kind of value each setting takes: text, a number, true or false, a list of one of them, or a group.
+- `write.mjs`: The one writer of .workflow/config.json: a list of edits, { path, value } or { path, unset: true }, each path dotted, turned into the file's next text and everything that would be wrong with it, befo…
 
 ## features/config/test/
 
-- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `refs.test.mjs`, `roles.test.mjs`
+- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `refs.test.mjs`, `roles.test.mjs`, `set.test.mjs`, `types.test.mjs`, `write.test.mjs`
 
 ## features/design/
 
@@ -703,6 +708,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `doctor.mjs`: `wf doctor`: whether a project's set-up is whole, one line each, OK, FAIL, WARN, or SKIP: the config, the kit's pin in package.json, the Claude Code settings, the Claude Code plugins installed for th…
 - `init.mjs`: `wf init <answers.json>`: set up a new project from the answers the workflow-init skill collects.
 - `plugins.mjs`: The Claude Code plugins installed for a project, against the kit's pinned tag.
+- `starters.mjs`: The starter files `wf init` would have made for a feature turned on later, or for an area added later: a screen list for design, the runs log for e2e, the threat model and the hot paths doc for the r…
 - `survey.mjs`: `wf init --survey`: what an existing repository already does, read only, so the workflow-init skill recommends it rather than the kit's defaults: how its branches are named, how its commit subjects s…
 - `tools.mjs`: `wf tools`: what this computer has of the list in the project's tools.md, the kit's table and the project's own.
 
@@ -836,8 +842,10 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `files.mjs`: Writing a file so no reader sees half of it, through a temporary file and a rename; whether a path is inside a folder, as written or where its links lead; and a project's paths as the kit shows them,…
 - `html.mjs`: Text made safe to put in HTML the kit writes, its entities escaped.
 - `json.mjs`: Reading a JSON file: one a person writes, such as the config, which names a file that is not JSON and says what to do; one the kit writes whole, with a fallback for one not there or broken; its stamp…
+- `jsonedit.mjs`: Changes a JSON file's text where a value stands, so the rest of the file keeps its layout: its indentation, its line endings, its byte-order mark, and the order of its keys.
 - `kinds.mjs`: The kinds of mark on a picture: what a box or a pin means, and its colour.
 - `kit.mjs`: The kit's own folder: the package a project installs, and the plugin Claude Code copies, whatever part of the kit asks.
+- `linediff.mjs`: What changed between two texts, line by line, as a person reads a diff: the lines taken out with -, the lines put in with +, and a few unchanged lines around them.
 - `lock.mjs`: A lock that processes share, each taker with its own stale age, wait, and message.
 - `platform.mjs`: Where the kit finds programs and files that sit in different places on Linux, macOS, and Windows: the browser the design tools and the web driver run, ImageMagick, and the font an annotated sheet's l…
 - `process.mjs`: Running things from the kit: the project's own commands, quoted for sh, a program's output, and waiting for a server or a page to come up.
@@ -854,7 +862,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## shared/test/
 
-- Tests: `cdp.test.mjs`, `envfile.test.mjs`, `json.test.mjs`, `kinds.test.mjs`, `lock.test.mjs`, `platform.test.mjs`, `reachable.test.mjs`, `reader.test.mjs`, `within.test.mjs`
+- Tests: `cdp.test.mjs`, `envfile.test.mjs`, `json.test.mjs`, `jsonedit.test.mjs`, `kinds.test.mjs`, `linediff.test.mjs`, `lock.test.mjs`, `platform.test.mjs`, `reachable.test.mjs`, `reader.test.mjs`, `within.test.mjs`
 
 ## shared/test/fixtures/
 
