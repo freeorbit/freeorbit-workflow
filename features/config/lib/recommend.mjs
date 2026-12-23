@@ -117,29 +117,29 @@ export function recommendations(root, config) {
   const several = config.team === "team";
   const say = (path, value, why, from = "") => { out[path] = { value, why, from }; };
 
-  if (several && ["off", "light"].includes(config.review.gates.pr)) say("review.gates.pr", "light", "Small changes outside a chunk get no review otherwise, and several people make them here. It costs a model run for each.");
-  if (several) say("review.prComment", true, "Someone other than the author reads the pull request, and would have to open the review's files to see what it found.");
+  if (several && ["off", "light"].includes(config.review.gates.pr)) say("review.gates.pr", "light", "Without it, small changes made outside planned work get no review, and several people work here. Each review uses your AI plan.");
+  if (several) say("review.prComment", true, "Teammates then see what the review found without opening its files.");
   const missing = engines(read).filter(([engine]) => !config.review.dataEngines.includes(engine));
-  if (missing.length) say("review.dataEngines", [...config.review.dataEngines, ...missing.map(([engine]) => engine)], "Its driver is a dependency, and without this, reviews use only the rules that fit any database.", `Seen in ${[...new Set(missing.map(([, file]) => file))].join(" and ")}`);
+  if (missing.length) say("review.dataEngines", [...config.review.dataEngines, ...missing.map(([engine]) => engine)], "Your project uses it, and reviews then also look for the mistakes special to it.", `Seen in ${[...new Set(missing.map(([, file]) => file))].join(" and ")}`);
 
   const packages = npmPackages(read);
   const web = packages.find((name) => ["next", "vite", "react-dom", "vue", "svelte", "@angular/core", "astro"].includes(name));
   // A desktop app, set up here already or anywhere in the project, is not a website, whatever its pages are made with.
   const desktop = config.app.binary || config.app.bundleId || config.app.build || packages.some((name) => name === "electron" || name.startsWith("@tauri-apps/")) || tracked("*tauri.conf.json").length;
-  if (web && !desktop) say("app.kind", "web", "An agent cannot start a website while this is the desktop setting.", `package.json names ${web}, and there is no Tauri app`);
+  if (web && !desktop) say("app.kind", "web", "This is a website, and an agent cannot start it while a desktop app is picked here.", `package.json has ${web}, and no desktop app was found`);
   const address = config.app.web?.url ? null : webAddress(root, read);
   if (address) say("app.web.url", address.value, address.why, address.from);
-  if (config.app.doc && Array.isArray(config.e2e.reads) && !config.e2e.reads.length) say("e2e.reads", [config.app.doc], "It holds the commands and stand-ins the tester needs, and the tester reads only the docs it is allowed.", "It is your app-testing doc");
+  if (config.app.doc && Array.isArray(config.e2e.reads) && !config.e2e.reads.length) say("e2e.reads", [config.app.doc], "Besides your stories and test data, the testing agent reads only the docs listed here. This one says how to run your app.", "It is your app-testing doc");
 
-  if (Array.isArray(config.ai?.tools) && config.ai.tools.includes("opencode") && config.ai.tools.length > 1 && !has(".opencode") && !has("opencode.json")) say("ai.tools", config.ai.tools.filter((tool) => tool !== "opencode"), "Nothing here shows that anyone uses OpenCode, and this would add its files to the repository.", "There is no .opencode folder or opencode.json");
+  if (Array.isArray(config.ai?.tools) && config.ai.tools.includes("opencode") && config.ai.tools.length > 1 && !has(".opencode") && !has("opencode.json")) say("ai.tools", config.ai.tools.filter((tool) => tool !== "opencode"), "OpenCode is another AI coding tool. Nothing here shows that anyone uses it, and leaving it out keeps its files away.", "There is no .opencode folder or opencode.json");
   const runner = config.hooks.chain ? null : hookRunner(root, git(root, ["config", "core.hooksPath"], { quiet: true }).trim());
-  if (runner?.chain) say("hooks.chain", runner.chain, "Your project uses these hooks already, and they stop running unless they are named here.", `Found ${runner.found}`);
+  if (runner?.chain) say("hooks.chain", runner.chain, "Your project uses these git hooks today. The kit's hooks replace them unless they are named here.", `Found ${runner.found}`);
 
   const { github } = config;
-  if (github.public && (github.checkWorkflow || !has(".github/workflows/check.yml"))) say("github.checkWorkflow", true, "GitHub's standard runners are free for a public repository, so checking each pull request costs nothing.");
-  if (several && (github.prTemplate || !own("pull_request_template.md", "pull_request_template"))) say("github.prTemplate", true, "It lists the answers a merge is waiting for, so teammates see them in the pull request.");
+  if (github.public && (github.checkWorkflow || !has(".github/workflows/check.yml"))) say("github.checkWorkflow", true, "Each pull request is then checked by itself, and for a public repository GitHub does it free.");
+  if (several && (github.prTemplate || !own("pull_request_template.md", "pull_request_template"))) say("github.prTemplate", true, "Each pull request then lists the questions that must be answered before it is merged, for the team to see.");
   const reviewers = people.filter((person) => person.handle && [person.roles].flat().includes("reviewer"));
-  if (reviewers.length > 1 && (github.codeowners || !own("codeowners")) && (github.public || github.plan !== "free")) say("github.codeowners", true, "GitHub can ask the right reviewer without anyone remembering to.", `${reviewers.length} reviewers have a GitHub name`);
-  if (has(".github/workflows") && (github.dependabot || !own("dependabot.yml", "dependabot.yaml", "renovate.json", "renovate.json5", ".renovaterc", ".renovaterc.json"))) say("github.dependabot", true, "The kit wants each GitHub Action pinned to a commit, so without this yours stay old until someone updates them.", "There are workflows in .github");
+  if (reviewers.length > 1 && (github.codeowners || !own("codeowners")) && (github.public || github.plan !== "free")) say("github.codeowners", true, "GitHub then asks the right person to review, so nobody has to remember to.", `${reviewers.length} reviewers have a GitHub name`);
+  if (has(".github/workflows") && (github.dependabot || !own("dependabot.yml", "dependabot.yaml", "renovate.json", "renovate.json5", ".renovaterc", ".renovaterc.json"))) say("github.dependabot", true, "The kit keeps each GitHub Action at one exact version. GitHub then opens a pull request when a newer one is out.", "There are workflows in .github");
   return out;
 }

@@ -1,6 +1,6 @@
 # The settings page
 
-One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here. Research, 2026-12-23. Steps 1 to 6 of the order of work below are built, up to v2.31.0; the rest is not, and the Open list is the owner's to settle.
+One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here. Research, 2026-12-23. All seven steps of the order of work below are built, up to v2.32.0, but for the search and the less common settings of step 4. The Open list is the owner's to settle.
 
 ## What there is
 
@@ -57,6 +57,12 @@ Built in v2.28.0: `wf config set` and `unset`, a dry run unless `--write`. The p
 - **The page must refuse a setting changed in the file** since it was built, as `wf features --from` does since v2.27.1. The writer itself refuses only a file that changed while it ran.
 - **It runs every sync after,** says what no sync can do, such as the branch ruleset, and offers the starter files `wf init` would have made for a feature or an area added later; `--starters` makes them.
 
+## After an upgrade
+
+- **What is new** is what the schema in the project lacks when `wf docs sync` replaces it, so a project needs no record of the version it had.
+- **When each setting arrived** is in `features/config/lib/since.json`, made from the release tags and kept by `node dev/since.mjs`; a kit test fails while a setting is not in it.
+- **A feature that is off** has its new settings counted, never explained. A default that changed is in the changelog, not here.
+
 ## Order of work
 
 | Step | What lands | Size |
@@ -67,7 +73,7 @@ Built in v2.28.0: `wf config set` and `unset`, a dry run unless `--write`. The p
 | 4 | The page for an existing project: built in v2.29.0, with every row, but not yet the search and the other settings under each feature | Large |
 | 5 | Going back and forth: built in v2.31.0, with the `workflow-config` skill | Medium |
 | 6 | A new project's three steps, and `/workflow-init` on them: built in v2.30.0 | Medium |
-| 7 | New settings listed after an upgrade | Small |
+| 7 | New settings listed after an upgrade: built in v2.32.0, as `wf config new` | Small |
 
 Steps 2, 4, and 6 are each a good place to stop.
 

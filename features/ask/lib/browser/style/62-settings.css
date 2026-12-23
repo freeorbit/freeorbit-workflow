@@ -7,7 +7,9 @@
 .set-lead + .group-label { margin-top: 4px; }
 .link { border: 0; background: none; padding: 2px; color: var(--accent); font-size: 12px; line-height: 16px; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .set-page { display: grid; grid-template-columns: minmax(0, 1fr) 304px; gap: 28px; align-items: start; }
-.set-lead { display: flex; align-items: center; gap: 12px; min-height: 32px; margin-bottom: 12px; }
+.set-lead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 32px; margin-bottom: 12px; }
+.set-lead:has(.news-btn) { position: sticky; top: var(--head, 0px); z-index: 2; padding: 8px 0; background: var(--app); }
+.set-look { margin: -4px 0 12px; }
 .set-lead h2, .set-changes h2 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; }
 .set-lead h2:focus, .set-changes h2:focus { outline: none; }
 
@@ -75,6 +77,8 @@
 .set-tag { padding: 1px 7px; border: 1px solid var(--line-2); border-radius: 9px; font-size: 12px; line-height: 16px; white-space: nowrap; color: var(--text-2); }
 .set-tag-default { border-style: dashed; }
 .set-tag-now { border-color: var(--line-3); font-weight: 600; }
+.set-tag-new { border-color: transparent; background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.chip.chip-new { border-color: transparent; background: var(--accent-soft); color: var(--text); font-weight: 600; }
 .set-tag-rec { border-color: var(--accent); background: var(--panel); color: var(--text); font-weight: 600; }
 .set-line { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .set-input { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

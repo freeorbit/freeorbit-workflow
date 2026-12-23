@@ -63,10 +63,10 @@ test("every row and setting is real, has every value it takes, and keeps to the 
     assert.notEqual(at(DEFAULTS, path), undefined, `${path} is no setting`);
     assert.ok(kindOf(path, options), `${path} is of a kind no control holds`);
     assert.ok(label.length <= 42 && !label.endsWith("."), `${path}: label`);
-    assert.ok(line.length <= 110 && line.endsWith("."), `${path}: line`);
+    assert.ok(line.length <= 140 && line.endsWith("."), `${path}: line`);
     const takes = CHOICES[path] ? Object.keys(CHOICES[path]) : typeof at(DEFAULTS, path) === "boolean" ? ["true", "false"] : null;
     if (takes) assert.deepEqual(Object.keys(options).sort(), [...takes].sort(), `${path}: a value with no words, or words for none`);
-    for (const each of Object.values(options ?? {})) assert.ok(each.label.length <= 22 && each.line.length <= 65, `${path}: ${each.label}`);
+    for (const each of Object.values(options ?? {})) assert.ok(each.label.length <= 22 && each.line.length <= 75, `${path}: ${each.label}`);
     if (needs) assert.ok(row.settings.some((each) => each.path === needs.field), `${path} needs ${needs.field}, not on its row`);
   }
 });

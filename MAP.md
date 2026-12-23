@@ -59,6 +59,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `lint.mjs`: The kit's lint and type check, as CI runs them: tsc and ESLint's promise rules on the JavaScript, ruff and pyright on the Python.
 - `map.mjs`: `npm run map`: writes MAP.md, every tracked file of the kit by folder, each with what it is for, so a person or an agent finds the right file without opening many.
 - `move.mjs`: `node dev/move.mjs <from> <to> [<from> <to> ...] [--write]`: moves kit files or folders with git mv, and rewrites every relative import, dynamic import, and `new URL("…", import.meta.url)` that point…
+- `since.mjs`: Writes the version each setting arrived in, features/config/lib/since.json: `node dev/since.mjs` adds each setting it lacks, at package.json's version, and takes out each the kit no longer has.
 - `smoke.mjs`: A new project's first hour on this computer, end to end, with the kit from this checkout: init, the docs check and the doctor, the branch hooks, the tracks, a question sheet, the web driver against a…
 
 ## dev/lint/
@@ -424,6 +425,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `descriptions.mjs`: What each setting in .workflow/config.json does, one sentence a key.
 - `doc.mjs`: The config's schema and its reference doc, both made from the defaults, the reasons, and the one-line descriptions in descriptions.mjs.
 - `featurespage.mjs`: `wf features --ask`: an ask page with one choice per feature, auto, on, or off, each saying what it does now and what turning it off removes; and `wf features --from <ask id> [--write]`, which reads…
+- `fresh.mjs`: The settings that are new to a project after it upgrades the kit: which version each setting arrived in (since.json, which dev/since.mjs writes), the line `wf docs sync` says when the schema it repla…
 - `pageanswers.mjs`: Reads what a person sent on an ask page of the config's: the features page's and the settings page's answers, only those to the page as it is now, so picks made over an older config are never applied.
 - `presentation.mjs`: The words of the settings page (wf config --ask): each row, a feature or a part that is always on, with its name and what it does, and its main settings, each with a label, what choosing it changes,…
 - `recommend.mjs`: What the settings page recommends in this project, by a few plain rules over its config and its files, read here and nowhere else: each a value, why, and where that was seen.
@@ -431,6 +433,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `roles.mjs`: Who decides what.
 - `set.mjs`: `wf config set <key> <value> [<key> <value> ...]` and `wf config unset <key> ...`: change settings in .workflow/config.json without opening it.
 - `settingspage.mjs`: `wf config --ask [row]`: the settings page's spec, for `wf ask page -`: a row for each feature with its switch and its main settings, then the parts that are always on, each setting with what it is n…
+- `since.json`
 - `suggest.mjs`: What the agent recommends on an open settings page, `wf ask more settings <row> --recommend`, checked before the person sees it: each a real setting, a value it can hold, and a reason.
 - `switches.mjs`: Which features are on in a project: its switches in .workflow/config.json, and under "auto" whether its .claude/settings.json enables the wf plugin.
 - `types.mjs`: What kind of value each setting takes: text, a number, true or false, a list of one of them, or a group.
@@ -442,7 +445,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/config/test/
 
-- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `refs.test.mjs`, `roles.test.mjs`, `set.test.mjs`, `settingspage.test.mjs`, `suggest.test.mjs`, `types.test.mjs`, `write.test.mjs`
+- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `fresh.test.mjs`, `refs.test.mjs`, `roles.test.mjs`, `set.test.mjs`, `settingspage.test.mjs`, `suggest.test.mjs`, `types.test.mjs`, `write.test.mjs`
 
 ## features/design/
 

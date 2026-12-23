@@ -174,7 +174,7 @@ test("the features' recommendations taken at once leave what was typed in the fi
   await next();
   addMore(view, spec, "app", { recommend: [{ row: "project", id: "project", value: "Acme Two", why: "x" }, { row: "app", id: "features.app", value: "on", why: "x" }] });
   await until(`document.querySelectorAll("#q-app .suggested li").length === 2`, "the suggestions", 9000);
-  await click(".set-lead .btn", "Use ");
+  await click(".set-lead .btn", "Pick ");
   assert.equal(await js(`document.querySelector('#q-app [role="switch"]').checked`), true);
   assert.equal(await js(`document.querySelector('[id="s-project-project"]').value`), "Acme");
 });

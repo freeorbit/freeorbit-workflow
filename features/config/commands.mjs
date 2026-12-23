@@ -29,6 +29,10 @@ export const commands = {
       const { runSettingsPage } = await import("./lib/settingspage.mjs");
       return runSettingsPage(projectRoot(), [key, ...rest]);
     }
+    if (key === "new") {
+      const { runConfigNew } = await import("./lib/fresh.mjs");
+      return runConfigNew(projectRoot(), rest);
+    }
     const config = loadConfig(projectRoot());
     // One setting by its dotted path, such as commits.subject, prints just its value, for a skill to read.
     if (key) {

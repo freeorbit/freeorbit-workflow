@@ -13,14 +13,14 @@ import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { projectReader } from "../../config/lib/config.mjs";
 import { recommendations } from "../../config/lib/recommend.mjs";
 import { pageRows, stored } from "../../config/lib/settingspage.mjs";
-import { fromDisk, KIT_DOCS, planDocs } from "../../docs/lib/sync/sync.mjs";
+import { fromDisk, ignored, KIT_DOCS, planDocs } from "../../docs/lib/sync/sync.mjs";
 import { git } from "../../../shared/process.mjs";
 import { landingBranch, survey } from "./survey.mjs";
 
 /** The page's id: apart from the settings page's, which a project asks once it is set up. */
 export const PAGE_ID = "setup";
 
-const ROLES = [["owner", "Owner", "Decides what is built, and gives each yes"], ["designer", "Designer", "Decides how it looks"], ["developer", "Developer", "Builds it"], ["reviewer", "Reviewer", "Reviews the code"]];
+const ROLES = [["owner", "Owner", "Decides what is built, and approves it"], ["designer", "Designer", "Decides how it looks"], ["developer", "Developer", "Builds it"], ["reviewer", "Reviewer", "Reviews the code"]];
 
 /** The first heading of a README, without its marks; "" for none. A line in a block of code is no heading, though a shell's comment looks like one. */
 const heading = (text) => /^#[ \t]+(.+?)[ \t]*#*[ \t]*$/m.exec(text.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, ""))?.[1].replace(/[*`]|!?\[|\]\([^)]*\)/g, "").replace(/(^|\s)_+(\S(?:.*?\S)?)_+(?=\s|$)/g, "$1$2").trim() ?? "";
@@ -50,7 +50,7 @@ function areasOf(root) {
   const area = (id) => ({ id, prefix: RULES.derived({ derive: "prefix" }, id), docs: `docs/${id}` });
   const found = apps.map(area);
   const fits = found.length > 1 && found.length <= 8 && found.every(({ prefix }) => /^[A-Z]{2,5}$/.test(prefix)) && new Set(found.map(({ prefix }) => prefix)).size === found.length;
-  return fits ? { value: found, from: "From the folders in apps/" } : { value: [area("app")], from: "A start: rename it, or add more" };
+  return fits ? { value: found, from: "From the folders in apps/" } : { value: [area("app")], from: "An example name: change it, or add more parts" };
 }
 
 /** The first step's rows of the page: the people and the parts of the product, which only the person knows. */
@@ -59,7 +59,7 @@ function factRows(root) {
   const [name, email] = [said("user.name"), said("user.email")];
   return [
     {
-      id: "people", text: "People", detail: "Who works on this. Questions go to them by role; one person alone holds every role.", step: 1,
+      id: "people", text: "People", detail: "Who works on this. The agent asks each person about what their role decides; with two or more people, you pick the roles. Names and emails are saved in the repository, so in a public one anyone can read them; an email can be left out.", step: 1,
       fields: [{
         id: "people", label: "People", kind: "rows", must: "always", add: "Add a person", value: [], normal: [],
         ...(name ? { start: { value: [{ name, ...(email ? { email } : {}) }], from: "From your git settings" } } : { start: { value: [{}] } }),
@@ -72,7 +72,7 @@ function factRows(root) {
       }],
     },
     {
-      id: "areas", text: "Parts of the product", detail: "Each part has its own stories, designs, and build. One is enough to start, and more can be added later.", step: 1,
+      id: "areas", text: "Parts of the product", detail: "A part is one app or service, such as web or api. One is enough to start. Its prefix starts the ID of each of its stories, such as WEB in WEB-12, and its folder holds its plans.", step: 1,
       fields: [{
         id: "areas", label: "Parts", kind: "rows", must: "always", add: "Add a part", value: [], normal: [], start: areasOf(root),
         columns: [
@@ -96,15 +96,16 @@ function notesOf(root, found) {
   const branch = landingBranch(quietGit(root));
   const docs = ownDocs(root);
   const own = found.agentFiles.filter(({ handWritten }) => handWritten).map(({ file }) => file);
+  const { runner, recommended: chain } = found.hooks;
   return [
-    "The agent shows you every file it will write, and writes them only on your yes.",
-    ...(own.length ? [`${own.join(" and ")} ${own.length === 1 ? "was" : "were"} written by hand: a copy is kept in docs/archive, and the kit's ${own.length === 1 ? "takes its" : "take their"} place.`] : []),
-    ...(docs.length ? [`${docs.join(", ")} ${docs.length === 1 ? "is" : "are"} there already and would be replaced by the kit's, with no copy kept: move what is yours first.`] : []),
-    ...(branch && branch !== "main" ? [`Work lands on ${branch}, the branch found here: nothing is committed to it directly.`] : []),
-    ...(!branch ? ["Which branch work lands on could not be told, so main is taken: tell the agent if it is another."] : []),
-    ...(existsSync(join(root, "package.json")) ? ["package.json gets the kit and its scripts; everything else in it stays."] : ["A small package.json is made, which holds the kit and its scripts."]),
+    "The agent shows you every file it will write, and writes them only once you agree.",
+    ...(own.length ? [`Your ${own.join(" and ")}, written by hand, ${own.length === 1 ? "is" : "are"} replaced by the kit's. A copy is kept in ${own.some((file) => ignored(root, file)) ? "docs/archive, or in .cache for a file git ignores" : "docs/archive"}: copy back any rules you still want.`] : []),
+    ...(docs.length ? [`Overwritten, with no copy kept: ${docs.join(", ")}. If any of it is yours, save it under another name before you go on.`] : []),
+    branch ? `Finished work goes into your ${branch} branch through pull requests. From now on, git refuses a commit made straight to it on this computer.` : "Your main branch was not found, so main is used. If yours has another name, tell the agent. From now on, git refuses a commit made straight to it on this computer.",
+    `The kit's git hooks are switched on. ${chain ? `Yours, found in ${runner}, are named under Git, so its pre-commit and pre-push still run.` : `${runner ? `Yours, found in ${runner},` : "Any of your own"} stop running unless they are named under Git.`}`,
+    ...(existsSync(join(root, "package.json")) ? ["package.json gets the kit and its scripts. A prepare script of yours gets the kit's hook command added at its end; the rest stays."] : ["A small package.json is made, which holds the kit and its scripts."]),
     "Nothing is committed or pushed.",
-    "Your build and test commands are added later, once the product's stack is chosen.",
+    "Your build and test commands are not set here: the agent adds them with you later.",
   ];
 }
 
@@ -163,7 +164,7 @@ export function initAnswers(spec, sent, tag, base = "") {
     const field = q.fields.find((each) => each.id === id);
     // Empty is a field left empty, but a value like any other in what the agent proposed whole.
     if (field.kind === "whole") config = put(config, field.keys, now);
-    else if (now !== "") config = put(config, id.split("."), stored(id, now));
+    else if (now !== "" || field.extra) config = put(config, id.split("."), stored(id, now));
   }
   for (const feature of FEATURES.filter(({ auto }) => auto.setting)) {
     const auto = Boolean(value(feature.auto.setting));

@@ -7,7 +7,7 @@ import { RULES } from "./rules.mjs";
 export const TYPES = ["one", "many", "text", "rank", ...RICH_TYPES];
 /** Sizes the richer questions keep to, so one question stays one question. */
 export const ANSWER_LIMITS = { rows: 40, edits: 30, fields: 20, settings: 80, owners: 12, owner: 40, steps: 1000 };
-const SETTING_KINDS = ["choice", "many", "text", "number", "numbers", "list", "rows"];
+const SETTING_KINDS = ["choice", "many", "text", "number", "numbers", "list", "rows", "whole"];
 /** What fills a column of a rows setting from its first one, while nothing is typed there: story capitals, or a docs folder. */
 const DERIVES = ["", "prefix", "docs"];
 const FIELD_KINDS = ["text", "long", "number", "check", "select", "date"];
@@ -89,7 +89,9 @@ function setting(f, at, problems) {
   const picks = kind === "choice" || kind === "many";
   const options = picks ? list(f.options).map((o, j) => option(o, `${at} option ${j + 1}`, problems)).filter(Boolean) : [];
   if (picks && options.length < 2) problems.push(`${at}: a ${kind} setting has at least two options`);
-  const out = { id: f.id, label: str(f.label || f.id), kind, options, help: str(f.help), placeholder: str(f.placeholder), unit: str(f.unit), min: f.min ?? null, max: f.max ?? null, whole: f.whole === true, must: f.must === true || f.must === "always", always: f.must === "always", value: f.value ?? "", normal: f.normal ?? "", start: null, recommended: null, needs: null, ...(kind === "rows" ? { columns: list(f.columns).map((c, i) => column(c, `${at} column ${i + 1}`, problems)).filter(Boolean), add: str(f.add || "Add one") } : {}) };
+  const out = { id: f.id, label: str(f.label || f.id), kind, options, help: str(f.help), placeholder: str(f.placeholder), unit: str(f.unit), min: f.min ?? null, max: f.max ?? null, whole: f.whole === true, must: f.must === true || f.must === "always", always: f.must === "always", value: f.value ?? "", normal: f.normal ?? "", start: null, recommended: null, needs: null, ...(kind === "rows" ? { columns: list(f.columns).map((c, i) => column(c, `${at} column ${i + 1}`, problems)).filter(Boolean), add: str(f.add || "Add one") } : {}), ...(f.since ? { since: str(f.since) } : {}), ...(f.extra === true ? { extra: true } : {}) };
+  // One with no control here is shown as it is, any value, none too, until the agent proposes another.
+  if (kind === "whole") Object.assign(out, { keys: list(f.keys).map(str), value: f.value ?? null, normal: f.normal ?? null, offers: [] });
   if (kind === "rows" && !out.columns.length) problems.push(`${at}: a rows setting has columns`);
   if (kind === "rows") unique(out.columns, at, "column", problems);
   const holds = (value, what) => {
@@ -97,7 +99,7 @@ function setting(f, at, problems) {
     if (wrong) problems.push(`${at} (${out.id}): ${what} is not a value it can hold: ${JSON.stringify(value)}`);
   };
   holds(out.value, "value");
-  holds(out.normal, "normal");
+  if (kind !== "whole") holds(out.normal, "normal");
   if (f.recommended != null) {
     if (!str(f.recommended.why)) problems.push(`${at}: a recommendation says why, or is left out`);
     out.recommended = { value: f.recommended.value ?? "", why: str(f.recommended.why), from: str(f.recommended.from) };
@@ -122,7 +124,7 @@ function settingsRow(out, raw, where, problems) {
   out.switch = null;
   if (raw.switch != null) {
     if (!QID.test(str(raw.switch.id)) || typeof raw.switch.on !== "boolean") problems.push(`${where}: a switch has an id, its setting's path, and on, true or false`);
-    else out.switch = { id: raw.switch.id, on: raw.switch.on, needs: list(raw.switch.needs).map(str), start: typeof raw.switch.start?.on === "boolean" ? { on: raw.switch.start.on, from: str(raw.switch.start.from) } : null };
+    else out.switch = { id: raw.switch.id, on: raw.switch.on, needs: list(raw.switch.needs).map(str), start: typeof raw.switch.start?.on === "boolean" ? { on: raw.switch.start.on, from: str(raw.switch.start.from) } : null, ...(raw.switch.since ? { since: str(raw.switch.since) } : {}) };
   }
   if (raw.step != null && raw.step !== 1 && raw.step !== 2) problems.push(`${where}: step is 1, the facts asked first, or 2`);
   out.step = raw.step === 1 ? 1 : 2;
