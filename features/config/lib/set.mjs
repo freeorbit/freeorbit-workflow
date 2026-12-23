@@ -60,9 +60,9 @@ function changeLine({ path, was, now, normal }) {
  * already, and of an area it adds; and the settings those need, the review's docs and the new area's stories. So a call
  * run again with --starters still makes them.
  */
-export function startersFor(root, { was, next }, edits, plugins) {
+export function startersFor(root, { was, next }, edits, plugins, turnedOn = []) {
   const onIn = (config) => new Set(featureStates(config, plugins).filter((state) => state.on).map((state) => state.id));
-  const named = new Set(edits.map(({ path }) => /^features\.(.+)$/.exec(path)?.[1]));
+  const named = new Set([...turnedOn, ...edits.map(({ path }) => /^features\.(.+)$/.exec(path)?.[1])]);
   const before = new Set([...onIn(was)].filter((id) => !named.has(id)));
   const on = onIn(next);
   const docs = on.has("review") && !before.has("review") ? reviewSettings(next) : [];
@@ -83,40 +83,28 @@ export function offerLines({ files, settings }, command) {
 const rowsLine = (config, files) => `Give each new doc a row in ${config.docs.index}${files.some((file) => file.startsWith(`${config.buildOrder.file.replace(/\.md$/, "")}/`)) ? `, and the new area one in the Areas table of ${config.buildOrder.file}` : ""}: ${files.join(", ")}.`;
 
 /**
- * Run `wf config set` or `unset`. Returns the exit code: 0 when it is done, or would do; 1 for a change that is refused,
- * with nothing written, or one written that leaves something a sync could not bring in step or a config that still does
- * not load; and 2 for a bad call, or a file it cannot read.
+ * Edits planned, with everything that stops them, before a byte is written: { plan, extra, problems }. `extra` is the
+ * starter files they call for, with those of the features in `named`, turned on before, whose settings join the plan when `starters` asks for the files.
  */
-export async function runConfigSet(root, action, args, { log = console.log, stdin = () => readFileSync(0, "utf8") } = {}) {
-  const words = args.filter((arg) => !FLAGS.includes(arg));
-  const [write, starters] = FLAGS.map((flag) => args.includes(flag));
-  if (!isCall(action, words)) {
-    log(USAGE);
-    return 2;
+export function prepare(root, { edits, problems: asked = [], named = [] }, plugins, starters) {
+  let plan = planEdits(root, edits, plugins);
+  const problems = [...asked, ...plan.problems];
+  const extra = problems.length ? { files: new Map(), settings: [] } : startersFor(root, plan, edits, plugins, named);
+  if (starters) problems.push(...starterProblems(root, extra.files));
+  if (starters && extra.settings.length) {
+    plan = planEdits(root, [...edits, ...extra.settings], plugins);
+    problems.push(...plan.problems);
   }
-  const problems = [];
-  let plan;
-  let extra = { files: new Map(), settings: [] };
-  try {
-    const plugins = enabledPlugins(root);
-    const asked = editsFrom(action, words, readConfigFile(root).raw, stdin);
-    plan = planEdits(root, asked.edits, plugins);
-    problems.push(...asked.problems, ...plan.problems);
-    if (!problems.length) extra = startersFor(root, plan, asked.edits, plugins);
-    if (starters) problems.push(...starterProblems(root, extra.files));
-    if (starters && extra.settings.length) {
-      plan = planEdits(root, [...asked.edits, ...extra.settings], plugins);
-      problems.push(...plan.problems);
-    }
-  } catch (error) {
-    log(`wf config: ${error.message}`);
-    return 2;
-  }
-  if (problems.length) {
-    for (const problem of problems) log(`FAIL ${problem}`);
-    log(`Nothing written. ${problems.some((line) => line.startsWith("no setting")) ? `npx wf config lists the settings${staleKitHint(root)}.` : "Settings that need each other can be set in one call."}`);
-    return 1;
-  }
+  return { plan, extra, problems };
+}
+
+/**
+ * Say what a plan with no problems changes, with the file's diff, and with `write` carry it out: the file, the starter
+ * files when `starters` asks for them, and each sync. `again` is the command that makes the starters when they are only
+ * offered.
+ * Returns the exit code, as runConfigSet does.
+ */
+export async function carryOut(root, { plan, extra, starters, write, again, log }) {
   for (const { path, unset } of plan.same) log(`${path}: ${unset ? "not set in the file" : "already so"}`);
   for (const change of plan.changes) log(changeLine(change));
   for (const problem of plan.left) log(`Still wrong, from before: ${problem}`);
@@ -125,7 +113,6 @@ export async function runConfigSet(root, action, args, { log = console.log, stdi
     for (const line of lineDiff(plan.before ?? "", plan.after)) log(line);
     log("");
   }
-  const again = `npx wf config ${action} ${words.map(quote).join(" ")} --starters --write${action === "set" && pairsOf(words).some(([, word]) => word === "-") ? ", with the same value on stdin" : ""}`;
   if (!write) {
     for (const line of byHand(root, plan.was, plan.next)) log(`By hand after: ${line}`);
     if (starters && extra.files.size) log(`Would make ${[...extra.files.keys()].join(", ")}`);
@@ -160,4 +147,33 @@ export async function runConfigSet(root, action, args, { log = console.log, stdi
   } else if (!starters) for (const line of offerLines(extra, again)) log(line);
   const code = await syncAll(root, plan.was, log);
   return failed ? 1 : code;
+}
+
+/**
+ * Run `wf config set` or `unset`. Returns the exit code: 0 when it is done, or would do; 1 for a change that is refused,
+ * with nothing written, or one written that leaves something a sync could not bring in step or a config that still does
+ * not load; and 2 for a bad call, or a file it cannot read.
+ */
+export async function runConfigSet(root, action, args, { log = console.log, stdin = () => readFileSync(0, "utf8") } = {}) {
+  const words = args.filter((arg) => !FLAGS.includes(arg));
+  const [write, starters] = FLAGS.map((flag) => args.includes(flag));
+  if (!isCall(action, words)) {
+    log(USAGE);
+    return 2;
+  }
+  let ready;
+  try {
+    ready = prepare(root, editsFrom(action, words, readConfigFile(root).raw, stdin), enabledPlugins(root), starters);
+  } catch (error) {
+    log(`wf config: ${error.message}`);
+    return 2;
+  }
+  const { plan, extra, problems } = ready;
+  if (problems.length) {
+    for (const problem of problems) log(`FAIL ${problem}`);
+    log(`Nothing written. ${problems.some((line) => line.startsWith("no setting")) ? `npx wf config lists the settings${staleKitHint(root)}.` : "Settings that need each other can be set in one call."}`);
+    return 1;
+  }
+  const again = `npx wf config ${action} ${words.map(quote).join(" ")} --starters --write${action === "set" && pairsOf(words).some(([, word]) => word === "-") ? ", with the same value on stdin" : ""}`;
+  return carryOut(root, { plan, extra, starters, write, again, log });
 }

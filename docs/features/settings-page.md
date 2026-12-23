@@ -1,6 +1,6 @@
 # The settings page
 
-One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here. Research, 2026-12-23. The five faults it found are fixed in v2.27.1, and the writer is built in v2.28.0; the rest is not, and the Open list below is the owner's to settle.
+One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here. Research, 2026-12-23. Steps 1 to 4 of the order of work below are built, up to v2.29.0; the rest is not, and the Open list is the owner's to settle.
 
 ## What there is
 
@@ -31,10 +31,10 @@ One page to set the kit up in a new project and to change its settings later: ea
 
 A new `settings` template of the ask page, always `local`, built by the kit from the registry and the config's own words.
 
-- **A row per feature,** with its switch and one line. Opening it shows its main settings, 1 to 6 of them, then the rest.
+- **A row per feature,** with its switch and one line. Opening it shows its main settings, up to 7 of them, then the rest.
 - **Turning one on** turns on what it needs, says so in both rows, and marks a value that must be filled in.
 - **Each setting** marks Now, Default, and Recommended apart, in words and shape as well as colour. A recommendation gives its reason and where it came from; with no reason there is none.
-- **What will change** sits beside the rows, each line with Undo. Nothing is written until the person sends it.
+- **What will change** sits beside the rows, with Undo on each change the person made. Nothing is written until the person sends it.
 - **A new project** goes through three steps: This project, Features, Check. **An existing one** opens on the rows, or on one feature.
 - **Movement.** Rows open in place and nothing else jumps. The person never waits for the agent, and focus stays where it was.
 
@@ -63,8 +63,8 @@ Built in v2.28.0: `wf config set` and `unset`, a dry run unless `--write`. The p
 | --- | --- | --- |
 | 1 | The five faults, in v2.27.1 | Small |
 | 2 | The writer, and the word lists missing from `CHOICES`: built in v2.28.0 | Medium |
-| 3 | A label, a line, and a level for about 71 main settings, held by a test | Small in code, slow to write |
-| 4 | The page for an existing project, the review's row first, to judge how it feels | Large |
+| 3 | A label and a line for the main settings, and what each value means, held by a test: built in v2.29.0, for 50 of them | Small in code, slow to write |
+| 4 | The page for an existing project: built in v2.29.0, with every row, but not yet the search and the other settings under each feature | Large |
 | 5 | Going back and forth | Medium |
 | 6 | A new project's three steps, and `/workflow-init` on them | Medium |
 | 7 | New settings listed after an upgrade | Small |

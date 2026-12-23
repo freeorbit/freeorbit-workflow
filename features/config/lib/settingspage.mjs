@@ -1,0 +1,230 @@
+// `wf config --ask [row]`: the settings page's spec, for `wf ask page -`: a
+// row for each feature with its switch and its main settings, then the parts
+// that are always on, each setting with what it is now, its default, and what
+// is recommended here; and `wf config --from <id> [--starters] [--write]`,
+// which reads the page's answers and carries them out through the config's one
+// writer, as `wf config set` does (docs/features/settings-page.md).
+
+import { join } from "node:path";
+
+import { FEATURE_IDS, featureOf, featureStates } from "../../index.mjs";
+import { RULES } from "../../ask/lib/rules.mjs";
+import { CHOICES, CONFIG_PATH } from "./config.mjs";
+import { DEFAULTS } from "./defaults.mjs";
+import { ROWS } from "./presentation.mjs";
+import { shapeOf } from "./types.mjs";
+import { writeWhole } from "../../../shared/files.mjs";
+import { readJsonFile } from "../../../shared/json.mjs";
+
+/** The page's id: one a project, so it is asked again in the same place. */
+export const PAGE_ID = "settings";
+
+const at = (value, path) => path.split(".").reduce((node, key) => node?.[key], value);
+/** A value of the page's rules as plain data: they run in a context of their own, whose arrays are not this one's. */
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+/** The control a setting takes on the page, by its words and its shape; null for one no control holds, such as a group. */
+export function kindOf(path, options) {
+  const shape = shapeOf(path).split("|")[0];
+  if (CHOICES[path] || options) return shape.startsWith("list:") ? "many" : "choice";
+  return { boolean: "choice", text: "text", number: "number", "list:text": "list", "list:number": "numbers" }[shape] ?? null;
+}
+
+/** A config's value as the page holds it: a choice as its word, true and false too, and no value as "". */
+const shown = (kind, value) => (value == null ? "" : kind === "choice" ? String(value) : value);
+/** A page's value as the config holds it. */
+const stored = (path, value) => (typeof at(DEFAULTS, path) === "boolean" ? value === "true" : value);
+
+/** Why a setting cannot be on the page, or "": its value now is one its control cannot hold, such as a very long command. */
+const unshown = (field) => RULES.settingProblem(field, field.value) || (field.kind === "list" && field.value.some((each) => each.includes(",") || each !== each.trim()) ? "an entry holds a comma, which parts them on the page" : "") || (field.options.some(({ id }) => !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(id)) ? "its value is no plain word" : "");
+
+/** One setting of a row, for the page, from its words and the config. */
+function fieldOf(words, config, recommended) {
+  const { path } = words;
+  const kind = kindOf(path, words.options);
+  const value = shown(kind, at(config, path));
+  const options = Object.entries(words.options ?? {}).map(([id, { label, line }]) => ({ id, label, why: line }));
+  // A value the page has no words for, such as one a newer kit knows, still shows as what it is now.
+  for (const own of kind === "choice" || kind === "many" ? [value].flat() : []) if (own !== "" && !options.some((o) => o.id === own)) options.push({ id: own, label: own, why: "As it is set now" });
+  return {
+    id: path, label: words.label, help: words.line, kind, options, value, normal: shown(kind, at(DEFAULTS, path)),
+    ...(words.placeholder ? { placeholder: words.placeholder } : {}),
+    ...(words.unit ? { unit: words.unit } : {}),
+    ...(words.min != null ? { min: words.min, whole: true } : {}),
+    ...(words.needs ? { needs: words.needs } : {}),
+    ...(words.must ? { must: true } : {}),
+    ...(recommended ? { recommended: { ...recommended, value: shown(kind, recommended.value) } } : {}),
+  };
+}
+
+/**
+ * The page's spec. `states` is each feature's state, `recommended` what is recommended here by path, each { value, why,
+ * from }, `open` the row to open, and `asked` the time, which makes each page another, so answers given over an older
+ * config are never taken for picks over this one.
+ */
+export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = "", recommended = {} } = {}) {
+  const features = ROWS.map((row) => {
+    const state = states.find((each) => each.id === row.id);
+    const all = row.settings.map((words) => fieldOf({ ...words, must: words.must || featureOf(row.id)?.auto.setting === words.path }, config, recommended[words.path]));
+    // One value the page cannot hold leaves out its setting, and what needs it, never the whole page.
+    const held = all.filter((field) => !unshown(field));
+    const fields = held.filter((field) => !field.needs || held.some((each) => each.id === field.needs.field));
+    const left = all.filter((field) => !fields.includes(field)).map((field) => field.id);
+    return {
+      id: row.id, text: row.name, detail: left.length ? `${row.line} Not shown, as set by hand: ${left.join(", ")}.` : row.line, group: state ? "Features" : "Always on",
+      ...(state ? { switch: { id: `features.${row.id}`, on: state.on, needs: featureOf(row.id).requires } } : {}),
+      fields,
+    };
+  });
+  return {
+    id,
+    title: config.project ? `${config.project}: workflow settings` : "Workflow settings",
+    template: "settings",
+    local: true,
+    // The page is another each time it is asked, which is no change to tell the person of.
+    off: ["changes"],
+    asked,
+    ...(open ? { open } : {}),
+    // The features first, in the registry's order, then what is always on.
+    features: [...FEATURE_IDS.map((feature) => features.find((row) => row.id === feature)), ...features.filter((row) => !row.switch)].filter(Boolean),
+  };
+}
+
+/** The row a word names: a row's id, or a setting's path, or a part of one, such as review.gates; "" for none. */
+export const rowNamed = (word) => (ROWS.find((row) => row.id === word) ?? ROWS.find((row) => row.settings.some(({ path }) => path === word || path.startsWith(`${word}.`))))?.id ?? "";
+
+/** A config with one setting set, for asking what a feature's "auto" would then give. */
+const withSetting = (config, [key, ...rest], value) => ({ ...config, [key]: rest.length ? withSetting(config[key] ?? {}, rest, value) : value });
+
+/**
+ * What a page's answers ask of the config as it is now, as { edits, turnedOn, clashes, gaps }: the writer's edits; the
+ * features turned on, which may call for starter files even once they are written; a setting both the page and the file
+ * changed, to different values, which stops the write; and what the page should not have sent, empty or wrong. A feature
+ * that is as picked already is left alone, and one turned on or off takes "auto" where that alone gives the state
+ * picked, so a pick never pins a feature that was following its plugin or its setting. `applied` is what this page's
+ * answers wrote before, so a value they left in the file is the page's own and no clash.
+ */
+export function pageEdits(spec, answers, config, plugins, applied = {}) {
+  const state = plain(RULES.settingsState(spec.questions, answers));
+  const gaps = [...state.missing.map(({ id }) => `${id} must be filled in`), ...state.wrong.map(({ id, problem }) => `${id}: ${problem}`)];
+  const edits = [];
+  const clashes = [];
+  const switched = [];
+  for (const { row, id, was, now } of state.changes) {
+    const q = spec.questions.find((each) => each.id === row);
+    if (q.switch?.id === id) {
+      switched.push([row, now === "on"]);
+      continue;
+    }
+    const field = q.fields.find((each) => each.id === id);
+    const current = shown(field.kind, at(config, id));
+    // Emptied, a setting is at its default, which is what the config then says it is.
+    const held = (value) => (RULES.sameValue(value, "") ? field.normal : value);
+    const is = (value) => RULES.sameValue(held(current), held(value));
+    if (is(now)) continue;
+    const ours = applied[row]?.fields ?? {};
+    if (!is(was) && !(Object.hasOwn(ours, id) && is(ours[id]))) clashes.push(`${id}: the page picks ${JSON.stringify(now)}, but the config changed from ${JSON.stringify(was)} to ${JSON.stringify(current)} after the page was built`);
+    else edits.push(RULES.sameValue(now, "") ? { path: id, unset: true } : { path: id, value: stored(id, now) });
+  }
+  const next = edits.reduce((so, { path, value }) => withSetting(so, path.split("."), value ?? at(DEFAULTS, path)), config);
+  const isOn = (so, feature) => featureStates(so, plugins).find((each) => each.id === feature).on;
+  for (const [feature, on] of switched) {
+    if (isOn(next, feature) === on) continue;
+    const auto = isOn({ ...next, features: { ...next.features, [feature]: "auto" } }, feature);
+    edits.push({ path: `features.${feature}`, value: auto === on ? "auto" : on ? "on" : "off" });
+  }
+  return { edits, turnedOn: switched.filter(([, on]) => on).map(([feature]) => feature), clashes, gaps };
+}
+
+/** The answers of this very page that were carried out before, {} for none, another page's, or a file that cannot be read. */
+function appliedTo(file, hash) {
+  try {
+    const kept = readJsonFile(file, "applied.json");
+    return kept?.hash === hash ? kept.answers ?? {} : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The picks of a page carried out before that its answers now take back: the config holds them by now, so leaving them out undoes nothing. */
+export const takenBack = (before, answers) => Object.entries(before ?? {}).flatMap(([row, value]) => Object.keys(value?.fields ?? {}).filter((id) => !Object.hasOwn(answers?.[row]?.fields ?? {}, id)));
+
+const USAGE = `Usage: wf config --ask [row or setting] | npx wf ask page -    then    wf config --from ${PAGE_ID} [--starters] [--write]`;
+
+/**
+ * Run `wf config --ask` or `--from`. Returns the exit code, as `wf config set` does: 1 for what is refused, or written
+ * and not brought in step; 2 for a bad call, a page with no answers or answers to an older page, a setting changed in
+ * the config too since the page was built, or a file it cannot read.
+ */
+export async function runSettingsPage(root, [flag, word, ...rest], log = console.log) {
+  const { loadConfig, projectGiven, resolveConfig } = await import("./config.mjs");
+  const { enabledPlugins } = await import("./switches.mjs");
+  const { askDir, ID } = await import("../../ask/lib/life/store.mjs");
+  const { VIEW_DIR } = await import("../../ask/lib/view/view.mjs");
+  const fits = flag === "--ask" ? rest.length === 0 && !word?.startsWith("--") : word && ID.test(word) && rest.every((arg) => ["--starters", "--write"].includes(arg));
+  if (!fits) {
+    log(USAGE);
+    return 2;
+  }
+  const open = flag === "--ask" && word ? rowNamed(word) : "";
+  if (flag === "--ask" && word && !open) {
+    log(`${word} is no row of the settings page: ${ROWS.map((row) => row.id).join(", ")}. Any other setting is changed with npx wf config set.`);
+    return 2;
+  }
+  let config;
+  let plugins;
+  try {
+    loadConfig(root);
+    // The project's own settings: what a person set for themself in their own config is not the project's to change.
+    config = resolveConfig(projectGiven(root));
+    plugins = enabledPlugins(root);
+  } catch (error) {
+    log(`wf config: ${error.message}`);
+    if (error.message.startsWith(`${CONFIG_PATH}:`)) log("npx wf config set mends a config the kit does not load.");
+    return 2;
+  }
+  if (flag === "--ask") {
+    const { recommendations } = await import("./recommend.mjs");
+    const page = settingsSpec(config, featureStates(config, plugins), { open, asked: Date.now().toString(36), recommended: recommendations(root, config) });
+    log(JSON.stringify(page, null, 2));
+    return 0;
+  }
+  const { pageAnswers } = await import("./pageanswers.mjs");
+  const { spec, answers, problem } = pageAnswers(root, word);
+  if (problem || spec.template !== "settings") {
+    log(problem ?? `${word} is no settings page.`);
+    return 2;
+  }
+  // What this page's answers did before, kept beside it, so a change undone on it after it was written is not taken for no change.
+  const done = join(askDir(join(root, VIEW_DIR), word), "applied.json");
+  const applied = appliedTo(done, spec.hash);
+  const back = takenBack(applied, answers.answers);
+  if (back.length) {
+    log(`This page was carried out before, and its answers now leave out ${back.join(", ")}, which the config has since. Nothing written: build the page again with npx wf config --ask | npx wf ask page -, and change it back there.`);
+    return 2;
+  }
+  const { edits, turnedOn, clashes, gaps } = pageEdits(spec, answers.answers, config, plugins, applied);
+  if (clashes.length) {
+    for (const clash of clashes) log(`FAIL ${clash}`);
+    log("Nothing written: build the page again with npx wf config --ask | npx wf ask page -, and pick on it as the config is now.");
+    return 2;
+  }
+  const { carryOut, prepare } = await import("./set.mjs");
+  const starters = rest.includes("--starters");
+  let ready;
+  try {
+    ready = prepare(root, { edits, problems: gaps, named: turnedOn }, plugins, starters);
+  } catch (error) {
+    log(`wf config: ${error.message}`);
+    return 2;
+  }
+  if (ready.problems.length) {
+    for (const each of ready.problems) log(`FAIL ${each}`);
+    log("Nothing written: change it on the page, and send it again.");
+    return 1;
+  }
+  const write = rest.includes("--write");
+  const code = await carryOut(root, { ...ready, starters, write, again: `npx wf config --from ${word} --starters --write`, log });
+  if (write && code !== 2) writeWhole(done, `${JSON.stringify({ hash: spec.hash, answers: answers.answers }, null, 2)}\n`);
+  return code;
+}

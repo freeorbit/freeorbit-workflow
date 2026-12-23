@@ -162,6 +162,7 @@ test("the agent's side: every example builds as printed, fields lists a part, an
   }
   // fields knows every template, question type, and block, and names only fields the check takes.
   for (const part of [...Object.keys(TEMPLATES), ...TYPES, ...BLOCK_KINDS]) assert.ok(fieldsOf(part)?.length, part);
+  assert.match(fieldsOf("settings").join("\n"), /normal \(the default\), recommended of value, why, and from/, "a template of one question type gives the type's fields too");
   assert.equal(fieldsOf("nope"), null);
   assert.deepEqual(Object.keys(TYPE_FIELDS).sort(), [...TYPES].sort());
   assert.deepEqual(Object.keys(BLOCK_FIELDS).sort(), [...BLOCK_KINDS].sort());

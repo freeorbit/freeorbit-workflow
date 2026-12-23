@@ -39,7 +39,7 @@
       if (res.ok) newer.hidden = (await res.json()).hash === spec.hash;
     } catch { /* away */ }
   }
-  const newer = h("div", { class: "notice warn", hidden: true, role: "status" }, h("span", { class: "grow" }, "The agent has a newer version of this page. Your answers come with you, where it still asks the same."), h("button", { class: "btn", type: "button", onclick: () => location.reload() }, "Load it"));
+  const newer = h("div", { class: "notice warn", hidden: true, role: "status" }, h("span", { class: "grow" }, settings ? "The agent has a newer version of this page, from the config as it is now. Changes you have not applied start again." : "The agent has a newer version of this page. Your answers come with you, where it still asks the same."), h("button", { class: "btn", type: "button", onclick: () => location.reload() }, "Load it"));
 
   // --- the command palette ---------------------------------------------------------
   const palette = h("dialog", { class: "palette", "aria-label": "Commands" });
@@ -53,8 +53,9 @@
     qs.forEach((q, i) => shownQ(q) && out.push({ t: `${i + 1}. ${q.text}`, s: stateOf(q) || "open", run: () => go(q.id, true) }));
     if (qs.some((q) => recs(q).length)) out.push({ t: "Take all recommendations", k: "⇧R", run: takeAll });
     if (shared) for (const o of shared.options) out.push({ t: `Mark every open as ${o.label}`, run: () => markAs(o) });
-    out.push({ t: "Select all, or none", k: "⇧X", run: selectAll });
-    if (!pages && !table) out.push({ t: "Expand all", k: "E", run: () => setFold("none") }, { t: "Collapse all", k: "⇧E", run: () => setFold("all") }, { t: "Fold answered questions", run: () => setFold("auto") });
+    if (settings && S.recommendedSettings(qs, A).length) out.push({ t: "Use every recommendation", k: "⇧R", run: takeAll });
+    if (!settings) out.push({ t: "Select all, or none", k: "⇧X", run: selectAll });
+    if (!pages && !table) out.push({ t: "Expand all", k: "E", run: () => setFold("none") }, { t: "Collapse all", k: "⇧E", run: () => setFold("all") }, ...(settings ? [] : [{ t: "Fold answered questions", run: () => setFold("auto") }]));
     if (hasRail) out.push({ t: look.rail === "closed" ? "Show the list of questions" : "Hide the list of questions", k: "B", s: "beside the page, on a wide window", run: toggleRail });
     out.push({ t: "Send", k: "Ctrl ↵", run: trySend }, { t: "Next open question", k: "↵", run: nextOpen }, { t: "Undo", k: "Ctrl Z", run: undo }, { t: "Copy answers", run: () => copyAnswers() }, { t: "Reset settings", s: "the look, the list, folding, zoom, compare, filters", run: () => resetSettings() }, ...(historyOn ? [{ t: "Earlier answers", run: () => showHistory() }] : []), { t: "Keyboard shortcuts", k: "?", run: () => keysDialog.showModal() });
     const c = L.choices();
@@ -131,9 +132,10 @@
       f: () => ui.toggleExpand?.(),
       "[": () => { const p = prevAsk(); if (p) location.assign(p.href); }, "]": () => { const n = nextAsk(); if (n) location.assign(n.href); else toast("No other ask is waiting."); },
       i: () => served && location.assign("/"), "?": () => keysDialog.showModal(),
-      Enter: () => { if (e.target.closest?.("button, a, summary, .folded")) return false; nextOpen(); },
+      // On a settings page Enter on a row opens or closes it, and in it is left to its control: no row is ever open to answer.
+      Enter: () => { if (e.target.closest?.("button, a, summary, .folded") || (settings && e.target !== ui.el)) return false; if (settings) ui.open(!ui.isOpen); else nextOpen(); },
       ArrowRight: () => (pages ? showPage(pageIndex + 1) : false), ArrowLeft: () => (pages ? showPage(pageIndex - 1) : false),
-      ArrowDown: () => (e.target.closest?.(".opt, ol.rank, .over") ? false : step(1)), ArrowUp: () => (e.target.closest?.(".opt, ol.rank, .over") ? false : step(-1)),
+      ArrowDown: () => (e.target.closest?.(".opt, ol.rank, .over, .set-opt") ? false : step(1)), ArrowUp: () => (e.target.closest?.(".opt, ol.rank, .over, .set-opt") ? false : step(-1)),
     };
     if (/^[0-9]$/.test(k)) { e.preventDefault(); ui.pick?.(Number(k)); return; }
     const run = keyMap[k];

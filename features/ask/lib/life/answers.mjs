@@ -112,9 +112,29 @@ function editsStep(value, q, out, { problem }) {
   else if (Object.keys(value.edits).length) out.edits = { ...value.edits };
 }
 
+/** A settings row's picks: its switch on or off, and each setting a value it can hold; empty clears one. */
+function settingsStep(value, q, out, { problem }) {
+  if (!isMap(value.fields)) {
+    problem("fields are its settings' values");
+    return;
+  }
+  const kept = {};
+  for (const [k, v] of Object.entries(value.fields)) {
+    const f = q.fields.find((each) => each.id === k);
+    if (q.switch?.id === k && (v === "on" || v === "off")) kept[k] = v;
+    else if (!f || S.settingProblem(f, v)) problem(`${k}${f ? `: ${S.settingProblem(f, v)}` : " is not one of its settings"}`);
+    else kept[k] = v;
+  }
+  if (Object.keys(kept).length) out.fields = kept;
+}
+
 /** A form's fields: a required one still empty is only open; a value it cannot hold is wrong. */
 function fieldsStep(value, q, out, { problem }) {
   if (value.fields == null) return;
+  if (q.type === "settings") {
+    settingsStep(value, q, out, { problem });
+    return;
+  }
   if (!isMap(value.fields) || q.type !== "form") {
     problem(q.type === "form" ? "fields are its fields' values" : "takes no fields");
     return;
@@ -264,6 +284,7 @@ const textOf = (q) => clip(q.text).replace(new RegExp(`^${q.id.replace(/[.*+?^${
 
 /** One question's answer in a line, such as `**b** Tabs (recommended)`, or `you decide`. */
 export function answerLine(q, value) {
+  if (q.type === "settings") return value?.fields ? "changed, below" : "no change";
   if (!answered(value, q)) {
     const p = S.progressOf(q, value);
     return p?.done ? `${p.done} of ${p.total} done, so still open` : value?.fields ? "the form is not finished" : "no answer";
@@ -346,7 +367,8 @@ export function answersMarkdown(spec, record, replies = {}, { brief = false } = 
     if (value?.owner) lines.push(`  - Owner: ${clip(value.owner)}`);
     if (value?.rows && q.type === "grid") for (const r of q.rows) lines.push(`  - ${clip(r.label)}: ${value.rows[r.id] ? labelOf(q, value.rows[r.id]) : "no answer"}`);
     if (value?.edits) for (const e of q.edits) lines.push(`  - Edit **${e.id}**${e.label ? ` ${clip(e.label)}` : ""}: ${value.edits[e.id] === "accept" ? "accepted" : value.edits[e.id] === "reject" ? "rejected" : "no answer"}`);
-    if (value?.fields) for (const f of q.fields) lines.push(`  - ${clip(f.label)}: ${value.fields[f.id] == null ? "empty" : f.kind === "check" ? (value.fields[f.id] ? "yes" : "no") : f.kind === "select" ? labelOf({ options: f.options }, value.fields[f.id]) : clip(value.fields[f.id])}`);
+    if (q.type === "settings") for (const [k, v] of Object.entries(value?.fields ?? {})) lines.push(`  - ${k}: ${clip(S.pickedWords(q.fields.find((f) => f.id === k) ?? { options: [] }, v))}`);
+    else if (value?.fields) for (const f of q.fields) lines.push(`  - ${clip(f.label)}: ${value.fields[f.id] == null ? "empty" : f.kind === "check" ? (value.fields[f.id] ? "yes" : "no") : f.kind === "select" ? labelOf({ options: f.options }, value.fields[f.id]) : clip(value.fields[f.id])}`);
     if (value?.text && value.choice != null) lines.push(`  - Text: ${clip(value.text)}`);
     if (value?.note) lines.push(`  - Note: ${clip(value.note)}`);
     const said = replies[q.id];

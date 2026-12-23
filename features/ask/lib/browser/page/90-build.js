@@ -65,7 +65,8 @@
       qHost.append(h("div", { class: "pager" }, prevBtn, pagerText, nextBtn, h("span", { class: "grow" }), gridBtn),
         h("div", { class: "pages-strip" }, strip), grid, runOf(qs));
       qs.forEach((q, i) => { strip.append(thumbOf(q, i, false)); grid.append(thumbOf(q, i, true)); });
-    } else if (spec.sections) {
+    } else if (settings) qHost.append(settingsBody());
+    else if (spec.sections) {
       // Each questions block holds the questions it places; the toolbar sits with the first.
       let first = true;
       hostFor = (b) => {
@@ -88,16 +89,18 @@
     refresh();
     toolbarRefresh();
     // Select all and the fold buttons earn their row from four questions up; their keys work on any page.
-    if (qs.length < FOLD_BAR || spec.launch) toolbar.hidden = true;
+    if (qs.length < FOLD_BAR || spec.launch || settings) toolbar.hidden = true;
     const pos = session.get(`wf-ask:pos:${key}:${spec.id}`);
     const fromHash = qs.find((q) => `#${encodeURIComponent(q.id)}` === location.hash)?.id;
-    const start = fromHash ?? pos?.id ?? (qs.find(isOpen) ?? qs[0])?.id;
+    const openedOn = settings && settingsOpenAt(fromHash) && !fromHash ? spec.open : null;
+    const start = fromHash ?? openedOn ?? pos?.id ?? (qs.find(isOpen) ?? qs[0])?.id;
     // A status page has nothing to answer: no footer, no count, no toolbar.
     if (!qs.length) { footer.hidden = true; progressPill.hidden = true; toolbar.hidden = true; document.documentElement.dataset.status = "1"; }
     else if (pages) { showPage(qs.findIndex((q) => q.id === start)); }
     else {
       go(start, false);
-      if (pos?.y && !fromHash) requestAnimationFrame(() => scrollTo({ top: pos.y, behavior: "auto" }));
+      if (openedOn) uis.get(openedOn).el.scrollIntoView({ block: "start" });
+      else if (pos?.y && !fromHash) requestAnimationFrame(() => scrollTo({ top: pos.y, behavior: "auto" }));
       else if (fromHash) uis.get(fromHash).el.scrollIntoView({ block: "start" });
     }
     built = true;

@@ -1,0 +1,330 @@
+// One part of the ask page's script. features/ask/lib/page.mjs joins the parts in
+// file order inside a single function, so they share its names; a part is
+// not a script on its own. The parts are listed at pageScript
+// in features/ask/lib/page.mjs.
+  // --- a settings page -----------------------------------------------------------
+  // A row for each feature, with its switch, that opens in place into its settings; and beside the rows, what will
+  // change. The rules, what turns with what and what counts as a change, are S.settingsState's, which the kit reads the
+  // answers by too. Every pick draws all rows again from the answers, in place: nothing is built anew, so nothing jumps.
+  // Whether a row just said, by its own toast, that the agent answered under it, so the page's (77) does not write over it.
+  let toldOf = false;
+  const settingUis = new Map();
+  const changeEls = new Map();
+  const rowName = (id) => qs.find((q) => q.id === id)?.text ?? id;
+  const nameOf = (c) => { const q = qs.find((each) => each.id === c.row); return c.id === q.switch?.id ? q.text : q.fields.find((f) => f.id === c.id).label; };
+  const settingOf = (c) => byId.get(c.row).fields.find((f) => f.id === c.id);
+  const switchWord = (value) => (value === "on" ? "On" : "Off");
+  const wasWords = (c) => (settingOf(c) ? S.settingWords(settingOf(c), c.was) : switchWord(c.was));
+  const nowWords = (c) => (settingOf(c) ? S.pickedWords(settingOf(c), c.now) : switchWord(c.now));
+  const tag = (kind, text) => h("span", { class: `set-tag set-tag-${kind}` }, text);
+  const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+  // What a pick did, for a screen reader, once it settles.
+  const sayEl = h("div", { class: "sr", role: "status" });
+  let sayTimer = null;
+  const say = (text) => { clearTimeout(sayTimer); sayTimer = setTimeout(() => { sayEl.textContent = text; }, 150); };
+
+  /** One setting set, or put back, as one step to undo; typing makes a step per pause. */
+  function setTo(q, f, value, typing = false) {
+    snapshot(typing);
+    S.setSetting(A, q, f, value);
+    changed(q.id);
+  }
+  /** A row turned on or off, with what turns with it; one turned on opens, so what it needs is seen. */
+  function turn(q, to) {
+    const before = S.settingsState(qs, A).on;
+    snapshot();
+    S.setSwitch(qs, A, q, to);
+    if (to) uis.get(q.id).open(true);
+    changed(q.id);
+    const { on, changes } = S.settingsState(qs, A);
+    const others = qs.filter((each) => each.id !== q.id && on[each.id] !== before[each.id]).map((each) => each.text);
+    say(`${q.text} is ${to ? "on" : "off"}.${others.length ? ` ${others.join(" and ")} turned ${to ? `on too, as it needs ${others.length === 1 ? "it" : "them"}` : `off too, as ${others.length === 1 ? "it needs" : "they need"} it`}.` : ""} ${plural(changes.length, "change")}.`);
+  }
+
+  /** The control of one setting: cards to pick from, a line to type in, each saying which value is now, the default, and recommended. */
+  function settingControl(q, f) {
+    const id = `s-${q.id}-${f.id}`;
+    const rec = f.recommended?.value;
+    const is = (value, x) => (Array.isArray(value) ? value.includes(x) : value === x);
+    if (f.kind === "choice" || f.kind === "many") {
+      const many = f.kind === "many";
+      const inputs = f.options.map((o) => h("input", { type: many ? "checkbox" : "radio", name: id, value: o.id,
+        onchange: (e) => setTo(q, f, many ? f.options.filter((x) => (x.id === o.id ? e.target.checked : is(S.settingValue(f, A, q.id) || [], x.id))).map((x) => x.id) : o.id) }));
+      const el = h("div", { class: `set-opts ${f.options.some((o) => o.why) ? "" : "plain"}` }, f.options.map((o, i) => h("label", { class: "set-opt" }, inputs[i], h("span", { class: "set-opt-label" }, o.label), o.why ? h("span", { class: "set-opt-why" }, o.why) : null,
+        h("span", { class: "set-tags" }, is(f.value, o.id) ? tag("now", "Now") : null, is(f.normal, o.id) ? tag("default", "Default") : null, f.recommended && is(rec, o.id) ? tag("rec", "★ Recommended") : null))));
+      return { el, focus: () => (inputs.find((i) => i.checked) ?? inputs[0]).focus({ preventScroll: true }), draw: (value) => inputs.forEach((i) => { i.checked = is(value, i.value); }) };
+    }
+    const lists = f.kind === "list" || f.kind === "numbers";
+    // What is no number stays as it was typed, so it is said to be wrong, here and in a draft read back.
+    const number = (text) => (text.trim() !== "" && Number.isFinite(Number(text)) ? Number(text) : text);
+    const typed = (text) => {
+      if (f.kind === "number") return text.trim() === "" ? "" : number(text);
+      if (!lists) return text;
+      const parts = text.split(",").map((each) => each.trim()).filter(Boolean);
+      return f.kind === "numbers" ? parts.map(number) : parts;
+    };
+    const text = (value) => (Array.isArray(value) ? value.join(", ") : String(value ?? ""));
+    const input = h("input", { type: "text", id, inputmode: f.kind === "number" ? "decimal" : null, spellcheck: "false", autocomplete: "off", placeholder: f.placeholder || null, "aria-describedby": `${id}-help ${id}-err`, "aria-labelledby": `${id}-label`, "aria-required": f.must ? "true" : null,
+      oninput: (e) => setTo(q, f, typed(e.target.value), true) });
+    const err = h("span", { class: "field-err", id: `${id}-err`, role: "status" });
+    const mark = (kind, words, value) => S.sameValue(value, "") ? null : h("span", { class: "set-mark" }, tag(kind, words), h("span", null, S.settingWords(f, value)));
+    const el = h("div", { class: "set-line" }, h("div", { class: "set-input" }, input, f.unit ? h("span", { class: "muted small" }, f.unit) : null, lists ? h("span", { class: "muted small" }, "Commas between") : null),
+      h("div", { class: "set-tags" }, S.sameValue(f.value, f.normal) ? null : mark("now", "Now", f.value), mark("default", "Default", f.normal), f.recommended && !S.sameValue(rec, f.normal) ? mark("rec", "★ Recommended", rec) : null), err);
+    return {
+      el, focus: () => input.focus({ preventScroll: true }),
+      draw: (value, problem) => {
+        // What is typed stays as it is typed: only a value set some other way is written into the field.
+        if (document.activeElement !== input || !S.sameValue(typed(input.value), value)) input.value = text(value);
+        err.textContent = problem;
+        input.setAttribute("aria-invalid", String(Boolean(problem)));
+      },
+    };
+  }
+
+  /** One setting: its name and key, what changed with Undo, what it does, its control, and the recommendation with why. */
+  function settingField(q, f) {
+    const id = `s-${q.id}-${f.id}`;
+    const control = settingControl(q, f);
+    const was = h("span", { class: "set-was" });
+    const undoBtn = h("button", { class: "link set-undo", type: "button", "aria-label": `Undo the change to ${f.label}`, onclick: () => { setTo(q, f, f.value); control.focus(); } }, "Undo");
+    const useBtn = f.recommended ? h("button", { class: "link", type: "button", "aria-label": `Use the recommendation for ${f.label}`, onclick: () => { setTo(q, f, f.recommended.value); control.focus(); } }, "Use it") : null;
+    const el = h("fieldset", { class: "set-field", "data-setting": f.id },
+      h("legend", { class: "sr" }, f.label),
+      h("div", { class: "set-head" }, h("span", { class: "set-label", id: `${id}-label` }, f.label), h("code", { class: "set-key" }, f.id), was, undoBtn),
+      f.help ? h("p", { class: "set-help", id: `${id}-help` }, f.help) : null,
+      control.el,
+      f.recommended ? h("p", { class: "set-why" }, h("span", { class: "set-star", "aria-hidden": "true" }, "★"), h("span", null, f.recommended.why, f.recommended.from ? h("span", { class: "muted" }, ` ${f.recommended.from}.`) : null, " ", useBtn)) : null);
+    let shownNow;
+    return {
+      el, focus: control.focus,
+      draw(on, state) {
+        const value = S.settingValue(f, A, q.id);
+        const moved = on && state.changes.some((c) => c.row === q.id && c.id === f.id);
+        const problem = state.wrong.find((w) => w.row === q.id && w.id === f.id)?.problem ?? (state.missing.some((m) => m.row === q.id && m.id === f.id) ? "Needed to turn this on." : "");
+        el.disabled = !on;
+        el.classList.toggle("changed", moved);
+        was.textContent = moved ? `● Changed, was ${S.settingWords(f, f.value)}` : "";
+        undoBtn.hidden = !moved;
+        if (useBtn) useBtn.style.visibility = S.sameValue(value, f.recommended.value) ? "hidden" : "";
+        control.draw(value, problem);
+        const show = S.settingShown(q, f, A);
+        if (show !== shownNow) {
+          const apply = (s) => { el.hidden = !s; };
+          if (shownNow === undefined || !built) apply(show);
+          else M.reveal(el, show, apply);
+          shownNow = show;
+        }
+      },
+    };
+  }
+
+  /** A feature's row: its switch, its name, which opens it, what is changed or missing in it, and its settings with a place to ask the agent. */
+  function settingsRow(q) {
+    const openKey = `wf-ask:open:${key}:${spec.id}`;
+    const ui = { q, optEls: [], deciders: [] };
+    uis.set(q.id, ui);
+    const fold = h("div", { class: "set-fold", id: `b-${q.id}` });
+    const btn = h("button", { class: "set-name", type: "button", id: `t-${q.id}`, "aria-expanded": "false", "aria-controls": `b-${q.id}`, onclick: () => ui.open(!ui.isOpen) }, q.text);
+    const toggle = q.switch ? h("input", { type: "checkbox", role: "switch", "aria-labelledby": `t-${q.id}`, onchange: (e) => turn(q, e.target.checked) }) : null;
+    const word = h("b", { "aria-hidden": "true" });
+    const chips = h("div", { class: "set-chips" });
+    const hint = h("div", { class: "set-hint" });
+    const hintText = h("span", { class: "grow" });
+    if (q.switch) hint.append(hintText, h("button", { class: "btn", type: "button", onclick: () => { turn(q, true); toggle.focus({ preventScroll: true }); } }, "Turn on"));
+    const fields = q.fields.map((f) => settingField(q, f));
+    settingUis.set(q.id, new Map(q.fields.map((f, i) => [f.id, fields[i]])));
+    const body = h("div", { class: "set-in" }, q.switch ? hint : null, fields.map((f) => f.el), h("div", { class: "meta" }));
+    moreFor(q, ui, body);
+    replyThread(q, ui, body);
+    // Asking in a closed row opens it first, since nothing in one that is closed takes focus.
+    const ask = ui.focusMore;
+    ui.focusMore = () => { ui.open(true); ask(); };
+    fold.append(h("div", null, body));
+    ui.el = h("section", { class: `q set-row ${q.switch ? "" : "always"}`, id: `q-${q.id}`, tabindex: "-1", "data-id": q.id, "aria-labelledby": `t-${q.id}` },
+      h("div", { class: "set-top" }, q.switch ? h("label", { class: "set-switch" }, toggle, word) : null, h("div", { class: "set-title" }, h("h3", null, btn), q.detail ? h("p", null, q.detail) : null), chips, h("span", { class: "set-chev", "aria-hidden": "true" })), fold);
+    ui.isOpen = false;
+    ui.open = (open) => {
+      ui.isOpen = open;
+      ui.el.classList.toggle("open", open);
+      btn.setAttribute("aria-expanded", String(open));
+      session.set(openKey, { hash: spec.hash, rows: qs.filter((each) => uis.get(each.id)?.isOpen).map((each) => each.id) });
+    };
+    let said = "";
+    ui.draw = (state) => {
+      const on = state.on[q.id];
+      const turned = Boolean(q.switch) && on !== q.switch.on;
+      const mine = state.changes.filter((c) => c.row === q.id && c.id !== q.switch?.id).length;
+      const gaps = [...state.missing, ...state.wrong].filter((each) => each.row === q.id).length;
+      const needs = (q.switch?.needs ?? []).filter((id) => !state.on[id]).map(rowName);
+      if (toggle) toggle.checked = on;
+      word.textContent = on ? "On" : "Off";
+      ui.el.classList.toggle("off", !on);
+      ui.el.classList.toggle("changed", turned || mine > 0);
+      const because = state.because[q.id] && rowName(state.because[q.id]);
+      const brought = Object.keys(state.because).filter((id) => state.because[id] === q.id).map(rowName);
+      const list = [
+        !on && !turned && needs.length ? ["", `Needs ${needs.join(", ")}`] : null,
+        turned ? ["changed", on ? (because ? `● On for ${because}` : `● Turned on${brought.length ? `, with ${brought.join(", ")}` : ""}`) : because ? `● Off with ${because}` : "● Turned off"] : null,
+        mine ? ["changed", `● ${mine} changed`] : null,
+        gaps ? ["gap", `! ${gaps} to fill in`] : null,
+      ].filter(Boolean);
+      if (said !== JSON.stringify(list)) {
+        const first = said === "";
+        said = JSON.stringify(list);
+        chips.replaceChildren(...list.map(([kind, text]) => h("span", { class: `chip ${kind ? `chip-${kind}` : ""}` }, text)));
+        if (!first && list.length) M.enter(chips);
+      }
+      hint.hidden = on;
+      if (!on) hintText.textContent = needs.length ? `Off. Turning it on turns on ${needs.join(" and ")} too.` : fields.length ? "Off. Turn it on to change these." : "Off.";
+      fields.forEach((f) => f.draw(on, state));
+    };
+    // The agent answered under this row, so it opens to show it; not while the person types in another, whose field it would push away.
+    ui.sync = () => {
+      if (ui.unfold) {
+        ui.unfold = false;
+        const busy = document.activeElement?.closest?.(".set-row");
+        toldOf = Boolean(busy && busy !== ui.el && document.activeElement.matches("input, textarea"));
+        if (toldOf) toast(`The agent answered under ${q.text}.`, "Show it", () => { ui.open(true); go(q.id, true); });
+        else ui.open(true);
+      }
+      ui.drawMore?.();
+      ui.drawReplies?.();
+    };
+    ui.takeRec = () => takeSettings(q);
+    return ui.el;
+  }
+
+  /** Take the recommendations of one row, or of every row that is on, as one step to undo. */
+  function takeSettings(only = null) {
+    const list = S.recommendedSettings(qs, A).filter(({ q }) => !only || q.id === only.id);
+    if (!list.length) return false;
+    snapshot();
+    for (const { q, f } of list) S.setSetting(A, q, f, f.recommended.value);
+    changed(list[0].q.id);
+    toast(`Used ${plural(list.length, "recommendation")}.`, "Undo", undo);
+    return true;
+  }
+  const useAllBtn = h("button", { class: "btn", type: "button", onclick: () => { takeSettings(); settingsHead.focus({ preventScroll: true }); } });
+  const settingsHead = h("h2", { tabindex: "-1" }, "Settings");
+
+  // --- what will change ---
+  const changeList = h("ul", { class: "change-rows" });
+  const changeNone = h("p", { class: "muted desc-sm" }, "Nothing yet. Turn a feature on or off, or change a setting, and it shows here.");
+  const changeHead = h("h2", { tabindex: "-1" }, "What will change");
+  const changeCount = h("span", { class: "muted num" });
+  const gapBtn = h("button", { class: "chip chip-gap", type: "button", hidden: true, onclick: () => settingsGap() });
+  const changePanel = h("aside", { class: "set-changes", "aria-label": "What will change" }, h("div", { class: "set-changes-head" }, changeHead, changeCount), changeList, changeNone, gapBtn,
+    h("p", { class: "muted small" }, "Apply writes these to ", h("code", null, ".workflow/config.json"), ", then brings the docs, agent files, and GitHub files in step."));
+
+  /** The changes drawn in place: a line that stays is the same element, a new one comes in, and one undone goes. */
+  function drawChanges(state) {
+    const at = (c) => `${c.row}\n${c.id}`;
+    const now = new Set(state.changes.map(at));
+    for (const [k, el] of changeEls) if (!now.has(k)) { el.remove(); changeEls.delete(k); }
+    state.changes.forEach((c, i) => {
+      let el = changeEls.get(at(c));
+      const fresh = !el;
+      if (fresh) changeEls.set(at(c), el = h("li"));
+      const q = byId.get(c.row);
+      const isSwitch = c.id === q.switch?.id;
+      const said = JSON.stringify([c.was, c.now, c.because]);
+      if (el.dataset.said !== said) {
+        el.dataset.said = said;
+        const back = () => {
+          if (isSwitch) turn(q, c.was === "on");
+          else setTo(q, q.fields.find((f) => f.id === c.id), c.was);
+          changeHead.focus({ preventScroll: true });
+        };
+        el.replaceChildren(h("b", null, nameOf(c)), c.because ? h("span") : h("button", { class: "link", type: "button", "aria-label": `Undo ${nameOf(c)}`, onclick: back }, "Undo"),
+          h("span", { class: "change-words" }, h("span", { class: "sr" }, "from "), h("s", null, wasWords(c)), h("span", { "aria-hidden": "true" }, " → "), h("span", { class: "sr" }, " to "), nowWords(c), c.because ? h("span", { class: "muted" }, c.now === "on" ? ` · for ${rowName(c.because)}` : ` · it needs ${rowName(c.because)}`) : null));
+      }
+      if (changeList.children[i] !== el) changeList.insertBefore(el, changeList.children[i] ?? null);
+      if (fresh && built) M.enter(el);
+    });
+    changeNone.hidden = state.changes.length > 0;
+    changeList.hidden = !state.changes.length;
+    changeCount.textContent = state.changes.length || "";
+    const gaps = state.missing.length + state.wrong.length;
+    gapBtn.hidden = !gaps;
+    gapBtn.textContent = `! ${gaps} to fill in before you apply`;
+  }
+
+  /** Go to the first setting that must be filled in or is wrong, its row opened; false when there is none. */
+  function settingsGap() {
+    const { missing, wrong } = S.settingsState(qs, A);
+    const first = [...missing, ...wrong][0];
+    if (!first) return false;
+    uis.get(first.row).open(true);
+    const field = settingUis.get(first.row).get(first.id);
+    field.el.scrollIntoView({ block: "center", behavior: M.level() === 2 ? "smooth" : "auto" });
+    field.focus();
+    return true;
+  }
+
+  function settingsDraw() {
+    const state = S.settingsState(qs, A);
+    for (const q of qs) uis.get(q.id)?.draw?.(state);
+    drawChanges(state);
+    const n = S.recommendedSettings(qs, A).length;
+    useAllBtn.style.visibility = n ? "" : "hidden";
+    useAllBtn.textContent = `Use ${plural(n, "recommendation")}`;
+  }
+
+  /** The rows the person wrote a reply to the agent under. */
+  const repliesGiven = () => qs.filter((q) => A[q.id]?.reply);
+  const toChanges = h("button", { class: "link to-changes", type: "button", onclick: () => { changePanel.scrollIntoView({ block: "start", behavior: M.level() === 2 ? "smooth" : "auto" }); changeHead.focus({ preventScroll: true }); } });
+  function settingsFooter() {
+    const { changes, missing, wrong } = S.settingsState(qs, A);
+    const gaps = missing.length + wrong.length;
+    takeAllBtn.hidden = true;
+    markOpenBtn.hidden = true;
+    selbar.hidden = true;
+    toChanges.textContent = plural(changes.length, "change");
+    const replied = repliesGiven().length;
+    statusEl.replaceChildren(...(changes.length ? [toChanges] : [h("span", null, "No changes yet")]), replied ? ` · ${plural(replied, "reply", "replies")}` : "", gaps ? ` · ${gaps} to fill in` : "");
+    sendBtn.firstChild.textContent = changes.length ? `${sent ? "Apply again: " : "Apply "}${plural(changes.length, "change")}` : replied ? `Send your ${replied === 1 ? "reply" : "replies"}` : "Keep it as it is";
+  }
+
+  /** The page's rows, under a label for each group, with what will change beside them. */
+  function settingsBody() {
+    const rows = h("div", { class: "set-rows" }, h("div", { class: "set-lead" }, settingsHead, h("span", { class: "grow" }), useAllBtn));
+    let group;
+    for (const q of qs) {
+      if (q.group && q.group !== group) rows.append(h("div", { class: "group-label" }, q.group));
+      group = q.group;
+      rows.append(settingsRow(q));
+    }
+    return h("div", { class: "set-page" }, rows, changePanel, sayEl);
+  }
+  /** Open the rows the page starts on, with `id`, the one its address names. Gives whether this build is new here and was asked for on a row. */
+  function settingsOpenAt(id) {
+    // Loaded again, the page keeps the rows as the person left them; another build of it opens on the row it was asked for.
+    const kept = session.get(`wf-ask:open:${key}:${spec.id}`);
+    const same = kept?.hash === spec.hash && Array.isArray(kept.rows);
+    for (const row of [...(same ? kept.rows : [spec.open]), id]) uis.get(row)?.open?.(true);
+    return !same && Boolean(spec.open);
+  }
+  /** Open every row, or close every one. */
+  const settingsFold = (open) => { for (const q of qs) uis.get(q.id).open(open); };
+
+  // Whether something was sent from this page before, which the config may hold by now.
+  let sentOnce = Boolean(data.previous);
+  /** What was sent, as the changes themselves and the replies, with the way back to change more. */
+  function settingsReceipt(next) {
+    const { changes } = S.settingsState(qs, A);
+    const replied = repliesGiven();
+    const again = sentOnce;
+    sentOnce = true;
+    const [title, words] = changes.length ? [`Sent: ${plural(changes.length, "change")}`, "The agent writes these to the config now, and says in the chat what it did."]
+      : replied.length ? [`Sent: your ${replied.length === 1 ? "reply" : "replies"}`, "The agent has it. Nothing changes in the config."]
+        : ["Sent: keep it as it is", again ? "Nothing more changes. What you sent before may be in the config already: to undo it, ask the agent for this page again." : "Nothing changes in the config."];
+    receiptView.replaceChildren(...[
+      h("h2", null, title),
+      h("p", { class: "sub" }, words),
+      h("div", { class: "acts" }, next ? h("button", { class: "btn primary", type: "button", onclick: () => location.assign(next.href) }, `Next waiting ask: ${next.title}`) : null,
+        h("button", { class: "btn", type: "button", onclick: () => hideReceipt() }, "Back to the settings"), served ? h("a", { class: "btn", href: "/" }, "All asks") : null),
+      changes.length || replied.length ? h("ol", null, changes.map((c) => h("li", null, h("div", { class: "q-t" }, nameOf(c)), h("div", { class: "a-t" }, `${wasWords(c)} → ${nowWords(c)}`))),
+        replied.map((q) => h("li", null, h("div", { class: "q-t" }, `Your reply under ${q.text}`), h("div", { class: "a-t" }, A[q.id].reply)))) : null].filter(Boolean));
+    receiptShow();
+  }

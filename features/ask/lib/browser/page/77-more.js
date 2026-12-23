@@ -18,6 +18,7 @@
   /** What a person may ask for, by the kind of page: a review's findings, pictures, or a choice. */
   function chipsFor(q) {
     if (!q) return ["What is this page for?", "What happens after I send?", "Where should I start?"];
+    if (q.type === "settings") return ["What fits this project?", "What does it cost to run?", q.switch ? "What happens if I turn it off?" : "What happens if I change this?"];
     if (spec.template === "triage") return ["Show the code", "Why it matters", "Show the fix", "An example"];
     if (q.pictures.length || q.compare) return ["What should I look at?", "What changed here?", "Why does it matter?"];
     if (q.type === "one" || q.type === "many") return ["Explain more", "Show an example", "What would you pick, and why?", "What does each option change?"];
@@ -153,7 +154,8 @@
     const now = count(more);
     if (moreSeen != null && now > moreSeen && now > before) {
       notifier.tell(`${spec.title}: the agent answered`, "More is under the question you asked about.", `${here}#more-${now}`);
-      toast("The agent answered under your ask.");
+      if (!toldOf) toast("The agent answered under your ask.");
+      toldOf = false;
       // A reply after a send asks again, as a reply under a question does.
       if (sent) sendState("changed");
       if (pageParts && more.replies[PAGE]?.length && pageMore.hidden && waitingAsks(PAGE).length === 0) pageMore.hidden = false;

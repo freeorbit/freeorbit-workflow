@@ -1,6 +1,6 @@
 // The ask pages' and the inbox's styles: the parts in features/ask/lib/browser/style,
 // joined in file order (10 the tokens, 20 the frame, 30 pictures, 40 the
-// footer, popovers, receipt, and inbox, 50 blocks, 60 the richer answers,
+// footer, popovers, receipt, and inbox, 50 blocks, 60 the richer answers, 62 a settings page,
 // 70 charts and diagrams, 80 a live page's status, 85 asking for more), as the page's script is
 // joined from its parts.
 

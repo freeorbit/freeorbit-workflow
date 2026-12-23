@@ -114,6 +114,11 @@ export const TEMPLATES = {
       { id: "plan", text: spec.prompt || "The plan as a whole", type: "one", options: [{ id: "go", label: "Go ahead", kind: "ok" }, { id: "redo", label: "Rework it first", kind: "drift" }], recommended: "go", defer: false },
     ],
   },
+  settings: {
+    layout: "settings", items: "features", asWritten: true,
+    use: "A project's settings: a row for each feature, with its switch, that opens into its settings, each showing what it is now, its default, and what is recommended; and what will change. npx wf config --ask writes one.",
+    expand: (items) => items.map((each) => ({ ...each, type: "settings", defer: false })),
+  },
   launch: {
     layout: "list", items: "runs", advised: true,
     use: "Choose how to run a step: each run with what it covers, its time, and its command, and options that add to it; the answer is the command. npx wf choose writes one from the project's state.",

@@ -40,7 +40,8 @@
   if (wide) document.documentElement.dataset.wide = "";
   // Whether the page has a list of questions beside it: a review's pages, a table, a launch page, and a page with its outline off have none.
   // The button, B, the command, and the styles all read this one answer (data-norail).
-  const hasRail = !pages && !table && !spec.launch && !off.has("outline");
+  const settings = spec.layout === "settings";
+  const hasRail = !settings && !pages && !table && !spec.launch && !off.has("outline");
   if (!hasRail) document.documentElement.dataset.norail = "";
 
   // --- small helpers ---------------------------------------------------
@@ -194,7 +195,7 @@
     h("div", { class: "row" },
       railBtn,
       h("div", { class: "titles" }, h("h1", { title: spec.title }, spec.title), who || served ? h("div", { class: "who" }, who ? h("span", { class: "origin-line" }, `Asked from ${who}`) : "", served ? [who ? h("span", { class: "origin-line" }, " · ") : "", h("a", { href: "/" }, "All asks")] : null) : null),
-      sentEl, savedEl, asksBox, progressPill, menuBtn),
+      sentEl, savedEl, asksBox, settings ? null : progressPill, menuBtn),
     h("div", { class: "bar", "aria-hidden": "true" }, progressBar));
   const rail = h("nav", { class: "rail outline", id: "rail", "aria-label": "Questions" });
   railRefreshBtn();
