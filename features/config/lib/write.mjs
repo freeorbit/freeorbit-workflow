@@ -24,7 +24,7 @@ const MACHINERY = ["__proto__", "constructor", "prototype"];
 const isGroup = (keys) => isObject(at(DEFAULTS, keys));
 /** What a setting takes: what its map's names hold, or its own shape. */
 const shapeAt = (keys) => MAPS[keys.slice(0, -1).join(".")] ?? shapeOf(keys.join("."));
-const at = (value, keys) => keys.reduce((now, key) => (isObject(now) && Object.hasOwn(now, key) ? now[key] : undefined), value);
+export const at = (value, keys) => keys.reduce((now, key) => (isObject(now) && Object.hasOwn(now, key) ? now[key] : undefined), value);
 
 /**
  * Where a dotted path leads, as { keys, shape }, or { problem } for one that is no setting. In a map a project fills

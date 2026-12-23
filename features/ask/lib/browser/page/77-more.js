@@ -93,12 +93,18 @@
     const all = [...asks, ...replies].sort((x, y) => String(x.at).localeCompare(String(y.at)));
     thread.hidden = !all.length;
     const waiting = new Set(waitingAsks(where).map((a) => a.n));
+    // Drawn again, a button in it that had the focus gives it to the same one.
+    const focused = thread.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
+    const same = () => [...thread.querySelectorAll("[aria-label]")].filter((el) => el.getAttribute("aria-label") === focused);
+    const nth = focused ? same().indexOf(document.activeElement) : -1;
     thread.replaceChildren(...all.map((item) => item.mine
       ? h("li", { class: "ask" }, h("div", { class: "more-who" }, h("span", { class: "who you" }, item.kind === "option" ? "You proposed" : "You asked"), h("span", { class: "muted small", title: item.at }, ago(item.at))), h("div", { class: "more-text" }, item.text),
         waiting.has(item.n) ? h("div", { class: "more-state muted small", role: "status" }, waitWords(where, item)) : null)
       : h("li", { class: "more-reply" }, h("div", { class: "more-who" }, h("span", { class: "who" }, "Agent"), h("span", { class: "muted small", title: item.at }, ago(item.at))),
         (item.blocks ?? []).map((b) => drawBlock(b)),
+        item.recommend?.length ? h("ul", { class: "suggested" }, item.recommend.map(suggestionLine)) : null,
         (item.options ?? []).length ? h("p", { class: "muted small more-added" }, `Added ${item.options.length === 1 ? "an option" : "options"} to pick: ${item.options.map((o) => o.label).join(", ")}.`) : null)));
+    if (focused) same()[nth]?.focus({ preventScroll: true });
   }
 
   /** A question's more: the Ask for more button in its quiet row, the details, the thread, and the box. */
@@ -117,9 +123,11 @@
   let pageMore = null;
   function pageMoreBuild() {
     // Details written at build show even where asking is off; only asking turns off.
-    if (!(canAsk || spec.more?.length) || !qs.length) return null;
+    // A page saved as one file has its replies inside it, there to read from the start.
+    const held = !served && Boolean(more.replies[PAGE]?.length);
+    if (!(canAsk || spec.more?.length || held) || !qs.length) return null;
     pageParts = moreParts(PAGE, null);
-    pageMore = h("section", { class: "page-more", hidden: true, "aria-label": "About this page" }, h("div", { class: "page-more-head" }, h("h2", { class: "grow" }, "About this page"), h("button", { class: "btn", type: "button", onclick: () => { pageMore.hidden = true; } }, "Close")), ...[pageParts.details, pageParts.thread, pageParts.box].filter(Boolean));
+    pageMore = h("section", { class: "page-more", hidden: !held, "aria-label": "About this page" }, h("div", { class: "page-more-head" }, h("h2", { class: "grow" }, "About this page"), h("button", { class: "btn", type: "button", onclick: () => { pageMore.hidden = true; } }, "Close")), ...[pageParts.details, pageParts.thread, pageParts.box].filter(Boolean));
     moreUis.set(PAGE, pageParts);
     header.querySelector(".row").insertBefore(h("button", { class: "btn page-more-btn", type: "button", title: "What the page is about, and asking the agent about it", onclick: () => { pageMore.hidden = false; pageParts.draw(); pageParts.open(); pageMore.scrollIntoView({ block: "start", behavior: "smooth" }); } }, "Explain this page"), menuBtn);
     return pageMore;
@@ -133,6 +141,7 @@
     const said = JSON.stringify(next);
     if (said === moreSaid) return;
     moreSaid = said;
+    const settle = settings ? holdPlace() : null;
     const count = (m) => Object.values(m.replies ?? {}).reduce((n, r) => n + r.length, 0);
     const before = count(more);
     const had = Object.fromEntries(Object.entries(more.replies).map(([where, r]) => [where, r.length]));
@@ -145,6 +154,7 @@
         uis.get(q.id)?.addOption?.(added);
       }
     }
+    const fresh = settings ? takeSuggested(more.replies) : 0;
     for (const [where, parts] of moreUis) {
       parts.draw();
       // A question opens to show a reply that is new since the last poll; the person's folding stays otherwise.
@@ -154,15 +164,20 @@
     const now = count(more);
     if (moreSeen != null && now > moreSeen && now > before) {
       notifier.tell(`${spec.title}: the agent answered`, "More is under the question you asked about.", `${here}#more-${now}`);
-      if (!toldOf) toast("The agent answered under your ask.");
+      if (fresh && !toldOf) toast(`The agent suggests ${plural(fresh, "setting")}.`, "Show", () => { const s = S.suggestionsOf(more.replies).at(-1); const q = byId.get(s.row); seeSetting(q, q.fields.find((f) => f.id === s.id)); });
+      else if (!toldOf) toast("The agent answered under your ask.");
       toldOf = false;
       // A reply after a send asks again, as a reply under a question does.
       if (sent) sendState("changed");
       if (pageParts && more.replies[PAGE]?.length && pageMore.hidden && waitingAsks(PAGE).length === 0) pageMore.hidden = false;
     }
+    // What the agent said of the whole page before it was opened is there to read, not behind a button.
+    if (settings && moreSeen == null && pageParts && more.replies[PAGE]?.some((r) => r.recommend?.length)) pageMore.hidden = false;
     moreSeen = now;
     qs.forEach((q) => uis.get(q.id)?.sync());
     refresh();
+    firstSuggested = false;
+    settle?.();
   }
   // Served, the page learns its replies from its first poll; only ones after that are news.
   let moreSeen = served ? null : Object.values(more.replies).reduce((n, r) => n + r.length, 0);

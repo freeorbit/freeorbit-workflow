@@ -367,7 +367,10 @@ export function answersMarkdown(spec, record, replies = {}, { brief = false } = 
     if (value?.owner) lines.push(`  - Owner: ${clip(value.owner)}`);
     if (value?.rows && q.type === "grid") for (const r of q.rows) lines.push(`  - ${clip(r.label)}: ${value.rows[r.id] ? labelOf(q, value.rows[r.id]) : "no answer"}`);
     if (value?.edits) for (const e of q.edits) lines.push(`  - Edit **${e.id}**${e.label ? ` ${clip(e.label)}` : ""}: ${value.edits[e.id] === "accept" ? "accepted" : value.edits[e.id] === "reject" ? "rejected" : "no answer"}`);
-    if (q.type === "settings") for (const [k, v] of Object.entries(value?.fields ?? {})) lines.push(`  - ${k}: ${clip(S.pickedWords(q.fields.find((f) => f.id === k) ?? { options: [] }, v))}`);
+    if (q.type === "settings") for (const [k, v] of Object.entries(value?.fields ?? {})) {
+      const f = q.fields.find((each) => each.id === k) ?? { options: [] };
+      lines.push(`  - ${k}: ${f.kind === "whole" ? `${S.pickedWords(f, v)}, ${clip(JSON.stringify(v)).slice(0, 300)}` : clip(S.pickedWords(f, v))}`);
+    }
     else if (value?.fields) for (const f of q.fields) lines.push(`  - ${clip(f.label)}: ${value.fields[f.id] == null ? "empty" : f.kind === "check" ? (value.fields[f.id] ? "yes" : "no") : f.kind === "select" ? labelOf({ options: f.options }, value.fields[f.id]) : clip(value.fields[f.id])}`);
     if (value?.text && value.choice != null) lines.push(`  - Text: ${clip(value.text)}`);
     if (value?.note) lines.push(`  - Note: ${clip(value.note)}`);

@@ -106,3 +106,26 @@ test("the follower's first look sees a rebuild from before the wait began, and a
   utimesSync(file, later, later);
   assert.equal(again(held)?.hash, JSON.parse(good).hash, "and is tried again");
 });
+
+test("a wait that began before the agent suggested a setting names what of it was picked", async (t) => {
+  const { addMore } = await import("../lib/life/more.mjs");
+  const { root, view } = project(t);
+  const out = [];
+  const log = (line) => out.push(line);
+  writeFileSync(join(root, "s.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(EXAMPLES, "settings.json"), "utf8")), id: "try-settings" }));
+  assert.equal(await runAsk(["page", join(root, "s.json")], log), 0, out.join("\n"));
+  const spec = JSON.parse(readFileSync(join(view, "ask/try-settings/spec.json"), "utf8"));
+  const waiting = runAsk(["wait", "try-settings", "--timeout", "4"], log);
+  await new Promise((done) => setTimeout(done, 300));
+  const value = [{ name: "test", command: "npm test" }];
+  addMore(view, spec, "git", { recommend: [{ row: "git", id: "check.steps", value, why: "x", field: { id: "check.steps", keys: ["check", "steps"], label: "Check steps", help: "", kind: "whole", options: [], must: false, needs: null, start: null, value: [], normal: [], care: "", offers: [{ value, was: [], diff: ["+ test"] }] } }] });
+  const file = answersPath(view, "try-settings");
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify({ id: "try-settings", hash: spec.hash, submitted: new Date().toISOString(), answers: { git: { fields: { "check.steps": value } } } }));
+  // An answer counts once it is newer than the agent's reply.
+  const later = (Date.now() + 1000) / 1000;
+  utimesSync(file, later, later);
+  assert.equal(await waiting, 0, out.join("\n"));
+  assert.match(out.join("\n"), /check\.steps: as the agent suggested, .*npm test/);
+  assert.doesNotMatch(out.join("\n"), /object Object/);
+});

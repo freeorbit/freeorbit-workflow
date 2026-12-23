@@ -156,9 +156,16 @@ test("a follow-up taken away and brought back at once is there when the moves en
   const pick = (id) => click(`#q-${first.id} [data-id="${id}"]`);
   await pick("a");
   await until(`document.getElementById("q-then").getClientRects().length && !document.getElementById("q-then").getAnimations().length`, "the follow-up to open");
-  await pick("b");
-  assert.ok(await js(`document.getElementById("q-then").getAnimations().length`), "it is closing");
-  await pick("a");
+  // Held part way in the page itself: a slow computer would find the short close over before a second call reached it.
+  const closing = await js(`(() => {
+    const pick = (id) => document.querySelector('#q-${first.id} [data-id="' + id + '"]').click();
+    pick("b");
+    const moves = document.getElementById("q-then").getAnimations();
+    for (const move of moves) { move.pause(); move.currentTime = 80; }
+    pick("a");
+    return moves.length;
+  })()`);
+  assert.ok(closing, "it was closing");
   await until(`!document.getElementById("q-then").getAnimations().length`, "the moves to end");
   assert.equal(await js(`document.getElementById("q-then").classList.contains("is-hidden")`), false);
   assert.ok(await js(`document.getElementById("q-then").offsetHeight`) > 60, "at its full height");

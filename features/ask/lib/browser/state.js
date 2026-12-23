@@ -169,8 +169,11 @@ window.wfAskState = (() => {
   // --- a settings page: one rule for the page, and for what reads its answers (features/config/lib/settingspage.mjs) ---
   const isBlank = (x) => x == null || x === "" || (Array.isArray(x) && !x.length);
   const sameValue = (a, b) => (isBlank(a) && isBlank(b)) || JSON.stringify(a) === JSON.stringify(b);
+  const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   /** What is wrong with a setting's value, or "". Empty is no value, which any may have: the default then holds. */
   function settingProblem(f, value) {
+    // A setting with no control here, which the agent proposed whole: as it is, or as one of its proposals.
+    if (f.kind === "whole") return [f.value, ...f.offers.map((o) => o.value)].some((x) => sameJson(x, value)) ? "" : "What the agent suggested, or as it is now.";
     if (isBlank(value)) return "";
     const known = (x) => f.options.some((o) => o.id === x);
     const line = (x) => typeof x === "string" && x.length <= 300 && !/[\r\n]/.test(x);
@@ -283,7 +286,7 @@ window.wfAskState = (() => {
         if (!settingShown(q, f, A)) continue;
         const value = settingValue(f, A, q.id);
         // Emptied, a setting goes back to its default, so one that is there already has not moved.
-        const moved = !sameValue(value, f.value) && !(isBlank(value) && sameValue(f.value, f.normal));
+        const moved = f.kind === "whole" ? !sameJson(value, f.value) : !sameValue(value, f.value) && !(isBlank(value) && sameValue(f.value, f.normal));
         const problem = moved ? settingProblem(f, value) : "";
         if (problem) wrong.push({ row: q.id, id: f.id, problem });
         else if (moved) changes.push({ row: q.id, id: f.id, was: f.value, now: value, because: null });
@@ -314,20 +317,74 @@ window.wfAskState = (() => {
   /** Set a setting; the value it has now is no pick. */
   function setSetting(A, q, f, value) {
     const fields = ((A[q.id] ??= {}).fields ??= {});
-    if (sameValue(value, f.value)) delete fields[f.id];
+    if (f.kind === "whole" ? sameJson(value, f.value) : sameValue(value, f.value)) delete fields[f.id];
     else fields[f.id] = value;
   }
-  /** The settings a page can take its recommendations for: on, asked, and not that already. */
+  /** The rows whose switch a page recommends otherwise than it is, as { q, on }. */
+  const recommendedSwitches = (qs, A) => {
+    const { on } = settingsState(qs, A);
+    const rows = settingsRows(qs);
+    // One recommended off that another recommended on needs would undo it, and it this: the one on stands.
+    const needed = new Set(rows.filter((q) => q.switch?.recommended?.on).flatMap((q) => turnsWith(rows, q.id, true)));
+    return rows.filter((q) => q.switch?.recommended && !q.switch.recommended.care && q.switch.recommended.on !== on[q.id] && (q.switch.recommended.on || !needed.has(q.id))).map((q) => ({ q, on: q.switch.recommended.on }));
+  };
+  /** What the agent's replies recommend, the last word on each setting: { row, id, value, why }, with `field` for one the page did not hold. */
+  function suggestionsOf(replies) {
+    const all = Object.values(replies ?? {}).flat().filter((r) => Array.isArray(r?.recommend)).sort((x, y) => String(x.at).localeCompare(String(y.at)));
+    const last = new Map();
+    for (const each of all.flatMap((r) => r.recommend)) {
+      // Each proposal of a whole value stays one to pick, so one picked is never made wrong by the next.
+      const offers = each.field ? [...(last.get(each.id)?.field?.offers ?? []).filter((o) => !sameJson(o.value, each.value)), ...each.field.offers] : null;
+      last.delete(each.id);
+      last.set(each.id, offers ? { ...each, field: { ...each.field, offers } } : each);
+    }
+    return [...last.values()];
+  }
+  /** A row with what the agent recommends in it: its switch's, its settings', and each setting it brought. Changes the row it is given. */
+  function takeSuggestions(q, suggestions) {
+    for (const s of suggestions.filter((each) => each.row === q.id)) {
+      const rec = { value: s.value, why: s.why, from: "The agent suggests this", by: "agent" };
+      if (q.switch?.id === s.id) q.switch.recommended = { on: s.value === "on", why: s.why, ...(s.care ? { care: s.care } : {}) };
+      const f = q.fields.find((each) => each.id === s.id);
+      if (f && s.field) {
+        // What it is now, as the agent last read it; and the proposals only when they are others, so nothing is drawn again for the same.
+        f.value = s.field.value;
+        if (!sameJson(f.offers, s.field.offers)) f.offers = s.field.offers;
+      }
+      if (f && !s.field) f.care = s.care ?? "";
+      if (f) f.recommended = rec;
+      else if (s.field) q.fields.push({ ...s.field, recommended: rec });
+    }
+    return q;
+  }
+  /** The settings a page can take its recommendations for at once: on, asked, and not that already. One to be read first, as one that holds commands or comes whole, is taken only by itself. */
   const recommendedSettings = (qs, A) => {
     const { on } = settingsState(qs, A);
-    return settingsRows(qs).filter((q) => on[q.id]).flatMap((q) => q.fields.filter((f) => f.recommended && settingShown(q, f, A) && !sameValue(settingValue(f, A, q.id), f.recommended.value)).map((f) => ({ q, f })));
+    return settingsRows(qs).filter((q) => on[q.id]).flatMap((q) => q.fields.filter((f) => f.recommended && !f.care && f.kind !== "whole" && settingShown(q, f, A) && !sameValue(settingValue(f, A, q.id), f.recommended.value)).map((f) => ({ q, f })));
   };
+  /**
+   * Take what is recommended, of the rows `mine` lets through: the switches first, then each setting, those one of them
+   * brings to be asked too. Changes the answers it is given, and gives what it took.
+   */
+  function takeRecommended(qs, A, mine = () => true) {
+    const taken = recommendedSwitches(qs, A).filter(mine);
+    for (const { q, on } of taken) setSwitch(qs, A, q, on);
+    for (let more = true; more;) {
+      const next = recommendedSettings(qs, A).filter(mine).find(({ f }) => !taken.some((each) => each.f === f));
+      if (next) {
+        setSetting(A, next.q, next.f, next.f.recommended.value);
+        taken.push(next);
+      }
+      more = Boolean(next);
+    }
+    return taken;
+  }
   /** A settings page's answers as they are sent: each row's switch picked, and only the settings that change. */
   function settingsAnswers(qs, A) {
     const { changes } = settingsState(qs, A);
     const out = {};
     for (const q of settingsRows(qs)) {
-      const fields = Object.fromEntries(changes.filter((c) => c.row === q.id && c.id !== q.switch?.id).map((c) => [c.id, c.now ?? ""]));
+      const fields = Object.fromEntries(changes.filter((c) => c.row === q.id && c.id !== q.switch?.id).map((c) => [c.id, q.fields.find((f) => f.id === c.id).kind === "whole" ? c.now : c.now ?? ""]));
       const pick = q.switch && A[q.id]?.fields?.[q.switch.id];
       if (pick) fields[q.switch.id] = pick;
       const kept = { ...(A[q.id] ?? {}), fields };
@@ -337,13 +394,14 @@ window.wfAskState = (() => {
   }
   /** A setting's value in words: its options' labels, or what is typed. */
   function settingWords(f, value) {
+    if (f.kind === "whole") return sameJson(value, f.value) ? "as it is" : "as the agent suggested";
     if (isBlank(value)) return "empty";
     if (f.kind === "rows") return value.map((r) => r[f.columns[0].id]).filter(Boolean).join(", ") || "empty";
     const label = (x) => f.options.find((o) => o.id === x)?.label ?? String(x);
     return (Array.isArray(value) ? value : [value]).map(label).join(", ");
   }
   /** What a pick makes of a setting, in words: emptied, the default holds. */
-  const pickedWords = (f, value) => (isBlank(value) && !isBlank(f.normal) ? `the default, ${settingWords(f, f.normal)}` : settingWords(f, value));
+  const pickedWords = (f, value) => (f.kind !== "whole" && isBlank(value) && !isBlank(f.normal) ? `the default, ${settingWords(f, f.normal)}` : settingWords(f, value));
 
   /** Drop empty fields, and answers with nothing left. */
   function prune(A) {
@@ -489,5 +547,5 @@ window.wfAskState = (() => {
     }
     return parts.filter(Boolean).join(" ");
   }
-  return { answered, inNote, PAGE, waitingAsks, addedOption, progressOf, shown, launchCommand, shellWord, detailsRun, fieldProblem, formDone, onScale, recs, clearAnswer, clearDecide, setDecide, toggleDecide, setChoice, takeRecommendation, prune, carry, settingProblem, settingValue, settingShown, settingsState, setSwitch, setSetting, recommendedSettings, settingsAnswers, settingWords, pickedWords, startAnswers, SHAPES, isRows, rowsProblems, derived, sameValue, sharedOptions, optionsInRow, asRecommended, rowShows, History };
+  return { answered, inNote, PAGE, waitingAsks, addedOption, progressOf, shown, launchCommand, shellWord, detailsRun, fieldProblem, formDone, onScale, recs, clearAnswer, clearDecide, setDecide, toggleDecide, setChoice, takeRecommendation, prune, carry, settingProblem, settingValue, settingShown, settingsState, setSwitch, setSetting, recommendedSettings, recommendedSwitches, takeRecommended, suggestionsOf, takeSuggestions, sameJson, settingsAnswers, settingWords, pickedWords, startAnswers, SHAPES, isRows, rowsProblems, derived, sameValue, sharedOptions, optionsInRow, asRecommended, rowShows, History };
 })();

@@ -4,6 +4,23 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.31.0: the agent suggests settings on the open page
+
+On the settings page the agent could answer only in words, so the person had to find the setting it meant and change it. Now it puts what it recommends at the setting itself, with why, to take or leave. Step 5 of the design in [docs/features/settings-page.md](docs/features/settings-page.md).
+
+### Upgrading
+
+1. Pin `v2.31.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Nothing to set. Ask Claude to look through the workflow's settings, or run `/wf:workflow-config`.
+
+### Added
+
+- **`wf ask more <id> <row | --page> --recommend <json | file | ->`** puts settings the agent recommends on an open settings page, each with why. Each shows at its setting, with Use it, and under the reply, and no pick changes by itself. A feature can be recommended on or off too.
+- **Any setting can be suggested.** One the page has no control for, such as the list of checks, comes with its whole new value, before and after.
+- **Each is checked first:** a real setting, a value it can hold, and a reason, or nothing of the reply is sent. One the config would refuse on its own is said to the agent.
+- **Some are read first.** A suggestion that runs something, loosens a protection, decides what is deleted, or sends pages or stories elsewhere says so. It is used only at its setting or switch, never from under the reply or with every recommendation at once.
+- **The `workflow-config` skill** says when to change a setting in the chat and when on the page, what is worth suggesting, and what to ask again before writing.
+
 ## v2.30.0: a project is set up on one page, in three steps
 
 Setting a project up took several rounds of questions in the chat, four at a time, and an answers file written by the agent. Now `/workflow-init` asks on one page, begun with what the repository shows, and says every file it would write before it writes one. Step 6 of the design in [docs/features/settings-page.md](docs/features/settings-page.md).

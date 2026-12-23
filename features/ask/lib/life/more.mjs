@@ -5,7 +5,7 @@
 // page draws each reply under its question, and the person's answers stay.
 //
 //   .cache/view/ask/<id>/asks.json   { <question id | _page>: [{ n, kind, text, at }] }   the server writes it
-//   .cache/view/ask/<id>/more.json   { replies: { <question id | _page>: [{ to, blocks, options, at }] },
+//   .cache/view/ask/<id>/more.json   { replies: { <question id | _page>: [{ to, blocks, options, recommend, at }] },
 //                                      told: { <question id | _page>: n } }                 the agent writes it
 //
 // Each side writes its own file, so the server and the CLI never write over
@@ -23,7 +23,7 @@ import { askDir } from "./store.mjs";
 /** Where an ask about the whole page is kept, as the page reads it (features/ask/lib/browser/state.js). */
 export const PAGE = RULES.PAGE;
 export const KINDS = ["more", "option"];
-export const MORE_LIMITS = { ask: 1000, pending: 5, asks: 30, replies: 20, options: 10, text: 4000 };
+export const MORE_LIMITS = { ask: 1000, pending: 5, asks: 30, replies: 20, options: 10, text: 4000, recommend: 60, why: 240 };
 const QID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 
 export const asksFile = (view, id) => join(askDir(view, id), "asks.json");
@@ -139,18 +139,22 @@ function addedOption(raw, q, taken) {
 }
 
 /**
- * The agent's reply under a question, or the page: checked blocks, and
- * options to add to a one or many question. It answers every ask before it.
+ * The agent's reply under a question, or the page: checked blocks, options to
+ * add to a one or many question, and on a settings page what it recommends,
+ * checked by features/config/lib/suggest.mjs. It answers every ask before it.
  * Gives `{ to, count }`: the last ask it answers, and the replies there now.
  */
-export function addMore(view, spec, question, { blocks = [], options = [] } = {}) {
+export function addMore(view, spec, question, { blocks = [], options = [], recommend = [] } = {}) {
   if (off(spec)) throw new Error(`asking for more is turned off on the page ${spec.id}`);
   const where = str(question);
   named(spec, where);
-  if (!list(blocks).length && !list(options).length) throw new Error("a reply shows something: Markdown, blocks, or an option");
+  if (!list(blocks).length && !list(options).length && !list(recommend).length) throw new Error("a reply shows something: Markdown, blocks, an option, or a recommendation");
+  if (list(recommend).length && spec.template !== "settings") throw new Error("a setting is recommended on a settings page");
   const q = questionOf(spec, where);
   const more = readMore(view, spec.id, { fresh: true });
   const before = list(more.replies[where]);
+  const recommended = Object.values(more.replies).flatMap((r) => list(r)).reduce((n, r) => n + list(r.recommend).length, 0);
+  if (recommended + list(recommend).length > MORE_LIMITS.recommend) throw new Error(`a page takes at most ${MORE_LIMITS.recommend} recommendations; build it again to start over`);
   let added = [];
   if (list(options).length) {
     if (!q || (q.type !== "one" && q.type !== "many")) throw new Error("options are added to a one or many question");
@@ -164,9 +168,9 @@ export function addMore(view, spec, question, { blocks = [], options = [] } = {}
   // With none told (the agent read them some other way, or wrote unasked), it answers every ask so far.
   const told = Number(more.told[where]) || 0;
   const to = told || (list(readAsks(view, spec.id)[where]).at(-1)?.n ?? 0);
-  // The oldest replies go past the limit, but never one that adds an option: those stay pickable.
-  const all = [...before, { to, blocks: list(blocks), options: added, at: new Date().toISOString() }];
-  const keep = all.filter((r, i) => list(r.options).length || i >= all.length - MORE_LIMITS.replies);
+  // The oldest replies go past the limit, but never one that adds an option or recommends a setting: those stay pickable.
+  const all = [...before, { to, blocks: list(blocks), options: added, ...(list(recommend).length ? { recommend } : {}), at: new Date().toISOString() }];
+  const keep = all.filter((r, i) => list(r.options).length || list(r.recommend).length || i >= all.length - MORE_LIMITS.replies);
   more.replies[where] = keep;
   writeMore(view, spec.id, more);
   return { to, count: keep.length };
@@ -181,7 +185,7 @@ export function moreAt(view, id) {
   return times.length ? Math.max(...times) + 1 : 0;
 }
 
-/** The spec with the options the agent added since it was built, as its own; the hash is the same page's. */
+/** The spec with the options the agent added since it was built, and the settings it recommends, as its own; the hash is the same page's. */
 export function withMore(view, spec) {
   return withOptions(spec, readMore(view, spec.id).replies);
 }
@@ -189,6 +193,10 @@ export function withMore(view, spec) {
 /** The spec with the options the agent's replies added, from replies already read, such as a team server's. */
 export function withOptions(spec, replies = {}) {
   if (!Object.keys(replies).length) return spec;
+  if (spec.template === "settings") {
+    const suggestions = RULES.suggestionsOf(replies);
+    return suggestions.length ? { ...spec, questions: spec.questions.map((q) => RULES.takeSuggestions({ ...q, switch: q.switch && { ...q.switch }, fields: q.fields.map((f) => ({ ...f })) }, suggestions)) } : spec;
+  }
   return {
     ...spec,
     questions: spec.questions.map((q) => {

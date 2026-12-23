@@ -1,6 +1,6 @@
 # The settings page
 
-One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here. Research, 2026-12-23. Steps 1 to 4 and 6 of the order of work below are built, up to v2.30.0; the rest is not, and the Open list is the owner's to settle.
+One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here. Research, 2026-12-23. Steps 1 to 6 of the order of work below are built, up to v2.31.0; the rest is not, and the Open list is the owner's to settle.
 
 ## What there is
 
@@ -42,7 +42,7 @@ A new `settings` template of the ask page, always `local`, built by the kit from
 
 - The person asks inside a feature's row, and the agent answers there and adds recommendations to the open page. It never changes a pick.
 - A page built again drops that conversation (`DROPPED_ON_CHANGE` in `features/ask/lib/life/store.mjs`), so recommendations are added in place.
-- For a value too long for a control, such as `check.steps`, the agent proposes the whole value, shown before and after.
+- For a setting with no control on the page, such as `check.steps`, the agent proposes the whole value, shown before and after. One that runs something, or loosens a protection, says so and is never taken with the others at once.
 - When sources disagree, what the person said comes first, then what a file shows, then the agent, then the kit.
 - One or two changes need no page: the agent says them in the chat and asks.
 
@@ -65,7 +65,7 @@ Built in v2.28.0: `wf config set` and `unset`, a dry run unless `--write`. The p
 | 2 | The writer, and the word lists missing from `CHOICES`: built in v2.28.0 | Medium |
 | 3 | A label and a line for the main settings, and what each value means, held by a test: built in v2.29.0, for 50 of them | Small in code, slow to write |
 | 4 | The page for an existing project: built in v2.29.0, with every row, but not yet the search and the other settings under each feature | Large |
-| 5 | Going back and forth | Medium |
+| 5 | Going back and forth: built in v2.31.0, with the `workflow-config` skill | Medium |
 | 6 | A new project's three steps, and `/workflow-init` on them: built in v2.30.0 | Medium |
 | 7 | New settings listed after an upgrade | Small |
 

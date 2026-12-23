@@ -71,7 +71,7 @@ export const USAGE = `Usage: wf ask templates | example <template> | fields <par
        wf ask answers <id> [--all | --json] | record <id> | export <id> [--out <dir>] | import <answers.json>
        wf ask live <id> [--state running|waiting|done|failed] [--step <text>] [--progress <n>/<of>] [--log <line>] [--blocks <file | ->] [--clear]
        wf ask reply <id> <question> <text> | history [<id>] [--json] | remove <id> [--force] | prune [--days <n>] [--dry-run]
-       wf ask more <id> <question | --page> [--md <file | ->] [--text <words>] [--blocks <file | ->] [--option <json>]...
+       wf ask more <id> <question | --page> [--md <file | ->] [--text <words>] [--blocks <file | ->] [--option <json>]... [--recommend <json | file | ->]
        wf ask model-check <id> | --chunk <chunk>`;
 
 /** Whether no shared server is started, as tests ask with WF_ASK_NO_SERVER=1. */

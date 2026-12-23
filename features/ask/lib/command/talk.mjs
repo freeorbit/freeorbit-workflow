@@ -52,8 +52,8 @@ export function reply(c, [id, question, ...words], log) {
 
 /**
  * `wf ask more`: more under a question, or the page, that the person asked
- * about: Markdown (`--md`, a file or -; `--text`, words), blocks, and options
- * added to the question. The page draws it in place; the person's answers stay.
+ * about: Markdown (`--md`, a file or -; `--text`, words), blocks, options
+ * added to the question, and on a settings page settings it recommends. The page draws it in place; the person's answers stay.
  */
 export async function more(c, args, log) {
   const id = args[0];
@@ -77,9 +77,23 @@ export async function more(c, args, log) {
     return Array.isArray(raw) ? raw : raw?.blocks ?? [];
   });
   const options = values("--option").map((raw) => JSON.parse(raw));
-  if (!md && !blocks.length && !options.length) {
-    log("A reply shows something: --md <file | ->, --text <words>, --blocks <file | ->, or --option <json>.");
+  // Inline, or from a file or stdin for one with a long value, such as a list of checks.
+  const wanted = values("--recommend").flatMap((from) => [JSON.parse(/^\s*[[{]/.test(from) ? from : read(from))].flat());
+  if (!md && !blocks.length && !options.length && !wanted.length) {
+    log("A reply shows something: --md <file | ->, --text <words>, --blocks <file | ->, --option <json>, or on a settings page --recommend <json | file | ->.");
     return 2;
+  }
+  let recommend = [];
+  if (wanted.length) {
+    const { suggestions } = await import("../../../config/lib/suggest.mjs");
+    const found = suggestions(c.root, spec, wanted);
+    for (const warning of found.warnings) log(warning);
+    if (found.problems.length) {
+      for (const problem of found.problems) log(problem);
+      log("Not sent: nothing of this reply is on the page.");
+      return 1;
+    }
+    recommend = found.recommend;
   }
   // Markdown read as the page will draw it: refused when it came through the shell as one line, a warning for a fence left open.
   // Each source on its own, so one that came as one line is caught before the sources are joined.
@@ -99,9 +113,9 @@ export async function more(c, args, log) {
   const team = teamOf(c, spec);
   const answering = team ? [] : pendingAsks(c.view, spec).filter((a) => a.question === question).map((a) => `“${a.text.replace(/\s+/g, " ")}”`);
   if (team) await teamClient(c).sendMore(team, id, question, checked.blocks, options);
-  else addMore(c.view, spec, question, { blocks: checked.blocks, options });
+  else addMore(c.view, spec, question, { blocks: checked.blocks, options, recommend });
   const n = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
-  const shows = [checked.blocks.length ? n(checked.blocks.length, "block") : "", options.length ? n(options.length, "added option") : ""].filter(Boolean).join(" and ");
+  const shows = [checked.blocks.length ? n(checked.blocks.length, "block") : "", options.length ? n(options.length, "added option") : "", recommend.length ? n(recommend.length, "recommendation") : ""].filter(Boolean).join(" and ");
   log(`${id}: more ${page ? "on the page" : `under ${question}`}${team ? " on the team server" : ""}${answering.length ? `, answering ${answering.join(", ")}` : ""}, with ${shows}. The page shows it now; run npx wf ask wait ${id} again.`);
   return 0;
 }

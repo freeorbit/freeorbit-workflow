@@ -6,13 +6,15 @@
 // writer, as `wf config set` does (docs/features/settings-page.md).
 
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import { FEATURE_IDS, featureOf, featureStates } from "../../index.mjs";
 import { RULES } from "../../ask/lib/rules.mjs";
-import { CHOICES, CONFIG_PATH } from "./config.mjs";
+import { CHOICES, CONFIG_PATH, resolveConfig } from "./config.mjs";
 import { DEFAULTS } from "./defaults.mjs";
 import { ROWS } from "./presentation.mjs";
 import { shapeOf } from "./types.mjs";
+import { at as own } from "./write.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
 import { readJsonFile } from "../../../shared/json.mjs";
 
@@ -31,12 +33,17 @@ export function kindOf(path, options) {
 }
 
 /** A config's value as the page holds it: a choice as its word, true and false too, and no value as "". */
-const shown = (kind, value) => (value == null ? "" : kind === "choice" ? String(value) : value);
+export const shown = (kind, value) => (value == null ? "" : kind === "choice" ? String(value) : value);
 /** A page's value as the config holds it. */
-export const stored = (path, value) => (typeof at(DEFAULTS, path) === "boolean" ? value === "true" : value);
+export const stored = (path, value) => (typeof at(DEFAULTS, path) === "boolean" ? value === true || value === "true" : value);
+
+/** Whether an entry of a list cannot stand in the page's field, which parts them at commas and trims each. */
+export const parted = (entry) => entry.includes(",") || entry !== entry.trim();
+/** A setting's value as the config would hold it once set at these keys: a map laid over its defaults. */
+export const asHeld = (keys, value) => own(resolveConfig(withSetting({}, keys, value)), keys) ?? null;
 
 /** Why a setting cannot be on the page, or "": its value now is one its control cannot hold, such as a very long command. */
-const unshown = (field) => RULES.settingProblem(field, field.value) || (field.kind === "list" && field.value.some((each) => each.includes(",") || each !== each.trim()) ? "an entry holds a comma, which parts them on the page" : "") || (field.options.some(({ id }) => !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(id)) ? "its value is no plain word" : "");
+const unshown = (field) => RULES.settingProblem(field, field.value) || (field.kind === "list" && field.value.some(parted) ? "an entry holds a comma, which parts them on the page" : "") || (field.options.some(({ id }) => !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(id)) ? "its value is no plain word" : "");
 
 /** One setting of a row, for the page, from its words and the config. */
 function fieldOf(words, config, recommended) {
@@ -94,6 +101,13 @@ export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = 
   };
 }
 
+/** The row a setting the page does not hold is shown in: its feature's, or its part's, else the project's. */
+export function rowOwning(path) {
+  const top = path.split(".")[0];
+  const named = path === "team" ? "project" : { disk: "app", teamServer: "team", branches: "git", commits: "git", hooks: "git", ask: "asking" }[top] ?? top;
+  return ROWS.some((row) => row.id === named) ? named : "project";
+}
+
 /** The row a word names: a row's id, or a setting's path, or a part of one, such as review.gates; "" for none. */
 export const rowNamed = (word) => (ROWS.find((row) => row.id === word) ?? ROWS.find((row) => row.settings.some(({ path }) => path === word || path.startsWith(`${word}.`))))?.id ?? "";
 
@@ -122,15 +136,26 @@ export function pageEdits(spec, answers, config, plugins, applied = {}) {
     }
     const field = q.fields.find((each) => each.id === id);
     const current = shown(field.kind, at(config, id));
+    const ours = applied[row]?.fields ?? {};
+    if (field.kind === "whole") {
+      // One the agent proposed whole is read and written by its own keys, as a map's name may hold a dot, and is held to
+      // what it was when that proposal was made.
+      const held = own(config, field.keys) ?? null;
+      const base = field.offers.find((offer) => RULES.sameJson(offer.value, now))?.was ?? null;
+      const done = Object.hasOwn(ours, id) && isDeepStrictEqual(held, asHeld(field.keys, ours[id]));
+      if (isDeepStrictEqual(held, plain(now))) continue;
+      if (!isDeepStrictEqual(held, plain(base)) && !done) clashes.push(`${id}: the page picks what the agent suggested, but the config changed after it did`);
+      else edits.push({ path: id, value: now, keys: field.keys });
+      continue;
+    }
     // Emptied, a setting is at its default, which is what the config then says it is.
     const held = (value) => (RULES.sameValue(value, "") ? field.normal : value);
     const is = (value) => RULES.sameValue(held(current), held(value));
     if (is(now)) continue;
-    const ours = applied[row]?.fields ?? {};
     if (!is(was) && !(Object.hasOwn(ours, id) && is(ours[id]))) clashes.push(`${id}: the page picks ${JSON.stringify(now)}, but the config changed from ${JSON.stringify(was)} to ${JSON.stringify(current)} after the page was built`);
     else edits.push(RULES.sameValue(now, "") ? { path: id, unset: true } : { path: id, value: stored(id, now) });
   }
-  const next = edits.reduce((so, { path, value }) => withSetting(so, path.split("."), value ?? at(DEFAULTS, path)), config);
+  const next = edits.reduce((so, { path, value, keys = path.split(".") }) => withSetting(so, keys, value ?? at(DEFAULTS, path)), config);
   const isOn = (so, feature) => featureStates(so, plugins).find((each) => each.id === feature).on;
   for (const [feature, on] of switched) {
     if (isOn(next, feature) === on) continue;
@@ -150,8 +175,16 @@ function appliedTo(file, hash) {
   }
 }
 
-/** The picks of a page carried out before that its answers now take back: the config holds them by now, so leaving them out undoes nothing. */
-export const takenBack = (before, answers) => Object.entries(before ?? {}).flatMap(([row, value]) => Object.keys(value?.fields ?? {}).filter((id) => !Object.hasOwn(answers?.[row]?.fields ?? {}, id)));
+/**
+ * The picks of a page carried out before that its answers now take back: the config holds them by now, so leaving them
+ * out undoes nothing. One given whole is not taken back when the page shows it as what the setting is now, as after
+ * another suggestion for it, or when the config holds something else since.
+ */
+export const takenBack = (before, answers, questions = [], config = {}) => Object.entries(before ?? {}).flatMap(([row, value]) => Object.entries(value?.fields ?? {}).filter(([id, picked]) => {
+  if (Object.hasOwn(answers?.[row]?.fields ?? {}, id)) return false;
+  const field = questions.find((q) => q.id === row)?.fields.find((each) => each.id === id);
+  return field?.kind !== "whole" || (!RULES.sameJson(field.value, picked) && isDeepStrictEqual(own(config, field.keys) ?? null, asHeld(field.keys, picked)));
+}).map(([id]) => id));
 
 const USAGE = `Usage: wf config --ask [row or setting] | npx wf ask page -    then    wf config --from ${PAGE_ID} [--starters] [--write]`;
 
@@ -161,7 +194,7 @@ const USAGE = `Usage: wf config --ask [row or setting] | npx wf ask page -    th
  * the config too since the page was built, or a file it cannot read.
  */
 export async function runSettingsPage(root, [flag, word, ...rest], log = console.log) {
-  const { loadConfig, projectGiven, resolveConfig } = await import("./config.mjs");
+  const { loadConfig, projectGiven } = await import("./config.mjs");
   const { enabledPlugins } = await import("./switches.mjs");
   const { askDir, ID } = await import("../../ask/lib/life/store.mjs");
   const { VIEW_DIR } = await import("../../ask/lib/view/view.mjs");
@@ -202,7 +235,7 @@ export async function runSettingsPage(root, [flag, word, ...rest], log = console
   // What this page's answers did before, kept beside it, so a change undone on it after it was written is not taken for no change.
   const done = join(askDir(join(root, VIEW_DIR), word), "applied.json");
   const applied = appliedTo(done, spec.hash);
-  const back = takenBack(applied, answers.answers);
+  const back = takenBack(applied, answers.answers, spec.questions, config);
   if (back.length) {
     log(`This page was carried out before, and its answers now leave out ${back.join(", ")}, which the config has since. Nothing written: build the page again with npx wf config --ask | npx wf ask page -, and change it back there.`);
     return 2;

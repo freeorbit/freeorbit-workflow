@@ -32,7 +32,7 @@ wf ask wait setup
 
 - `open` says where the page is; bring it into view as the `ask-page` skill says. Run `wait` in the background, and say in one line, starting **Waiting on the ask page:**, that it asks for the project, its features, and a check. Ask nothing in the chat meanwhile.
 - **What it asks.** This project: its name and kind, the agent tools, each person, and each part of the product, with the branches, commits, and hooks of a repository that has a history. Then the features and their main settings. Then a check of it all. What the repository shows is filled in, and says where it was seen.
-- **When `wait` prints More asked**, answer from what the project says, in place, with `wf ask more setup <row> --md -`, then `wait` again.
+- **When `wait` prints More asked**, answer from what the project says, in place, with `wf ask more setup <row> --md -`, then `wait` again. When the answer is a setting, add it with `--recommend`, as `[{ "setting", "value", "why" }]`: it waits there with Use it, and picks nothing itself.
 
 **No page.** Where no browser can show one, ask with the question tool, in batches of up to four: each person's name, GitHub name, email, and roles (`owner`, `designer`, `developer`, `reviewer`; one person alone holds them all), each part of the product (an id, a story prefix of two to five capitals, and a folder under `docs/`), and which features to use. Write `.cache/workflow-init.json` and give it to `wf init` in step 3; for a repository with a history, `wf init --survey` prints what each setting would be:
 
