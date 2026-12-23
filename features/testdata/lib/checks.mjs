@@ -2,7 +2,7 @@
 // it and the warnings it prints, as index.mjs's header lists them.
 
 import { bare } from "../../docs/lib/table.mjs";
-import { matcher } from "../../config/lib/config.mjs";
+import { CHOICES, matcher } from "../../config/lib/config.mjs";
 import { readStories, riskLines } from "../../docs/lib/stories.mjs";
 import { ACCEPTANCE_IN_TEXT, CHECK_OR_RULE_IN_TEXT, LETTER, OLD, RULE_IN_TEXT, prefixesOf, qualify, splitId } from "../../docs/lib/ids/ids.mjs";
 import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
@@ -51,7 +51,7 @@ export function testdataProblems({ config, tracked, files }) {
   for (const area of config.areas) {
     if (area.kind !== undefined && !KINDS.includes(area.kind)) problems.push(`.workflow/config.json: area ${area.id} kind "${area.kind}" is not one of ${KINDS.join(", ")}`);
   }
-  if (!["high", "all"].includes(config.testdata.chunkScope ?? "high")) problems.push(`.workflow/config.json: testdata.chunkScope "${config.testdata.chunkScope}" is not high or all; until it is one, the chunk end holds every line`);
+  if (!Object.keys(CHOICES["testdata.chunkScope"]).includes(config.testdata.chunkScope ?? "high")) problems.push(`.workflow/config.json: testdata.chunkScope "${config.testdata.chunkScope}" is not high or all; until it is one, the chunk end holds every line`);
   for (const category of config.testdata.categories) {
     if (!category?.name) problems.push(`.workflow/config.json: a testdata.categories entry has no name`);
   }

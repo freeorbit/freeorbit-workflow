@@ -60,7 +60,8 @@ export const commands = {
       console.log("Usage: wf hooks <install | pre-commit | pre-push>");
       return 2;
     }
-    const { code, lines } = runHook(root, loadConfig(root), hook, { args });
+    // Every commit and push waits for this, so what a later version refuses is left for the other commands to warn of.
+    const { code, lines } = runHook(root, loadConfig(root, process.env, null), hook, { args });
     for (const line of lines) console.error(line);
     return code;
   },

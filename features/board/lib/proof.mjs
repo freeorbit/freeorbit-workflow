@@ -3,13 +3,14 @@
 // and said in the client's words (voice.mjs). A test's name, a walk's note, and a walker's name go only when they pass
 // the same check as a work item's text, and a name only when `people` lists the person; else the plain words stand.
 
+import { CHOICES } from "../../config/lib/config.mjs";
 import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
 import { proofPath, readProofFile } from "../../docs/lib/logs/proof.mjs";
 import { leakChecker } from "../../docs/lib/plan.mjs";
 import { PROOF_SAID } from "./voice.mjs";
 
-/** board.proof's values: off; summary, each line's mark with who walked it; steps, with a test's name and a walk's note too. */
-export const PROOF_MODES = ["off", "summary", "steps"];
+/** board.proof's values, off, summary, and steps, as the config says what each shows. */
+export const PROOF_MODES = Object.keys(CHOICES["board.proof"]);
 
 // What the work item check cannot see in a proof file's cell, which turned each backtick into a quote: code, as a tag,
 // a call, a brace, camelCase, or snake_case; and a way to reach someone, as an email address or a phone number.

@@ -20,7 +20,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { merge, parseJson, unknownKeys, valueProblems } from "../../config/lib/config.mjs";
+import { merge, parseJson, soonRefused, unknownKeys, valueProblems } from "../../config/lib/config.mjs";
+import { areaProblems } from "../../config/lib/areas.mjs";
 import { SCHEMA_LINK } from "../../config/lib/doc.mjs";
 import { decisionFiles, emptyFile } from "../../docs/lib/logs/decisions.mjs";
 import { emptyOpen, emptyResolved } from "../../docs/lib/logs/questions.mjs";
@@ -54,9 +55,8 @@ export function answerProblems(answers, { kept = false } = {}) {
   for (const name of answers.plugins ?? []) if (!PLUGINS.includes(name)) problems.push(`answers: no kit plugin ${name}; one of ${PLUGINS.join(", ")}`);
   if (answers.plugins && !answers.plugins.includes("core")) problems.push("answers: plugins must include core");
   for (const area of answers.areas ?? []) {
-    if (!/^[a-z][a-z0-9-]*$/.test(area.id ?? "")) problems.push(`answers: area id ${JSON.stringify(area.id)} is not lowercase words joined by hyphens`);
-    if (!/^[A-Z]{2,5}$/.test(area.prefix ?? "")) problems.push(`answers: area ${area.id} needs a story prefix of 2 to 5 capitals`);
-    if (!area.docs?.startsWith("docs/") || !relativeInside(area.docs)) problems.push(`answers: area ${area.id} needs a docs folder under docs/`);
+    // init writes each area's first docs, so here its folder must be said.
+    problems.push(...areaProblems([{ ...area, docs: area.docs ?? "" }]).map((problem) => `answers: ${problem}`));
   }
   const config = configFrom(answers);
   problems.push(...unknownKeys(config).map((key) => `answers: config has ${key}, which the kit does not know`));
@@ -65,11 +65,19 @@ export function answerProblems(answers, { kept = false } = {}) {
   const full = merge(DEFAULTS, config);
   for (const file of [...starterFiles(full, answers.plugins ?? []).keys()]) if (!relativeInside(file)) problems.push(`answers: ${file} is not a path inside the project`);
   // A bad value, such as a branch pattern that does not compile, stops init before it writes anything.
+  // So does what a config that loads is only warned of: a new one has no reason to start with it.
   if (!problems.length) problems.push(...valueProblems(merge(DEFAULTS, config), config).map((problem) => `answers: ${problem}`));
+  if (!problems.length) problems.push(...soonRefused(merge(DEFAULTS, config), config).map(({ text }) => `answers: ${text}`));
   if (!problems.length) problems.push(...roleProblems(merge(DEFAULTS, config)));
   // A feature on without one it needs, such as e2e with no stack picked, is a set-up wf doctor fails from its first run.
   if (!problems.length && !kept) problems.push(...requireProblems(featureStates(merge(DEFAULTS, config), [PLUGIN])).map((problem) => `answers: ${problem}`));
   return problems;
+}
+
+/** Where the review's own docs go, in the first area's folder: review.threatModel and review.hotPaths. */
+export function reviewDocs(areas) {
+  const docs = areas[0]?.docs ?? "docs";
+  return { threatModel: `${docs}/threat-model.md`, hotPaths: `${docs}/hot-paths.md` };
 }
 
 /** The project's .workflow/config.json from the answers. */
@@ -80,8 +88,7 @@ export function configFrom(answers) {
   const picked = answers.plugins ?? [];
   const off = FEATURES.filter((feature) => feature.auto.plugins && !feature.auto.plugins.some((name) => picked.includes(name)));
   // The threat model and the hot paths doc are the review's, so a project that starts without it names neither.
-  const docs = areas[0]?.docs ?? "docs";
-  const review = off.some((feature) => feature.id === "review") ? {} : { review: { threatModel: `${docs}/threat-model.md`, hotPaths: `${docs}/hot-paths.md` } };
+  const review = off.some((feature) => feature.id === "review") ? {} : { review: reviewDocs(areas) };
   // The release skill's prepare branch and commit are release/..., so a project with the release plugin has that scope.
   const scopes = [...new Set([...(answers.scopes ?? []), ...areas.map((area) => area.id), ...((answers.plugins ?? []).includes("release") ? ["release"] : []), "workflow"])];
   const base = {

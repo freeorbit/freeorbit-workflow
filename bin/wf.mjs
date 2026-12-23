@@ -4,6 +4,7 @@
 //   wf doc:facts [status | growth]
 //   wf doc:check
 //   wf config [key]    the project's settings over the defaults, as JSON, or one by its dotted path; docs/workflow/config.md says why
+//   wf config set <key> <value> ... [--starters] [--write] | unset <key> ... [--starters] [--write]   change settings in .workflow/config.json: checked first, a dry run with its diff, then every sync
 //   wf features [check <id>]   each feature, on or off, and why; check exits 0 when one is on, 1 when off, 2 when it cannot say
 //   wf features --ask [id] | --from <id> [--write]   a page of the switches for wf ask page -, and its answers applied
 //   wf roles [--write] the Who decides block, or write it into AGENTS.md

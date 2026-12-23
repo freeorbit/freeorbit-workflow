@@ -4,6 +4,30 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.28.0: change any setting from the terminal or the chat
+
+A setting was changed by a hand edit of `.workflow/config.json`, then the right syncs, and a value of the wrong kind passed for 263 of the 306 settings. Now one command checks a change, shows it, writes it, and brings the project in step. Step 2 of the design in [docs/features/settings-page.md](docs/features/settings-page.md).
+
+### Upgrading
+
+1. Pin `v2.28.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Run `npx wf config`. A line that ends "It loads for now; a later version of the kit refuses it" names a value to mend, with `npx wf config set <key> <value>`. Your project keeps working until then: the next release refuses it.
+
+### Added
+
+- **`wf config set <key> <value> ...` and `wf config unset <key> ...`** change settings. Each is a dry run with the file's diff until `--write`. It writes only what differs from the default, and only the lines of that setting change. A value of `-` is read from stdin, and settings that need each other go in one call.
+- **Everything is checked first, and every problem said at once:** unknown keys, words, kinds of value, roles, areas, check groups, the board's names, and what each feature needs.
+- **It mends a config the kit refuses to load.** What was wrong before is said, and does not stop a change to something else.
+- **After a write it syncs** the docs, agent files, and GitHub files, and says what is left by hand: the branch ruleset, the labels, a file or an area whose setting now names another place.
+- **`--starters`** makes the files `wf init` would have made for a feature turned on later, or an area added later, and sets what they need. Without it they are only named, with the command that makes them.
+
+### Changed
+
+- **A value of the wrong kind is warned of** when the config loads, such as text where a number goes. So is a word that is none of a setting's own in `team`, `kind`, `github.plan`, `ai.tools`, `testdata.chunkChecks`, `testdata.chunkScope`, `board.provider`, `board.screenshots.rows`, and `board.proof`. The git hooks do not check it, so a commit takes no longer.
+- **An editor** marks both in `.workflow/config.json`, and says what each word means on hover.
+- **`wf features --from`** writes through the same code, so it keeps the file's layout, and names the starter files of a feature it turns on.
+- **`wf init`** refuses answers with either.
+
 ## v2.27.1: setup and the features page leave a project that works
 
 Five faults found while designing a settings page ([docs/features/settings-page.md](docs/features/settings-page.md)): setup could leave a project broken from its first run, and switching features on a page could undo a hand edit or leave a workflow behind.

@@ -11,6 +11,7 @@ import { DEFAULTS } from "./defaults.mjs";
 import { readJsonFile } from "../../../shared/json.mjs";
 import { git } from "../../../shared/process.mjs";
 import { refProblems } from "./refs.mjs";
+import { MAPS, typeProblems } from "./types.mjs";
 import { FEATURE_IDS, SWITCH } from "../../index.mjs";
 import { realWithinOf } from "../../../shared/files.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
@@ -32,8 +33,8 @@ export function merge(base, override) {
   return out;
 }
 
-// Maps a project fills with its own names, so their keys are not checked.
-export const OPEN = new Set(["decisions", "docs.words", "testdata.commands", "testdata.limits.allow", "design.kinds", "app.databases", "review.languages", "github.check.groups", "app.web.sizes", "screens.stress", "release.commands", "board.workItems.plans", "board.workItems.people", "board.clients"]);
+// Maps a project fills with its own names, so their keys are not checked; types.mjs lists them, with what each name holds.
+export const OPEN = new Set(Object.keys(MAPS));
 
 /** Keys a kit version took out. A project that still sets one keeps working; the key does nothing. */
 export const RETIRED = new Set(["testdata.limits.checks", "screens.headless", "screens.jobsMax", "screens.display", "board.show.analysisSamples"]);
@@ -55,8 +56,49 @@ export const OPEN_CHOICES = {
   print: "nothing opens, not even the browser pane; the address is printed for the person",
 };
 
-/** The values a setting takes, where it is one of a few words, each with what it means. */
+/** The values a setting takes, where it is one of a few words, each with what it means. For a setting that is a list, the words its entries take. */
 export const CHOICES = {
+  team: {
+    solo: "one person holds every role, and nothing is flagged for sign-off",
+    team: "several people, and each question goes to who holds the role that owns it",
+  },
+  kind: {
+    app: "a desktop or web app, whose rules come from its stories and flows",
+    "domain-product": "a product whose rules come from a domain expert and source documents too",
+    "data-pipeline": "an import or reporting job, whose rules come from its input contracts and outputs",
+    integration: "a sync with another system, whose rules come from its API and limits",
+    catalog: "guides or listings from public sources, checked by a reviewer",
+  },
+  "github.plan": {
+    free: "rulesets and branch protection on a public repository only",
+    pro: "rulesets on private repositories too, for one person",
+    team: "rulesets on private repositories too, for an organization",
+    enterprise: "as team, for an enterprise",
+  },
+  "ai.tools": {
+    claude: "Claude Code",
+    opencode: "OpenCode, whose agent and command files wf ai:sync writes",
+    codex: "Codex, whose skill stubs in .agents/skills wf ai:sync writes",
+  },
+  "testdata.chunkChecks": {
+    fail: "the chunk end fails",
+    warn: "it is said, and the chunk end passes",
+    off: "nothing is checked",
+  },
+  "testdata.chunkScope": {
+    high: "the lines tagged Risk: high or in a story tagged high as a whole; an unproven low-risk line is only counted",
+    all: "every line",
+  },
+  "board.provider": { monday: "monday.com, the only one" },
+  "board.screenshots.rows": {
+    all: "every screen-list row naming the story, Frame and Screen rows",
+    framed: "Frame rows only",
+  },
+  "board.proof": {
+    off: "not shown",
+    summary: "each line marked checked by a test, walked and by whom, coming later, disputed, or not checked, with the count, which the delivery note gives too",
+    steps: "as summary, with a test's name and a walk's note as well",
+  },
   "screens.runs.review.show": SHOW,
   "screens.runs.build.show": SHOW,
   "ask.open": OPEN_CHOICES,
@@ -113,19 +155,43 @@ export const CHOICES = {
 };
 
 /**
+ * The settings whose words were not checked when the config loaded before v2.28.0. Another word there, as a value of
+ * another kind anywhere, is only warned of, so an upgrade stops no project; the release after refuses both (soonRefused).
+ */
+export const NEW_CHOICES = new Set(["team", "kind", "github.plan", "ai.tools", "testdata.chunkChecks", "testdata.chunkScope", "board.provider", "board.screenshots.rows", "board.proof"]);
+
+const at = (obj, path) => path.split(".").reduce((value, key) => value?.[key], obj);
+
+/** Each setting in `paths` whose value is not one of its words in CHOICES, or, for a list, that is empty or holds another. */
+function wordProblems(config, paths) {
+  return paths.flatMap((path) => {
+    const words = Object.keys(CHOICES[path]);
+    const value = at(config, path);
+    if (!Array.isArray(at(DEFAULTS, path))) return words.includes(value) ? [] : [`${path} is ${words.join(", ")}, not ${JSON.stringify(value)}`];
+    return Array.isArray(value) && value.length && value.every((word) => words.includes(word)) ? [] : [`${path} is a list of one or more of ${words.join(", ")}, not ${JSON.stringify(value)}`];
+  });
+}
+
+/**
+ * What a config that loads is warned of, and a later version refuses: a value of another kind than its setting takes,
+ * as { path, text }, and then a word not among a setting's choices, where that was not checked before. `given` is the
+ * project's own file. A value of the wrong kind is not judged for its word too.
+ */
+export function soonRefused(config, given) {
+  const types = typeProblems(given);
+  const mistyped = new Set(types.map(({ path }) => path.join(".")));
+  const paths = [...NEW_CHOICES].filter((path) => at(given, path) !== undefined && !mistyped.has(path));
+  return [...types, ...wordProblems(config, paths).map((text) => ({ text }))];
+}
+
+/**
  * Values the kit cannot use: a word not among a setting's choices, a window
  * shown headless, or jobs that are not a whole number from 1 to 16, or more
  * than one with "screen", which is always one. `given` is the project's own
  * file, so a default is never blamed.
  */
 export function valueProblems(config, given = config) {
-  const at = (obj, path) => path.split(".").reduce((value, key) => value?.[key], obj);
-  const problems = [];
-  for (const [path, meanings] of Object.entries(CHOICES)) {
-    const words = Object.keys(meanings);
-    const value = at(config, path);
-    if (!words.includes(value)) problems.push(`${path} is ${words.join(", ")}, not ${JSON.stringify(value)}`);
-  }
+  const problems = wordProblems(config, Object.keys(CHOICES).filter((path) => !NEW_CHOICES.has(path)));
   // A language's files are a list of globs, so a review knows which rubric covers which file.
   for (const [name, globs] of Object.entries(config.review?.languages ?? {})) {
     if (!Array.isArray(globs) || !globs.length || globs.some((glob) => typeof glob !== "string" || !glob)) problems.push(`review.languages.${name} is a list of globs, such as ["**/*.rs"], not ${JSON.stringify(globs)}`);
@@ -321,25 +387,48 @@ export function staleKitHint(root, running = () => readJsonFile(join(KIT_ROOT, "
   }
 }
 
+/** A project's settings over a person's own, over the defaults. A list of the logs the project does not set follows where its logs are, so a moved log keeps its merge and its checks. */
+export function resolveConfig(given, own = {}) {
+  const config = merge(merge(DEFAULTS, own), given);
+  const globs = logGlobs(config);
+  // merge keeps a default's own object where the project sets none, so docs is copied before it is written to.
+  config.docs = { ...config.docs };
+  for (const key of ["union", "history", "written"]) if (given.docs?.[key] === undefined) config.docs[key] = globs[key];
+  return config;
+}
+
+// What was warned of already, as a command loads the config several times over.
+const warned = new Set();
+
 /**
  * The project's config over a person's own settings, over the defaults: a
  * setting the project gives wins, one it leaves out is the person's. Throws
- * on a key the kit does not know.
+ * on a key the kit does not know. What a later version will refuse goes to
+ * `warn`, once a process, on stderr unless given; null leaves that check
+ * out, for the git hooks, which every commit waits for.
  */
-export function loadConfig(root, env = process.env) {
+export function loadConfig(root, env = process.env, warn = console.error) {
   const path = join(root, CONFIG_PATH);
   const given = existsSync(path) ? readJsonFile(path, CONFIG_PATH) : {};
   const unknown = unknownKeys(given);
   if (unknown.length) throw new Error(`${CONFIG_PATH}: unknown key ${unknown.join(", ")}${staleKitHint(root)}`);
   const own = userConfig(env);
-  const config = merge(merge(DEFAULTS, own), given);
-  // A list of the logs the project does not set follows where its logs are, so a moved log keeps its merge and its checks.
-  const globs = logGlobs(config);
-  // merge keeps a default's own object where the project sets none, so docs is copied before it is written to.
-  config.docs = { ...config.docs };
-  for (const key of ["union", "history", "written"]) if (given.docs?.[key] === undefined) config.docs[key] = globs[key];
-  const problems = valueProblems(config, given);
+  let config;
+  let problems;
+  try {
+    config = resolveConfig(given, own);
+    problems = valueProblems(config, given);
+  } catch (error) {
+    // A value of the wrong kind, such as text where a group goes, stops the code that reads it: say which, not how.
+    const types = typeProblems(given);
+    throw types.length ? new Error(`${CONFIG_PATH}: ${types.map(({ text }) => text).join("; ")}${staleKitHint(root)}`, { cause: error }) : error;
+  }
   if (problems.length) throw new Error(`${CONFIG_PATH}: ${problems.join("; ")}${staleKitHint(root)}`);
+  if (warn) for (const { text } of soonRefused(config, given)) {
+    const line = `${CONFIG_PATH}: ${text}. It loads for now; a later version of the kit refuses it`;
+    if (!warned.has(line)) warn(line);
+    warned.add(line);
+  }
   return config;
 }
 

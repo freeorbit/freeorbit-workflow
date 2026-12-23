@@ -42,6 +42,7 @@ The workflow comes from the `freeorbit-workflow` kit, a public MIT repo installe
 | OpenCode | The `skills` path in the committed `opencode.json` |
 
 - **Settings.** `.workflow/config.json` holds the project's paths, areas, scopes, loose docs, scans, and extensions. `npx wf config` prints every setting over the kit's defaults, and [config.md](config.md) says what each does and why.
+- **Changing one.** Use `npx wf config set <key> <value>`, not a hand edit: say what its dry run shows, and add `--write` once the person agrees. It works on a config the kit refuses to load too.
 - **Workflow docs.** Each doc in `docs/workflow/` that starts with a "From the freeorbit-workflow kit" line is written by `npx wf docs sync`. The project's own parts sit between a `wf:local` pair and are edited in place; the rest changes in the kit. `doc:check` fails an edit outside the parts.
 - **Who decides.** The block in `AGENTS.md` is written from `people` and `decisions` in `.workflow/config.json`. After changing either, run `npx wf roles --write`; `doc:check` fails a stale block.
 <!-- wf:local ci -->

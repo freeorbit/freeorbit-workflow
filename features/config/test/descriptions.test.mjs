@@ -25,7 +25,12 @@ test("the schema closes every group but the open maps, and carries the meaning, 
   assert.deepEqual(schema.properties.design.properties.size.default, [1280, 800]);
   assert.match(schema.properties.design.properties.size.description, /exported at.*Default: \[1280,800\]\. Why: /);
   assert.ok(schema.properties.$schema);
-  assert.match(hover("team"), /^"solo" for one person.*Default: "solo"\./);
+  // A default of null or [] says no type, so the shape does; a list's words are its entries'.
+  assert.deepEqual(schema.properties.app.properties.web.properties.size.type, ["array", "null"]);
+  assert.deepEqual(schema.properties.check.properties.steps.items, { type: "object" });
+  assert.deepEqual(schema.properties.ai.properties.tools.items, { type: "string", enum: ["claude", "opencode", "codex"] });
+  assert.match(hover("ai.tools"), / Any of: "claude" Claude Code; /);
+  assert.match(hover("team"), /^Whether one person holds every role.*One of: "solo" one person holds every role.*Default: "solo"\./);
 });
 
 test("the reference doc gives each section's defaults as JSON with comments", () => {
@@ -50,7 +55,7 @@ test("the reference doc gives each section's defaults as JSON with comments", ()
 /** Enough of JSON Schema for the kit's: type, properties, and additionalProperties. Returns the paths that fail. */
 function invalid(schema, value, path = "") {
   const kind = value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
-  if (schema.type && schema.type !== kind && !(schema.type === "number" && kind === "number")) return [`${path || "(root)"}: ${kind}, not ${schema.type}`];
+  if (schema.type && ![schema.type].flat().includes(kind)) return [`${path || "(root)"}: ${kind}, not ${schema.type}`];
   if (kind !== "object") return [];
   return Object.entries(value).flatMap(([key, inner]) => {
     const child = schema.properties?.[key];

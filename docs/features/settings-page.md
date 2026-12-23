@@ -1,11 +1,11 @@
 # The settings page
 
-One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here. Research, 2026-12-23. The five faults it found are fixed in v2.27.1; the rest is not built, and the Open list below is the owner's to settle.
+One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here. Research, 2026-12-23. The five faults it found are fixed in v2.27.1, and the writer is built in v2.28.0; the rest is not, and the Open list below is the owner's to settle.
 
 ## What there is
 
 - **`wf features --ask`** switches features on a page: one grid of auto, on, and off. It shows no settings.
-- **No command writes a setting.** `wf config` only reads, so a change is a hand edit of `.workflow/config.json`, then the right syncs.
+- **No command wrote a setting** before v2.28.0. `wf config` only read, so a change was a hand edit of `.workflow/config.json`, then the right syncs.
 - **`/workflow-init`** asks in the chat, four questions at a time, and writes an answers file for `wf init`.
 - **The words exist.** Every setting has a description and a default, and 100 of the 306 have a reason of their own. They are written for hover and the reference doc, not for a page.
 
@@ -48,19 +48,21 @@ A new `settings` template of the ask page, always `local`, built by the kit from
 
 ## The writer
 
-`wf config set` and `unset`, a dry run unless `--write`, and the same code behind the page.
+Built in v2.28.0: `wf config set` and `unset`, a dry run unless `--write`. The page calls the same code, `planEdits` and `writePlan` in `features/config/lib/write.mjs`, with a list of `{ path, value }` or `{ path, unset: true }`, then `syncAll` in `aftersync.mjs`.
 
-- **It writes only what differs** from the default, in place, and keeps the file's layout.
-- **It checks everything first:** unknown keys, words, types, roles, and what each feature needs. Today a value of the wrong type passes for 263 of the 306 settings.
-- **It refuses a setting changed in the file** since the page was built, as `wf features --from` does since v2.27.1.
-- **It runs every sync after,** and makes the starter files `wf init` would have made for a feature turned on later.
+- **It writes only what differs** from the default, in place, and keeps the file's layout. An edit counts only when the text reads back as what was asked; else the file is written whole. `ask.notify`, `ask.remind`, and `ask.open` are written even at the default, since left out they are each person's own.
+- **It checks everything first:** unknown keys, words, types, roles, areas, check groups, the board's names, and what each feature needs. A value of the wrong type used to pass for 263 of the 306 settings.
+- **An upgrade stops no project.** A wrong type, and a word outside the nine new word lists, is a warning when the config loads, and refused from the release after v2.28.0 (`soonRefused` in `config.mjs`). `set` refuses both now.
+- **It mends a config the kit refuses to load.** What was wrong before is said and does not stop an edit; what the edit makes wrong does.
+- **The page must refuse a setting changed in the file** since it was built, as `wf features --from` does since v2.27.1. The writer itself refuses only a file that changed while it ran.
+- **It runs every sync after,** says what no sync can do, such as the branch ruleset, and offers the starter files `wf init` would have made for a feature or an area added later; `--starters` makes them.
 
 ## Order of work
 
 | Step | What lands | Size |
 | --- | --- | --- |
 | 1 | The five faults, in v2.27.1 | Small |
-| 2 | The writer, and the word lists missing from `CHOICES` | Medium |
+| 2 | The writer, and the word lists missing from `CHOICES`: built in v2.28.0 | Medium |
 | 3 | A label, a line, and a level for about 71 main settings, held by a test | Small in code, slow to write |
 | 4 | The page for an existing project, the review's row first, to judge how it feels | Large |
 | 5 | Going back and forth | Medium |
@@ -71,7 +73,7 @@ Steps 2, 4, and 6 are each a good place to stop.
 
 ## To keep in mind
 
-- **Adding an area later** makes no docs folder or stories file, and `doc:check` says nothing. Changing its prefix or folder means moving files and IDs.
+- **Adding an area later** makes its docs folder and stories file only with `--starters`, and `doc:check` says nothing. Changing its prefix or folder means moving files and IDs.
 - **An older kit refuses a newer setting** as an unknown key, so a teammate who has not upgraded is stopped. The page should say when a setting is newer than the version pinned.
 - **Turning a feature off mid-work** can leave open findings, and links to docs that went. The row should say so before it is sent.
 - **The setup skill is inside the plugin** it installs. How a person starts in an empty repository needs its own answer.

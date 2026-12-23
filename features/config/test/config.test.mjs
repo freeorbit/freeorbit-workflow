@@ -135,6 +135,42 @@ test("a setting of a few words refuses a word it does not take, as the schema li
   }
 });
 
+test("what a later version refuses loads, and is warned of once: a value of the wrong kind, and a word not checked before", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-soon-"));
+  mkdirSync(join(root, ".workflow"));
+  const load = (given) => {
+    writeFileSync(join(root, ".workflow/config.json"), JSON.stringify(given));
+    const said = [];
+    loadConfig(root, { WF_USER_CONFIG: join(root, "none") }, (line) => said.push(line));
+    return said;
+  };
+  assert.deepEqual(load({ team: "team", kind: "catalog", ai: { tools: ["codex"] }, github: { plan: "pro" } }), []);
+  const later = "It loads for now; a later version of the kit refuses it";
+  assert.deepEqual(load({ team: "crew", docs: { blockWords: "60" } }), [
+    `.workflow/config.json: docs.blockWords is a number, not text. ${later}`,
+    `.workflow/config.json: team is solo, team, not "crew". ${later}`,
+  ]);
+  // The git hooks, which every commit waits for, leave the check out.
+  assert.equal(loadConfig(root, { WF_USER_CONFIG: join(root, "none") }, null).team, "crew");
+  assert.deepEqual(load({ team: "crew", docs: { blockWords: "60" } }), [], "said once a process, as a command loads the config more than once");
+  // Each of the settings whose words are new, and a list by its entries.
+  for (const [path, bad] of [["kind", "website"], ["github.plan", "gold"], ["ai.tools", ["claude", "cursor"]], ["ai.tools", []], ["testdata.chunkChecks", "maybe"], ["testdata.chunkScope", "low"], ["board.proof", "all"], ["board.screenshots.rows", "none"], ["board.provider", "trello"]]) {
+    const given = path.split(".").reduceRight((inner, key) => ({ [key]: inner }), bad);
+    const said = load(given);
+    assert.equal(said.length, 1, path);
+    assert.ok(said[0].includes(` ${path} is `) && said[0].endsWith(later), said[0]);
+  }
+});
+
+test("a config whose wrong kind of value stops the code that reads it says which value, not how it failed", () => {
+  const root = mkdtempSync(join(tmpdir(), "wf-kind-"));
+  mkdirSync(join(root, ".workflow"));
+  writeFileSync(join(root, ".workflow/config.json"), JSON.stringify({ logs: "docs/log" }));
+  assert.throws(() => loadConfig(root), /config\.json: logs is a group of settings, \{ \.\.\. \}, not text/);
+  writeFileSync(join(root, ".workflow/config.json"), "[]");
+  assert.throws(() => loadConfig(root), /config\.json: the config is a group of settings/);
+});
+
 test("the log lists follow a log the project moves, and a retired key still loads", () => {
   const root = mkdtempSync(join(tmpdir(), "wf-logs-"));
   mkdirSync(join(root, ".workflow"));
