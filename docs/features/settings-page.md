@@ -1,12 +1,12 @@
 # The settings page
 
-One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here. Research, 2026-12-23. Steps 1 to 4 of the order of work below are built, up to v2.29.0; the rest is not, and the Open list is the owner's to settle.
+One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here. Research, 2026-12-23. Steps 1 to 4 and 6 of the order of work below are built, up to v2.30.0; the rest is not, and the Open list is the owner's to settle.
 
 ## What there is
 
 - **`wf features --ask`** switches features on a page: one grid of auto, on, and off. It shows no settings.
 - **No command wrote a setting** before v2.28.0. `wf config` only read, so a change was a hand edit of `.workflow/config.json`, then the right syncs.
-- **`/workflow-init`** asks in the chat, four questions at a time, and writes an answers file for `wf init`.
+- **`/workflow-init`** asked in the chat before v2.30.0, four questions at a time, and wrote an answers file for `wf init`.
 - **The words exist.** Every setting has a description and a default, and 100 of the 306 have a reason of their own. They are written for hover and the reference doc, not for a page.
 
 ## What the research found
@@ -66,7 +66,7 @@ Built in v2.28.0: `wf config set` and `unset`, a dry run unless `--write`. The p
 | 3 | A label and a line for the main settings, and what each value means, held by a test: built in v2.29.0, for 50 of them | Small in code, slow to write |
 | 4 | The page for an existing project: built in v2.29.0, with every row, but not yet the search and the other settings under each feature | Large |
 | 5 | Going back and forth | Medium |
-| 6 | A new project's three steps, and `/workflow-init` on them | Medium |
+| 6 | A new project's three steps, and `/workflow-init` on them: built in v2.30.0 | Medium |
 | 7 | New settings listed after an upgrade | Small |
 
 Steps 2, 4, and 6 are each a good place to stop.
@@ -76,7 +76,7 @@ Steps 2, 4, and 6 are each a good place to stop.
 - **Adding an area later** makes its docs folder and stories file only with `--starters`, and `doc:check` says nothing. Changing its prefix or folder means moving files and IDs.
 - **An older kit refuses a newer setting** as an unknown key, so a teammate who has not upgraded is stopped. The page should say when a setting is newer than the version pinned.
 - **Turning a feature off mid-work** can leave open findings, and links to docs that went. The row should say so before it is sent.
-- **The setup skill is inside the plugin** it installs. How a person starts in an empty repository needs its own answer.
+- **The setup skill is inside the plugin** it installs, so a person adds the plugin first, and the skill runs the plugin's own copy of the kit until the project has one.
 - **Not tried yet:** Safari, Firefox, a screen reader, the desktop app's own pane, and any person but the author.
 
 ## Open

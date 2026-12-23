@@ -251,6 +251,10 @@
   }
   let waitedOn = null;
   /** The tab's title says how many asks are waiting, and a new one can be told as a notification. */
+  // The tab's title: how many asks wait, then the page's own, which a set-up starts with its step.
+  let titleLead = "";
+  let titleWords = spec.title;
+  const titled = (words = titleWords) => { titleWords = words; document.title = `${titleLead}${words}`; };
   function waitingSignals(items) {
     const own = items.find((i) => i.href === here);
     const since = off.has("waiting") ? null : own?.waitingSince ?? null;
@@ -264,7 +268,8 @@
     }
     if (!off.has("tabcount")) {
       const n = items.filter((i) => i.state === "waiting" || i.state === "partial").length;
-      document.title = `${since ? "● " : ""}${n ? `(${n}) ` : ""}${spec.title}`;
+      titleLead = `${since ? "● " : ""}${n ? `(${n}) ` : ""}`;
+      titled();
     }
     if (!off.has("notify")) notifier.check(items, here);
   }

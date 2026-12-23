@@ -99,7 +99,7 @@
     if (written || !carried) for (const k of keys) local.drop(k);
   }
   // On a team server the answers are the shared ones, which every open page keeps the same (78-collab.js).
-  const A = structuredClone(data.collab ? data.working?.answers ?? {} : draft?.answers ?? data.previous?.answers ?? {});
+  const A = structuredClone(data.collab ? data.working?.answers ?? {} : draft?.answers ?? data.previous?.answers ?? (settings ? S.startAnswers(qs) : {}));
   const answered = S.answered;
   const byId = new Map(qs.map((q) => [q.id, q]));
   // A follow-up whose earlier answer does not fit is not asked: it is neither shown nor open.
@@ -138,12 +138,19 @@
   function undo() {
     const then = history.undo(A);
     if (!then) return toast("Nothing to undo.");
-    restore(then);
+    showing(() => restore(then));
     toast("Undone.", "Redo", redo);
   }
   function redo() {
     const then = history.redo(A);
-    if (then) restore(then);
+    if (then) showing(() => restore(then));
+  }
+  /** Make a change to the answers, and in a set-up go to the step where it shows. */
+  function showing(change) {
+    const before = stepped ? structuredClone(A) : null;
+    change();
+    const moved = before && qs.find((q) => JSON.stringify(before[q.id]) !== JSON.stringify(A[q.id]));
+    if (moved && moved.step !== stepAt && stepAt < 3) showStep(moved.step);
   }
   function changed(id) {
     persist();
@@ -207,7 +214,10 @@
   const oneAsk = qs.filter((q) => !q.showIf).length === 1;
   const takeAllBtn = h("button", { class: "btn", type: "button", title: `${oneAsk ? "Take the recommendation" : "Take all recommendations"} (⇧R)`, onclick: () => takeAll() }, h("span", { class: "long" }, oneAsk ? "Take the recommendation" : "Take all recommendations"), h("span", { class: "short" }, oneAsk ? "Take it" : "Take all"), h("kbd", { class: "hint" }, "⇧R"));
   const markOpenBtn = h("button", { class: "btn", type: "button", onclick: (e) => markPop(e.currentTarget) }, h("span", { class: "long" }, "Mark open as…"), h("span", { class: "short" }, "Mark…"));
-  const sendBtn = h("button", { class: "btn primary", type: "button", onclick: () => trySend() }, "Send", h("kbd", null, "Ctrl ↵"));
+  const sendBtn = h("button", { class: "btn primary", type: "button", onclick: (e) => {
+    // The second press of a double click is no second yes: in a set-up the button goes on, and then sends.
+    if (e.detail < 2) trySend();
+  } }, "Send", h("kbd", null, "Ctrl ↵"));
   const footer = h("footer", { class: "commit" }, h("div", { class: "row" }, statusEl, selbar, takeAllBtn, markOpenBtn, sendBtn));
   const toastEl = h("div", { class: "toast", role: "status", "aria-live": "polite" });
   app.append(header, h("div", { class: "shell" }, rail, content), footer, toastEl);

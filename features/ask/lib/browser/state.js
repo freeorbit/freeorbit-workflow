@@ -178,8 +178,55 @@ window.wfAskState = (() => {
     if (f.kind === "many") return Array.isArray(value) && value.every(known) ? "" : "Some of the choices.";
     if (f.kind === "number") return f.whole && typeof value === "number" && !Number.isInteger(value) ? "A whole number." : fieldProblem({ kind: "number", min: f.min, max: f.max }, value);
     if (f.kind === "numbers") return Array.isArray(value) && value.length <= 50 && value.every((x) => typeof x === "number" && Number.isFinite(x)) ? "" : "Numbers, with a comma between.";
+    if (f.kind === "rows") return rowsProblems(f, value)[0]?.said ?? "";
     if (f.kind === "list") return Array.isArray(value) && value.length <= 50 && value.every((x) => line(x) && x.trim()) ? "" : "Words, with a comma between.";
     return line(value) ? "" : "One line, at most 300 characters.";
+  }
+  /** The shapes a cell's text may be held to, each with what to say when it is not: named here, so a spec brings no pattern of its own to run. */
+  const SHAPES = {
+    email: [/^[^\s@]+@[^\s@]+$/, "An email address."],
+    handle: [/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/, "Letters, digits, and hyphens, with no @."],
+    slug: [/^[a-z][a-z0-9-]*$/, "Lowercase words joined by hyphens."],
+    prefix: [/^[A-Z]{2,5}$/, "Two to five capitals, as in APP-12."],
+    docs: [/^docs(?:\/(?!\.\.?(?:\/|$))[^\\/:*?"<>|]+)+$/, "A folder under docs/."],
+  };
+  /** Whether a value is a list of rows with only these columns. */
+  const isRows = (f, value) => Array.isArray(value) && value.length <= 50 && value.every((r) => Boolean(r) && typeof r === "object" && !Array.isArray(r) && Object.keys(r).every((k) => f.columns.some((c) => c.id === k)));
+  /**
+   * What is wrong in a setting of rows, each { row, column, problem, said }, `said` with the row's number: a cell that
+   * is empty, of the wrong shape, or twice; and, past one row, a word of a column that must be covered which no row has.
+   */
+  function rowsProblems(f, value) {
+    const out = [];
+    const add = (row, column, problem) => out.push({ row, column: column?.id ?? null, problem, said: row == null ? problem : `${row + 1}: ${column.label}: ${problem}` });
+    if (!isRows(f, value)) return [{ row: null, column: null, problem: "A list of rows.", said: "A list of rows." }];
+    value.forEach((r, i) => {
+      for (const c of f.columns) {
+        // A cell is read without the spaces around it, as it is written.
+        const trim = (x) => (typeof x === "string" ? x.trim() : x);
+        const v = trim(r[c.id]);
+        if (c.options.length) {
+          if (v != null && !(Array.isArray(v) && v.every((x) => c.options.some((o) => o.id === x)))) add(i, c, "Some of the choices.");
+        } else if (v != null && (typeof v !== "string" || v.length > 200 || /[\r\n]/.test(v))) add(i, c, "One line, at most 200 characters.");
+        else if (v && SHAPES[c.shape] && !SHAPES[c.shape][0].test(v)) add(i, c, SHAPES[c.shape][1]);
+        else if (v && c.unique && value.findIndex((x) => trim(x[c.id]) === v) < i) add(i, c, "Used above already.");
+        if (c.must && isBlank(v) && !(c.cover && value.length === 1)) add(i, c, "Needed.");
+      }
+    });
+    // One row holds every word of such a column, so it is asked only from the second on.
+    for (const c of f.columns.filter((each) => each.cover && value.length > 1)) {
+      const none = c.options.filter((o) => !value.some((r) => Array.isArray(r[c.id]) && r[c.id].includes(o.id))).map((o) => o.label);
+      if (none.length) add(null, c, `Nobody has ${none.join(", ")}.`);
+    }
+    return out;
+  }
+  /** What a cell takes from its row's first one while nothing is typed there: an area's story capitals, or its docs folder. */
+  function derived(c, first) {
+    const words = String(first ?? "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    if (!words.length) return "";
+    if (c.derive === "docs") return `docs/${words.join("-")}`;
+    const letters = words.map((w) => w.replace(/[^a-z]/g, "")).filter(Boolean);
+    return (letters.length > 1 ? letters.map((w) => w[0]).join("") : (letters[0] ?? "").slice(0, 3)).slice(0, 5).toUpperCase();
   }
   const settingsRows = (qs) => qs.filter((q) => q.type === "settings");
   /** Every row that turning one to `to` turns with it: on, what it needs; off, what needs it. Itself first. */
@@ -242,10 +289,19 @@ window.wfAskState = (() => {
         else if (moved) changes.push({ row: q.id, id: f.id, was: f.value, now: value, because: null });
         // Asked for only where the page brought it about: its row turned on, the setting it needs changed, or itself emptied.
         const brought = f.needs && changes.some((c) => c.row === q.id && c.id === f.needs.field);
-        if (f.must && isBlank(value) && (moved || turned || brought)) missing.push({ row: q.id, id: f.id });
+        if (f.must && isBlank(typeof value === "string" ? value.trim() : value) && (moved || turned || brought || f.always)) missing.push({ row: q.id, id: f.id });
       }
     }
     return { on, because, changes, missing, wrong };
+  }
+  /** The picks a page begins with: each setting and switch something in the project gives a start, as if the person picked it. */
+  function startAnswers(qs) {
+    const A = {};
+    for (const q of settingsRows(qs)) {
+      for (const f of q.fields) if (f.start) setSetting(A, q, f, JSON.parse(JSON.stringify(f.start.value)));
+      if (q.switch?.start) setSwitch(qs, A, q, q.switch.start.on);
+    }
+    return prune(A);
   }
   /** Turn a row on or off: a pick the other way on any row this turns with it goes, and one that changes nothing is none. */
   function setSwitch(qs, A, q, to) {
@@ -282,6 +338,7 @@ window.wfAskState = (() => {
   /** A setting's value in words: its options' labels, or what is typed. */
   function settingWords(f, value) {
     if (isBlank(value)) return "empty";
+    if (f.kind === "rows") return value.map((r) => r[f.columns[0].id]).filter(Boolean).join(", ") || "empty";
     const label = (x) => f.options.find((o) => o.id === x)?.label ?? String(x);
     return (Array.isArray(value) ? value : [value]).map(label).join(", ");
   }
@@ -432,5 +489,5 @@ window.wfAskState = (() => {
     }
     return parts.filter(Boolean).join(" ");
   }
-  return { answered, inNote, PAGE, waitingAsks, addedOption, progressOf, shown, launchCommand, shellWord, detailsRun, fieldProblem, formDone, onScale, recs, clearAnswer, clearDecide, setDecide, toggleDecide, setChoice, takeRecommendation, prune, carry, settingProblem, settingValue, settingShown, settingsState, setSwitch, setSetting, recommendedSettings, settingsAnswers, settingWords, pickedWords, sameValue, sharedOptions, optionsInRow, asRecommended, rowShows, History };
+  return { answered, inNote, PAGE, waitingAsks, addedOption, progressOf, shown, launchCommand, shellWord, detailsRun, fieldProblem, formDone, onScale, recs, clearAnswer, clearDecide, setDecide, toggleDecide, setChoice, takeRecommendation, prune, carry, settingProblem, settingValue, settingShown, settingsState, setSwitch, setSetting, recommendedSettings, settingsAnswers, settingWords, pickedWords, startAnswers, SHAPES, isRows, rowsProblems, derived, sameValue, sharedOptions, optionsInRow, asRecommended, rowShows, History };
 })();

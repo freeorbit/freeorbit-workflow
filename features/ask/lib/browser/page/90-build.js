@@ -20,7 +20,7 @@
     }
     if (!served) questionsView.append(h("div", { class: "notice" }, data.offline ? "Answer here, then use Copy answers or Save answers file in the ⋯ menu, and send them back." : "This page is open without its server, so Send copies the answers for the chat."));
     if (draft?.at && !data.previous) {
-      const n = h("div", { class: "notice", role: "status" }, h("span", { class: "grow" }, carried ? `Kept your answers from the page before, from ${clock(new Date(draft.at))}; check any question that changed.` : `Restored your draft from ${clock(new Date(draft.at))}.`), h("button", { class: "btn", type: "button", onclick: () => { snapshot(); for (const k of Object.keys(A)) delete A[k]; persist(); qs.forEach((q) => uis.get(q.id)?.sync()); refresh(); n.remove(); toast("Draft discarded.", "Undo", undo); } }, "Discard"));
+      const n = h("div", { class: "notice", role: "status" }, h("span", { class: "grow" }, carried ? `Kept your answers from the page before, from ${clock(new Date(draft.at))}; check any question that changed.` : `Restored your draft from ${clock(new Date(draft.at))}.`), h("button", { class: "btn", type: "button", onclick: () => { snapshot(); restore(settings ? S.startAnswers(qs) : {}); n.remove(); toast("Draft discarded.", "Undo", undo); } }, "Discard"));
       questionsView.append(n);
     } else if (draft?.at && data.previous && !sameAnswers(draft.answers, data.previous.answers)) {
       // Changed after a send and not sent again: the draft is what shows, so the notice says so, and the way back.

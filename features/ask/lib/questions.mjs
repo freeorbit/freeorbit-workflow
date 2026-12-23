@@ -7,7 +7,9 @@ import { RULES } from "./rules.mjs";
 export const TYPES = ["one", "many", "text", "rank", ...RICH_TYPES];
 /** Sizes the richer questions keep to, so one question stays one question. */
 export const ANSWER_LIMITS = { rows: 40, edits: 30, fields: 20, settings: 80, owners: 12, owner: 40, steps: 1000 };
-const SETTING_KINDS = ["choice", "many", "text", "number", "numbers", "list"];
+const SETTING_KINDS = ["choice", "many", "text", "number", "numbers", "list", "rows"];
+/** What fills a column of a rows setting from its first one, while nothing is typed there: story capitals, or a docs folder. */
+const DERIVES = ["", "prefix", "docs"];
 const FIELD_KINDS = ["text", "long", "number", "check", "select", "date"];
 export const DECIDE = ["agent", "later"];
 const QID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
@@ -70,6 +72,15 @@ function placing(rec, rows, values, where, problems, what) {
   return Object.keys(rec).length ? { ...rec } : null;
 }
 
+/** A column of a rows setting, such as each person's email: text, or several of a few words, with the shape its text is held to. */
+function column(c, at, problems) {
+  if (!c || !QID.test(str(c.id))) { problems.push(`${at}: a column has an id`); return null; }
+  const options = list(c.options).map((o, j) => option(o, `${at} option ${j + 1}`, problems)).filter(Boolean);
+  if (c.derive != null && !DERIVES.includes(c.derive)) problems.push(`${at}: derive is one of ${DERIVES.slice(1).join(", ")}`);
+  if (c.shape != null && !Object.hasOwn(RULES.SHAPES, c.shape)) problems.push(`${at}: shape is one of ${Object.keys(RULES.SHAPES).join(", ")}`);
+  return { id: c.id, label: str(c.label || c.id), placeholder: str(c.placeholder), options, must: c.must === true, unique: c.unique === true, shape: Object.hasOwn(RULES.SHAPES, str(c.shape)) ? c.shape : "", derive: str(c.derive), cover: c.cover === true };
+}
+
 /** One setting of a settings row: its control, what it is now, its default, and what is recommended here, each a value it can hold. */
 function setting(f, at, problems) {
   if (!f || !QID.test(str(f.id))) { problems.push(`${at}: a setting has an id, its path`); return null; }
@@ -78,7 +89,9 @@ function setting(f, at, problems) {
   const picks = kind === "choice" || kind === "many";
   const options = picks ? list(f.options).map((o, j) => option(o, `${at} option ${j + 1}`, problems)).filter(Boolean) : [];
   if (picks && options.length < 2) problems.push(`${at}: a ${kind} setting has at least two options`);
-  const out = { id: f.id, label: str(f.label || f.id), kind, options, help: str(f.help), placeholder: str(f.placeholder), unit: str(f.unit), min: f.min ?? null, max: f.max ?? null, whole: f.whole === true, must: f.must === true, value: f.value ?? "", normal: f.normal ?? "", recommended: null, needs: null };
+  const out = { id: f.id, label: str(f.label || f.id), kind, options, help: str(f.help), placeholder: str(f.placeholder), unit: str(f.unit), min: f.min ?? null, max: f.max ?? null, whole: f.whole === true, must: f.must === true || f.must === "always", always: f.must === "always", value: f.value ?? "", normal: f.normal ?? "", start: null, recommended: null, needs: null, ...(kind === "rows" ? { columns: list(f.columns).map((c, i) => column(c, `${at} column ${i + 1}`, problems)).filter(Boolean), add: str(f.add || "Add one") } : {}) };
+  if (kind === "rows" && !out.columns.length) problems.push(`${at}: a rows setting has columns`);
+  if (kind === "rows") unique(out.columns, at, "column", problems);
   const holds = (value, what) => {
     const wrong = RULES.settingProblem(out, value);
     if (wrong) problems.push(`${at} (${out.id}): ${what} is not a value it can hold: ${JSON.stringify(value)}`);
@@ -89,6 +102,13 @@ function setting(f, at, problems) {
     if (!str(f.recommended.why)) problems.push(`${at}: a recommendation says why, or is left out`);
     out.recommended = { value: f.recommended.value ?? "", why: str(f.recommended.why), from: str(f.recommended.from) };
     holds(out.recommended.value, "recommended");
+  }
+  // What it begins with, picked for the person because something here says so.
+  if (f.start != null) {
+    out.start = { value: f.start.value ?? "", from: str(f.start.from) };
+    // A list may begin unfinished, with a name still to give, but never as something else than its rows.
+    if (kind !== "rows") holds(out.start.value, "start");
+    else if (!RULES.isRows(out, out.start.value)) problems.push(`${at} (${out.id}): start is a list of rows, each with only its columns`);
   }
   if (f.needs != null) out.needs = { field: str(f.needs.field), is: f.needs.is == null ? null : [f.needs.is].flat().map(str) };
   return out;
@@ -102,8 +122,10 @@ function settingsRow(out, raw, where, problems) {
   out.switch = null;
   if (raw.switch != null) {
     if (!QID.test(str(raw.switch.id)) || typeof raw.switch.on !== "boolean") problems.push(`${where}: a switch has an id, its setting's path, and on, true or false`);
-    else out.switch = { id: raw.switch.id, on: raw.switch.on, needs: list(raw.switch.needs).map(str) };
+    else out.switch = { id: raw.switch.id, on: raw.switch.on, needs: list(raw.switch.needs).map(str), start: typeof raw.switch.start?.on === "boolean" ? { on: raw.switch.start.on, from: str(raw.switch.start.from) } : null };
   }
+  if (raw.step != null && raw.step !== 1 && raw.step !== 2) problems.push(`${where}: step is 1, the facts asked first, or 2`);
+  out.step = raw.step === 1 ? 1 : 2;
   if (!out.switch && !out.fields.length) problems.push(`${where}: a row has a switch, settings, or both`);
   for (const f of out.fields) if (f.needs && !out.fields.some((each) => each.id === f.needs.field && each !== f)) problems.push(`${where}: ${f.id} needs ${f.needs.field}, which is not another setting of its row`);
   out.recommended = null;

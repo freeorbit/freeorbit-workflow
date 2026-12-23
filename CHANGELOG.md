@@ -4,6 +4,30 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.30.0: a project is set up on one page, in three steps
+
+Setting a project up took several rounds of questions in the chat, four at a time, and an answers file written by the agent. Now `/workflow-init` asks on one page, begun with what the repository shows, and says every file it would write before it writes one. Step 6 of the design in [docs/features/settings-page.md](docs/features/settings-page.md).
+
+### Upgrading
+
+1. Pin `v2.30.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Nothing to set. A project that is set up already has nothing to do with this; its settings are on `npx wf config --ask`.
+
+### Added
+
+- **`wf init --ask`** prints the page that sets a project up, for `wf ask page -`, in three steps: this project, its features, and a check of it all. It needs no install and no config first.
+- **It starts from what the repository shows,** and says where each was seen: the name in the README, you from your git settings, each app of a monorepo as a part of the product, the branch names, the hook runner, the database, and the kind of app. With no app yet, app testing and end-to-end tests start off.
+- **People and parts of the product** are lists on the page. A part's story prefix and docs folder follow from its name, and with two people or more every role must be held by someone.
+- **`wf init --from setup [--base <branch>] [--write]`** prints the config as it will be and each file written, merged, kept, replaced, or left, and with `--write` sets the project up as `wf init <answers.json>` does, which takes `--dry-run` for the same list.
+- **Ask pages** take `"steps": true` on a `settings` page, a `rows` setting, and a `start` for what is picked from the beginning.
+
+### Changed
+
+- **A repository whose work lands on `master`,** or another branch, is set up on it where git's `origin/HEAD` is not set, as after a first push. It used to be taken for `main`, and the hooks let a direct commit through.
+- **A set-up that would stop part way,** at a file where a folder goes or an `opencode.json` that is not JSON, stops before it writes anything. An action the project's own workflows name by a tag is said, and no longer ends it with exit 1.
+- **A hooks folder named by `core.hooksPath`** is recommended for `hooks.chain`, on the settings page too, so it goes on running.
+- **`/workflow-init`** asks on that page, and runs the plugin's own copy of the kit until the project has one, so nothing is downloaded to ask. The question tool is for where no page can show.
+
 ## v2.29.0: the features and their settings on one page
 
 Features could be switched on a page, but not set, and a setting was changed one command at a time by someone who knew its name. Now one page shows each feature with its switch and its main settings, what each is now, its default, and what is recommended here and why. Steps 3 and 4 of the design in [docs/features/settings-page.md](docs/features/settings-page.md).

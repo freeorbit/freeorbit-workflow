@@ -132,7 +132,7 @@ export function recommendations(root, config) {
   if (config.app.doc && Array.isArray(config.e2e.reads) && !config.e2e.reads.length) say("e2e.reads", [config.app.doc], "It holds the commands and stand-ins the tester needs, and the tester reads only the docs it is allowed.", "It is your app-testing doc");
 
   if (Array.isArray(config.ai?.tools) && config.ai.tools.includes("opencode") && config.ai.tools.length > 1 && !has(".opencode") && !has("opencode.json")) say("ai.tools", config.ai.tools.filter((tool) => tool !== "opencode"), "Nothing here shows that anyone uses OpenCode, and this would add its files to the repository.", "There is no .opencode folder or opencode.json");
-  const runner = config.hooks.chain ? null : hookRunner(root);
+  const runner = config.hooks.chain ? null : hookRunner(root, git(root, ["config", "core.hooksPath"], { quiet: true }).trim());
   if (runner?.chain) say("hooks.chain", runner.chain, "Your project uses these hooks already, and they stop running unless they are named here.", `Found ${runner.found}`);
 
   const { github } = config;

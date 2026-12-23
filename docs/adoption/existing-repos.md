@@ -61,7 +61,7 @@ A team member on Windows cannot run the hooks or the checks today.
 
 ## Setting up an existing repository
 
-`/workflow-init` runs `wf init --survey`, read only, then asks the questions below in its one batch, beside today's, and leaves out any the repository already answers.
+Since v2.30.0 `/workflow-init` asks these on the page that sets a project up ([settings-page.md](../features/settings-page.md)), which reads the repository itself and starts from what it already does. `wf init --survey` prints the same, read only, for where no page can show.
 
 ### What it reads first
 
@@ -77,7 +77,7 @@ For a repository that already exists, the recommended answer to each question is
 - **Branch names.** The kit's `<scope>/<slug>`, or the pattern the read found.
 - **Commit subjects.** Scope first, or ref first.
 - **Hooks.** Chain the runner it found, or none.
-- **Where work is tracked.** Whether chunks carry an outside ref, with its pattern, and the tracker's statuses as the build order's groups.
+- **Where work is tracked.** Whether chunks carry an outside ref, with its pattern, and the tracker's statuses as the build order's groups. The page does not ask it: `wf config set buildOrder.groups` sets them later.
 
 ### What it writes
 

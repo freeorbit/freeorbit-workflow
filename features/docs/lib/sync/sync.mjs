@@ -326,7 +326,7 @@ export function handWritten(text) {
 }
 
 /** True when git ignores a file in this clone, such as a personal CLAUDE.md; false outside a clone. */
-function ignored(root, file) {
+export function ignored(root, file) {
   try {
     execFileSync(gitProgram(), ["check-ignore", "-q", "--", file], { cwd: root, stdio: "ignore" });
     return true;

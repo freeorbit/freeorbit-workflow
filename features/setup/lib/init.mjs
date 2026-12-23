@@ -356,13 +356,13 @@ const gitOrNothing = (root) => (args) => {
 };
 
 /**
- * Write what init writes into `root` from the answers `given`: the config, the starter files, and package.json,
+ * What init writes into `root` from the answers `given`, with nothing written: the config, the starter files, and package.json,
  * .claude/settings.json, .claude/launch.json, and .gitignore merged with what the project has. A file init does not
  * merge is never overwritten, and everything is read and checked before the first write, so a bad file stops init with
  * nothing changed. `templates`, by name, fills the review's starters; by default the review's files.mjs gives them.
- * Returns [path, what happened] for each file.
+ * Returns { file, text, what } for each file: written, merged, kept, or, for one that is in step, null.
  */
-export function writeStarter(root, given, { templates } = {}) {
+export function starterPlan(root, given, { templates } = {}) {
   // With no base in the answers, the remote's default branch is the base, as the survey reads it.
   const answers = given.base ? given : { ...given, base: remoteBase(gitOrNothing(root)) };
   const read = (file) => (existsSync(path.join(root, file)) ? readFileSync(path.join(root, file), "utf8") : null);
@@ -391,18 +391,21 @@ export function writeStarter(root, given, { templates } = {}) {
   const outside = plan.map(([file]) => file).filter((file) => !relativeInside(file));
   if (outside.length) throw new Error(`refusing to write outside the project: ${outside.join(", ")}`);
 
-  const report = [];
-  for (const [file, text, merges] of plan) {
+  return plan.map(([file, text, merges]) => {
     const full = path.join(root, file);
     const there = existsSync(full);
-    if (there && !merges) {
-      report.push([file, "kept, already there"]);
-      continue;
-    }
-    if (there && readFileSync(full, "utf8") === text) continue;
-    mkdirSync(path.dirname(full), { recursive: true });
-    writeFileSync(full, text);
-    report.push([file, there ? "merged" : "written"]);
+    if (there && !merges) return { file, text, what: "kept, already there" };
+    return { file, text, what: !there ? "written" : readFileSync(full, "utf8") === text ? null : "merged" };
+  });
+}
+
+/** Write what starterPlan plans. Returns [path, what happened] for each file, those in step already left out. */
+export function writeStarter(root, given, options = {}) {
+  const plan = starterPlan(root, given, options).filter(({ what }) => what);
+  for (const { file, text, what } of plan) {
+    if (what.startsWith("kept")) continue;
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
   }
-  return report;
+  return plan.map(({ file, what }) => [file, what]);
 }

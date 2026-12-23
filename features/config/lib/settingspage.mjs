@@ -33,7 +33,7 @@ export function kindOf(path, options) {
 /** A config's value as the page holds it: a choice as its word, true and false too, and no value as "". */
 const shown = (kind, value) => (value == null ? "" : kind === "choice" ? String(value) : value);
 /** A page's value as the config holds it. */
-const stored = (path, value) => (typeof at(DEFAULTS, path) === "boolean" ? value === "true" : value);
+export const stored = (path, value) => (typeof at(DEFAULTS, path) === "boolean" ? value === "true" : value);
 
 /** Why a setting cannot be on the page, or "": its value now is one its control cannot hold, such as a very long command. */
 const unshown = (field) => RULES.settingProblem(field, field.value) || (field.kind === "list" && field.value.some((each) => each.includes(",") || each !== each.trim()) ? "an entry holds a comma, which parts them on the page" : "") || (field.options.some(({ id }) => !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(id)) ? "its value is no plain word" : "");
@@ -57,13 +57,9 @@ function fieldOf(words, config, recommended) {
   };
 }
 
-/**
- * The page's spec. `states` is each feature's state, `recommended` what is recommended here by path, each { value, why,
- * from }, `open` the row to open, and `asked` the time, which makes each page another, so answers given over an older
- * config are never taken for picks over this one.
- */
-export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = "", recommended = {} } = {}) {
-  const features = ROWS.map((row) => {
+/** The page's rows, the features first, in the registry's order, then what is always on: from the config, each feature's state, and what is recommended here by path. */
+export function pageRows(config, states, recommended = {}) {
+  const rows = ROWS.map((row) => {
     const state = states.find((each) => each.id === row.id);
     const all = row.settings.map((words) => fieldOf({ ...words, must: words.must || featureOf(row.id)?.auto.setting === words.path }, config, recommended[words.path]));
     // One value the page cannot hold leaves out its setting, and what needs it, never the whole page.
@@ -76,6 +72,15 @@ export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = 
       fields,
     };
   });
+  return [...FEATURE_IDS.map((feature) => rows.find((row) => row.id === feature)), ...rows.filter((row) => !row.switch)].filter(Boolean);
+}
+
+/**
+ * The page's spec. `states` is each feature's state, `recommended` what is recommended here by path, each { value, why,
+ * from }, `open` the row to open, and `asked` the time, which makes each page another, so answers given over an older
+ * config are never taken for picks over this one.
+ */
+export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = "", recommended = {} } = {}) {
   return {
     id,
     title: config.project ? `${config.project}: workflow settings` : "Workflow settings",
@@ -85,8 +90,7 @@ export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = 
     off: ["changes"],
     asked,
     ...(open ? { open } : {}),
-    // The features first, in the registry's order, then what is always on.
-    features: [...FEATURE_IDS.map((feature) => features.find((row) => row.id === feature)), ...features.filter((row) => !row.switch)].filter(Boolean),
+    features: pageRows(config, states, recommended),
   };
 }
 
@@ -220,7 +224,7 @@ export async function runSettingsPage(root, [flag, word, ...rest], log = console
   }
   if (ready.problems.length) {
     for (const each of ready.problems) log(`FAIL ${each}`);
-    log("Nothing written: change it on the page, and send it again.");
+    log(`Nothing written. Say on the page what to change, with npx wf ask reply ${word} <row> "...", which asks it again with its answers kept, then wait for it again.`);
     return 1;
   }
   const write = rest.includes("--write");
