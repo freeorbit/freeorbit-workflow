@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -10,6 +10,7 @@ import { merge } from "../lib/config.mjs";
 import { DEFAULTS } from "../lib/defaults.mjs";
 import { FEATURE_IDS, featureStates } from "../../index.mjs";
 import { chosenSwitches, featuresSpec, planSwitches, withSwitches } from "../lib/featurespage.mjs";
+import { RULES } from "../../ask/lib/rules.mjs";
 import { normalize } from "../../ask/lib/spec.mjs";
 import { adviceProblems, groupingAdvice, lengthProblems } from "../../ask/lib/advice.mjs";
 
@@ -70,7 +71,7 @@ test("wf features --ask prints the page, and --from applies its answers, refusin
   assert.equal(wf("features", "--from", "features").status, 2, "no answers yet");
   const answers = (rows, hash = spec.hash) => {
     mkdirSync(join(root, ".cache", "view", "answers"), { recursive: true });
-    writeFileSync(join(root, ".cache", "view", "answers", "features.json"), JSON.stringify({ hash, answers: { switches: { rows } } }));
+    writeFileSync(join(root, ".cache", "view", "answers", "features.json"), JSON.stringify({ hash, answers: { [spec.questions[0].id]: { rows } } }));
   };
   answers({ design: "off" }, "an-older-page");
   const stale = wf("features", "--from", "features", "--write");
@@ -98,6 +99,114 @@ test("wf features --ask prints the page, and --from applies its answers, refusin
   assert.equal(again.status, 0);
   assert.match(again.stdout, /synced to it anyway/);
   assert.equal(wf("features", "--from", "features", "--force").status, 2, "a word it does not take says how to use it");
+});
+
+/** The kit installed and locked at a commit, which a generated workflow installs it at. */
+function pinKit(root) {
+  writeFileSync(join(root, "package.json"), JSON.stringify({ devDependencies: { "freeorbit-workflow": "github:freeorbit/freeorbit-workflow#v2.27.0" } }));
+  writeFileSync(join(root, "package-lock.json"), JSON.stringify({ lockfileVersion: 3, packages: { "node_modules/freeorbit-workflow": { version: "2.27.0", resolved: `git+ssh://git@github.com/freeorbit/freeorbit-workflow.git#${"a".repeat(40)}` } } }));
+  mkdirSync(join(root, "node_modules", "freeorbit-workflow"), { recursive: true });
+  writeFileSync(join(root, "node_modules", "freeorbit-workflow", "package.json"), JSON.stringify({ version: "2.27.0" }));
+}
+
+/** A git project with this config, its features page built and answered with `rows`, and wf run in it. */
+function answered(config, rows) {
+  const root = mkdtempSync(join(tmpdir(), "wf-features-page-"));
+  roots.push(root);
+  execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });
+  mkdirSync(join(root, ".workflow"));
+  const write = (value) => writeFileSync(join(root, ".workflow", "config.json"), JSON.stringify(value));
+  write(config);
+  const wf = (...args) => spawnSync(process.execPath, [WF, ...args], { cwd: root, encoding: "utf8" });
+  const { spec } = normalize(JSON.parse(wf("features", "--ask").stdout));
+  mkdirSync(join(root, ".cache", "view", "ask", "features"), { recursive: true });
+  writeFileSync(join(root, ".cache", "view", "ask", "features", "spec.json"), JSON.stringify(spec));
+  mkdirSync(join(root, ".cache", "view", "answers"), { recursive: true });
+  // A sent page names every row, the ones left as they were too.
+  const all = { ...spec.questions[0].recommended, ...rows };
+  writeFileSync(join(root, ".cache", "view", "answers", "features.json"), JSON.stringify({ hash: spec.hash, answers: { [spec.questions[0].id]: { rows: all } } }));
+  return { root, wf, write, features: () => JSON.parse(readFileSync(join(root, ".workflow", "config.json"), "utf8")).features };
+}
+
+test("each features page asks a new question, so a page built again never starts from picks sent before a hand edit", () => {
+  const { wf } = answered({ project: "demo" }, {});
+  const ask = () => normalize(JSON.parse(wf("features", "--ask").stdout));
+  const [one, two] = [ask(), ask()];
+  assert.deepEqual([...one.problems, ...two.problems], []);
+  assert.notEqual(one.spec.hash, two.spec.hash, "answers to the first are not the second's");
+  const sent = { [one.spec.questions[0].id]: { rows: { design: "off" } } };
+  assert.deepEqual({ ...RULES.carry(sent, two.spec.questions) }, {}, "nor are they carried to it");
+  assert.equal(chosenSwitches(sent, { features: {} }).design, "off", "and they are read from the page they were sent on");
+});
+
+test("a switch changed in the config after the page was built is kept, and said, when the page left it alone", () => {
+  const { wf, write, features } = answered({ project: "demo" }, { release: "off" });
+  write({ project: "demo", features: { design: "off" } });
+  const dry = wf("features", "--from", "features");
+  assert.equal(dry.status, 0, dry.stdout + dry.stderr);
+  assert.match(dry.stdout, /^design: kept off, as the config has it now; the page was built with auto$/m);
+  assert.doesNotMatch(dry.stdout, /design: off to auto/);
+  assert.equal(wf("features", "--from", "features", "--write").status, 0);
+  assert.deepEqual(features(), { design: "off", release: "off" });
+});
+
+test("a switch changed both in the config and on the page stops the write, naming both", () => {
+  const { wf, write, features } = answered({ project: "demo", features: { design: "off" } }, { design: "on" });
+  write({ project: "demo" });
+  const found = wf("features", "--from", "features", "--write");
+  assert.equal(found.status, 2, found.stdout + found.stderr);
+  assert.match(found.stdout, /design: the page picks on, but the config changed from off to auto after the page was built/);
+  assert.equal(features(), undefined, "nothing written");
+  // The same change made in both places is no clash.
+  write({ project: "demo", features: { design: "on" } });
+  assert.equal(wf("features", "--from", "features").status, 0);
+});
+
+test("--write brings the GitHub files in step too, and says when the ruleset no longer fits", () => {
+  const { root, wf } = answered({ project: "demo", github: { public: true }, review: { gates: { pr: "light" } } }, { review: "off", e2e: "off" });
+  pinKit(root);
+  const synced = wf("github", "sync");
+  assert.equal(synced.status, 0, synced.stderr);
+  const workflow = join(root, ".github", "workflows", "review.yml");
+  assert.ok(existsSync(workflow));
+  const applied = wf("features", "--from", "features", "--write");
+  assert.equal(applied.status, 0, applied.stdout + applied.stderr);
+  assert.ok(!existsSync(workflow), "review's workflow goes with review");
+  assert.equal(wf("github", "check").status, 0);
+  assert.match(applied.stdout, /Docs, agent files, and GitHub files are in step/);
+  assert.match(applied.stdout, /wf github ruleset/, "a ruleset applied before still requires the check that went");
+  assert.match(applied.stdout, /wf doc:check/);
+});
+
+test("the ruleset is spoken of when a feature with a required check was turned off by hand after the page was built", () => {
+  const config = { project: "demo", github: { public: true }, review: { gates: { pr: "light" } } };
+  const { wf, write } = answered(config, { release: "off" });
+  write({ ...config, features: { review: "off", e2e: "off" } });
+  const applied = wf("features", "--from", "features", "--write");
+  assert.equal(applied.status, 0, applied.stdout + applied.stderr);
+  assert.match(applied.stdout, /^review: kept off/m);
+  assert.match(applied.stdout, /wf github ruleset/);
+});
+
+test("an action the project's own workflow names by a tag is said, and does not fail the switch", () => {
+  const { root, wf } = answered({ project: "demo" }, { release: "off" });
+  mkdirSync(join(root, ".github", "workflows"), { recursive: true });
+  writeFileSync(join(root, ".github", "workflows", "ci.yml"), "jobs:\n  test:\n    steps:\n      - uses: actions/checkout@v4\n");
+  const applied = wf("features", "--from", "features", "--write");
+  assert.equal(applied.status, 0, applied.stdout + applied.stderr);
+  assert.match(applied.stdout, /ci\.yml:4: actions\/checkout@v4 is not pinned/);
+  assert.match(applied.stdout, /are in step/);
+});
+
+test("a project still on the 1.x plugins gets no workflow for a feature the move switches off", () => {
+  const { root, wf } = answered({ project: "demo", review: { prComment: true } }, {});
+  mkdirSync(join(root, ".claude"), { recursive: true });
+  writeFileSync(join(root, ".claude", "settings.json"), JSON.stringify({ enabledPlugins: { "core@freeorbit-workflow": true, "design@freeorbit-workflow": true } }));
+  pinKit(root);
+  const applied = wf("features", "--from", "features", "--write");
+  assert.equal(applied.status, 0, applied.stdout + applied.stderr);
+  assert.ok(!existsSync(join(root, ".github", "workflows", "review.yml")));
+  assert.equal(wf("github", "check").status, 0);
 });
 
 test("what --ask and --from cannot do says so with exit 2, never 1, which means a pick was refused", () => {

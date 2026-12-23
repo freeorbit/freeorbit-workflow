@@ -15,7 +15,7 @@
 //     "kit": { "tag": "v0.21.0" },
 //     "config": { "design": { "source": "png" }, "ai": { "tools": ["claude"] } } }
 
-import { FEATURES, featureStates, hook, MARKETPLACE, OLD_PLUGINS, PLUGIN } from "../../index.mjs";
+import { FEATURES, featureStates, hook, MARKETPLACE, OLD_PLUGINS, PLUGIN, requireProblems } from "../../index.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -46,8 +46,8 @@ import { AI_TOOLS } from "./ai.mjs";
  */
 export const initFeatures = (config) => new Set(featureStates(config, [PLUGIN]).filter((state) => state.on).map((state) => state.id));
 
-/** The problems with a set of answers, before anything is written. */
-export function answerProblems(answers) {
+/** The problems with a set of answers, before anything is written. `kept`: the project has a config already, which init keeps, so the answers' features are not the ones it will have. */
+export function answerProblems(answers, { kept = false } = {}) {
   const problems = [];
   for (const key of ["project", "people", "areas", "plugins"]) if (!answers[key]?.length) problems.push(`answers: ${key} is missing`);
   if (!answers.kit?.tag) problems.push("answers: kit.tag is missing, such as v0.21.0");
@@ -67,6 +67,8 @@ export function answerProblems(answers) {
   // A bad value, such as a branch pattern that does not compile, stops init before it writes anything.
   if (!problems.length) problems.push(...valueProblems(merge(DEFAULTS, config), config).map((problem) => `answers: ${problem}`));
   if (!problems.length) problems.push(...roleProblems(merge(DEFAULTS, config)));
+  // A feature on without one it needs, such as e2e with no stack picked, is a set-up wf doctor fails from its first run.
+  if (!problems.length && !kept) problems.push(...requireProblems(featureStates(merge(DEFAULTS, config), [PLUGIN])).map((problem) => `answers: ${problem}`));
   return problems;
 }
 

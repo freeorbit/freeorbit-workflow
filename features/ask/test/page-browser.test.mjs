@@ -148,6 +148,22 @@ test("Take all answers the follow-ups its answers bring into view, and leaves aw
   assert.equal(answers["hold-why"], undefined);
 });
 
+test("a follow-up taken away and brought back at once is there when the moves end", async () => {
+  const [first] = choices(1).questions;
+  await openPage({ ...choices(1), questions: [first, { ...first, id: "then", text: "And then?", showIf: { question: first.id, is: "a" } }] });
+  // The tests' browser asks for reduced motion, so the moves are turned on here.
+  await js(`document.documentElement.dataset.motion = "full"`);
+  const pick = (id) => click(`#q-${first.id} [data-id="${id}"]`);
+  await pick("a");
+  await until(`document.getElementById("q-then").getClientRects().length && !document.getElementById("q-then").getAnimations().length`, "the follow-up to open");
+  await pick("b");
+  assert.ok(await js(`document.getElementById("q-then").getAnimations().length`), "it is closing");
+  await pick("a");
+  await until(`!document.getElementById("q-then").getAnimations().length`, "the moves to end");
+  assert.equal(await js(`document.getElementById("q-then").classList.contains("is-hidden")`), false);
+  assert.ok(await js(`document.getElementById("q-then").offsetHeight`) > 60, "at its full height");
+});
+
 test("a launch page's command row shows the picked run with its options' flags, and follows each answer", async () => {
   await openPage(example("launch"));
   const row = () => js(`document.querySelector("footer.commit .launchcmd").textContent`);

@@ -85,6 +85,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `personal-settings.md`: Each person on an ask page or the team server keeps their own settings: how pages look and read, what their inbox shows, and what they are told.
 - `review-gates.md`: How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done.
 - `screen-runs.md`: Two more runs for the chunk-end screen review, for when shared code reaches most screens.
+- `settings-page.md`: One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here.
 - `shared-ids.md`: How a new ID gets a number no other branch takes.
 - `story-proof.md`: How a story's item on the board shows how the story was proven, and every pull request that built it.
 - `team-server.md`: Ask pages, shared by a team working apart and by its client: one server everyone reaches over HTTPS, which keeps every page and answer on its own disk.

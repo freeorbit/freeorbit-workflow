@@ -58,7 +58,9 @@ export const commands = {
     const root = process.cwd();
     const { readJsonFile } = await import("../../shared/json.mjs");
     const answers = readJsonFile(file);
-    const found = answerProblems(answers);
+    const { existsSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const found = answerProblems(answers, { kept: existsSync(join(root, ".workflow", "config.json")) });
     if (found.length) {
       for (const problem of found) console.error(problem);
       return 1;

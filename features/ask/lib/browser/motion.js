@@ -57,19 +57,30 @@ window.wfMotion = (() => {
     a.onfinish = () => { done(); a.cancel(); };
   }
 
-  /** Show or hide an element by opening or closing its height, so what is below moves smoothly. `apply(shown)` makes the change. */
+  // The reveal running on each element, so one asked the other way part way through turns it round.
+  const revealing = new WeakMap();
+
+  /**
+   * Show or hide an element by opening or closing its height, so what is below moves smoothly; in subtle motion it only
+   * fades. `apply(shown)` makes the change. Asked again part way, it goes on from the height it had reached, and the
+   * move before it, stopped, no longer makes its own change.
+   */
   function reveal(el, shown, apply) {
     const l = level();
+    const before = revealing.get(el);
+    const at = before ? { height: el.offsetHeight, opacity: Number(getComputedStyle(el).opacity) } : null;
+    if (before) { before.onfinish = null; before.cancel(); revealing.delete(el); }
     if (!l || !el?.animate) { apply(shown); return; }
-    if (shown) {
-      apply(true);
-      const h = el.offsetHeight;
-      run(el, [{ height: "0px", opacity: 0, overflow: "clip" }, { height: `${h}px`, opacity: 1, overflow: "clip" }], DUR.slow);
-    } else {
-      const h = el.offsetHeight;
-      const a = run(el, [{ height: `${h}px`, opacity: 1, overflow: "clip" }, { height: "0px", opacity: 0, overflow: "clip" }], DUR.base, { fill: "forwards" });
-      a.onfinish = () => { apply(false); a.cancel(); };
-    }
+    if (shown) apply(true);
+    const frame = (height, opacity) => (l === 2 ? { height: `${height}px`, opacity, overflow: "clip" } : { opacity });
+    const from = at ?? (shown ? { height: 0, opacity: 0 } : { height: el.offsetHeight, opacity: 1 });
+    const to = shown ? { height: el.offsetHeight, opacity: 1 } : { height: 0, opacity: 0 };
+    const a = run(el, [frame(from.height, from.opacity), frame(to.height, to.opacity)], shown ? DUR.slow : DUR.base, shown ? {} : { fill: "forwards" });
+    revealing.set(el, a);
+    a.onfinish = () => {
+      revealing.delete(el);
+      if (!shown) { apply(false); a.cancel(); }
+    };
   }
 
   /** Count a number in a piece of text from what it was to what it is, such as "7 of 12" from "3 of 12". */

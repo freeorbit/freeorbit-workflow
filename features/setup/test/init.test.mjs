@@ -34,6 +34,18 @@ test("answers are checked before anything is written", () => {
   assert.ok(answerProblems({ ...ANSWERS, config: { nope: 1 } }).includes("answers: config has nope, which the kit does not know"));
 });
 
+test("answers that leave a feature on without one it needs are refused, unless they turn that one on", () => {
+  const e2e = { ...ANSWERS, plugins: ["core", "review", "testdata", "design", "e2e"] };
+  const found = answerProblems(e2e);
+  assert.equal(found.length, 1, found.join("\n"));
+  assert.match(found[0], /^answers: e2e is on but needs app, which is off; /);
+  assert.deepEqual(answerProblems({ ...e2e, plugins: [...e2e.plugins, "stack-web"] }), []);
+  assert.deepEqual(answerProblems({ ...e2e, config: { ...e2e.config, features: { app: "on" } } }), [], "a switch in the answers' config turns it on too");
+  assert.deepEqual(answerProblems(e2e, { kept: true }), [], "a config the project already has is the one kept, whatever the answers say");
+  // A setting that turns a feature on is held to the same rule.
+  assert.match(answerProblems({ ...ANSWERS, config: { screens: { scope: "docs/app" } } })[0] ?? "", /screens is on but needs app/);
+});
+
 test("the config carries the areas as scopes and story files, and the starter files fit the kit's checks", () => {
   const config = configFrom(ANSWERS);
   assert.deepEqual(config.scopes, ["app", "review", "workflow"]);
