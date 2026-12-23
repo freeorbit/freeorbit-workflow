@@ -47,7 +47,7 @@ export const BLOCK_KINDS = [...Object.keys(BLOCK_DATA), "part"];
 /** Page features a page or a project can turn off. */
 export const FEATURES = ["bulk", "outline", "palette", "pins", "compare", "regions", "followups", "owners", "live", "replies", "more", "history", "changes", "notify", "tabcount", "waiting", "motion"];
 /** The richer question types, which a page or a project can turn off too. */
-export const RICH_TYPES = ["scale", "grid", "buckets", "edits", "form"];
+export const RICH_TYPES = ["scale", "grid", "buckets", "edits", "form", "settings"];
 export const BLOCK_LIMITS = { blocks: 60, rows: 500, columns: 20, cell: 300, text: 4000, title: 100, note: 300, stat: 24, diff: 2000, trend: 60, series: 8, points: 200, label: 40, nodes: 40, links: 80, events: 100, lanes: 8, cards: 200, live: 20, pictures: 12, code: 400, codeLine: 400, marks: 50 };
 const CHART_KINDS = ["bar", "line"];
 const STATES = ["done", "now", "next", ""];

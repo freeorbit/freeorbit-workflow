@@ -6,6 +6,7 @@
   // How questions fold is the person's choice, kept for every page: Expand all until they pick another.
   let foldMode = ["none", "auto", "all"].includes(look.fold) ? look.fold : "none";
   function setFold(mode) {
+    if (settings) { settingsFold(mode === "none"); return; }
     foldMode = mode;
     L.remember({ fold: mode });
     for (const q of qs) { const u = uis.get(q.id); if (u) { u.unfold = false; u.sync(); } }
@@ -73,7 +74,10 @@
   const pool = () => (selected.size ? qs.filter((q) => selected.has(q.id)) : qs.filter(isOpen));
   // Bulk answers make the same change each question's own controls make.
   // With nothing selected, the follow-ups a recommendation brings into view take theirs too.
-  function takeAll() { bulk(pool().filter((q) => q.type !== "text"), (q) => S.takeRecommendation(q, entry(q.id)), "took the recommendation", selected.size ? null : () => qs.filter((q) => isOpen(q) && q.type !== "text")); }
+  function takeAll() {
+    if (settings) { if (!takeSettings()) toast("No recommendation is left to use."); return; }
+    bulk(pool().filter((q) => q.type !== "text"), (q) => S.takeRecommendation(q, entry(q.id)), "took the recommendation", selected.size ? null : () => qs.filter((q) => isOpen(q) && q.type !== "text"));
+  }
   function markAs(opt) { bulk(pool().filter((q) => shared?.ids.has(q.id)), (q) => S.setChoice(q, entry(q.id), [opt.id]), `marked “${opt.label}”`); }
   function decideAll(id) { bulk(pool().filter((q) => q.defer), (q) => S.setDecide(entry(q.id), id), id === "agent" ? "left it to the agent" : "kept it for later"); }
   function markPop(anchor) {
@@ -81,6 +85,7 @@
       shared.options.map((o) => h("button", { class: "item", type: "button", onclick: () => { closePop(); markAs(o); } }, o.kind ? h("span", { class: "swatch", style: { background: colour(o.kind) } }) : null, h("span", { class: "t" }, o.label))));
   }
   function footerRefresh() {
+    if (settings) return settingsFooter();
     const open = qs.filter(isOpen).length;
     const later = qs.filter((q) => A[q.id]?.decide === "later").length;
     const pins = qs.reduce((n, q) => n + (A[q.id]?.pins?.length ?? 0), 0);
@@ -115,6 +120,7 @@
     footerRefresh();
     if (pages) stripRefresh();
     if (table) tablesRefresh();
+    if (settings) settingsDraw();
     stepsRefresh();
     drawRepliesNotice();
   }

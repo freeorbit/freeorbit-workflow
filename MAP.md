@@ -204,6 +204,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `20-pictures.js`: One part of the ask page's script.
 - `30-question.js`: One part of the ask page's script.
 - `35-answers.js`: One part of the ask page's script.
+- `36-settings.js`: One part of the ask page's script.
 - `40-bulk.js`: One part of the ask page's script.
 - `45-launch.js`: One part of the ask page's script.
 - `50-navigation.js`: One part of the ask page's script.
@@ -226,6 +227,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `40-chrome.css`
 - `50-blocks.css`
 - `60-answers.css`
+- `62-settings.css`
 - `70-charts.css`
 - `72-erd.css`
 - `80-live.css`
@@ -310,6 +312,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `naming.json`
 - `plan.json`
 - `rank.json`
+- `settings.json`
 - `signoff.json`
 - `status.json`
 - `storyboard.json`
@@ -334,7 +337,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/ask/test/
 
-- Tests: `answers.test.mjs`, `ask.test.mjs`, `blocks.test.mjs`, `choose.test.mjs`, `erd-life.test.mjs`, `erd.test.mjs`, `grouping.test.mjs`, `harness.test.mjs`, `later.test.mjs`, `limits.test.mjs`, `live-poll.test.mjs`, `live.test.mjs`, `markdown.test.mjs`, `more.test.mjs`, `motion.test.mjs`, `page-browser.test.mjs`, `page-more-browser.test.mjs`, `page-script.test.mjs`, `parts.test.mjs`, `prune.test.mjs`, `richer.test.mjs`, `view-serve.test.mjs`, `wait-rebuild.test.mjs`, `waiting.test.mjs`, `walks.test.mjs`
+- Tests: `answers.test.mjs`, `ask.test.mjs`, `blocks.test.mjs`, `choose.test.mjs`, `erd-life.test.mjs`, `erd.test.mjs`, `grouping.test.mjs`, `harness.test.mjs`, `later.test.mjs`, `limits.test.mjs`, `live-poll.test.mjs`, `live.test.mjs`, `markdown.test.mjs`, `more.test.mjs`, `motion.test.mjs`, `page-browser.test.mjs`, `page-more-browser.test.mjs`, `page-script.test.mjs`, `parts.test.mjs`, `prune.test.mjs`, `richer.test.mjs`, `settings-browser.test.mjs`, `settings.test.mjs`, `view-serve.test.mjs`, `wait-rebuild.test.mjs`, `waiting.test.mjs`, `walks.test.mjs`
 
 ## features/ask/test/fixtures/
 
@@ -408,7 +411,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/config/
 
-- `commands.mjs`: The wf commands of the config, always on: `wf config`, the project's settings over the kit's defaults, or one of them, with `set` and `unset` to change them; `wf roles`, who decides what; and `wf fea…
+- `commands.mjs`: The wf commands of the config, always on: `wf config`, the project's settings over the kit's defaults, or one of them, with `set` and `unset` to change them, and the page of settings; `wf roles`, who…
 
 ## features/config/lib/
 
@@ -419,16 +422,20 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `descriptions.mjs`: What each setting in .workflow/config.json does, one sentence a key.
 - `doc.mjs`: The config's schema and its reference doc, both made from the defaults, the reasons, and the one-line descriptions in descriptions.mjs.
 - `featurespage.mjs`: `wf features --ask`: an ask page with one choice per feature, auto, on, or off, each saying what it does now and what turning it off removes; and `wf features --from <ask id> [--write]`, which reads…
+- `pageanswers.mjs`: Reads what a person sent on an ask page of the config's: the features page's and the settings page's answers, only those to the page as it is now, so picks made over an older config are never applied.
+- `presentation.mjs`: The words of the settings page (wf config --ask): each row, a feature or a part that is always on, with its name and what it does, and its main settings, each with a label, what choosing it changes,…
+- `recommend.mjs`: What the settings page recommends in this project, by a few plain rules over its config and its files, read here and nowhere else: each a value, why, and where that was seen.
 - `refs.mjs`: A project's own names: its branch pattern, and how a commit subject starts.
 - `roles.mjs`: Who decides what.
 - `set.mjs`: `wf config set <key> <value> [<key> <value> ...]` and `wf config unset <key> ...`: change settings in .workflow/config.json without opening it.
+- `settingspage.mjs`: `wf config --ask [row]`: the settings page's spec, for `wf ask page -`: a row for each feature with its switch and its main settings, then the parts that are always on, each setting with what it is n…
 - `switches.mjs`: Which features are on in a project: its switches in .workflow/config.json, and under "auto" whether its .claude/settings.json enables the wf plugin.
 - `types.mjs`: What kind of value each setting takes: text, a number, true or false, a list of one of them, or a group.
 - `write.mjs`: The one writer of .workflow/config.json: a list of edits, { path, value } or { path, unset: true }, each path dotted, turned into the file's next text and everything that would be wrong with it, befo…
 
 ## features/config/test/
 
-- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `refs.test.mjs`, `roles.test.mjs`, `set.test.mjs`, `types.test.mjs`, `write.test.mjs`
+- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `refs.test.mjs`, `roles.test.mjs`, `set.test.mjs`, `settingspage.test.mjs`, `types.test.mjs`, `write.test.mjs`
 
 ## features/design/
 

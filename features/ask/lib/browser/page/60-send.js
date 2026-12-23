@@ -5,6 +5,7 @@
   // --- sending, and the receipt ------------------------------------------------
   // What is sent: the answers, less form values the page shows as wrong, which stay in the draft to fix.
   const payload = () => {
+    if (settings) return { id: spec.id, hash: spec.hash, submitted: new Date().toISOString(), answers: S.prune(S.settingsAnswers(qs, structuredClone(A))) };
     const out = structuredClone(A);
     for (const q of qs) {
       const fields = out[q.id]?.fields;
@@ -16,6 +17,7 @@
   let panel = null;
   function trySend() {
     if (sent && receiptShown) return;
+    if (settings) return settingsGap() ? undefined : send();
     const open = qs.filter(isOpen);
     if (!open.length) return send();
     panel?.remove();
@@ -39,7 +41,11 @@
   let retryTimer = null;
   // The send has its own line, so saving a draft never hides a failed send.
   function sendState(s, text) {
-    if (s === "changed") { sendBtn.firstChild.textContent = "Send again"; return; }
+    if (s === "changed") {
+      if (settings) settingsFooter();
+      else sendBtn.firstChild.textContent = "Send again";
+      return;
+    }
     sentEl.hidden = false;
     sentEl.className = `saved ${s === "error" ? "err" : "on"}`;
     sentEl.textContent = text;
@@ -82,6 +88,7 @@
     receiptShown = true;
     const open = result?.open ?? qs.filter(isOpen).map((q) => q.id);
     const next = nextAsk();
+    if (settings) return settingsReceipt(next);
     // Past RECEIPT_FOLD plain agreements, the answers that say more come first and the agreements fold away.
     const agreed = live().filter((q) => S.asRecommended(q, A[q.id]));
     const fold = agreed.length > RECEIPT_FOLD && agreed.length < live().length;
@@ -99,6 +106,10 @@
         served ? h("a", { class: "btn", href: "/" }, "All asks") : null),
       fold ? h("ol", null, live().filter((q) => !agreed.includes(q)).map(line)) : h("ol", null, live().map(line)),
       fold ? h("details", { class: "agreed" }, h("summary", null, `${agreed.length} as recommended`), h("ol", null, agreed.map(line))) : null].filter(Boolean));
+    receiptShow();
+  }
+  /** The receipt in the questions' place, and the draft gone, as it was sent. */
+  function receiptShow() {
     questionsView.hidden = true;
     receiptView.hidden = false;
     footer.hidden = true;

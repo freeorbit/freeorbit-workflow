@@ -22,6 +22,7 @@ export const TYPE_FIELDS = {
   buckets: { fields: ["items", "options", "recommended", "why"], answer: "rows: { item: bucket }", note: "items of id, label, why; the options are the buckets; recommended is { item: bucket }." },
   edits: { fields: ["edits", "recommended", "why"], answer: "edits: { edit: accept | reject }", note: "edits of id, label, before, after, by (word or line), why; recommended is \"accept\" or { edit: \"accept\" }." },
   form: { fields: ["fields"], answer: "fields: { field: value }", note: "fields of id, label, kind (text, long, number, check, select, date), required, min, max, options, help, placeholder." },
+  settings: { fields: ["fields", "switch"], answer: "fields: { setting: value }, only those that change", note: "Only on a settings page. fields of id (the setting's path), label, kind (choice, many, text, number, numbers, list), options, value (now), normal (the default), recommended of value, why, and from, needs of field and is, must, unit, min, max, whole, help, placeholder; switch of id, on, and needs, the rows it needs on." },
 };
 
 /** Each block's own fields; every block also takes title and note. */
@@ -69,7 +70,8 @@ export function fieldsOf(part) {
     if (part === "naming") out.push(`An option: ${OPTION_FIELDS.join(", ")}`, `picture: ${PICTURE_FIELDS.join(", ")}`);
     if (part === "compare") out.push(`left and right are pictures: ${PICTURE_FIELDS.join(", ")}`);
     if (def.verdicts) out.push(`Verdicts: ${def.verdicts.map((v) => v.id).join(", ")}; verdicts in the spec replaces them, each of ${OPTION_FIELDS.join(", ")}`);
-    out.push(def.advised ? "Advised: every option says what it means in why, and each choice names recommended and says why, or says in noPick why not." : "Its verdicts are the person's own, so it needs no recommendation.");
+    if (TYPE_FIELDS[part]) out.push(`Its questions are of the type ${part}. ${TYPE_FIELDS[part].note}`, `The answer: ${TYPE_FIELDS[part].answer}`);
+    else out.push(def.advised ? "Advised: every option says what it means in why, and each choice names recommended and says why, or says in noPick why not." : "Its verdicts are the person's own, so it needs no recommendation.");
     out.push(`Limits, in characters: ${limits(LIMITS, ["text", "label", "why", "optionWhy", "detail", "look"])}`, `Example: npx wf ask example ${part}`);
     return out;
   }

@@ -57,6 +57,7 @@ Every template, question type, and block is made for one kind of question. Pick 
 | Answers from several people, each their own | `batch`, by `role`: chunk start, a story check |
 | The open questions: now, keep, or drop | `triage`, with `verdicts` for others, such as Accept, Defer, Reject on review findings |
 | An order: chunks, fixes, stories | `rank`, or a `rank` question |
+| The project's settings, or one feature's | `settings`; `npx wf config --ask [row]` writes it; after the wait, `npx wf config --from settings`, then with `--write` |
 | Which features the project uses | `npx wf features --ask` writes it; after the wait, `npx wf features --from features`, then with `--write` |
 | A plan approved step by step | `plan` |
 | A chunk closed: done or object per check | `signoff` |

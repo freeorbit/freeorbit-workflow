@@ -1,0 +1,49 @@
+{
+  "id": "settings-example",
+  "title": "Settings for the demo project",
+  "template": "settings",
+  "local": true,
+  "open": "review",
+  "features": [
+    {
+      "id": "review",
+      "text": "Code review",
+      "detail": "Blind reviewers read each change; findings go in a ledger.",
+      "group": "Features",
+      "switch": { "id": "features.review", "on": true },
+      "fields": [
+        {
+          "id": "review.gates.pr", "label": "Review on every pull request", "kind": "choice", "help": "The least review that must cover a pull request's latest commit.",
+          "options": [{ "id": "off", "label": "None", "why": "Review stays at the end of a piece of work" }, { "id": "light", "label": "Light", "why": "A light or a deep run" }, { "id": "deep", "label": "Deep", "why": "A deep or a full run" }],
+          "value": "off", "normal": "off", "recommended": { "value": "light", "why": "Several people push here, and a light run keeps up with them.", "from": "Seen in the project's team" }
+        }
+      ]
+    },
+    {
+      "id": "app",
+      "text": "App driver",
+      "detail": "Starts and works your app, so agents can test it.",
+      "group": "Features",
+      "switch": { "id": "features.app", "on": false },
+      "fields": [
+        { "id": "app.kind", "label": "Kind of app", "kind": "choice", "options": [{ "id": "tauri", "label": "Desktop", "why": "A Tauri app" }, { "id": "web", "label": "Web", "why": "Your servers, then a browser" }], "value": "tauri", "normal": "tauri" },
+        { "id": "app.web.url", "label": "Address to open", "help": "Where the app answers once its servers run.", "needs": { "field": "app.kind", "is": "web" }, "must": true, "placeholder": "http://localhost:3000/" }
+      ]
+    },
+    {
+      "id": "e2e",
+      "text": "End-to-end tests",
+      "detail": "A blind tester walks whole journeys through the running app.",
+      "group": "Features",
+      "switch": { "id": "features.e2e", "on": false, "needs": ["app", "review"] },
+      "fields": [{ "id": "e2e.journeysPerAgent", "label": "Journeys for one tester", "kind": "number", "min": 1, "unit": "journeys", "value": 8, "normal": 8 }]
+    },
+    {
+      "id": "git",
+      "text": "Git",
+      "detail": "How branches and commits are named.",
+      "group": "Always on",
+      "fields": [{ "id": "commits.subject", "label": "How a commit subject starts", "value": "{scope}: ", "normal": "{scope}: " }]
+    }
+  ]
+}

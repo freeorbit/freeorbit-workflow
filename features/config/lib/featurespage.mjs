@@ -115,16 +115,13 @@ export const switchEdits = (config, switches) => FEATURES.filter(({ id }) => swi
  * was built, or a file it cannot read.
  */
 export async function runFeaturesPage(root, args, log = console.log) {
-  const { existsSync } = await import("node:fs");
-  const { join } = await import("node:path");
   const { loadConfig } = await import("./config.mjs");
   const { enabledPlugins } = await import("./switches.mjs");
   const { planEdits, writePlan } = await import("./write.mjs");
   const { syncAll } = await import("./aftersync.mjs");
   const { offerLines, startersFor } = await import("./set.mjs");
-  const { answersPath, ID, readSpec } = await import("../../ask/lib/life/store.mjs");
-  const { readJsonFile } = await import("../../../shared/json.mjs");
-  const { VIEW_DIR } = await import("../../ask/lib/view/view.mjs");
+  const { ID } = await import("../../ask/lib/life/store.mjs");
+  const { pageAnswers } = await import("./pageanswers.mjs");
   const [flag, id = PAGE_ID, ...rest] = args;
   // The id names a file under .cache/view, so it is a page id or nothing.
   if (!ID.test(id)) {
@@ -149,22 +146,9 @@ export async function runFeaturesPage(root, args, log = console.log) {
     log(JSON.stringify(featuresSpec(featureStates(config, plugins), id, Date.now().toString(36)), null, 2));
     return 0;
   }
-  const view = join(root, VIEW_DIR);
-  if (!existsSync(answersPath(view, id))) {
-    log(`No answers for ${id}; send the page first, and wait for it with npx wf ask wait ${id}.`);
-    return 2;
-  }
-  let answers;
-  try {
-    answers = readJsonFile(answersPath(view, id), `.cache/view/answers/${id}.json`);
-  } catch (error) {
-    log(`wf features: ${error.message}; send the page again`);
-    return 2;
-  }
-  // Only answers to the page as it is now: a page built again keeps its last round's answers until the next Send.
-  const spec = readSpec(view, id);
-  if (!spec || answers.hash !== spec.hash) {
-    log(`The answers for ${id} are to an older page, or there is no page; answer the page as it is now, then run this again.`);
+  const { spec, answers, problem } = pageAnswers(root, id);
+  if (problem) {
+    log(problem);
     return 2;
   }
   const { built, switches: picks, kept, clashes } = sincePageBuilt(spec, chosenSwitches(answers, config), config);

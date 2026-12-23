@@ -6,7 +6,8 @@ import { RULES } from "./rules.mjs";
 
 export const TYPES = ["one", "many", "text", "rank", ...RICH_TYPES];
 /** Sizes the richer questions keep to, so one question stays one question. */
-export const ANSWER_LIMITS = { rows: 40, edits: 30, fields: 20, owners: 12, owner: 40, steps: 1000 };
+export const ANSWER_LIMITS = { rows: 40, edits: 30, fields: 20, settings: 80, owners: 12, owner: 40, steps: 1000 };
+const SETTING_KINDS = ["choice", "many", "text", "number", "numbers", "list"];
 const FIELD_KINDS = ["text", "long", "number", "check", "select", "date"];
 export const DECIDE = ["agent", "later"];
 const QID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
@@ -69,6 +70,59 @@ function placing(rec, rows, values, where, problems, what) {
   return Object.keys(rec).length ? { ...rec } : null;
 }
 
+/** One setting of a settings row: its control, what it is now, its default, and what is recommended here, each a value it can hold. */
+function setting(f, at, problems) {
+  if (!f || !QID.test(str(f.id))) { problems.push(`${at}: a setting has an id, its path`); return null; }
+  const kind = f.kind ?? "text";
+  if (!SETTING_KINDS.includes(kind)) problems.push(`${at}: kind is one of ${SETTING_KINDS.join(", ")}`);
+  const picks = kind === "choice" || kind === "many";
+  const options = picks ? list(f.options).map((o, j) => option(o, `${at} option ${j + 1}`, problems)).filter(Boolean) : [];
+  if (picks && options.length < 2) problems.push(`${at}: a ${kind} setting has at least two options`);
+  const out = { id: f.id, label: str(f.label || f.id), kind, options, help: str(f.help), placeholder: str(f.placeholder), unit: str(f.unit), min: f.min ?? null, max: f.max ?? null, whole: f.whole === true, must: f.must === true, value: f.value ?? "", normal: f.normal ?? "", recommended: null, needs: null };
+  const holds = (value, what) => {
+    const wrong = RULES.settingProblem(out, value);
+    if (wrong) problems.push(`${at} (${out.id}): ${what} is not a value it can hold: ${JSON.stringify(value)}`);
+  };
+  holds(out.value, "value");
+  holds(out.normal, "normal");
+  if (f.recommended != null) {
+    if (!str(f.recommended.why)) problems.push(`${at}: a recommendation says why, or is left out`);
+    out.recommended = { value: f.recommended.value ?? "", why: str(f.recommended.why), from: str(f.recommended.from) };
+    holds(out.recommended.value, "recommended");
+  }
+  if (f.needs != null) out.needs = { field: str(f.needs.field), is: f.needs.is == null ? null : [f.needs.is].flat().map(str) };
+  return out;
+}
+
+/** A settings row: its settings, and its switch when it has one. What a switch needs, and a setting needs, is checked over the page by settingsProblems. */
+function settingsRow(out, raw, where, problems) {
+  out.fields = list(raw.fields).map((f, i) => setting(f, `${where} setting ${i + 1}`, problems)).filter(Boolean);
+  if (out.fields.length > ANSWER_LIMITS.settings) problems.push(`${where}: at most ${ANSWER_LIMITS.settings} settings a row`);
+  unique(out.fields, where, "setting", problems);
+  out.switch = null;
+  if (raw.switch != null) {
+    if (!QID.test(str(raw.switch.id)) || typeof raw.switch.on !== "boolean") problems.push(`${where}: a switch has an id, its setting's path, and on, true or false`);
+    else out.switch = { id: raw.switch.id, on: raw.switch.on, needs: list(raw.switch.needs).map(str) };
+  }
+  if (!out.switch && !out.fields.length) problems.push(`${where}: a row has a switch, settings, or both`);
+  for (const f of out.fields) if (f.needs && !out.fields.some((each) => each.id === f.needs.field && each !== f)) problems.push(`${where}: ${f.id} needs ${f.needs.field}, which is not another setting of its row`);
+  out.recommended = null;
+}
+
+/** What is wrong with a settings page as a whole: a row outside one, a switch that needs a row with none, or a page a team server would take. */
+export function settingsProblems(raw, template, questions) {
+  const rows = questions.filter((q) => q.type === "settings");
+  if (template !== "settings") return rows.map((q) => `${q.id}: settings go on a settings page`);
+  const problems = raw.local === true ? [] : ["a settings page stays on this machine: give it \"local\": true"];
+  const switches = new Set(rows.filter((q) => q.switch).map((q) => q.id));
+  for (const q of rows) for (const need of q.switch?.needs ?? []) if (!switches.has(need) || need === q.id) problems.push(`${q.id}: its switch needs ${need}, which is no other row with a switch`);
+  const paths = rows.flatMap((q) => [...q.fields.map((f) => f.id), ...(q.switch ? [q.switch.id] : [])]);
+  const twice = paths.filter((path, i) => paths.indexOf(path) !== i);
+  if (twice.length) problems.push(`settings repeat: ${[...new Set(twice)].join(", ")}`);
+  if (raw.open != null && !rows.some((q) => q.id === raw.open)) problems.push(`open names ${raw.open}, which is no row`);
+  return problems;
+}
+
 /** The parts of the richer types: a scale's range, a grid's or a sort's rows, edits, and form fields. */
 function rich(out, raw, where, problems, ids) {
   const type = out.type;
@@ -120,6 +174,10 @@ function rich(out, raw, where, problems, ids) {
     unique(out.edits, where, "edit", problems);
     const all = typeof rec === "string" ? Object.fromEntries(out.edits.map((e) => [e.id, rec])) : rec;
     out.recommended = placing(all, out.edits, ["accept", "reject"], where, problems, "edit");
+    return;
+  }
+  if (type === "settings") {
+    settingsRow(out, raw, where, problems);
     return;
   }
   if (type === "form") {

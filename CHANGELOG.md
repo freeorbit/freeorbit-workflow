@@ -4,6 +4,27 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.29.0: the features and their settings on one page
+
+Features could be switched on a page, but not set, and a setting was changed one command at a time by someone who knew its name. Now one page shows each feature with its switch and its main settings, what each is now, its default, and what is recommended here and why. Steps 3 and 4 of the design in [docs/features/settings-page.md](docs/features/settings-page.md).
+
+### Upgrading
+
+1. Pin `v2.29.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Nothing to set. To look through your settings: `npx wf config --ask | npx wf ask page -`, then `npx wf ask wait settings`, then `npx wf config --from settings`, and again with `--write`.
+
+### Added
+
+- **`wf config --ask [row or setting]`** prints the settings page, for `wf ask page -`: a row for each feature, then for the project, git, GitHub, and how questions reach you. Each opens in place into its main settings, with words written for someone new to the kit. It opens on one row, as in `wf config --ask review`.
+- **Turning a feature on** turns on what it needs, says so in both rows, and asks for what must be filled in. What will change stays beside the rows, with Undo on each change you made.
+- **Recommendations** come from the project's own files and people, each with its reason and where that was seen. None starts picked, and a setting with nothing to go on has none.
+- **`wf config --from settings [--starters] [--write]`** carries out the page's answers as `wf config set` does: checked first, a dry run with the diff, then written and synced. It stops where the config was changed too since the page was built.
+- **A `settings` template and question type** for ask pages, on this machine only.
+
+### Not yet
+
+- The page has the main settings. Every other one is changed with `npx wf config set`, and its meaning is in `docs/workflow/config.md`.
+
 ## v2.28.0: change any setting from the terminal or the chat
 
 A setting was changed by a hand edit of `.workflow/config.json`, then the right syncs, and a value of the wrong kind passed for 263 of the 306 settings. Now one command checks a change, shows it, writes it, and brings the project in step. Step 2 of the design in [docs/features/settings-page.md](docs/features/settings-page.md).

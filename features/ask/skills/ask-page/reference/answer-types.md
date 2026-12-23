@@ -11,6 +11,7 @@ Beyond picking, ordering, and typing, a question can ask for a number, a grid, a
 | `buckets` | `items` of `id`, `label`, `why`; `options` are the buckets; drag, or pick on the card | `rows`: a bucket for each item | `{ item: bucket }` |
 | `edits` | `edits` of `id`, `label`, `before`, `after`, `by` (word, or line), `why` | `edits`: `accept` or `reject` each | `"accept"`, or `{ edit: "accept" }` |
 | `form` | `fields` of `id`, `label`, `kind` (`text`, `long`, `number`, `check`, `select`, `date`), `required`, `min`, `max`, `options`, `help`, `placeholder` | `fields` | Nothing; say what fits in `help` |
+| `settings` | On a `settings` page alone. `fields` of `id` (the setting's path), `label`, `kind` (`choice`, `many`, `text`, `number`, `numbers`, `list`), `options`, `value` (now), `normal` (the default), `recommended` of `value`, `why`, and `from`, `needs` of `field` and `is`, `must`, `unit`, `min`, `max`, `whole`, `help`, `placeholder`; `switch` of `id`, `on`, and `needs`, the rows it needs on | `fields`: only the settings that change, and the switch, `on` or `off` | In each setting's `recommended`, with why |
 
 - **Answered.** A grid, a sort, or edits is answered when every row has its place; a form when every field is fine and something is filled in. Each is checked as it is filled.
 - **The asking rules.** In the advised templates, every column and bucket says what it means in `why`, every edit says why it is suggested, and each recommends in `recommended` with `why`, or says in `noPick` why not. R takes it; rows already placed stay.

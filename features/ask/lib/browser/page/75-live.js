@@ -132,7 +132,7 @@
   function drawRepliesNotice() {
     const waiting = awaitingReply();
     repliesNotice.hidden = !waiting.length;
-    repliesNotice.replaceChildren(h("span", { class: "grow" }, `The agent replied under ${waiting.length === 1 ? "a question" : `${waiting.length} questions`}: `, waiting.flatMap((q, i) => [i ? ", " : "", h("a", { href: `#q-${q.id}`, onclick: (e) => { e.preventDefault(); go(q.id, true); uis.get(q.id)?.replyArea?.focus(); } }, `${qs.indexOf(q) + 1}. ${q.text.slice(0, 48)}`)])), h("span", { class: "muted small" }, "Reply, then send again."));
+    repliesNotice.replaceChildren(h("span", { class: "grow" }, `The agent replied under ${waiting.length === 1 ? "a question" : `${waiting.length} questions`}: `, waiting.flatMap((q, i) => [i ? ", " : "", h("a", { href: `#q-${q.id}`, onclick: (e) => { e.preventDefault(); uis.get(q.id)?.open?.(true); go(q.id, true); uis.get(q.id)?.replyArea?.focus(); } }, `${qs.indexOf(q) + 1}. ${q.text.slice(0, 48)}`)])), h("span", { class: "muted small" }, "Reply, then send again."));
   }
 
   // --- polling: the status and the replies ---------------------------------------------

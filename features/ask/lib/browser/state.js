@@ -43,6 +43,8 @@ window.wfAskState = (() => {
   /** Whether an answer gives a choice, an order, text, a number, or a decide. */
   const given = (v) => Boolean(v.decide || v.choice != null || v.order || v.text || v.other || v.number != null);
   function answered(v, q) {
+    // A settings row is as it was until something in it changes, so it is never open.
+    if (q?.type === "settings") return true;
     if (!v) return false;
     if (given(v)) return true;
     if (has(v.rows)) return every(v.rows, q.rows);
@@ -164,6 +166,128 @@ window.wfAskState = (() => {
     setChoice(q, v, r);
     return true;
   }
+  // --- a settings page: one rule for the page, and for what reads its answers (features/config/lib/settingspage.mjs) ---
+  const isBlank = (x) => x == null || x === "" || (Array.isArray(x) && !x.length);
+  const sameValue = (a, b) => (isBlank(a) && isBlank(b)) || JSON.stringify(a) === JSON.stringify(b);
+  /** What is wrong with a setting's value, or "". Empty is no value, which any may have: the default then holds. */
+  function settingProblem(f, value) {
+    if (isBlank(value)) return "";
+    const known = (x) => f.options.some((o) => o.id === x);
+    const line = (x) => typeof x === "string" && x.length <= 300 && !/[\r\n]/.test(x);
+    if (f.kind === "choice") return known(value) ? "" : "One of the choices.";
+    if (f.kind === "many") return Array.isArray(value) && value.every(known) ? "" : "Some of the choices.";
+    if (f.kind === "number") return f.whole && typeof value === "number" && !Number.isInteger(value) ? "A whole number." : fieldProblem({ kind: "number", min: f.min, max: f.max }, value);
+    if (f.kind === "numbers") return Array.isArray(value) && value.length <= 50 && value.every((x) => typeof x === "number" && Number.isFinite(x)) ? "" : "Numbers, with a comma between.";
+    if (f.kind === "list") return Array.isArray(value) && value.length <= 50 && value.every((x) => line(x) && x.trim()) ? "" : "Words, with a comma between.";
+    return line(value) ? "" : "One line, at most 300 characters.";
+  }
+  const settingsRows = (qs) => qs.filter((q) => q.type === "settings");
+  /** Every row that turning one to `to` turns with it: on, what it needs; off, what needs it. Itself first. */
+  function turnsWith(rows, id, to) {
+    const out = [];
+    const visit = (at) => {
+      const q = rows.find((each) => each.id === at && each.switch);
+      if (!q || out.includes(at)) return;
+      out.push(at);
+      for (const next of to ? q.switch.needs : rows.filter((each) => each.switch?.needs.includes(at)).map((each) => each.id)) visit(next);
+    };
+    visit(id);
+    return out;
+  }
+  /** A setting's value on the page: the person's, or what it is now. */
+  const settingValue = (f, A, id) => {
+    const own = A[id]?.fields;
+    return own && Object.hasOwn(own, f.id) ? own[f.id] : f.value;
+  };
+  /** Whether a setting is asked: with `needs`, only while the setting it needs holds that value, or any. */
+  function settingShown(q, f, A) {
+    if (!f.needs) return true;
+    const on = q.fields.find((each) => each.id === f.needs.field);
+    const value = settingValue(on, A, q.id);
+    return settingShown(q, on, A) && (f.needs.is == null ? !isBlank(value) : f.needs.is.includes(value));
+  }
+  /**
+   * A settings page as its picks leave it: `on`, each row's state; `because`,
+   * the row a row was turned with; `changes`, each { row, id, was, now,
+   * because } in page order, a switch before its settings; `missing`, each
+   * { row, id } that must be filled in; and `wrong`, each { row, id, problem }.
+   * A setting of a row that is off, or not asked, changes nothing.
+   */
+  function settingsState(qs, A) {
+    const rows = settingsRows(qs);
+    const on = Object.fromEntries(rows.map((q) => [q.id, q.switch ? q.switch.on : true]));
+    const because = {};
+    const picked = rows.filter((q) => q.switch && ["on", "off"].includes(A[q.id]?.fields?.[q.switch.id]));
+    for (const q of picked) {
+      const to = A[q.id].fields[q.switch.id] === "on";
+      for (const id of turnsWith(rows, q.id, to)) {
+        if (id !== q.id && on[id] !== to) because[id] = q.id;
+        on[id] = to;
+      }
+    }
+    const changes = [];
+    const missing = [];
+    const wrong = [];
+    for (const q of rows) {
+      const turned = q.switch && on[q.id] !== q.switch.on;
+      if (turned) changes.push({ row: q.id, id: q.switch.id, was: q.switch.on ? "on" : "off", now: on[q.id] ? "on" : "off", because: because[q.id] ?? null });
+      if (!on[q.id]) continue;
+      for (const f of q.fields) {
+        if (!settingShown(q, f, A)) continue;
+        const value = settingValue(f, A, q.id);
+        // Emptied, a setting goes back to its default, so one that is there already has not moved.
+        const moved = !sameValue(value, f.value) && !(isBlank(value) && sameValue(f.value, f.normal));
+        const problem = moved ? settingProblem(f, value) : "";
+        if (problem) wrong.push({ row: q.id, id: f.id, problem });
+        else if (moved) changes.push({ row: q.id, id: f.id, was: f.value, now: value, because: null });
+        // Asked for only where the page brought it about: its row turned on, the setting it needs changed, or itself emptied.
+        const brought = f.needs && changes.some((c) => c.row === q.id && c.id === f.needs.field);
+        if (f.must && isBlank(value) && (moved || turned || brought)) missing.push({ row: q.id, id: f.id });
+      }
+    }
+    return { on, because, changes, missing, wrong };
+  }
+  /** Turn a row on or off: a pick the other way on any row this turns with it goes, and one that changes nothing is none. */
+  function setSwitch(qs, A, q, to) {
+    const rows = settingsRows(qs);
+    const drop = (id) => { const row = rows.find((each) => each.id === id); if (A[id]?.fields) delete A[id].fields[row.switch.id]; };
+    for (const id of turnsWith(rows, q.id, to)) if (A[id]?.fields?.[rows.find((each) => each.id === id).switch.id] === (to ? "off" : "on")) drop(id);
+    drop(q.id);
+    if (settingsState(qs, A).on[q.id] !== to) ((A[q.id] ??= {}).fields ??= {})[q.switch.id] = to ? "on" : "off";
+  }
+  /** Set a setting; the value it has now is no pick. */
+  function setSetting(A, q, f, value) {
+    const fields = ((A[q.id] ??= {}).fields ??= {});
+    if (sameValue(value, f.value)) delete fields[f.id];
+    else fields[f.id] = value;
+  }
+  /** The settings a page can take its recommendations for: on, asked, and not that already. */
+  const recommendedSettings = (qs, A) => {
+    const { on } = settingsState(qs, A);
+    return settingsRows(qs).filter((q) => on[q.id]).flatMap((q) => q.fields.filter((f) => f.recommended && settingShown(q, f, A) && !sameValue(settingValue(f, A, q.id), f.recommended.value)).map((f) => ({ q, f })));
+  };
+  /** A settings page's answers as they are sent: each row's switch picked, and only the settings that change. */
+  function settingsAnswers(qs, A) {
+    const { changes } = settingsState(qs, A);
+    const out = {};
+    for (const q of settingsRows(qs)) {
+      const fields = Object.fromEntries(changes.filter((c) => c.row === q.id && c.id !== q.switch?.id).map((c) => [c.id, c.now ?? ""]));
+      const pick = q.switch && A[q.id]?.fields?.[q.switch.id];
+      if (pick) fields[q.switch.id] = pick;
+      const kept = { ...(A[q.id] ?? {}), fields };
+      if (Object.keys(fields).length || Object.keys(kept).length > 1) out[q.id] = kept;
+    }
+    return out;
+  }
+  /** A setting's value in words: its options' labels, or what is typed. */
+  function settingWords(f, value) {
+    if (isBlank(value)) return "empty";
+    const label = (x) => f.options.find((o) => o.id === x)?.label ?? String(x);
+    return (Array.isArray(value) ? value : [value]).map(label).join(", ");
+  }
+  /** What a pick makes of a setting, in words: emptied, the default holds. */
+  const pickedWords = (f, value) => (isBlank(value) && !isBlank(f.normal) ? `the default, ${settingWords(f, f.normal)}` : settingWords(f, value));
+
   /** Drop empty fields, and answers with nothing left. */
   function prune(A) {
     for (const [id, v] of Object.entries(A)) {
@@ -186,7 +310,8 @@ window.wfAskState = (() => {
     const isMap = (x) => Boolean(x) && typeof x === "object" && !Array.isArray(x);
     for (const q of qs) {
       const v = then?.[q.id];
-      if (!isMap(v)) continue;
+      // Settings start from the config as it is now, never from picks made over an older one.
+      if (!isMap(v) || q.type === "settings") continue;
       const ids = (q.options ?? []).map((o) => o.id);
       const o = {};
       if (v.decide != null && q.defer) {
@@ -307,5 +432,5 @@ window.wfAskState = (() => {
     }
     return parts.filter(Boolean).join(" ");
   }
-  return { answered, inNote, PAGE, waitingAsks, addedOption, progressOf, shown, launchCommand, shellWord, detailsRun, fieldProblem, formDone, onScale, recs, clearAnswer, clearDecide, setDecide, toggleDecide, setChoice, takeRecommendation, prune, carry, sharedOptions, optionsInRow, asRecommended, rowShows, History };
+  return { answered, inNote, PAGE, waitingAsks, addedOption, progressOf, shown, launchCommand, shellWord, detailsRun, fieldProblem, formDone, onScale, recs, clearAnswer, clearDecide, setDecide, toggleDecide, setChoice, takeRecommendation, prune, carry, settingProblem, settingValue, settingShown, settingsState, setSwitch, setSetting, recommendedSettings, settingsAnswers, settingWords, pickedWords, sameValue, sharedOptions, optionsInRow, asRecommended, rowShows, History };
 })();
