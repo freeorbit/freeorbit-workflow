@@ -93,13 +93,15 @@
     };
   }
 
+  /** What a button that takes a value says: the value, so it is never "it"; a long one is beside the button to read. */
+  const takeWords = (f, value) => { const words = S.settingWords(f, value); return f.kind === "whole" ? "Use this change" : S.sameValue(value, "") ? "Leave it empty" : words.length <= 28 ? `Set to ${words}` : "Use this value"; };
   /** One setting: its name and key, what changed with Undo, what it does, its control, and the recommendation with why. */
   function settingField(q, f) {
     const id = `s-${q.id}-${f.id}`;
     const control = settingControl(q, f);
     const was = h("span", { class: "set-was" });
     const undoBtn = h("button", { class: "link set-undo", type: "button", "aria-label": stepped ? `Use the default for ${f.label}` : `Undo the change to ${f.label}`, onclick: () => { setTo(q, f, f.value); control.focus(); } }, stepped ? "Use the default" : "Undo");
-    const useBtn = h("button", { class: "link", type: "button", "aria-label": `Use the recommendation for ${f.label}`, onclick: () => { setTo(q, f, f.recommended.value); control.focus(); } }, "Use it");
+    const useBtn = h("button", { class: "link", type: "button", onclick: () => { setTo(q, f, f.recommended.value); control.focus(); } });
     const whyText = h("span");
     const whyFrom = h("span", { class: "muted" });
     const why = h("p", { class: "set-why", hidden: true }, h("span", { class: "set-star", "aria-hidden": "true" }, "★"), h("span", null, whyText, whyFrom, " ", useBtn));
@@ -108,7 +110,7 @@
     let told = null;
     const el = h("fieldset", { class: `set-field ${f.kind === "rows" ? "of-rows" : ""}`, "data-setting": f.id },
       h("legend", { class: "sr" }, f.label),
-      h("div", { class: "set-head" }, h("span", { class: "set-label", id: `${id}-label` }, f.label), h("code", { class: "set-key" }, f.id), was, undoBtn),
+      h("div", { class: "set-head" }, h("span", { class: "set-label", id: `${id}-label` }, f.label), f.since ? tag("new", `New in v${f.since}`) : null, h("code", { class: "set-key" }, f.id), was, undoBtn),
       f.help ? h("p", { class: "set-help", id: `${id}-help` }, f.help) : null,
       control.el,
       careText,
@@ -124,15 +126,19 @@
         el.classList.toggle("changed", moved);
         // In a set-up nothing was there before: what is said is where a value was found, or that it is not the default.
         const found = f.start?.from && S.sameValue(value, f.start.value);
-        was.textContent = !moved ? "" : !stepped ? `● Changed, was ${S.settingWords(f, f.value)}` : found ? `● ${f.start.from}` : S.sameValue(f.normal, "") ? "" : "● Not the default";
+        was.textContent = !moved ? "" : !stepped ? `● Changed from “${S.settingWords(f, f.value)}”` : found ? `● ${f.start.from}` : S.sameValue(f.normal, "") ? "" : "● Changed from the default";
         undoBtn.hidden = !moved || (stepped && S.sameValue(f.normal, ""));
         const rec = f.recommended;
         careText.hidden = !f.care;
         careText.textContent = f.care ?? "";
         if (!S.sameJson(rec, told)) {
           why.hidden = !rec;
-          whyText.textContent = rec?.why ?? "";
-          whyFrom.textContent = rec?.from ? ` ${rec.from}.` : "";
+          // The value comes first, so the reason is never for a thing left unsaid.
+          const agent = rec?.by === "agent";
+          whyText.replaceChildren(...(!rec ? [] : f.kind === "whole" ? ["The agent suggests this change. "] : [agent ? "The agent suggests: " : "Recommended: ", h("b", null, S.settingWords(f, rec.value)), ". "]), rec?.why ?? "");
+          whyFrom.textContent = rec?.from && !agent ? ` ${rec.from}.` : "";
+          useBtn.textContent = rec ? takeWords(f, rec.value) : "";
+          useBtn.setAttribute("aria-label", `${useBtn.textContent}, for ${f.label}`);
           // One the agent just brought comes in; those there from the start are.
           if (rec && built && !firstSuggested) M.enter(why);
           told = rec ? { ...rec } : rec;
@@ -208,12 +214,14 @@
       ui.el.classList.toggle("changed", turned || mine > 0);
       const because = state.because[q.id] && rowName(state.because[q.id]);
       const rec = q.switch?.recommended;
+      const news = q.fields.filter((f) => f.since).length + (q.switch?.since ? 1 : 0);
       const brought = Object.keys(state.because).filter((id) => state.because[id] === q.id).map(rowName);
       const list = [
         !on && !turned && needs.length ? ["", `Needs ${needs.join(", ")}`] : null,
-        turned ? ["changed", on ? (because ? `● On for ${because}` : `● Turned on${brought.length ? `, with ${brought.join(", ")}` : ""}`) : because ? `● Off with ${because}` : "● Turned off"] : null,
-        mine && !flat ? ["changed", stepped ? `● ${mine} not the default` : `● ${mine} changed`] : null,
-        rec && rec.on !== on ? ["", `★ Suggested ${rec.on ? "on" : "off"}`] : null,
+        turned ? ["changed", on ? (because ? `● On: ${because} needs it` : `● Turned on${brought.length ? `, and ${brought.join(", ")} too` : ""}`) : because ? `● Off: it needs ${because}` : "● Turned off"] : null,
+        news && !flat ? ["new", q.switch?.since ? "New" : `${news} new`] : null,
+        mine && !flat ? ["changed", stepped ? `● ${mine} changed from the default` : `● ${mine} changed`] : null,
+        rec && rec.on !== on ? ["", `★ Agent: turn ${rec.on ? "on" : "off"}`] : null,
         gaps && (!flat || attempted) ? ["gap", `! ${gaps} to fill in`] : null,
       ].filter(Boolean);
       if (said !== JSON.stringify(list)) {
@@ -246,10 +254,10 @@
       // One to be read first is shown, not taken.
       const s = q.switch?.recommended;
       const turn = s?.care && s.on !== S.settingsState(qs, A).on[q.id];
-      const f = turn ? null : q.fields.find((each) => (each.care || each.kind === "whole") && each.recommended && !(each.kind === "whole" ? S.sameJson : S.sameValue)(S.settingValue(each, A, q.id), each.recommended.value));
+      const f = turn ? null : q.fields.find((each) => (each.care || each.extra) && each.recommended && !(each.kind === "whole" ? S.sameJson : S.sameValue)(S.settingValue(each, A, q.id), each.recommended.value));
       if (!turn && (!f || !S.settingsState(qs, A).on[q.id])) return false;
       seeSetting(q, f);
-      toast("Read this one, then Use it.");
+      toast("Not picked yet: read this suggestion, then press its button.");
       return true;
     };
     return ui.el;
@@ -273,7 +281,7 @@
     snapshot();
     const taken = S.takeRecommended(qs, A, mine);
     changed(taken[0].q.id);
-    toast(`Used ${plural(taken.length, "recommendation")}.`, "Undo", undo);
+    toast(`Picked ${plural(taken.length, "recommendation")}. Nothing is saved yet.`, "Undo", undo);
     return true;
   }
   // In a set-up, only what is on the step beside the button: the facts typed in the first are not written over from the next.
@@ -281,16 +289,25 @@
   /** How many would be taken at once, with those that taking one of them brings. */
   const recommendedCount = () => S.takeRecommended(qs, structuredClone(A), atOnce).length;
   const useAllBtn = h("button", { class: "btn", type: "button", onclick: () => { takeSettings(); settingsHead.focus({ preventScroll: true }); } });
+  // Each setting an upgrade brought, one after another.
+  const news = qs.flatMap((q) => [...(q.switch?.since ? [{ q, f: null }] : []), ...(q.fields ?? []).filter((f) => f.since).map((f) => ({ q, f }))]);
+  let newsAt = -1;
+  const newsBtn = h("button", { class: "btn news-btn", type: "button", onclick: () => {
+    newsAt = (newsAt + 1) % news.length;
+    newsBtn.textContent = news.length > 1 ? `Next new setting (${newsAt + 1} of ${news.length})` : "Show the new setting";
+    seeSetting(news[newsAt].q, news[newsAt].f);
+  } }, news.length === 1 ? "Show the new setting" : `Show ${news.length} new settings`);
+  const lookText = h("p", { class: "muted small set-look", hidden: true });
   const settingsHead = h("h2", { tabindex: "-1" }, stepped ? "Features" : "Settings");
 
   // --- what will change ---
   const changeList = h("ul", { class: "change-rows" });
-  const changeNone = h("p", { class: "muted desc-sm" }, stepped ? "Nothing yet: every feature starts as the kit has it. What you change shows here." : "Nothing yet. Turn a feature on or off, or change a setting, and it shows here.");
-  const changeHead = h("h2", { tabindex: "-1" }, stepped ? "Not the default" : "What will change");
+  const changeNone = h("p", { class: "muted desc-sm" }, stepped ? "Nothing yet. What you change shows here." : "Nothing yet. Turn a feature on or off, or change a setting, and it shows here.");
+  const changeHead = h("h2", { tabindex: "-1" }, stepped ? "Changed from the default" : "What will change");
   const changeCount = h("span", { class: "muted num" });
   const gapBtn = h("button", { class: "chip chip-gap", type: "button", hidden: true, onclick: () => settingsGap() });
   const changePanel = h("aside", { class: "set-changes", "aria-label": changeHead.textContent }, h("div", { class: "set-changes-head" }, changeHead, changeCount), changeList, changeNone, gapBtn,
-    h("p", { class: "muted small" }, ...(stepped ? ["Nothing is written until you have checked it all in the last step, and the agent has shown you the files."] : ["Apply writes these to ", h("code", null, ".workflow/config.json"), ", then brings the docs, agent files, and GitHub files in step."])));
+    h("p", { class: "muted small" }, ...(stepped ? ["Nothing is saved until you have checked it all in the last step, and the agent has shown you the files."] : ["Apply saves these in ", h("code", null, ".workflow/config.json"), " and updates the kit's docs, agent files, and GitHub files to match. The kit's files for a feature you turn off are deleted; files you wrote stay. Nothing is committed."])));
 
   /** Whether a change is what the agent suggests, however it came to be picked. */
   const ofAgent = (c) => {
@@ -319,7 +336,7 @@
           changeHead.focus({ preventScroll: true });
         };
         el.replaceChildren(h("b", null, nameOf(c)), c.because ? h("span") : h("button", { class: "link", type: "button", "aria-label": `Undo ${nameOf(c)}`, onclick: back }, "Undo"),
-          h("span", { class: "change-words" }, h("span", { class: "sr" }, "from "), h("s", null, wasWords(c)), h("span", { "aria-hidden": "true" }, " → "), h("span", { class: "sr" }, " to "), nowWords(c), c.because ? h("span", { class: "muted" }, c.now === "on" ? ` · for ${rowName(c.because)}` : ` · it needs ${rowName(c.because)}`) : ofAgent(c) ? h("span", { class: "muted" }, " · as the agent suggests") : null));
+          h("span", { class: "change-words" }, h("span", { class: "sr" }, "from "), h("s", null, wasWords(c)), h("span", { "aria-hidden": "true" }, " → "), h("span", { class: "sr" }, " to "), nowWords(c), c.because ? h("span", { class: "muted" }, c.now === "on" ? ` · ${rowName(c.because)} needs it` : ` · it needs ${rowName(c.because)}`) : ofAgent(c) ? h("span", { class: "muted" }, " · as the agent suggests") : null));
       }
       if (changeList.children[i] !== el) changeList.insertBefore(el, changeList.children[i] ?? null);
       if (fresh && built) M.enter(el);
@@ -355,7 +372,14 @@
     const n = recommendedCount();
     drawSuggestions(state);
     useAllBtn.style.visibility = n ? "" : "hidden";
-    useAllBtn.textContent = `Use ${plural(n, "recommendation")}`;
+    useAllBtn.textContent = `Pick ${plural(n, "recommendation")}`;
+    // Those the button leaves out are named, so nobody takes them for picked.
+    const left = qs.filter((q) => atOnce({ q })).flatMap((q) => {
+      const s = q.switch?.recommended;
+      return [...(s?.care && s.on !== state.on[q.id] ? [q.text] : []), ...(state.on[q.id] ? q.fields.filter((f) => (f.care || f.extra) && f.recommended && S.settingShown(q, f, A) && !(f.kind === "whole" ? S.sameJson : S.sameValue)(S.settingValue(f, A, q.id), f.recommended.value)).map((f) => f.label) : [])];
+    });
+    lookText.hidden = !left.length;
+    lookText.textContent = left.length ? `${n ? "Not among them, for" : "Suggested, for"} you to look at one by one: ${left.join("; ")}.` : "";
   }
 
   /** The rows the person wrote a reply to the agent under. */
@@ -371,13 +395,13 @@
     toChanges.textContent = plural(changes.length, "change");
     const replied = repliesGiven().length;
     statusEl.replaceChildren(...(changes.length ? [toChanges] : [h("span", null, "No changes yet")]), replied ? ` · ${plural(replied, "reply", "replies")}` : "", gaps ? ` · ${gaps} to fill in` : "");
-    sendBtn.firstChild.textContent = changes.length ? `${sent ? "Apply again: " : "Apply "}${plural(changes.length, "change")}` : replied ? `Send your ${replied === 1 ? "reply" : "replies"}` : "Keep it as it is";
+    sendBtn.firstChild.textContent = changes.length ? `${sent ? "Apply again: " : "Apply "}${plural(changes.length, "change")}` : replied ? `Send your ${replied === 1 ? "reply" : "replies"}` : "Finish without changes";
   }
 
   /** The page's rows, under a label for each group, with what will change beside them. */
   function settingsBody(list = qs) {
     if (stepped && list === qs) return steppedBody();
-    const rows = h("div", { class: "set-rows" }, h("div", { class: "set-lead" }, settingsHead, h("span", { class: "grow" }), useAllBtn));
+    const rows = h("div", { class: "set-rows" }, h("div", { class: "set-lead" }, settingsHead, h("span", { class: "grow" }), news.length ? newsBtn : null, useAllBtn), lookText);
     let group;
     for (const q of list) {
       if (q.group && q.group !== group) rows.append(h("div", { class: "group-label" }, q.group));
@@ -406,9 +430,9 @@
     const replied = repliesGiven();
     const again = sentOnce;
     sentOnce = true;
-    const [title, words] = changes.length ? [`Sent: ${plural(changes.length, "change")}`, "The agent writes these to the config now, and says in the chat what it did."]
-      : replied.length ? [`Sent: your ${replied.length === 1 ? "reply" : "replies"}`, "The agent has it. Nothing changes in the config."]
-        : ["Sent: keep it as it is", again ? "Nothing more changes. What you sent before may be in the config already: to undo it, ask the agent for this page again." : "Nothing changes in the config."];
+    const [title, words] = changes.length ? [`Sent: ${plural(changes.length, "change")}`, "The agent saves these now, and says in the chat what it did."]
+      : replied.length ? [`Sent: your ${replied.length === 1 ? "reply" : "replies"}`, "The agent has it. Your settings stay as they are."]
+        : ["Sent: no changes", again ? "Nothing more changes, and what you sent before still stands. To reverse it, ask the agent to open this page again, and change it back there." : "Your settings stay as they are."];
     receiptView.replaceChildren(...[
       h("h2", null, title),
       h("p", { class: "sub" }, words),

@@ -17,7 +17,7 @@ test("the page opens on the row asked for, with nothing to change and no list of
   assert.equal(await open("review"), true);
   assert.equal(await open("app"), false);
   assert.deepEqual(await changes(), []);
-  assert.equal(await send(), "Keep it as it is");
+  assert.equal(await send(), "Finish without changes");
   assert.deepEqual(await js(`[...document.querySelectorAll("#q-review .set-opt")].map((el) => [...el.querySelectorAll(".set-tag:not([hidden])")].map((t) => t.textContent))`), [["Now", "Default"], ["★ Recommended"], []]);
   // A closed row's controls take no focus.
   assert.equal(await js(`getComputedStyle(document.querySelector("#q-app .set-fold")).visibility`), "hidden");
@@ -27,8 +27,8 @@ test("a switch turns on what it needs, says so in both rows, and Apply goes to w
   const page = await openPage(example("settings"));
   await flip("e2e");
   assert.deepEqual(await changes(), ["App driver", "End-to-end tests"]);
-  assert.match(await js(`document.querySelector("#q-app .set-chips").textContent`), /On for End-to-end tests/);
-  assert.match(await js(`document.querySelector("#q-e2e .set-chips").textContent`), /Turned on, with App driver/);
+  assert.match(await js(`document.querySelector("#q-app .set-chips").textContent`), /On: End-to-end tests needs it/);
+  assert.match(await js(`document.querySelector("#q-e2e .set-chips").textContent`), /Turned on, and App driver too/);
   assert.equal(await js(`document.activeElement === document.body || document.querySelector("#q-e2e").contains(document.activeElement)`), true);
   await until(`/End-to-end tests is on\\. App driver turned on too, as it needs it\\. 2 changes\\./.test(document.querySelector(".set-page > .sr").textContent)`, "what the switch did, said");
   await click("#q-app .set-name");
@@ -44,17 +44,17 @@ test("a switch turns on what it needs, says so in both rows, and Apply goes to w
   assert.deepEqual(page.sent().answers, { app: { fields: { "app.kind": "web", "app.web.url": "http://localhost:3000/" } }, e2e: { fields: { "features.e2e": "on" } } });
 });
 
-test("Undo on a change, Use it, and Ctrl+Z each put things back or in place, and the rows stay where they are", async () => {
+test("Undo on a change, a recommendation taken, and Ctrl+Z each put things back or in place, and the rows stay where they are", async () => {
   await openPage(example("settings"));
   const top = () => js(`Math.round(document.querySelector("#q-app").getBoundingClientRect().top)`);
   const before = await top();
-  await click("#q-review .set-why .link", "Use it");
+  await click("#q-review .set-why .link", "Set to Light");
   assert.deepEqual(await changes(), ["Review on every pull request"]);
   assert.equal(await js(`document.querySelector("#q-review .set-opt input:checked").value`), "light");
   assert.equal(await top(), before, "a pick moves nothing below it");
   await click(".change-rows .link", "Undo");
   assert.deepEqual(await changes(), []);
-  await click(".set-lead .btn", "Use 1 recommendation");
+  await click(".set-lead .btn", "Pick 1 recommendation");
   assert.deepEqual(await changes(), ["Review on every pull request"]);
   await press("z", { ctrl: true });
   assert.deepEqual(await changes(), []);
@@ -137,9 +137,9 @@ test("a second send with a change taken back does not say the first is undone", 
   await until(`!document.querySelector(".receipt").hidden`, "the receipt");
   await click(".receipt .btn", "Back to the settings");
   await click(".change-rows .link", "Undo");
-  assert.equal(await send(), "Keep it as it is");
+  assert.equal(await send(), "Finish without changes");
   await click("footer.commit .btn.primary");
-  await until(`/may be in the config already/.test(document.querySelector(".receipt").textContent)`, "what the second send does not do");
+  await until(`/what you sent before still stands/.test(document.querySelector(".receipt").textContent)`, "what the second send does not do");
 });
 
 test("the agent's answer leaves a field being typed in where it is, and the word of it leads to its row", async () => {
@@ -177,25 +177,26 @@ test("what the agent suggests shows at its setting and under its reply, picks no
   await until(`document.querySelectorAll("#q-review .suggested li").length === 4`, "the suggestions", 9000);
   assert.deepEqual(await changes(), ["How a commit subject starts"], "nothing is picked by them");
   assert.equal(await js(`document.activeElement.id`), "s-git-commits.subject", "the field being typed in keeps its focus");
-  assert.match(await js(`document.querySelector("#q-review .set-why").textContent`), /You asked for it\. The agent suggests this\./);
-  assert.match(await js(`document.querySelector("#q-app .set-chips").textContent`), /Suggested on/);
+  assert.match(await js(`document.querySelector("#q-review .set-why").textContent`), /The agent suggests: Deep\. You asked for it\./);
+  assert.match(await js(`document.querySelector("#q-app .set-chips").textContent`), /Agent: turn on/);
   assert.match(await js(`document.querySelector('[data-setting="check.steps"]').innerText`), /This runs on your computer/);
   const acts = (n) => js(`[...document.querySelectorAll("#q-review .suggested li:nth-child(${n}) .sug-acts > :not([hidden])")].map((el) => el.textContent)`);
-  assert.deepEqual([await acts(1), await acts(3)], [["Use it", "Show"], ["Show"]], "one of a row that is off is shown, not used");
-  await click("#q-review .suggested li:nth-child(1) .link", "Use it");
+  assert.deepEqual([await acts(1), await acts(3)], [["Set to Deep", "Show"], ["Show"]], "one of a row that is off is shown, not used");
+  await click("#q-review .suggested li:nth-child(1) .link", "Set to Deep");
   assert.deepEqual(await acts(1), ["✓ Picked", "Show"]);
   assert.match(await js(`document.querySelector(".change-rows li").textContent`), /as the agent suggests/);
-  // All at once: the switch, then its setting, and never the commands.
-  await click(".set-lead .btn", "Use 2 recommendations");
+  // All at once: the switch, then its setting, and never the commands, which are named beside it.
+  assert.match(await js(`document.querySelector(".set-look").textContent`), /^Not among them, for you to look at one by one: Check steps\.$/);
+  await click(".set-lead .btn", "Pick 2 recommendations");
   assert.deepEqual(await changes(), ["Review on every pull request", "App driver", "Kind of app", "How a commit subject starts"]);
   await click("#q-review .suggested li:nth-child(4) .link", "Show");
-  await click(`[data-setting="check.steps"] .set-why .link`, "Use it");
+  await click(`[data-setting="check.steps"] .set-why .link`, "Use this change");
   assert.ok((await changes()).includes("Check steps"));
   // An earlier suggestion that was picked stays picked when another comes.
   addMore(view, spec, "git", { recommend: [{ row: "git", id: "check.steps", value: ["test"], why: "Docs are checked elsewhere.", field: { ...steps, offers: [{ value: ["test"], diff: ['- "docs"'] }] } }] });
   await until(`document.querySelectorAll('[data-setting="check.steps"] .set-opt').length === 3`, "the second suggestion", 9000);
-  assert.equal(await js(`document.querySelector('[data-setting="check.steps"] .set-opt:has(:checked)').innerText.trim()`), "As suggested before");
-  assert.match(await js(`document.querySelector('[data-setting="check.steps"] .set-line').innerText`), /As suggested now:\s+- "docs"/, "the newest is there to read beside its Use it");
+  assert.equal(await js(`document.querySelector('[data-setting="check.steps"] .set-opt:has(:checked)').innerText.trim()`), "Use suggestion 1");
+  assert.match(await js(`document.querySelector('[data-setting="check.steps"] .set-line').innerText`), /What suggestion 2 changes: [^\n]*\s+- "docs"/, "the newest is there to read beside its Use it");
   await type(`[id="s-app-app.web.url"]`, "http://localhost:3000/");
   await click("footer.commit .btn.primary");
   await until(`!document.querySelector(".receipt").hidden`, "the receipt");
@@ -232,8 +233,8 @@ test("two that contradict each other settle, and one that waits on another setti
   await flip("app");
   addMore(view, spec, "app", { recommend: [{ row: "app", id: "features.app", value: "off", why: "x" }, { row: "e2e", id: "features.e2e", value: "on", why: "x" }, { row: "app", id: "app.web.url", value: "http://localhost:3000/", why: "x" }] });
   await until(`document.querySelectorAll("#q-app .suggested li").length === 3`, "the suggestions", 9000);
-  assert.match(await js(`document.querySelector("#q-app .suggested li:nth-child(3) .sug-acts").innerText`), /Needs Kind of app: /);
-  await click(".set-lead .btn", "Use ");
+  assert.match(await js(`document.querySelector("#q-app .suggested li:nth-child(3) .sug-acts").innerText`), /First set “Kind of app” to Web/);
+  await click(".set-lead .btn", "Pick ");
   assert.ok((await changes()).includes("End-to-end tests"));
   assert.equal(await js(`document.querySelector(".set-lead .btn").style.visibility`), "hidden", "nothing is left to take");
 });
@@ -245,10 +246,10 @@ test("a proposal carried out is what the setting is now, and the next one shows 
   addMore(view, spec, "review", offer(["docs"], ["docs", "test"], '+ "test"'));
   addMore(view, spec, "review", offer(["docs", "test"], ["docs", "test", "deploy"], '+ "deploy"'));
   await until(`document.querySelectorAll("#q-review .suggested li").length === 2`, "the suggestions", 9000);
-  assert.deepEqual(await js(`[...document.querySelectorAll('[data-setting="check.steps"] .set-opt')].map((el) => [el.querySelector(".set-opt-label").textContent, el.querySelector("input").checked])`), [["As it is now", true], ["As suggested", false]]);
+  assert.deepEqual(await js(`[...document.querySelectorAll('[data-setting="check.steps"] .set-opt')].map((el) => [el.querySelector(".set-opt-label").textContent, el.querySelector("input").checked])`), [["Keep today's value", true], ["Use the suggestion", false]]);
   assert.match(await js(`document.querySelector('[data-setting="check.steps"] .set-diff').textContent`), /deploy/);
   // Its value is not under the reply, so it is used where it can be read.
-  assert.deepEqual(await js(`[...document.querySelectorAll("#q-review .suggested li:nth-child(1) .sug-acts > :not([hidden])")].map((el) => el.textContent).filter((t) => t === "Use it")`), []);
+  assert.deepEqual(await js(`[...document.querySelectorAll("#q-review .suggested li:nth-child(1) .sug-acts > :not([hidden])")].map((el) => el.textContent).filter((t) => t === "Use this change")`), []);
 });
 
 test("a reply leaves the page where it is while a switch out of view has the focus, and Show leaves the receipt", async () => {
@@ -282,6 +283,50 @@ test("Show goes to a setting in a closed row while things move, and R goes to a 
   await until(`(() => { const box = document.querySelector('[data-setting="check.steps"]').getBoundingClientRect(); return box.top >= 0 && box.top < innerHeight - 40; })()`, "the setting in view");
   await js(`document.querySelector("#q-app").focus(), null`);
   await press("r");
-  await until(`/Read this one, then Use it/.test(document.querySelector(".toast").textContent)`, "word of it");
+  await until(`/Not picked yet: read this suggestion/.test(document.querySelector(".toast").textContent)`, "word of it");
   assert.equal(await open("app"), true);
+});
+
+test("the settings an upgrade brought are marked, and gone through one by one, each with choices that say what they are", async () => {
+  const { addMore } = await import("../lib/life/more.mjs");
+  const spec = example("settings");
+  spec.features.find((q) => q.id === "review").fields[0].since = "2.13.0";
+  const git = spec.features.find((q) => q.id === "git");
+  git.fields.push({ id: "ids.shared", label: "Claim ID numbers", kind: "choice", options: [{ id: "true", label: "On" }, { id: "false", label: "Off" }], value: "true", normal: "true", since: "2.21.0", extra: true });
+  git.fields.push({ id: "e2e.evals", keys: ["e2e", "evals"], label: "Scripts", kind: "whole", value: null, normal: null, since: "2.17.0", extra: true });
+  const page = await openPage(spec);
+  assert.match(await js(`document.querySelector("#q-git .set-chips").textContent`), /2 new/);
+  assert.match(await js(`document.querySelector("#q-review .set-head").textContent`), /New in v2\.13\.0/);
+  const at = () => js(`document.activeElement.closest("[data-setting]")?.dataset.setting`);
+  await click(".set-lead .btn", "Show 3 new settings");
+  assert.equal(await at(), "review.gates.pr");
+  await click(".set-lead .btn", "Next new setting (1 of 3)");
+  assert.equal(await at(), "ids.shared");
+  const seen = await js(`(() => { const r = document.querySelector(".news-btn").getBoundingClientRect(); return document.elementFromPoint(r.left + 5, r.top + 5)?.className; })()`);
+  assert.match(seen ?? "", /news-btn/, "the button stays in reach as it goes on");
+  await click(".set-lead .btn", "Next new setting (2 of 3)");
+  assert.equal(await at(), "e2e.evals", "one with no control takes the focus too");
+  assert.deepEqual(await changes(), []);
+  // A suggestion names what it suggests, at the setting and under the reply.
+  addMore(page.view, page.spec, "git", { recommend: [{ row: "git", id: "ids.shared", value: "false", why: "Nothing more is pushed.", care: "" }] });
+  await until(`document.querySelectorAll("#q-git .suggested li").length === 1`, "the suggestion", 9000);
+  assert.match(await js(`document.querySelector('[data-setting="ids.shared"] .set-why').textContent`), /The agent suggests: Off\. Nothing more is pushed\./);
+  assert.match(await js(`document.querySelector("#q-git .suggested li").textContent`), /Claim ID numbers: Off\. /);
+  assert.match(await js(`document.querySelector('[data-setting="ids.shared"] .set-opt:has(input[value="false"])').innerText`), /Off\s+★ Recommended/);
+  await click("#q-git .suggested .link", "Set to Off");
+  assert.match(await js(`document.querySelector(".change-rows li").textContent`), /On.*Off/);
+  await click("footer.commit .btn.primary");
+  await until(`!document.querySelector(".receipt").hidden`, "the receipt");
+  assert.deepEqual(page.sent().answers, { git: { fields: { "ids.shared": "false" } } });
+});
+
+test("with new settings and suggestions, nothing is wider than a narrow window", async () => {
+  const { addMore } = await import("../lib/life/more.mjs");
+  const spec = example("settings");
+  for (const f of spec.features.find((q) => q.id === "review").fields) f.since = "2.13.0";
+  const page = await openPage(spec, { width: 400, height: 800 });
+  addMore(page.view, page.spec, "review", { recommend: [{ row: "review", id: "review.gates.pr", value: "deep", why: "w".repeat(200) }] });
+  await until(`document.querySelectorAll("#q-review .suggested li").length === 1`, "the suggestion", 9000);
+  await click(".news-btn");
+  assert.equal(await js(`document.documentElement.scrollWidth <= innerWidth`), true);
 });

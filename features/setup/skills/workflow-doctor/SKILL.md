@@ -7,7 +7,7 @@ description: Checks that a project's set-up on the workflow kit is whole, with w
 
 1. Run `npx wf doctor`. Each line is OK, FAIL, or SKIP.
 2. For each FAIL, run what it names. These change only generated or settings files, so they need no yes:
-   - `npx wf docs sync` for docs out of step.
+   - `npx wf docs sync` for docs out of step. When it says settings are new, go through them with the `workflow-config` skill once the rest is right.
    - `npx wf ai:sync` for agent settings.
    - `npx wf hooks install` for the branch hooks.
 3. Ask first for anything else:

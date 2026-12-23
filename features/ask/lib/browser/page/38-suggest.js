@@ -14,7 +14,7 @@
   function wholeControl(q, f) {
     const id = `s-${q.id}-${f.id}`;
     const opts = h("div", { class: "set-opts" });
-    const shown = h("div");
+    const shown = h("div", { tabindex: "-1" });
     let inputs = [];
     let drawn = null;
     function build() {
@@ -22,7 +22,7 @@
       // One that is in the config by now is what it is now, not a proposal.
       const offers = f.offers.filter((o) => !S.sameJson(o.value, f.value));
       const last = offers.length - 1;
-      const cards = [{ value: f.value, label: "As it is now", tag: stepped ? null : tag("now", "Now") }, ...offers.map((o, i) => ({ value: o.value, label: i === last ? "As suggested" : `As suggested before${last > 1 ? `, ${i + 1}` : ""}`, tag: i === last ? tag("rec", "★ Recommended") : null }))];
+      const cards = [{ value: f.value, label: "Keep today's value", tag: stepped ? null : tag("now", "Now") }, ...offers.map((o, i) => ({ value: o.value, label: last ? `Use suggestion ${i + 1}` : "Use the suggestion", tag: i === last ? tag("rec", "★ Recommended") : null }))];
       inputs = cards.map((c) => ({ value: c.value, input: h("input", { type: "radio", name: id, onchange: () => setTo(q, f, c.value) }) }));
       opts.replaceChildren(...cards.map((c, i) => h("label", { class: "set-opt" }, inputs[i].input, h("span", { class: "set-opt-label" }, c.label), h("span", { class: "set-tags" }, c.tag))));
       drawn = f.offers;
@@ -31,18 +31,27 @@
     }
     return {
       el: h("div", { class: "set-line" }, opts, shown),
-      focus: () => (inputs.find(({ input }) => input.checked) ?? inputs[0]).input.focus({ preventScroll: true }),
+      focus: () => (f.offers.length ? (inputs.find(({ input }) => input.checked) ?? inputs[0]).input : shown).focus({ preventScroll: true }),
       draw(value) {
         if (drawn !== f.offers) build();
         inputs.forEach(({ value: each, input }) => { input.checked = S.sameJson(each, value); });
         // What the one picked would change, or, with none picked, what the last one would.
+        // Not proposed yet, as one new after an upgrade: what it is now, and where to ask.
+        opts.hidden = !f.offers.length;
+        if (!f.offers.length) {
+          if (shown.of !== f.offers) shown.replaceChildren(h("pre", { class: "set-diff" }, JSON.stringify(f.value, null, 2)), h("p", { class: "muted small" }, `This cannot be changed here. ${canAsk ? "Press Ask the agent below" : "Ask the agent in the chat"}, and say what you want.`));
+          shown.of = f.offers;
+          return;
+        }
         const offer = f.offers.find((o) => S.sameJson(o.value, value) && !S.sameJson(value, f.value)) ?? f.offers.at(-1);
         if (shown.dataset.of !== String(f.offers.indexOf(offer)) || shown.of !== f.offers) {
           shown.dataset.of = String(f.offers.indexOf(offer));
           shown.of = f.offers;
           // The newest is always there to read, as its Use it is: under an earlier one that is picked, by name.
           const newest = f.offers.at(-1);
-          shown.replaceChildren(diffLines(offer.diff), ...(offer === newest ? [] : [h("p", { class: "muted small" }, "As suggested now:"), diffLines(newest.diff)]));
+          const proposals = f.offers.filter((o) => !S.sameJson(o.value, f.value));
+          const lines = (each) => [h("p", { class: "muted small" }, `What ${proposals.length > 1 ? `suggestion ${proposals.indexOf(each) + 1}` : "the suggestion"} changes: + is added, - is taken out.`), diffLines(each.diff)];
+          shown.replaceChildren(...lines(offer), ...(offer === newest ? [] : lines(newest)));
         }
       },
     };
@@ -60,15 +69,16 @@
     const isSwitch = q?.switch?.id === s.id;
     const f = q?.fields.find((each) => each.id === s.id);
     if (!q || !(isSwitch || f)) return null;
-    const words = isSwitch ? (s.value === "on" ? "On" : "Off") : f.kind === "whole" ? "a new value, shown at the setting" : S.settingWords(f, s.value);
-    const use = h("button", { class: "link", type: "button", "aria-label": `Use it for ${isSwitch ? q.text : f.label}`, onclick: () => {
+    const words = isSwitch ? (s.value === "on" ? "On" : "Off") : f.kind === "whole" ? "the agent suggests a change to it" : S.settingWords(f, s.value);
+    const takes = isSwitch ? (s.value === "on" ? "Turn on" : "Turn off") : takeWords(f, s.value);
+    const use = h("button", { class: "link", type: "button", "aria-label": `${takes}, for ${isSwitch ? q.text : f.label}`, onclick: () => {
       // The pick may draw the thread again, so the same line of it is found by its place.
       const thread = el.parentElement.closest(".more-thread");
       const nth = [...thread.querySelectorAll(".sug-acts")].indexOf(see.parentElement);
       if (isSwitch) turn(q, s.value === "on");
       else setTo(q, f, s.value);
       thread.querySelectorAll(".sug-acts")[nth]?.lastElementChild.focus({ preventScroll: true });
-    } }, "Use it");
+    } }, takes);
     const done = h("span", { class: "muted small", hidden: true });
     const needs = h("span", { class: "muted small", hidden: true });
     const see = h("button", { class: "link", type: "button", "aria-label": `Show ${isSwitch ? q.text : f.label}`, onclick: () => seeSetting(q, f) }, "Show");
@@ -79,10 +89,10 @@
       const taken = isSwitch ? on === (s.value === "on") : on && (f.kind === "whole" ? S.sameJson : S.sameValue)(S.settingValue(f, A, q.id), s.value);
       const asNow = isSwitch ? (s.value === "on") === q.switch.on : S.sameJson(s.value, f.value);
       done.hidden = !taken;
-      done.textContent = asNow ? "As it is now" : "✓ Picked";
+      done.textContent = asNow ? "Already so" : "✓ Picked";
       const hidden = !isSwitch && on && !S.settingShown(q, f, A);
       needs.hidden = !hidden;
-      if (hidden) { const by = q.fields.find((each) => each.id === f.needs.field); needs.textContent = `Needs ${by.label}${f.needs.is ? `: ${f.needs.is.map((v) => S.settingWords(by, v)).join(" or ")}` : ""}`; }
+      if (hidden) { const by = q.fields.find((each) => each.id === f.needs.field); needs.textContent = f.needs.is ? `First set “${by.label}” to ${f.needs.is.map((v) => S.settingWords(by, v)).join(" or ")}` : `First fill in “${by.label}”`; }
       // One of a row that is off, or that another setting hides, changes nothing until that does: it is shown, not used.
       use.hidden = taken || readFirst || (!isSwitch && (!on || !S.settingShown(q, f, A)));
     } };
@@ -98,7 +108,7 @@
     // One that another setting hides is not there to see: that other is.
     while (f && !S.settingShown(q, f, A)) f = q.fields.find((each) => each.id === f.needs.field);
     const field = f && settingUis.get(q.id).get(f.id);
-    (field?.el ?? uis.get(q.id).el).scrollIntoView({ block: "center", behavior: M.level() === 2 ? "smooth" : "auto" });
+    (field?.el ?? uis.get(q.id).el.querySelector(".set-top")).scrollIntoView({ block: "center", behavior: M.level() === 2 ? "smooth" : "auto" });
     if (field && !field.el.disabled) field.focus();
     else uis.get(q.id).el.focus({ preventScroll: true });
   }

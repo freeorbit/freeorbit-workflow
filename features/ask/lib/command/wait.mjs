@@ -15,7 +15,7 @@ import { flag, noServer, specOrFail, teamOf, teamClient } from "./context.mjs";
 
 /** The asks for more as lines for the agent, with what to run. */
 function asksSaid(spec, asks, heading) {
-  return [heading, ...askLines(spec, asks), `Answer each with npx wf ask more ${spec.id} <question | --page> --md <file | -> (Markdown, code in fences), --blocks <file | -> (a diff, a table, a code block of a file's lines), or --option '{"id","label","why"}' to add the option they proposed${spec.template === "settings" ? `, or --recommend '[{"setting","value","why"}]' for settings that fit, each with Use it on the page` : ""}; then npx wf ask wait ${spec.id} again. The page keeps their answers.`].join("\n");
+  return [heading, ...askLines(spec, asks), `Answer each with npx wf ask more ${spec.id} <question | --page> --md <file | -> (Markdown, code in fences), --blocks <file | -> (a diff, a table, a code block of a file's lines), or --option '{"id","label","why"}' to add the option they proposed${spec.template === "settings" ? `, or --recommend '[{"setting","value","why"}]' for settings that fit, each with a button on the page that takes it` : ""}; then npx wf ask wait ${spec.id} again. The page keeps their answers.`].join("\n");
 }
 
 /**

@@ -334,9 +334,11 @@ window.wfAskState = (() => {
     const last = new Map();
     for (const each of all.flatMap((r) => r.recommend)) {
       // Each proposal of a whole value stays one to pick, so one picked is never made wrong by the next.
-      const offers = each.field ? [...(last.get(each.id)?.field?.offers ?? []).filter((o) => !sameJson(o.value, each.value)), ...each.field.offers] : null;
+      // One with a control of its own keeps the first: what it was then is what a later change of the config is told by.
+      const field = last.get(each.id)?.field ?? each.field;
+      const offers = each.field?.offers ? [...(last.get(each.id)?.field?.offers ?? []).filter((o) => !sameJson(o.value, each.value)), ...each.field.offers] : null;
       last.delete(each.id);
-      last.set(each.id, offers ? { ...each, field: { ...each.field, offers } } : each);
+      last.set(each.id, offers ? { ...each, field: { ...each.field, offers } } : field ? { ...each, field } : each);
     }
     return [...last.values()];
   }
@@ -346,21 +348,21 @@ window.wfAskState = (() => {
       const rec = { value: s.value, why: s.why, from: "The agent suggests this", by: "agent" };
       if (q.switch?.id === s.id) q.switch.recommended = { on: s.value === "on", why: s.why, ...(s.care ? { care: s.care } : {}) };
       const f = q.fields.find((each) => each.id === s.id);
-      if (f && s.field) {
+      if (f && s.field?.offers) {
         // What it is now, as the agent last read it; and the proposals only when they are others, so nothing is drawn again for the same.
         f.value = s.field.value;
         if (!sameJson(f.offers, s.field.offers)) f.offers = s.field.offers;
       }
-      if (f && !s.field) f.care = s.care ?? "";
-      if (f) f.recommended = rec;
-      else if (s.field) q.fields.push({ ...s.field, recommended: rec });
+      const care = s.care ?? s.field?.care ?? "";
+      if (f) Object.assign(f, { care, recommended: rec });
+      else if (s.field) q.fields.push({ ...s.field, care, recommended: rec });
     }
     return q;
   }
-  /** The settings a page can take its recommendations for at once: on, asked, and not that already. One to be read first, as one that holds commands or comes whole, is taken only by itself. */
+  /** The settings a page can take its recommendations for at once: on, asked, and not that already. One to be read first, as one that holds commands, or one the page does not otherwise show, is taken only by itself. */
   const recommendedSettings = (qs, A) => {
     const { on } = settingsState(qs, A);
-    return settingsRows(qs).filter((q) => on[q.id]).flatMap((q) => q.fields.filter((f) => f.recommended && !f.care && f.kind !== "whole" && settingShown(q, f, A) && !sameValue(settingValue(f, A, q.id), f.recommended.value)).map((f) => ({ q, f })));
+    return settingsRows(qs).filter((q) => on[q.id]).flatMap((q) => q.fields.filter((f) => f.recommended && !f.care && !f.extra && settingShown(q, f, A) && !sameValue(settingValue(f, A, q.id), f.recommended.value)).map((f) => ({ q, f })));
   };
   /**
    * Take what is recommended, of the rows `mine` lets through: the switches first, then each setting, those one of them

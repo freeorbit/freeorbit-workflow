@@ -65,7 +65,7 @@ test("a recommendation goes to its setting, its switch, or as a setting the page
   assert.deepEqual(field("review.prComment").recommended, { value: "true", why: "Two of you read them.", from: "The agent suggests this", by: "agent" });
   assert.deepEqual(plain(spec().questions.find((q) => q.id === "release").switch.recommended), { on: false, why: "Nothing is released yet." });
   const steps = field("check.steps");
-  assert.deepEqual([steps.label, steps.kind, Boolean(steps.care), steps.value], ["Check steps", "whole", true, [DOCS]]);
+  assert.deepEqual([steps.label, steps.kind, Boolean(steps.care), steps.value], ["Checks the agent runs on your code", "whole", true, [DOCS]]);
   assert.ok(steps.offers[0].diff.some((line) => line.startsWith("+") && line.includes("npm test")));
   assert.deepEqual(plain(RULES.settingsState(spec().questions, {})).changes, []);
   // All at once leaves out what runs commands.
@@ -125,8 +125,8 @@ test("what runs something, or loosens a protection, says so on a control the pag
   const { more, spec, field } = project({ project: "demo", features: { app: "on" }, app: { kind: "tauri" } });
   const sent = more([{ setting: "app.build", value: "npm run tauri build", why: "x" }, { setting: "hooks.chain", value: ".husky", why: "x" }, { setting: "hooks.blindness", value: false, why: "x" }, { setting: "review.prComment", value: true, why: "x" }]);
   assert.equal(sent.status, 0, sent.stdout + sent.stderr);
-  for (const id of ["app.build", "hooks.chain"]) assert.match(field(id).care, /runs on your computer/, id);
-  assert.match(field("hooks.blindness").care, /contained/);
+  for (const id of ["app.build", "hooks.chain"]) assert.match(field(id).care, /runs commands or scripts on your computer/, id);
+  assert.match(field("hooks.blindness").care, /safety limit/);
   const took = plain(RULES.takeRecommended(spec().questions, {})).map((each) => each.f?.id ?? each.q.switch.id);
   assert.ok(took.includes("review.prComment"));
   for (const id of ["app.build", "hooks.chain", "hooks.blindness"]) assert.ok(!took.includes(id), id);
@@ -143,7 +143,7 @@ test("a group, a change too long to read, and an entry the page's field would pa
   assert.match(refused("features", { app: "on" }), /it is a group/);
   assert.match(refused("check.steps", Array.from({ length: 150 }, (_, i) => ({ name: `s${i}`, command: "true" }))), /over 400 lines/);
   assert.match(refused("e2e.reads", ["docs/{a,b}.md"]), /holds a comma/);
-  assert.match(refused("logs.ledgerKeep", "banana"), /"banana" is no value for it\. It takes drop, archive/);
+  assert.match(refused("logs.ledgerKeep", "banana"), /"banana" is no value for it: .*It takes drop, archive/);
   // A map and an entry of it, both picked, would write over each other.
   assert.equal(more({ setting: "docs.words.B", value: "b", why: "x" }).status, 0);
   assert.match(refused("docs.words", { C: "c" }), /docs\.words\.B is on the page already/);
@@ -206,6 +206,10 @@ test("on a set-up page, who decides follows from the people, and a dotted name l
   const q = spec.questions.find((each) => each.id === tag.row);
   RULES.takeSuggestions(q, [tag]);
   assert.equal(initAnswers(spec, { release: { fields: { "features.release": "on", "release.tagPrefix": "" } } }, "").answers.config.release.tagPrefix, "");
+  // One the page has a control for, left empty on purpose, is written so, not as the set-up would have it.
+  const [threat] = suggestions(root, spec, [{ setting: "review.threatModel", value: "", why: "x" }]).recommend;
+  RULES.takeSuggestions(spec.questions.find((each) => each.id === "review"), [threat]);
+  assert.equal(initAnswers(spec, { review: { fields: { "review.threatModel": "" } } }, "").answers.config.review.threatModel, "");
   assert.deepEqual(suggestions(root, spec, [{ setting: "docs.words.Node.js", value: "Node", why: "x" }]).recommend[0].field.keys, ["docs", "words", "Node.js"]);
 });
 
@@ -237,10 +241,10 @@ test("a check made less is read first, one made more is not, and what the client
   const { more, spec, field } = project({ project: "demo", review: { gates: { pr: "light" } }, board: { boardId: "1" } });
   const sent = more([{ setting: "review.gates.pr", value: "off", why: "x" }, { setting: "review.gates.chunk", value: "deep", why: "x" }, { setting: "features.review", value: "off", why: "x" }, { setting: "board.show.frames", value: true, why: "x" }, { setting: "board.workItems.group", value: "Work", why: "x" }]);
   assert.equal(sent.status, 0, sent.stdout + sent.stderr);
-  assert.match(field("review.gates.pr").care, /Less is checked/);
+  assert.match(field("review.gates.pr").care, /turns some checking off/);
   assert.equal(field("review.gates.chunk").care, "");
-  assert.match(field("board.show.frames").care, /client's board/);
-  assert.match(spec().questions.find((q) => q.id === "review").switch.recommended.care, /Less is checked/);
+  assert.match(field("board.show.frames").care, /your client is sent/);
+  assert.match(spec().questions.find((q) => q.id === "review").switch.recommended.care, /turns some checking off/);
   const took = plain(RULES.takeRecommended(spec().questions, {})).map((each) => each.f?.id ?? each.q.switch.id);
   assert.deepEqual(took.filter((id) => /^(review\.gates|features|board)/.test(id)), ["review.gates.chunk"]);
   // Suggested the other way after, it is no longer one to read first.
@@ -257,4 +261,30 @@ test("none is suggested where it is the default, words for true are taken with n
   const wrong = more({ setting: "e2e.reads", value: [1], why: "x" });
   assert.equal(wrong.status, 1);
   assert.match(wrong.stdout, /recommendation 1 \(e2e\.reads\)/);
+});
+
+test("a setting takes the control that holds what is suggested, and comes whole where none does", () => {
+  const { more, field, spec, wf, send } = project({ project: "demo", board: { boardId: 18012345678 } });
+  const sent = more([{ setting: "logs.ledgerKeep", value: "archive", why: "x" }, { setting: "app.runner", value: "auto", why: "x" }, { setting: "board.proof", value: "steps", why: "x" }, { setting: "decisions.merge", value: ["owner", "reviewer"], why: "x" }, { setting: "tracks.check", value: `npm test && ${"x".repeat(310)}`, why: "x" }].filter(({ setting }) => setting !== "app.runner"));
+  assert.equal(sent.status, 0, sent.stdout + sent.stderr);
+  assert.deepEqual(["logs.ledgerKeep", "decisions.merge", "tracks.check"].map((id) => field(id).kind), ["choice", "whole", "whole"]);
+  assert.deepEqual(field("logs.ledgerKeep").options.map(({ label }) => label), ["Delete the record", "Move to a closed list"]);
+  assert.equal(field("board.proof").needs, null, "one shown without the setting it needs asks for nothing that is not there");
+  assert.doesNotThrow(() => RULES.settingsState(spec().questions, {}));
+  assert.equal(more({ setting: "decisions", value: { naming: "owner" }, why: "x" }).status, 1, "a map and its entry are not both suggested");
+  // Whole once, it stays so, for each proposal to be one to pick.
+  assert.equal(more({ setting: "tracks.check", value: "npm test", why: "x" }).status, 0);
+  assert.deepEqual([field("tracks.check").kind, field("tracks.check").offers.length], ["whole", 2]);
+  send(take("logs.ledgerKeep", "tracks.check"));
+  assert.match(wf(["config", "--from", "settings"]).stdout, /logs\.ledgerKeep: "drop" to "archive"[^]*tracks\.check: .*"npm test"/);
+});
+
+test("an entry added to a list is the only line shown as changed, and a feature turned off is said to send nothing", () => {
+  const { more, field, spec } = project({ project: "demo", features: { team: "on" }, teamServer: { url: "https://a.example.com", project: "demo" }, testdata: { chunkScope: "all" } });
+  const sent = more([{ setting: "branches.protected", value: ["main", "release/\\d+\\.\\d+", "production"], why: "x" }, { setting: "features.team", value: "off", why: "x" }, { setting: "testdata.chunkScope", value: "high", why: "x" }, { setting: "review.diffExclude", value: ["**"], why: "x" }]);
+  assert.equal(sent.status, 0, sent.stdout + sent.stderr);
+  assert.deepEqual(field("branches.protected").offers[0].diff.filter((each) => /^[+-]/.test(each)), ['+   "production"']);
+  assert.equal(spec().questions.find((q) => q.id === "team").switch.recommended.care ?? "", "");
+  assert.match(field("testdata.chunkScope").care, /turns some checking off/);
+  assert.match(field("review.diffExclude").care, /merged with no review/);
 });

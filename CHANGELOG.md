@@ -4,6 +4,35 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.32.0: an upgrade says which settings are new
+
+A new setting came in at its default and only the changelog said so, so a project upgrading several versions seldom learned what it could now choose. Now the upgrade says which settings are new to it, and the settings page marks them. Step 7, the last, of the design in [docs/features/settings-page.md](docs/features/settings-page.md).
+
+### Upgrading
+
+1. Pin `v2.32.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Nothing to set. When `wf docs sync` says settings are new, `npx wf config new <version>` says what each does.
+
+### Added
+
+- **`wf docs sync` says what is new to the project**, by comparing the settings schema it replaces with the kit's own. It works from any version whose schema is in the project, and leaves out a feature that is off.
+- **`wf config new [<version you had>]`** lists each setting that arrived after that version, the newest first: what it does, the words it takes, its default, and what it is here. With no version it starts from the schema last committed, so it needs none until the upgrade is committed.
+- **`wf config --ask --new <version>`** marks them on the settings page, opens it on the first, and goes from one to the next. One the page has no control for is shown as it is, to ask about in place.
+- **The `workflow-config` skill** looks through them after an upgrade and suggests only what fits the project.
+
+### Changed
+
+- **The settings page and the set-up say things plainly.** People new to the kit read every word of both, and what they stumbled on is rewritten: each setting's name, what it does, and what each choice brings, costs, sends, or deletes. 44 more settings have such words, and a kit test asks for them of each new one.
+- **A suggestion names its value.** One that is on or off, a word, a number, or a text shows its own choices, and its button says what it does, such as Set to Off, where it said Use it. A list is still shown before and after, now with only the entries that change marked.
+- **Picking every recommendation says what it leaves out**, by name, for you to look at one by one.
+- **More is to be read first:** what must be reviewed or proven, when it is made less.
+- **The set-up says what it changes:** that names and emails are saved in the repository, and that the kit's git hooks replace yours and refuse a commit made straight to the main branch.
+
+### Fixed
+
+- `wf` cut off what it printed into a pipe after 64 KB.
+- A feature suggested off said that pages would be sent to the team server.
+
 ## v2.31.0: the agent suggests settings on the open page
 
 On the settings page the agent could answer only in words, so the person had to find the setting it meant and change it. Now it puts what it recommends at the setting itself, with why, to take or leave. Step 5 of the design in [docs/features/settings-page.md](docs/features/settings-page.md).

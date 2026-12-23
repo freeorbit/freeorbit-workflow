@@ -73,7 +73,7 @@ test("in a repository it starts from what is there, each said with where it was 
   assert.equal(start("app.kind").value, "web");
   assert.equal(RULES.settingsState(spec.questions, RULES.startAnswers(spec.questions)).on.app, true);
   assert.ok(spec.questions.find((q) => q.id === "git").step === 1);
-  assert.ok(spec.notes.some((line) => line.startsWith("AGENTS.md was written by hand")));
+  assert.ok(spec.notes.some((line) => line.startsWith("Your AGENTS.md, written by hand, is replaced")));
 });
 
 test("what the page starts from is a set-up init takes, and more people, a board, and a feature off go through", () => {
@@ -141,7 +141,7 @@ test("a page that is not a set-up, a wrong call, and answers to an older page ar
 
 test("what the dry run lists is what --write writes, and what it would replace or leave is said", () => {
   const { root, git, wf, send, read, spec } = folder({ "docs/workflow/releasing.md": "ours", ".gitattributes": "*.png binary\n", "AGENTS.md": "our rules", ".gitignore": ".cache/\n", "opencode.json": "{}", "package.json": "{}" });
-  assert.ok(spec.notes.some((line) => line.startsWith("docs/workflow/releasing.md is there already and would be replaced")));
+  assert.ok(spec.notes.some((line) => line.startsWith("Overwritten, with no copy kept: docs/workflow/releasing.md.")));
   git("add", "-A");
   git("commit", "-q", "-m", "one");
   send((A) => { A.github = { fields: { "github.prTemplate": "true", "github.dependabot": "true" } }; });
@@ -167,7 +167,8 @@ test("work that lands on master is set up on master, with or without a remote, a
   assert.match(folder({ "a.txt": "a" }).wf("init", "--from", "setup", "--base").stdout, /Usage/);
   for (const [branch, base] of [["master", "master"], ["trunk", "trunk"], ["main", undefined]]) {
     const { wf, send, read, spec, git } = folder({ "a.txt": "a" }, { branch });
-    assert.equal(spec.notes.some((line) => line.startsWith(`Work lands on ${branch}`)), branch !== "main");
+    assert.ok(spec.notes.some((line) => line.startsWith(`Finished work goes into your ${branch} branch`)));
+    assert.ok(spec.notes.some((line) => /git hooks are switched on\. Any of your own stop running/.test(line)), "what set-up changes on this computer is said");
     git("add", "a.txt");
     git("commit", "-q", "-m", "one");
     if (branch === "main") git("switch", "-q", "-c", "app/x");
@@ -210,7 +211,7 @@ test("a branch in hand among others is not taken for the one work lands on, and 
   const { wf, send, git, read } = folder({ "a.txt": "a" }, { branch: "trunk", commits: ["one"] });
   git("switch", "-q", "-c", "feat/y");
   const { spec } = normalize(JSON.parse(wf("init", "--ask").stdout));
-  assert.ok(spec.notes.some((line) => line.startsWith("Which branch work lands on could not be told")));
+  assert.ok(spec.notes.some((line) => line.startsWith("Your main branch was not found, so main is used")));
   send();
   assert.match(wf("init", "--from", "setup").stdout, /^Work lands on main,/m);
   assert.match(wf("init", "--from", "setup", "--base", "trunk").stdout, /^Work lands on trunk,/m);

@@ -12,8 +12,9 @@ import { FEATURE_IDS, featureOf, featureStates } from "../../index.mjs";
 import { RULES } from "../../ask/lib/rules.mjs";
 import { CHOICES, CONFIG_PATH, resolveConfig } from "./config.mjs";
 import { DEFAULTS } from "./defaults.mjs";
-import { ROWS } from "./presentation.mjs";
-import { shapeOf } from "./types.mjs";
+import { DESCRIPTIONS } from "./descriptions.mjs";
+import { MORE, ROWS } from "./presentation.mjs";
+import { MAPS, shapeOf } from "./types.mjs";
 import { at as own } from "./write.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
 import { readJsonFile } from "../../../shared/json.mjs";
@@ -82,12 +83,61 @@ export function pageRows(config, states, recommended = {}) {
   return [...FEATURE_IDS.map((feature) => rows.find((row) => row.id === feature)), ...rows.filter((row) => !row.switch)].filter(Boolean);
 }
 
+/** The page's rows with each setting that arrived after a version marked, `fresh` as arrivedAfter gives them: its control, its row's switch, or the setting added to it. */
+function withFresh(rows, config, fresh) {
+  const version = new Map(fresh.filter(({ on }) => on).map(({ path, version: came }) => [path, came]));
+  const held = new Set(rows.flatMap((row) => [...row.fields.map(({ id }) => id), row.switch?.id]));
+  const rest = [...version].filter(([path]) => !held.has(path));
+  return rows.map((row) => ({
+    ...row,
+    ...(version.has(row.switch?.id) ? { switch: { ...row.switch, since: version.get(row.switch.id) } } : {}),
+    fields: [
+      ...row.fields.map((field) => (version.has(field.id) ? { ...field, since: version.get(field.id) } : field)),
+      ...rest.filter(([path]) => rowOwning(path) === row.id).map(([path, came]) => ({ ...extraField(path, path.split("."), config), since: came })),
+    ],
+  }));
+}
+
+/** The start of a description, with no marks, for a line of the page. */
+const short = (text = "") => { const plainText = text.replace(/`/g, ""); return plainText.length <= 160 ? plainText : `${plainText.slice(0, 157).replace(/\s+\S*$/, "")}...`; };
+const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
+const spaced = (text) => text.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._-]/g, " ").toLowerCase();
+const WORDS = new Map([...ROWS.flatMap((row) => row.settings), ...MORE].map((each) => [each.path, each]));
+/** A setting's words: its own in ROWS or MORE, or, for one that has none yet, made from its path, "Check steps" from check.steps, its description, and what each of its values means. */
+export function wordsOf(path, top = path.split(".")[0]) {
+  if (WORDS.has(path)) return WORDS.get(path);
+  const words = typeof at(DEFAULTS, path) === "boolean" ? { true: { label: "On", line: "" }, false: { label: "Off", line: "" } } : CHOICES[path] && Object.fromEntries(Object.entries(CHOICES[path]).map(([word, meaning]) => [word, { label: capital(spaced(word)), line: short(meaning) }]));
+  return { path, label: capital(spaced(path)), line: short(DESCRIPTIONS[path] ?? DESCRIPTIONS[top]), ...(words ? { options: words } : {}) };
+}
+/** A setting the page has no control for, such as a list of commands, as a field that holds what it is now, for the agent to propose another value whole. */
+export const wholeField = (path, keys, config) => {
+  const { label, line } = wordsOf(path, keys[0]);
+  return {
+    id: path, keys, label, help: line, kind: "whole", extra: true, options: [], placeholder: "", unit: "", min: null, max: null, must: false, needs: null, start: null,
+    value: own(config, keys) ?? null, normal: own(DEFAULTS, keys) ?? null, offers: [],
+  };
+};
+/** A setting that is no row's main one, as the page shows it when it is new or suggested: with a control where one holds it, On and Off for one that is true or false, else whole. */
+export function extraField(path, keys, config) {
+  const words = wordsOf(path, keys[0]);
+  // Nor has an entry of a map, such as one decision's roles.
+  const held = own(DEFAULTS, keys) !== undefined && !Object.hasOwn(MAPS, keys.slice(0, -1).join("."));
+  const kind = held ? kindOf(path, words.options) : null;
+  // A value that may be none, or a name of the project's own, has no control that says so; a list reads best before and after.
+  if (!kind || shapeOf(path).includes("null") || ["list", "numbers"].includes(kind)) return wholeField(path, keys, config);
+  const field = { placeholder: "", unit: "", min: null, max: null, must: false, start: null, ...fieldOf(words, config, null), needs: null, extra: true };
+  return unshown(field) || field.options.length === 1 ? wholeField(path, keys, config) : field;
+}
+
 /**
  * The page's spec. `states` is each feature's state, `recommended` what is recommended here by path, each { value, why,
- * from }, `open` the row to open, and `asked` the time, which makes each page another, so answers given over an older
+ * from }, `open` the row to open, `fresh` the settings to mark as new, and `asked` the time, which makes each page another, so answers given over an older
  * config are never taken for picks over this one.
  */
-export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = "", recommended = {} } = {}) {
+export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = "", recommended = {}, fresh = [] } = {}) {
+  const rows = withFresh(pageRows(config, states, recommended), config, fresh);
+  // Opened on what is new when no row was asked for.
+  const first = open || (fresh.length && rows.find((row) => row.switch?.since || row.fields.some((field) => field.since))?.id) || "";
   return {
     id,
     title: config.project ? `${config.project}: workflow settings` : "Workflow settings",
@@ -96,13 +146,15 @@ export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = 
     // The page is another each time it is asked, which is no change to tell the person of.
     off: ["changes"],
     asked,
-    ...(open ? { open } : {}),
-    features: pageRows(config, states, recommended),
+    ...(first ? { open: first } : {}),
+    features: rows,
   };
 }
 
 /** The row a setting the page does not hold is shown in: its feature's, or its part's, else the project's. */
 export function rowOwning(path) {
+  const words = MORE.find((each) => each.path === path);
+  if (words) return words.row;
   const top = path.split(".")[0];
   const named = path === "team" ? "project" : { disk: "app", teamServer: "team", branches: "git", commits: "git", hooks: "git", ask: "asking" }[top] ?? top;
   return ROWS.some((row) => row.id === named) ? named : "project";
@@ -186,19 +238,23 @@ export const takenBack = (before, answers, questions = [], config = {}) => Objec
   return field?.kind !== "whole" || (!RULES.sameJson(field.value, picked) && isDeepStrictEqual(own(config, field.keys) ?? null, asHeld(field.keys, picked)));
 }).map(([id]) => id));
 
-const USAGE = `Usage: wf config --ask [row or setting] | npx wf ask page -    then    wf config --from ${PAGE_ID} [--starters] [--write]`;
+const USAGE = `Usage: wf config --ask [row or setting] [--new <version you had>] | npx wf ask page -    then    wf config --from ${PAGE_ID} [--starters] [--write]`;
 
 /**
  * Run `wf config --ask` or `--from`. Returns the exit code, as `wf config set` does: 1 for what is refused, or written
  * and not brought in step; 2 for a bad call, a page with no answers or answers to an older page, a setting changed in
  * the config too since the page was built, or a file it cannot read.
  */
-export async function runSettingsPage(root, [flag, word, ...rest], log = console.log) {
+export async function runSettingsPage(root, [flag, ...args], log = console.log) {
+  const { arrivedAfter, versionOf } = await import("./fresh.mjs");
+  const marked = flag === "--ask" ? args.indexOf("--new") : -1;
+  const version = marked < 0 ? "" : versionOf(args[marked + 1]);
+  const [word, ...rest] = marked < 0 ? args : args.toSpliced(marked, 2);
   const { loadConfig, projectGiven } = await import("./config.mjs");
   const { enabledPlugins } = await import("./switches.mjs");
   const { askDir, ID } = await import("../../ask/lib/life/store.mjs");
   const { VIEW_DIR } = await import("../../ask/lib/view/view.mjs");
-  const fits = flag === "--ask" ? rest.length === 0 && !word?.startsWith("--") : word && ID.test(word) && rest.every((arg) => ["--starters", "--write"].includes(arg));
+  const fits = flag === "--ask" ? version !== null && rest.length === 0 && !word?.startsWith("--") : word && ID.test(word) && rest.every((arg) => ["--starters", "--write"].includes(arg));
   if (!fits) {
     log(USAGE);
     return 2;
@@ -222,7 +278,8 @@ export async function runSettingsPage(root, [flag, word, ...rest], log = console
   }
   if (flag === "--ask") {
     const { recommendations } = await import("./recommend.mjs");
-    const page = settingsSpec(config, featureStates(config, plugins), { open, asked: Date.now().toString(36), recommended: recommendations(root, config) });
+    const states = featureStates(config, plugins);
+    const page = settingsSpec(config, states, { open, asked: Date.now().toString(36), recommended: recommendations(root, config), fresh: version ? arrivedAfter(version, new Set(states.filter(({ on }) => on).map(({ id }) => id))) : [] });
     log(JSON.stringify(page, null, 2));
     return 0;
   }

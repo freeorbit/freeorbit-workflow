@@ -142,7 +142,7 @@
     const line = (label, words, btn) => h("div", { class: "set-said" }, h("dt", null, label), h("dd", null, [words].flat().map((w) => h("div", null, w))), btn);
     const facts = qs.filter((q) => q.step === 1).flatMap((q) => q.fields.filter((f) => S.settingShown(q, f, A)).map((f) => {
       const value = S.settingValue(f, A, q.id);
-      return line(f.label, f.kind === "rows" ? (value || []).map((r) => rowWords(f, r, value.length === 1)) : S.sameValue(value, "") && S.sameValue(f.normal, "") ? "Not set" : S.pickedWords(f, value), change(q, f));
+      return line(f.label, f.kind === "rows" ? (value || []).map((r) => rowWords(f, r, value.length === 1)) : S.sameValue(value, "") && S.sameValue(f.normal, "") ? "Left empty" : S.pickedWords(f, value), change(q, f));
     }));
     const features = qs.filter((q) => q.switch);
     const named = (on) => features.filter((q) => state.on[q.id] === on).map((q) => q.text).join(", ") || "None";
@@ -151,7 +151,7 @@
     checkBody.replaceChildren(...[
       h("section", null, h("h3", null, "This project"), h("dl", null, facts)),
       h("section", null, h("h3", null, "Features"), h("dl", null, line("On", named(true), toFeatures), line("Off", named(false), null))),
-      set.length ? h("section", null, h("h3", null, "Settings that are not the default"), h("dl", null, set.map((c) => line(nameOf(c), nowWords(c), change(byId.get(c.row), settingOf(c)))))) : null,
+      set.length ? h("section", null, h("h3", null, "Settings changed from the default"), h("dl", null, set.map((c) => line(nameOf(c), nowWords(c), change(byId.get(c.row), settingOf(c)))))) : null,
       repliesGiven().length ? h("section", null, h("h3", null, "Your replies to the agent"), h("dl", null, repliesGiven().map((q) => line(q.text, A[q.id].reply, change(q))))) : null,
       spec.notes?.length ? h("section", null, h("h3", null, "What happens next"), h("ul", null, spec.notes.map((text) => h("li", null, text)))) : null,
     ].filter(Boolean));
@@ -171,7 +171,7 @@
     return h("div", null, stepBar, panes);
   }
   function stepReceipt() {
-    receiptView.replaceChildren(h("h2", null, "Sent to the agent"), h("p", { class: "sub" }, "It shows you in the chat which files setup will write, then sets the project up."),
+    receiptView.replaceChildren(h("h2", null, "Sent to the agent"), h("p", { class: "sub" }, "It shows you in the chat which files setup will write, and sets the project up once you agree."),
       h("div", { class: "acts" }, h("button", { class: "btn", type: "button", onclick: () => hideReceipt() }, "Back to the answers")));
     receiptShow();
   }

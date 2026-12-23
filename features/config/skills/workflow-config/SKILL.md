@@ -1,6 +1,6 @@
 ---
 name: workflow-config
-description: Changes how this project uses the workflow kit, its features and settings in .workflow/config.json. Use when someone asks to turn a feature on or off, change or review the workflow's settings, or what the kit could do better here.
+description: Changes how this project uses the workflow kit, its features and settings in .workflow/config.json. Use when someone asks to turn a feature on or off, change or review the workflow's settings, or what the kit could do better here, and after a kit upgrade that brought new settings.
 ---
 
 # Change the workflow's settings
@@ -23,6 +23,16 @@ npx wf ask wait settings
 
 `npx wf config --ask <row>`, such as `review` or `board`, opens it on one feature. Bring the page into view as the `ask-page` skill says, run `wait` in the background, and say in one line, starting **Waiting on the ask page:**, what it asks.
 
+### After an upgrade
+
+`npx wf docs sync` says when settings are new to the project, with the command that explains them, such as `npx wf config new 2.21.0`. Read what it prints, and judge each against the project:
+
+- **None matters here:** say so in a line, with what is new, and open no page.
+- **One or two do:** suggest them in the chat, each with why.
+- **More, or they want to look:** `npx wf config --ask --new 2.21.0 | npx wf ask page -` marks each on the page. Suggest on it as below.
+
+Name one whose default changes what the kit already does here, such as something it now pushes or posts, even when you would keep it.
+
 ## 3. Suggest what fits
 
 The page already recommends what the kit can tell from the project's files. You add what takes reading: while the person looks, read what bears on it, such as the README, the CI workflows, `package.json`'s scripts, and what the logs in `docs/log/` show was put off or went wrong. Then put it on the page:
@@ -35,10 +45,10 @@ EOF
 
 `--recommend` takes a list, in a file, on stdin, or inline: `[{ "setting": "review.gates.pr", "value": "light", "why": "Your last six changes went in by pull request with no review." }]`.
 
-- **`setting`** is any setting's path, or a feature's switch, `features.<id>`, `on` or `off`. One the page has no control for, such as `check.steps`, is shown whole, before and after, so give its whole new value. A group, such as `release`, is not one: name the settings in it.
-- **`why`** names what you saw or what the person said, in one or two sentences, never that it is good practice. With nothing to point to, suggest nothing.
+- **`setting`** is any setting's path, or a feature's switch, `features.<id>`, `on` or `off`. One the page has no control for, such as `check.steps`, is shown whole, before and after, so give its whole new value; one that is on or off, a word, or a number gets a control of its own. A group, such as `release`, is not one: name the settings in it.
+- **`why`** says what the person gets or stops getting, in plain words, then what you saw or what they said that makes it fit. The page puts the value before it, "The agent suggests: **Off**.", so go on from there: "Nothing more is pushed for each new story. You two seldom add stories at the same time." Use no word only the kit uses, and never say that it is good practice. With nothing to point to, suggest nothing.
 - **Few.** What you would change yourself, the ones that matter most, seldom over five. "I would change nothing" is a good answer, and worth saying.
-- The person's picks stay as they are: each suggestion waits at its setting with Use it. One that runs something, loosens a protection, deletes, or sends elsewhere says so and is used only there, one by one. The kit refuses one that is no setting or no value for it, and says when the config would refuse it on its own, such as one that needs another with it.
+- The person's picks stay as they are: each suggestion waits at its setting, with a button that names its value, such as Set to Off. One that runs something, loosens a protection, deletes, or sends elsewhere says so and is used only there, one by one. The kit refuses one that is no setting or no value for it, and says when the config would refuse it on its own, such as one that needs another with it.
 
 **When `wait` prints More asked**, answer under that row with `npx wf ask more settings <row> --md -`, with `--recommend` when the answer is a setting, then `wait` again. What the person tells you outweighs what a file shows.
 

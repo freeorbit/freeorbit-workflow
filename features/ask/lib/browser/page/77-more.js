@@ -111,7 +111,7 @@
   function moreFor(q, ui, body) {
     const parts = moreParts(q.id, q);
     moreUis.set(q.id, parts);
-    if (canAsk) body.querySelector(".meta")?.append(h("button", { class: "ghost more-btn", type: "button", title: "Ask the agent to explain, show an example or the code, or propose an option", onclick: () => parts.open() }, "Ask for more", h("kbd", { class: "hint" }, "A")));
+    if (canAsk) body.querySelector(".meta")?.append(h("button", { class: "ghost more-btn", type: "button", title: "Ask the agent to explain, show an example or the code, or propose an option", onclick: () => parts.open() }, settings ? "Ask the agent" : "Ask for more", h("kbd", { class: "hint" }, "A")));
     body.append(...[parts.details, parts.thread, parts.box].filter(Boolean));
     ui.drawMore = parts.draw;
     ui.focusMore = parts.open;
