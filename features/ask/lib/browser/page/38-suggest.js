@@ -17,12 +17,13 @@
     const shown = h("div", { tabindex: "-1" });
     let inputs = [];
     let drawn = null;
+    let own;
     function build() {
       const focused = inputs.find(({ input }) => input === document.activeElement)?.value;
       // One that is in the config by now is what it is now, not a proposal.
       const offers = f.offers.filter((o) => !S.sameJson(o.value, f.value));
       const last = offers.length - 1;
-      const cards = [{ value: f.value, label: "Keep today's value", tag: stepped ? null : tag("now", "Now") }, ...offers.map((o, i) => ({ value: o.value, label: last ? `Use suggestion ${i + 1}` : "Use the suggestion", tag: i === last ? tag("rec", "★ Recommended") : null }))];
+      const cards = [{ value: f.value, label: "Keep today's value", tag: stepped ? null : tag("now", "Now") }, ...offers.map((o, i) => ({ value: o.value, label: last ? `Use suggestion ${i + 1}` : "Use the suggestion", tag: i === last ? tag("rec", "★ Recommended") : null })), ...(own === undefined ? [] : [{ value: own, label: "Keep what you picked", tag: null }])];
       inputs = cards.map((c) => ({ value: c.value, input: h("input", { type: "radio", name: id, onchange: () => setTo(q, f, c.value) }) }));
       opts.replaceChildren(...cards.map((c, i) => h("label", { class: "set-opt" }, inputs[i].input, h("span", { class: "set-opt-label" }, c.label), h("span", { class: "set-tags" }, c.tag))));
       drawn = f.offers;
@@ -33,13 +34,15 @@
       el: h("div", { class: "set-line" }, opts, shown),
       focus: () => (f.offers.length ? (inputs.find(({ input }) => input.checked) ?? inputs[0]).input : shown).focus({ preventScroll: true }),
       draw(value) {
-        if (drawn !== f.offers) build();
+        // What the person gave it in its field, before it came whole, stays one to pick.
+        const mine = f.control && ![f.value, ...f.offers.map((o) => o.value)].some((x) => S.sameJson(x, value)) ? value : own;
+        if (drawn !== f.offers || !S.sameJson(mine, own)) { own = mine; build(); }
         inputs.forEach(({ value: each, input }) => { input.checked = S.sameJson(each, value); });
         // What the one picked would change, or, with none picked, what the last one would.
         // Not proposed yet, as one new after an upgrade: what it is now, and where to ask.
         opts.hidden = !f.offers.length;
         if (!f.offers.length) {
-          if (shown.of !== f.offers) shown.replaceChildren(h("pre", { class: "set-diff" }, JSON.stringify(f.value, null, 2)), h("p", { class: "muted small" }, `This cannot be changed here. ${canAsk ? "Press Ask the agent below" : "Ask the agent in the chat"}, and say what you want.`));
+          if (shown.of !== f.offers) shown.replaceChildren(f.value === null ? h("p", { class: "muted" }, "Not set.") : typeof f.value === "object" && !Object.keys(f.value).length ? h("p", { class: "muted" }, "None yet.") : h("pre", { class: "set-diff" }, JSON.stringify(f.value, null, 2)), h("p", { class: "muted small" }, `This cannot be changed here. ${canAsk ? "Press Ask the agent below" : "Ask the agent in the chat"}, and say what you want.`));
           shown.of = f.offers;
           return;
         }
@@ -103,16 +106,20 @@
   /** Go to a setting, in its step and its row, opened. */
   function seeSetting(q, f = null) {
     if (receiptShown) hideReceipt();
+    clearFind();
     if (stepped && q.step !== stepAt) showStep(q.step);
     openNow(q.id);
     // One that another setting hides is not there to see: that other is.
     while (f && !S.settingShown(q, f, A)) f = q.fields.find((each) => each.id === f.needs.field);
+    if (f?.more) uis.get(q.id).showMore();
     const field = f && settingUis.get(q.id).get(f.id);
     (field?.el ?? uis.get(q.id).el.querySelector(".set-top")).scrollIntoView({ block: "center", behavior: M.level() === 2 ? "smooth" : "auto" });
     if (field && !field.el.disabled) field.focus();
     else uis.get(q.id).el.focus({ preventScroll: true });
   }
 
+  /** Set one the person had emptied to its default, which its field took empty for. */
+  const setSettingQuietly = (q, f) => S.setSetting(A, q, f, f.control.normal);
   let suggested = "";
   // While the page first learns what was suggested before it was opened: that is no news, so nothing comes in for it.
   let firstSuggested = false;
@@ -126,7 +133,14 @@
     suggested = now;
     for (const q of qs) {
       const had = q.fields.length;
+      const kinds = new Map(q.fields.map((f) => [f, f.kind]));
       S.takeSuggestions(q, list);
+      for (const [f, kind] of kinds) {
+        if (f.kind === kind) continue;
+        // Emptied, its field said the default.
+        if (S.sameValue(S.settingValue(f, A, q.id), "") && !f.offers.some((o) => S.sameJson(o.value, S.settingValue(f, A, q.id)))) setSettingQuietly(q, f);
+        uis.get(q.id).swapField(f);
+      }
       q.fields.slice(had).forEach((f) => uis.get(q.id).addField(f));
     }
     return list.filter((s) => !before.has(JSON.stringify([s.id, s.value]))).length;
@@ -139,7 +153,7 @@
   function holdPlace() {
     const box = document.activeElement?.matches?.("input, textarea") ? document.activeElement.getBoundingClientRect() : null;
     const typing = box && box.bottom > 0 && box.top < innerHeight ? document.activeElement : null;
-    const at = typing ?? (scrollY > 0 ? document.elementFromPoint(innerWidth / 3, 90)?.closest(".set-field, .set-row, .page-more") : null);
+    const at = typing ?? (scrollY > 0 ? document.elementFromPoint(innerWidth / 3, Math.max(90, (document.querySelector(".set-lead")?.getBoundingClientRect().bottom ?? 0) + 12))?.closest(".set-field, .set-row, .page-more") : null);
     const was = at?.getBoundingClientRect().top;
     return () => { const moved = at?.isConnected ? at.getBoundingClientRect().top - was : 0; if (Math.abs(moved) > 1) scrollBy({ top: moved, behavior: "instant" }); };
   }

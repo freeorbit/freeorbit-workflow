@@ -104,6 +104,8 @@
     const useBtn = h("button", { class: "link", type: "button", onclick: () => { setTo(q, f, f.recommended.value); control.focus(); } });
     const whyText = h("span");
     const whyFrom = h("span", { class: "muted" });
+    // For a list, what the suggestion adds and takes out.
+    const whyLines = h("div");
     const why = h("p", { class: "set-why", hidden: true }, h("span", { class: "set-star", "aria-hidden": "true" }, "★"), h("span", null, whyText, whyFrom, " ", useBtn));
     // What to read before it is taken, which a recommendation may bring while the page is open.
     const careText = h("p", { class: "set-care", hidden: true });
@@ -113,6 +115,7 @@
       h("div", { class: "set-head" }, h("span", { class: "set-label", id: `${id}-label` }, f.label), f.since ? tag("new", `New in v${f.since}`) : null, h("code", { class: "set-key" }, f.id), was, undoBtn),
       f.help ? h("p", { class: "set-help", id: `${id}-help` }, f.help) : null,
       control.el,
+      whyLines,
       careText,
       why);
     let shownNow;
@@ -137,6 +140,7 @@
           const agent = rec?.by === "agent";
           whyText.replaceChildren(...(!rec ? [] : f.kind === "whole" ? ["The agent suggests this change. "] : [agent ? "The agent suggests: " : "Recommended: ", h("b", null, S.settingWords(f, rec.value)), ". "]), rec?.why ?? "");
           whyFrom.textContent = rec?.from && !agent ? ` ${rec.from}.` : "";
+          whyLines.replaceChildren(...(rec?.diff ? [h("p", { class: "muted small" }, "What the suggestion changes: + is added, - is taken out."), diffLines(rec.diff)] : []));
           useBtn.textContent = rec ? takeWords(f, rec.value) : "";
           useBtn.setAttribute("aria-label", `${useBtn.textContent}, for ${f.label}`);
           // One the agent just brought comes in; those there from the start are.
@@ -174,16 +178,44 @@
     const switchUse = h("button", { class: "btn", type: "button", onclick: () => { turn(q, q.switch.recommended.on); toggle.focus({ preventScroll: true }); } });
     const switchRec = h("div", { class: "set-hint set-hint-rec", hidden: true }, h("span", { class: "set-star", "aria-hidden": "true" }, "★"), switchWhy, switchUse);
     if (q.switch) hint.append(hintText, h("button", { class: "btn", type: "button", onclick: () => { turn(q, true); toggle.focus({ preventScroll: true }); } }, "Turn on"));
-    const fields = q.fields.map((f) => settingField(q, f));
-    settingUis.set(q.id, new Map(q.fields.map((f, i) => [f.id, fields[i]])));
+    const fields = [];
+    settingUis.set(q.id, new Map());
+    const made = (f) => { const one = settingField(q, f); fields.push(one); settingUis.get(q.id).set(f.id, one); return one.el; };
     const meta = h("div", { class: "meta" });
-    const body = h("div", { class: "set-in" }, q.switch ? [switchRec, hint] : null, fields.map((f) => f.el), meta);
+    // The less common settings, made when they are first looked at: there may be dozens, and few pages need them.
+    const rest = q.fields.filter((f) => f.more);
+    const moreWords = h("span");
+    const moreEl = h("details", { class: "set-more", hidden: !rest.length, ontoggle: () => { if (moreEl.open) ui.showMore(); } }, h("summary", null, moreWords));
+    let madeMore = false;
+    /** Open the less common settings, made if they are not yet. */
+    ui.showMore = () => {
+      if (!madeMore) { madeMore = true; moreEl.append(...rest.map(made)); fields.forEach((f) => f.draw(S.settingsState(qs, A).on[q.id], S.settingsState(qs, A))); }
+      moreEl.open = true;
+    };
+    ui.closeMore = () => { moreEl.open = false; };
+    ui.moreOpen = () => moreEl.open;
+    /** Whether More settings is there to open: not while a search finds only others of the row. */
+    ui.offerMore = (offered) => { moreEl.classList.toggle("set-out", !offered); };
+    const body = h("div", { class: "set-in" }, q.switch ? [switchRec, hint] : null, q.fields.filter((f) => !f.more).map(made), moreEl, meta);
+    if (rest.some((f) => f.since)) ui.showMore();
     /** A setting the agent brought, after the row's own. */
-    ui.addField = (f) => {
-      const one = settingField(q, f);
-      fields.push(one);
-      settingUis.get(q.id).set(f.id, one);
-      meta.before(one.el);
+    ui.addField = (f) => { const el = made(f); el.classList.toggle("set-out", Boolean(openBefore)); moreEl.before(el); };
+    /** A setting shown another way than before, as one whose control cannot hold what the agent suggests. */
+    ui.swapField = (f) => {
+      const was = settingUis.get(q.id).get(f.id);
+      if (!was) return;
+      fields.splice(fields.indexOf(was), 1);
+      const at = was.el.nextSibling;
+      const parent = was.el.parentNode;
+      const focused = was.el.contains(document.activeElement);
+      const out = was.el.classList.contains("set-out");
+      was.el.remove();
+      const el = made(f);
+      el.classList.toggle("set-out", out);
+      parent.insertBefore(el, at);
+      const state = S.settingsState(qs, A);
+      settingUis.get(q.id).get(f.id).draw(state.on[q.id], state);
+      if (focused) settingUis.get(q.id).get(f.id).focus();
     };
     moreFor(q, ui, body);
     replyThread(q, ui, body);
@@ -199,7 +231,8 @@
       ui.isOpen = open;
       ui.el.classList.toggle("open", open);
       btn.setAttribute("aria-expanded", String(open));
-      session.set(openKey, { hash: spec.hash, rows: qs.filter((each) => uis.get(each.id)?.isOpen).map((each) => each.id) });
+      // What a search opens is not what the person left open.
+      if (!openBefore) session.set(openKey, { hash: spec.hash, rows: qs.filter((each) => uis.get(each.id)?.isOpen).map((each) => each.id) });
     };
     let said = "";
     ui.draw = (state) => {
@@ -236,14 +269,20 @@
       const why = q.switch?.start && !q.switch.start.on ? q.switch.start.from : "";
       if (!on) hintText.textContent = why ? `Off. ${why}` : needs.length ? `Off. Turning it on turns on ${needs.join(" and ")} too.` : fields.length ? "Off. Turn it on to change these." : "Off.";
       fields.forEach((f) => f.draw(on, state));
+      if (rest.length) {
+        const ids = new Set(rest.map((f) => f.id));
+        const moved = state.changes.filter((c) => c.row === q.id && ids.has(c.id)).length;
+        const open = rest.filter((f) => f.recommended && !(f.kind === "whole" ? S.sameJson : S.sameValue)(S.settingValue(f, A, q.id), f.recommended.value)).length;
+        moreWords.textContent = `${q.fields.length > rest.length ? "More settings" : "Settings"} (${rest.length})${moved ? ` · ${moved} changed` : ""}${open ? ` · ${open} suggested` : ""}`;
+      }
     };
     // The agent answered under this row, so it opens to show it; not while the person types in another, whose field it would push away.
     ui.sync = () => {
       if (ui.unfold) {
         ui.unfold = false;
         const busy = document.activeElement?.closest?.(".set-row");
-        toldOf = (stepped && q.step !== stepAt) || Boolean(busy && busy !== ui.el && document.activeElement.matches("input, textarea"));
-        if (toldOf) toast(`The agent answered under ${q.text}.`, "Show it", () => { openNow(q.id); go(q.id, true); });
+        toldOf = (stepped && q.step !== stepAt) || ui.el.classList.contains("set-out") || Boolean(busy && busy !== ui.el && document.activeElement.matches("input, textarea"));
+        if (toldOf) toast(`The agent answered under ${q.text}.`, "Show it", () => { clearFind(); openNow(q.id); go(q.id, true); });
         else ui.open(true);
       }
       ui.drawMore?.();
@@ -357,7 +396,9 @@
     attempted = true;
     settingsDraw();
     if (stepped) showStep(byId.get(first.row).step);
+    clearFind();
     openNow(first.row);
+    if (byId.get(first.row).fields.find((f) => f.id === first.id)?.more) uis.get(first.row).showMore();
     const field = settingUis.get(first.row).get(first.id);
     field.el.scrollIntoView({ block: "center", behavior: M.level() === 2 ? "smooth" : "auto" });
     field.focus();
@@ -401,13 +442,15 @@
   /** The page's rows, under a label for each group, with what will change beside them. */
   function settingsBody(list = qs) {
     if (stepped && list === qs) return steppedBody();
-    const rows = h("div", { class: "set-rows" }, h("div", { class: "set-lead" }, settingsHead, h("span", { class: "grow" }), news.length ? newsBtn : null, useAllBtn), lookText);
+    const rows = h("div", { class: "set-rows" }, h("div", { class: "set-lead" }, settingsHead, stepped ? h("span", { class: "grow" }) : findBox, news.length ? newsBtn : null, useAllBtn), lookText, stepped ? null : findSaid);
     let group;
     for (const q of list) {
       if (q.group && q.group !== group) rows.append(h("div", { class: "group-label" }, q.group));
       group = q.group;
       rows.append(settingsRow(q));
     }
+    // Its height, for what is scrolled to or tabbed to to stop below it.
+    if (!stepped) new ResizeObserver(([entry]) => document.documentElement.style.setProperty("--lead", `${Math.ceil(entry.borderBoxSize[0].blockSize)}px`)).observe(rows.querySelector(".set-lead"));
     return h("div", { class: "set-page" }, rows, changePanel, sayEl);
   }
   /** Open the rows the page starts on, with `id`, the one its address names. Gives whether this build is new here and was asked for on a row. */
@@ -418,6 +461,68 @@
     for (const row of [...(same ? kept.rows : [spec.open]), id]) uis.get(row)?.open?.(true);
     return !same && Boolean(spec.open);
   }
+  // --- find a setting ---
+  // Every word typed must be in a setting's name, key, words, choices, or value, one of them at least; the rest may be in its row's name.
+  let openBefore = null;
+  const findBox = h("input", { class: "set-find grow", type: "search", placeholder: "Find a setting, such as branch or review", "aria-label": "Find a setting", autocomplete: "off", oninput: () => findSettings(), onkeydown: (e) => { if (e.key === "Escape" && findBox.value) { e.stopPropagation(); clearFind(); } } });
+  const findSaid = h("p", { class: "muted small set-found", role: "status", hidden: true });
+  const wordsIn = new Map();
+  const textOf = (f) => { if (!wordsIn.has(f)) wordsIn.set(f, `${f.label} ${f.id} ${f.help} ${f.options.map((o) => `${o.label} ${o.why ?? ""}`).join(" ")} ${f.options.length ? "" : JSON.stringify(f.value)}`.toLowerCase()); return wordsIn.get(f); };
+  /** Show only the settings that hold what is typed, in their rows, opened; with nothing typed, the page as it was. */
+  function findSettings() {
+    const words = findBox.value.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length && !openBefore) openBefore = new Map(qs.map((q) => [q.id, { open: uis.get(q.id).isOpen, more: uis.get(q.id).moreOpen() }]));
+    const lead = findBox.closest(".set-lead");
+    const host = lead.parentElement;
+    // Rows open and close at once, so what is scrolled to next is where it will be.
+    host.classList.add("finding");
+    let found = 0;
+    for (const q of qs) {
+      const ui = uis.get(q.id);
+      const row = q.text.toLowerCase();
+      const hits = new Set(!words.length ? q.fields : q.fields.filter((f) => words.every((w) => textOf(f).includes(w) || row.includes(w)) && words.some((w) => textOf(f).includes(w))));
+      found += words.length ? hits.size : 0;
+      // One that another setting hides is shown by that other.
+      for (const f of hits) if (f.needs) hits.add(q.fields.find((each) => each.id === f.needs.field));
+      const named = words.length > 0 && words.every((w) => row.includes(w));
+      ui.el.classList.toggle("set-out", words.length > 0 && !hits.size && !named);
+      if (words.length) {
+        ui.open(hits.size > 0);
+        const inMore = [...hits].some((f) => f.more);
+        if (inMore) ui.showMore();
+        else ui.closeMore();
+        ui.offerMore(inMore || !hits.size);
+      } else if (openBefore) {
+        const was = openBefore.get(q.id);
+        ui.open(was.open);
+        ui.offerMore(true);
+        if (was.more) ui.showMore();
+        else ui.closeMore();
+      }
+      for (const [id, one] of settingUis.get(q.id)) one.el.classList.toggle("set-out", words.length > 0 && hits.size > 0 && ![...hits].some((f) => f.id === id));
+    }
+    if (!words.length) openBefore = null;
+    for (const label of document.querySelectorAll(".set-rows > .group-label")) {
+      let row = label.nextElementSibling;
+      let any = false;
+      for (; row && !row.classList.contains("group-label"); row = row.nextElementSibling) any ||= !row.classList.contains("set-out");
+      label.classList.toggle("set-out", !any);
+    }
+    findSaid.hidden = !words.length;
+    findSaid.textContent = !words.length ? "" : found ? `${plural(found, "setting")} found. Esc shows them all again.` : "No setting found. Try another word, or ask the agent in the chat.";
+    host.getBoundingClientRect();
+    host.classList.remove("finding");
+    // Typed from far down the page, the results are brought up to where the search is.
+    const over = host.getBoundingClientRect().top - parseFloat(getComputedStyle(lead).top || 0);
+    if (words.length && over < 0) scrollBy({ top: over, behavior: "instant" });
+  }
+  /** Show every setting again. */
+  function clearFind() {
+    if (!findBox.value) return;
+    findBox.value = "";
+    findSettings();
+  }
+
   /** Open every row, or close every one. */
   const settingsFold = (open) => { for (const q of qs) uis.get(q.id).open(open); };
 

@@ -4,6 +4,31 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.33.0: every setting is on the settings page, with a search
+
+The settings page showed the 50 settings most projects change, and the rest could only be read in a long doc and changed by their path. Now every setting is on it, in plain words, and a search finds any of them. This was the last part of the design in [docs/features/settings-page.md](docs/features/settings-page.md).
+
+### Upgrading
+
+1. Pin `v2.33.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Nothing to set.
+
+### Added
+
+- **More settings, in each row.** The less common settings of a feature are under its main ones, folded away, each with its name, what it does, and what each choice brings. All 247 have such words now, and a kit test fails for one that has none.
+- **A search,** at the top of the page or with `/`. It looks through each setting's name, key, words, choices, and value, and shows only what it finds, in its row. Esc puts the page back.
+- **Two rows,** Checks and Docs and logs. The list of checks, the setting projects change most, is at the top of the first.
+
+### Changed
+
+- **A suggested list** shows its entries a line each, with what is added and taken out, beside a field you can change yourself.
+- `wf config --ask <setting>` opens the page on the row of any setting.
+
+### Fixed
+
+- **A setting set by hand to empty,** such as a list to `[]`, can be put back to its default on the page. The pick was dropped without a word.
+- **A wrong word in `ask.off`** is refused when it is set. It was written, and stopped every ask page after.
+
 ## v2.32.0: an upgrade says which settings are new
 
 A new setting came in at its default and only the changelog said so, so a project upgrading several versions seldom learned what it could now choose. Now the upgrade says which settings are new to it, and the settings page marks them. Step 7, the last, of the design in [docs/features/settings-page.md](docs/features/settings-page.md).

@@ -173,7 +173,8 @@ window.wfAskState = (() => {
   /** What is wrong with a setting's value, or "". Empty is no value, which any may have: the default then holds. */
   function settingProblem(f, value) {
     // A setting with no control here, which the agent proposed whole: as it is, or as one of its proposals.
-    if (f.kind === "whole") return [f.value, ...f.offers.map((o) => o.value)].some((x) => sameJson(x, value)) ? "" : "What the agent suggested, or as it is now.";
+    // What the person gave it in the control it had before stays theirs.
+    if (f.kind === "whole") return [f.value, ...f.offers.map((o) => o.value)].some((x) => sameJson(x, value)) || (f.control && !isBlank(value) && !settingProblem(f.control, value)) ? "" : "What the agent suggested, or as it is now.";
     if (isBlank(value)) return "";
     const known = (x) => f.options.some((o) => o.id === x);
     const line = (x) => typeof x === "string" && x.length <= 300 && !/[\r\n]/.test(x);
@@ -345,10 +346,12 @@ window.wfAskState = (() => {
   /** A row with what the agent recommends in it: its switch's, its settings', and each setting it brought. Changes the row it is given. */
   function takeSuggestions(q, suggestions) {
     for (const s of suggestions.filter((each) => each.row === q.id)) {
-      const rec = { value: s.value, why: s.why, from: "The agent suggests this", by: "agent" };
+      const rec = { value: s.value, why: s.why, from: "The agent suggests this", by: "agent", ...(s.diff ? { diff: s.diff } : {}) };
       if (q.switch?.id === s.id) q.switch.recommended = { on: s.value === "on", why: s.why, ...(s.care ? { care: s.care } : {}) };
       const f = q.fields.find((each) => each.id === s.id);
-      if (f && s.field?.offers) {
+      // One whose control cannot hold what is suggested is shown whole from here on, in its place.
+      if (f && s.field?.offers && f.kind !== "whole") Object.assign(f, { ...s.field, control: { ...f } });
+      else if (f && s.field?.offers) {
         // What it is now, as the agent last read it; and the proposals only when they are others, so nothing is drawn again for the same.
         f.value = s.field.value;
         if (!sameJson(f.offers, s.field.offers)) f.offers = s.field.offers;
@@ -396,6 +399,7 @@ window.wfAskState = (() => {
   }
   /** A setting's value in words: its options' labels, or what is typed. */
   function settingWords(f, value) {
+    if (f.kind === "whole" && f.control && !f.offers.some((o) => sameJson(o.value, value))) return settingWords(f.control, value);
     if (f.kind === "whole") return sameJson(value, f.value) ? "as it is" : "as the agent suggested";
     if (isBlank(value)) return "empty";
     if (f.kind === "rows") return value.map((r) => r[f.columns[0].id]).filter(Boolean).join(", ") || "empty";

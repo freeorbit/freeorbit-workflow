@@ -14,6 +14,8 @@ import { lengthProblems } from "../../ask/lib/advice.mjs";
 import { normalize } from "../../ask/lib/spec.mjs";
 import { CHOICES, merge } from "../lib/config.mjs";
 import { DEFAULTS } from "../lib/defaults.mjs";
+import { MORE } from "../lib/morewords.mjs";
+import { checkConfig } from "../lib/write.mjs";
 import { ROWS } from "../lib/presentation.mjs";
 import { recommendations } from "../lib/recommend.mjs";
 import { kindOf, pageEdits, rowNamed, settingsSpec } from "../lib/settingspage.mjs";
@@ -57,7 +59,7 @@ test("every row and setting is real, has every value it takes, and keeps to the 
   assert.equal(new Set(settings.map(({ path }) => path)).size, settings.length, "no setting is on two rows");
   for (const row of ROWS) {
     assert.ok(row.name.length <= 24 && row.line.length <= 90, `${row.id}: name or line too long`);
-    assert.ok(row.settings.length >= 1 && row.settings.length <= 7, `${row.id} has ${row.settings.length} settings`);
+    assert.ok((row.settings.length || MORE.some((each) => each.row === row.id && each.top)) && row.settings.length <= 7, `${row.id} has ${row.settings.length} settings`);
   }
   for (const { row, path, label, line, options, needs } of settings) {
     assert.notEqual(at(DEFAULTS, path), undefined, `${path} is no setting`);
@@ -86,7 +88,7 @@ test("the page is right for a bare project and one with values of its own, and s
 });
 
 test("a row is opened by its id, or a setting's path or part of one", () => {
-  assert.deepEqual(["review", "review.gates", "review.gates.pr", "commits.subject", "team", "check.steps", ""].map(rowNamed), ["review", "review", "review", "git", "team", "", ""]);
+  assert.deepEqual(["review", "review.gates", "review.gates.pr", "commits.subject", "team", "check.steps", "features.board", "decisions.merge", "features", ""].map(rowNamed), ["review", "review", "review", "git", "team", "checks", "board", "project", "", ""]);
 });
 
 test("a feature turned on or off takes auto where that is enough, and a setting goes as its own kind", () => {
@@ -264,4 +266,15 @@ test("answers carried out can be run again, and changed on the same page, an emp
   // A record that cannot be read is none.
   writeFileSync(join(root, ".cache/view/ask/settings/applied.json"), "{ not json");
   assert.equal(wf("config", "--from", "settings").status, 2, "a clash still, and no crash");
+});
+
+test("a value set by hand to empty goes back to its default when that is picked, and a word that stops every ask page is refused", () => {
+  const given = { project: "demo", branches: { protected: [] }, release: { tagPrefix: "" }, features: { release: "on" } };
+  const { spec } = normalize(specOf(given));
+  const { edits, clashes } = pageEdits(spec, { git: { fields: { "branches.protected": DEFAULTS.branches.protected } }, release: { fields: { "release.tagPrefix": "v" } } }, merge(DEFAULTS, given), null);
+  assert.deepEqual(clashes, []);
+  assert.deepEqual(edits.map(({ path }) => path).sort(), ["branches.protected", "release.tagPrefix"]);
+  assert.equal(spec.questions.find((q) => q.id === "asking").fields.find((f) => f.id === "ask.off").kind, "whole");
+  assert.ok(checkConfig({ project: "demo", ask: { off: ["tables"] } }).problems.some((line) => /ask\.off: "tables" is not/.test(line)));
+  assert.deepEqual(checkConfig({ project: "demo", ask: { off: ["table"] } }).problems.filter((line) => line.includes("ask.off")), []);
 });

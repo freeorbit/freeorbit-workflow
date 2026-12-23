@@ -1,6 +1,6 @@
 # The settings page
 
-One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here. Research, 2026-12-23. All seven steps of the order of work below are built, up to v2.32.0, but for the search and the less common settings of step 4. The Open list is the owner's to settle.
+One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here. Research, 2026-12-23. All seven steps of the order of work below are built, up to v2.33.0. The Open list is the owner's to settle.
 
 ## What there is
 
@@ -69,8 +69,8 @@ Built in v2.28.0: `wf config set` and `unset`, a dry run unless `--write`. The p
 | --- | --- | --- |
 | 1 | The five faults, in v2.27.1 | Small |
 | 2 | The writer, and the word lists missing from `CHOICES`: built in v2.28.0 | Medium |
-| 3 | A label and a line for the main settings, and what each value means, held by a test: built in v2.29.0, for 50 of them | Small in code, slow to write |
-| 4 | The page for an existing project: built in v2.29.0, with every row, but not yet the search and the other settings under each feature | Large |
+| 3 | A label and a line for the main settings, and what each value means, held by a test: built in v2.29.0 for 50 of them, and for every setting by v2.33.0 | Small in code, slow to write |
+| 4 | The page for an existing project: built in v2.29.0, and its search and the other settings under each feature in v2.33.0 | Large |
 | 5 | Going back and forth: built in v2.31.0, with the `workflow-config` skill | Medium |
 | 6 | A new project's three steps, and `/workflow-init` on them: built in v2.30.0 | Medium |
 | 7 | New settings listed after an upgrade: built in v2.32.0, as `wf config new` | Small |

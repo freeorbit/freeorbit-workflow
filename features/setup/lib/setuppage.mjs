@@ -122,7 +122,8 @@ export function setupSpec(root, asked = "") {
   const tauri = quietGit(root)(["ls-files", "--cached", "--others", "--exclude-standard", "--", "*tauri.conf.json"]).trim();
   const app = Boolean(recommended["app.kind"] || tauri);
   const later = { on: false, from: "No app was found at the project's root. Turn it on once there is one to start." };
-  const rows = pageRows(DEFAULTS, featureStates(DEFAULTS, [PLUGIN]), recommended).map((row) => ({
+  // A row with neither a switch nor a main setting is for later: a set-up asks little.
+  const rows = pageRows(DEFAULTS, featureStates(DEFAULTS, [PLUGIN]), recommended).filter((row) => row.switch || row.fields.length).map((row) => ({
     ...row,
     // How the project is, and in a repository with a history how git is used there, are facts; the rest is chosen.
     ...(row.id === "project" || (row.id === "git" && history) ? { step: 1 } : {}),
