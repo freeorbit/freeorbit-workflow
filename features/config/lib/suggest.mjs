@@ -47,13 +47,17 @@ export const care = (path, value = null, now = null) => {
 
 /** The most lines of a change the page shows, all of them; one longer is no change to read there. */
 const DIFF_LINES = 400;
+/** What a value is as lines, without the commas between, so an entry added after another does not make that one look changed. */
+const asLines = (value) => `${JSON.stringify(value, null, 2).replace(/,$/gm, "")}\n`;
+/** A list as its entries, a line each. */
+const entries = (value) => [value === "" ? [] : value].flat().map((one) => `${one}\n`).join("");
+/** Whether a setting's control can hold a value: not none where empty means the default, a list with a comma in an entry, or a text or a list too long for it. */
+const holds = (f, value) => !(RULES.sameValue(value, "") && !RULES.sameValue(f.normal, "")) && !(f.kind === "list" && [value].flat().some((one) => typeof one === "string" && parted(one))) && !((f.kind === "text" ? typeof value === "string" : f.kind === "list" && Array.isArray(value) && value.every((one) => typeof one === "string")) && RULES.settingProblem(f, value));
 /** A setting the page has no control for, with what it is now and what is proposed, and every line between them. */
 function proposed(path, keys, value, config) {
   const field = wholeField(path, keys, config);
-  // Without the commas between, so an entry added after another does not make that one look changed.
-  const text = (each) => `${JSON.stringify(each, null, 2).replace(/,$/gm, "")}\n`;
   // Each proposal keeps what it was made against, so a config changed since is told from the one the person was shown.
-  return { ...field, care: care(path), offers: [{ value, was: field.value, diff: lineDiff(text(field.value), text(value)) }] };
+  return { ...field, care: care(path), offers: [{ value, was: field.value, diff: lineDiff(asLines(field.value), asLines(value)) }] };
 }
 
 /** What a set-up writes for the page as it stands with nothing more picked, so a suggestion there is shown against that, not the kit's defaults. */
@@ -76,6 +80,8 @@ export function suggestions(root, spec, wanted) {
   const given = spec.steps ? setupGiven(root, spec) : projectGiven(root);
   const config = resolveConfig(given);
   const plugins = enabledPlugins(root);
+  // A set-up has no row for what is settled later, so one suggested there goes with the project.
+  const rowFor = (path) => { const id = rowOwning(path); return spec.questions.some((q) => q.id === id) ? id : "project"; };
   for (const [i, each] of wanted.entries()) {
     const path = String(each?.setting ?? "");
     // The value as the config would hold it, for what it would refuse of it.
@@ -97,6 +103,8 @@ export function suggestions(root, spec, wanted) {
     const row = spec.questions.find((one) => one.fields.some((f) => f.id === path && f.kind !== "whole"));
     let f = row?.fields.find((one) => one.id === path);
     let added = null;
+    // One of the less common that its control cannot hold is shown whole in its place.
+    if (f?.extra && (!holds(f, each.value) || recommend.some((one) => one.id === path && one.field?.kind === "whole"))) f = null;
     if (!f && !(spec.steps && FROM_PEOPLE.includes(path))) {
       // One the page does not show comes with its own control, where one can hold what is suggested.
       const { keys, problem } = placeOf(path, given);
@@ -104,7 +112,7 @@ export function suggestions(root, spec, wanted) {
       // One suggested whole before stays so, for each proposal to be one to pick.
       const whole = [...spec.questions.flatMap((one) => one.fields), ...recommend.flatMap((one) => one.field ?? [])].some((one) => one.id === path && one.kind === "whole" && one.offers.length);
       const control = whole || isObject(at(DEFAULTS, keys)) ? null : extraField(path, keys, config);
-      if (control && control.kind !== "whole" && !(RULES.sameValue(each.value, "") && !RULES.sameValue(control.normal, "")) && !(control.kind === "list" && [each.value].flat().some((one) => typeof one === "string" && parted(one))) && !(control.kind === "text" && typeof each.value === "string" && RULES.settingProblem(control, each.value))) f = added = control;
+      if (control && control.kind !== "whole" && holds(control, each.value)) f = added = control;
     }
     if (f) {
       let value = shown(f.kind, each.value);
@@ -114,7 +122,7 @@ export function suggestions(root, spec, wanted) {
         // Several picked have no order: they stand as the page ticks them, or as the config has them when they are the same.
         if (f.kind === "many") value = value.length === f.value.length && value.every((id) => f.value.includes(id)) ? f.value : f.options.map((o) => o.id).filter((id) => value.includes(id));
         if (added && RULES.sameValue(value, f.value)) { say("it is that already"); continue; }
-        recommend.push({ row: row?.id ?? rowOwning(path), id: path, value, why, care: care(path, value, f.value), ...(added ? { field: added } : {}) });
+        recommend.push({ row: row?.id ?? rowFor(path), id: path, value, why, care: care(path, value, f.value), ...(["list", "numbers"].includes(f.kind) ? { diff: lineDiff(entries(f.value), entries(value)) } : {}), ...(added ? { field: added } : {}) });
         written = stored(path, value);
       }
     } else if (spec.steps && FROM_PEOPLE.includes(path)) say("it follows from the people on the page: suggest there who is missing");
@@ -127,13 +135,13 @@ export function suggestions(root, spec, wanted) {
       const odd = words ? [each.value].flat().filter((one) => one != null && !Object.hasOwn(words, one)) : [];
       if (odd.length) { say(`${JSON.stringify(odd[0])} is no value for it. It takes ${Object.keys(words).join(", ")}`); continue; }
       // A map and an entry of it, both picked, would write over each other.
-      const other = [...spec.questions.flatMap((row) => row.fields), ...recommend.flatMap((one) => one.field ?? [])].find((one) => one.id !== path && overlap(...[one.keys ?? one.id.split("."), keys].sort((x, y) => y.length - x.length)));
-      if (other) { say(`${other.id} is on the page already, and one of the two holds the other: suggest only that one`); continue; }
+      const other = [...spec.questions.flatMap((row) => row.fields), ...recommend.flatMap((one) => one.field ?? [])].filter((one) => one.recommended || one.offers?.length).find((one) => one.id !== path && overlap(...[one.keys ?? one.id.split("."), keys].sort((x, y) => y.length - x.length)));
+      if (other) { say(`${other.id} is suggested already, and one of the two holds the other: suggest only that one`); continue; }
       const value = asHeld(keys, each.value);
       const field = proposed(path, keys, value, config);
       if (field.offers[0].diff.length > DIFF_LINES) say(`its change is over ${DIFF_LINES} lines, too long to read on the page; show it in the chat and change it with npx wf config set`);
       else if (isDeepStrictEqual(field.value, value)) say("it is that already");
-      else recommend.push({ row: rowOwning(path), id: path, value, why, field });
+      else recommend.push({ row: rowFor(path), id: path, value, why, field });
     }
     // A project not set up yet has no config to hold it to; init checks its answers whole.
     if (!spec.steps && !problems.length) for (const refused of planEdits(root, [{ path, value: written }], plugins).problems) warnings.push(`${path}, on its own, would be refused: ${refused}`);

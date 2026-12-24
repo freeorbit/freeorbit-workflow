@@ -35,7 +35,7 @@ Name one whose default changes what the kit already does here, such as something
 
 ## 3. Suggest what fits
 
-The page already recommends what the kit can tell from the project's files. You add what takes reading: while the person looks, read what bears on it, such as the README, the CI workflows, `package.json`'s scripts, and what the logs in `docs/log/` show was put off or went wrong. Then put it on the page:
+Every setting is on the page, the less common ones under More settings in each row, and its search finds any. The page already recommends what the kit can tell from the project's files. You add what takes reading: while the person looks, read what bears on it, such as the README, the CI workflows, `package.json`'s scripts, and what the logs in `docs/log/` show was put off or went wrong. Then put it on the page:
 
 ```bash
 npx wf ask more settings --page --md - --recommend .cache/suggestions.json <<'EOF'

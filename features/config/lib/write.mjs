@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { featureStates, hook, requireProblems } from "../../index.mjs";
+import { offFor } from "../../ask/lib/blocks.mjs";
 import { groupProblems } from "../../checks/lib/checkgroups.mjs";
 import { realWithin, writeWhole } from "../../../shared/files.mjs";
 import { editJson } from "../../../shared/jsonedit.mjs";
@@ -169,8 +170,15 @@ export function checkConfig(given, plugins = null) {
   const values = valueProblems(config, clean);
   const words = soonRefused(config, clean).map(({ text }) => text);
   const roles = types.some(({ path }) => ["team", "people", "roles", "decisions"].includes(path[0])) ? [] : roleProblems(config);
-  const problems = [...unknown.map((path) => `unknown key ${path}`), ...types.map(({ text }) => text), ...values, ...words, ...roles, ...partProblems(config, states), ...requireProblems(states)];
+  const problems = [...unknown.map((path) => `unknown key ${path}`), ...types.map(({ text }) => text), ...values, ...words, ...offProblems(config), ...roles, ...partProblems(config, states), ...requireProblems(states)];
   return { config, problems };
+}
+
+/** What is wrong with the parts of ask pages the config turns off: a word that is none stops every page. */
+function offProblems(config) {
+  const problems = [];
+  offFor({}, config, problems);
+  return problems.map((problem) => problem.replace(" in .workflow/config.json", ""));
 }
 
 /** A problem without the list of what is known that ends some, so the same one is known again when that list changes. */

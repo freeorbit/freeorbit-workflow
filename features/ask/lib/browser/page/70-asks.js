@@ -53,6 +53,7 @@
     qs.forEach((q, i) => shownQ(q) && out.push({ t: `${i + 1}. ${q.text}`, s: stateOf(q) || "open", run: () => go(q.id, true) }));
     if (qs.some((q) => recs(q).length)) out.push({ t: "Take all recommendations", k: "⇧R", run: takeAll });
     if (shared) for (const o of shared.options) out.push({ t: `Mark every open as ${o.label}`, run: () => markAs(o) });
+    if (settings && !stepped) out.push({ t: "Find a setting", k: "/", run: () => { if (receiptShown) hideReceipt(); findBox.focus(); } });
     if (settings && recommendedCount()) out.push({ t: "Pick every recommendation", k: "⇧R", run: takeAll });
     if (!settings) out.push({ t: "Select all, or none", k: "⇧X", run: selectAll });
     if (!pages && !table) out.push({ t: "Expand all", k: "E", run: () => setFold("none") }, { t: "Collapse all", k: "⇧E", run: () => setFold("all") }, ...(settings ? [] : [{ t: "Fold answered questions", run: () => setFold("auto") }]));
@@ -92,7 +93,7 @@
     ["J / K", "Next or previous question"], ["↑ ↓", "Move between options"], ["1–9", "Pick that option (0: something else)"], ["R", "Take the recommendation"], ["⇧R", "Take all recommendations"],
     ["D / L", "You decide / Later"], ["E / ⇧E", "Expand all / collapse all"], ["B", "Hide or show the list of questions"], ["⇧X", "Select all, or none"], ["N", "Write a note"], ["A", "Ask the agent for more"], ["Enter", "Next open question"], ["X", "Select for a bulk answer"],
     ["← →", pages ? "Previous or next frame" : "Move the swipe line (in a compare)"], ["G", "All frames at once"], ["C", "Comment mode on a picture"], ["M", "Next compare view"], ["Z", "Zoom: fit, 100%, 200%"], ["F", "Expand the pictures to the whole window; Esc closes"], ["Drag", "Move around a zoomed picture"],
-    ["[ / ]", "Previous or next waiting ask"], ["I", "The inbox of every ask"], ["Ctrl K", "Commands and questions"], ["Ctrl Z", "Undo (Ctrl ⇧Z redo)"], ["Ctrl Enter", "Send"], ["?", "This list"], ["Esc", "Leave a field, or close"],
+    ...(settings && !stepped ? [["/", "Find a setting"]] : []), ["[ / ]", "Previous or next waiting ask"], ["I", "The inbox of every ask"], ["Ctrl K", "Commands and questions"], ["Ctrl Z", "Undo (Ctrl ⇧Z redo)"], ["Ctrl Enter", "Send"], ["?", "This list"], ["Esc", "Leave a field, or close"],
   ];
   const keysDialog = h("dialog", { class: "keys", "aria-label": "Keyboard shortcuts" }, h("h2", null, "Keyboard"), h("table", null, h("tbody", null, KEYS.map(([k, t]) => h("tr", null, h("td", null, h("kbd", null, k)), h("td", null, t))))), h("p", { class: "muted small keys-foot" }, "Keys work when no text field has focus; Esc leaves one."));
   document.addEventListener("keydown", (e) => {
@@ -121,6 +122,7 @@
     // In a set-up, a row on another step is not the one the keys act on.
     const ui = (stepped && byId.get(current)?.step !== stepAt ? null : uis.get(current) ?? uis.get(qs[0]?.id)) ?? {};
     const k = e.key;
+    if (k === "/" && settings && !stepped) { e.preventDefault(); findBox.focus(); return; }
     const keyMap = {
       j: () => step(1), k: () => step(-1), J: () => step(1), K: () => step(-1),
       r: () => { if (ui.takeRec && !ui.takeRec()) toast("This question has no recommendation."); }, R: () => !off.has("bulk") && takeAll(),

@@ -22,9 +22,9 @@
   }
   const step = (d) => {
     // In a set-up the keys stay on the step shown; its last has no rows.
-    const list = live().filter((q) => !stepped || q.step === stepAt);
+    const list = live().filter((q) => (!stepped || q.step === stepAt) && !uis.get(q.id)?.el?.classList.contains("set-out"));
     const i = list.findIndex((q) => q.id === current);
-    const q = i < 0 && stepped ? list[0] : list[Math.max(0, Math.min(list.length - 1, (i < 0 ? 0 : i) + d))];
+    const q = i < 0 && settings ? list[0] : list[Math.max(0, Math.min(list.length - 1, (i < 0 ? 0 : i) + d))];
     if (!q) return false;
     go(q.id, true);
   };

@@ -11,8 +11,10 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { brought } from "../../../dev/since.mjs";
+import { CHOICES } from "../lib/config.mjs";
 import { configSchema } from "../lib/doc.mjs";
-import { MORE, ROWS } from "../lib/presentation.mjs";
+import { MORE } from "../lib/morewords.mjs";
+import { ROWS } from "../lib/presentation.mjs";
 import { wordsOf } from "../lib/settingspage.mjs";
 import { ARRIVED, arrivedAfter, leaves, syncLine, versionBehind, versionOf } from "../lib/fresh.mjs";
 
@@ -95,7 +97,7 @@ test("the page marks what is new, opens on it, and shows one it has no control f
   assert.equal(fields["review.gates.pr"].since, "2.13.0");
   assert.deepEqual([fields["ids.shared"].kind, fields["ids.shared"].value, fields["ids.shared"].row, fields["ids.shared"].since], ["choice", "true", "project", "2.21.0"]);
   assert.deepEqual(fields["ids.shared"].options.map(({ label }) => label), ["On", "Off"]);
-  assert.equal(fields["board.clients"], undefined, "one of a feature that is off is left out");
+  assert.equal(fields["board.clients"].since, undefined, "one of a feature that is off is not marked");
   assert.equal(spec.features.find(({ id }) => id === spec.open).fields.some(({ since }) => since), true);
   assert.equal(page("git", "--new", "2.12.0").open, "git");
   assert.equal(wf("config", "--ask", "--new").status, 2);
@@ -110,14 +112,17 @@ test("the page is built from any version, however much is new, through the pipe 
   }
 });
 
-test("every setting an upgrade can bring has words written for a person, short enough to read at a glance", () => {
+test("every setting has words written for a person, short enough to read at a glance", () => {
   const shown = new Map([...ROWS.flatMap((row) => row.settings), ...MORE].map((each) => [each.path, each]));
-  for (const { path } of arrivedAfter("2.8.0", new Set())) if (!path.startsWith("features.")) assert.ok(shown.has(path), `${path}: give it a label and a line in features/config/lib/presentation.mjs`);
+  for (const path of leaves()) if (!path.startsWith("features.")) assert.ok(shown.has(path), `${path}: give it a label and a line in features/config/lib/morewords.mjs`);
+  assert.equal(shown.size, ROWS.flatMap((row) => row.settings).length + MORE.length, "no setting has its words twice");
   assert.equal(wordsOf("review.gates.pr").label, shown.get("review.gates.pr").label, "the terminal says a setting's name as the page does");
   for (const { path, row, label, line, options } of MORE) {
     assert.ok(leaves().includes(path) && ROWS.some(({ id }) => id === row), path);
     assert.ok(label.length <= 42 && !label.endsWith("."), `${path}: label`);
     assert.ok(line.length <= 140 && line.endsWith("."), `${path}: line`);
+    const takes = CHOICES[path] ? Object.keys(CHOICES[path]) : null;
+    if (takes) assert.deepEqual(Object.keys(options ?? {}).sort(), [...takes].sort(), `${path}: a value with no words, or words for none`);
     for (const each of Object.values(options ?? {})) assert.ok(each.label.length <= 22 && each.line.length <= 75, `${path}: ${each.label}`);
   }
 });

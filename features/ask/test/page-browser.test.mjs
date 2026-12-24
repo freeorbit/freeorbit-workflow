@@ -15,7 +15,7 @@ import { test } from "node:test";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { merge } from "../../config/lib/config.mjs";
 import { markWaiting } from "../lib/view/waiting.mjs";
-import { example, openPage, js, until, press, click, chosen, choices, type } from "./fixtures/page-browser.mjs";
+import { choices, chosen, click, example, FULL_MOTION, js, openPage, press, type, until } from "./fixtures/page-browser.mjs";
 
 /** The question the page has as the current one. */
 const current = () => js(`document.querySelector(".q.cur, tr.cur")?.dataset.id ?? null`);
@@ -150,9 +150,7 @@ test("Take all answers the follow-ups its answers bring into view, and leaves aw
 
 test("a follow-up taken away and brought back at once is there when the moves end", async () => {
   const [first] = choices(1).questions;
-  await openPage({ ...choices(1), questions: [first, { ...first, id: "then", text: "And then?", showIf: { question: first.id, is: "a" } }] });
-  // The tests' browser asks for reduced motion, so the moves are turned on here.
-  await js(`document.documentElement.dataset.motion = "full"`);
+  await openPage({ ...choices(1), questions: [first, { ...first, id: "then", text: "And then?", showIf: { question: first.id, is: "a" } }] }, { settings: FULL_MOTION });
   const pick = (id) => click(`#q-${first.id} [data-id="${id}"]`);
   await pick("a");
   await until(`document.getElementById("q-then").getClientRects().length && !document.getElementById("q-then").getAnimations().length`, "the follow-up to open");

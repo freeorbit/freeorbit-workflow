@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { click, example, js, openPage, press, theBrowser, type, until } from "./fixtures/page-browser.mjs";
+import { click, example, FULL_MOTION, js, openPage, press, theBrowser, type, until } from "./fixtures/page-browser.mjs";
 
 const open = (id) => js(`document.querySelector("#q-${id}").classList.contains("open")`);
 const flip = (id) => click(`#q-${id} [role="switch"]`);
@@ -258,7 +258,7 @@ test("a reply leaves the page where it is while a switch out of view has the foc
   for (const id of ["app", "git"]) if (!(await open(id))) await click(`#q-${id} .set-name`);
   await js(`document.querySelector('#q-review [role="switch"]').focus({ preventScroll: true }), scrollTo({ top: document.body.scrollHeight, behavior: "instant" }), null`);
   assert.ok(await js(`document.querySelector('#q-review [role="switch"]').getBoundingClientRect().bottom < 0`), "the switch is out of view");
-  await js(`window.place = document.elementFromPoint(innerWidth / 3, 90).closest(".set-field, .set-row"), window.was = place.getBoundingClientRect().top, null`);
+  await js(`window.place = document.elementFromPoint(innerWidth / 3, document.querySelector(".set-lead").getBoundingClientRect().bottom + 12).closest(".set-field, .set-row"), window.was = place.getBoundingClientRect().top, null`);
   addMore(view, spec, "review", { recommend: [{ row: "review", id: "review.gates.pr", value: "deep", why: "w".repeat(200) }] });
   await until(`document.querySelectorAll("#q-review .suggested li").length === 1`, "the suggestion", 9000);
   assert.ok(Math.abs(await js(`place.getBoundingClientRect().top - was`)) < 3, "what is being read stays");
@@ -273,9 +273,8 @@ test("a reply leaves the page where it is while a switch out of view has the foc
 
 test("Show goes to a setting in a closed row while things move, and R goes to a switch to be read first", async () => {
   const { addMore } = await import("../lib/life/more.mjs");
-  const { view, spec } = await openPage(example("settings"), { height: 600 });
-  // The tests' browser asks for less motion, so the moves are turned on here.
-  await js(`document.documentElement.dataset.motion = "full", null`);
+  const { view, spec } = await openPage(example("settings"), { height: 600, settings: FULL_MOTION });
+  await until(`document.documentElement.dataset.motion === "full"`, "the moves to be on");
   addMore(view, spec, "review", { recommend: [{ row: "git", id: "check.steps", value: ["test"], why: "x", field: steps({ value: ["test"], was: ["docs"], diff: ['+ "test"'] }) }, { row: "app", id: "features.app", value: "on", why: "x", care: "Read it before you take it." }] });
   await until(`document.querySelectorAll("#q-review .suggested li").length === 2`, "the suggestions", 9000);
   assert.equal(await open("git"), false);
@@ -306,6 +305,7 @@ test("the settings an upgrade brought are marked, and gone through one by one, e
   assert.match(seen ?? "", /news-btn/, "the button stays in reach as it goes on");
   await click(".set-lead .btn", "Next new setting (2 of 3)");
   assert.equal(await at(), "e2e.evals", "one with no control takes the focus too");
+  assert.match(await js(`document.querySelector('[data-setting="e2e.evals"] .set-line').innerText`), /^Not set\./, "none is said in words");
   assert.deepEqual(await changes(), []);
   // A suggestion names what it suggests, at the setting and under the reply.
   addMore(page.view, page.spec, "git", { recommend: [{ row: "git", id: "ids.shared", value: "false", why: "Nothing more is pushed.", care: "" }] });
@@ -329,4 +329,121 @@ test("with new settings and suggestions, nothing is wider than a narrow window",
   await until(`document.querySelectorAll("#q-review .suggested li").length === 1`, "the suggestion", 9000);
   await click(".news-btn");
   assert.equal(await js(`document.documentElement.scrollWidth <= innerWidth`), true);
+});
+
+/** The example with less common settings in two of its rows. */
+const withMoreSettings = () => {
+  const spec = example("settings");
+  const text = (id, label, help) => ({ id, label, help, kind: "text", value: "", normal: "", extra: true, more: true });
+  spec.features.find((q) => q.id === "git").fields.push(text("branches.slugMax", "Longest branch name", "Counted after the slash."), text("design.base", "Your main branch", "New work starts from it."));
+  spec.features.find((q) => q.id === "review").fields.push(text("review.rubric", "Rules for reviewing code", "The doc a review checks against."));
+  return spec;
+};
+
+test("the less common settings are under More settings, and change as any other", async () => {
+  const page = await openPage(withMoreSettings());
+  await click("#q-git .set-name");
+  const summary = () => js(`document.querySelector("#q-git .set-more summary").textContent`);
+  assert.equal(await summary(), "More settings (2)");
+  assert.equal(await js(`document.querySelector('[data-setting="design.base"]')`), null, "made only once they are looked at");
+  await click("#q-git .set-more summary");
+  await until(`document.querySelector('[data-setting="design.base"]')?.getClientRects().length`, "the settings");
+  await type(`[id="s-git-design.base"]`, "trunk");
+  assert.equal(await summary(), "More settings (2) · 1 changed");
+  await click("footer.commit .btn.primary");
+  await until(`!document.querySelector(".receipt").hidden`, "the receipt");
+  assert.deepEqual(page.sent().answers, { git: { fields: { "design.base": "trunk" } } });
+});
+
+test("a search shows only the settings that hold each word, wherever they are, and Escape puts the page back", async () => {
+  await openPage(withMoreSettings());
+  const shown = () => js(`[...document.querySelectorAll(".set-field")].filter((el) => el.getClientRects().length && getComputedStyle(el.closest(".set-fold")).visibility === "visible").map((el) => el.dataset.setting)`);
+  const rows = () => js(`[...document.querySelectorAll(".set-row")].filter((el) => el.getClientRects().length).map((el) => el.dataset.id)`);
+  const before = { shown: await shown(), rows: await rows() };
+  await press("/");
+  assert.equal(await js(`document.activeElement.className`), "set-find grow", "/ goes to the search");
+  await type(".set-find", "main branch");
+  assert.deepEqual(await shown(), ["design.base"]);
+  assert.deepEqual(await rows(), ["git"]);
+  assert.match(await js(`document.querySelector(".set-found").textContent`), /^1 setting found\./);
+  await type(".set-find", "zebra");
+  assert.deepEqual(await rows(), []);
+  assert.match(await js(`document.querySelector(".set-found").textContent`), /No setting found/);
+  assert.equal(await js(`[...document.querySelectorAll(".set-rows > .group-label")].some((el) => el.getClientRects().length)`), false, "no heading over nothing");
+  await js(`document.querySelector(".set-find").focus(), null`);
+  await press("Escape");
+  assert.deepEqual({ shown: await shown(), rows: await rows() }, before);
+  assert.equal(await js(`document.querySelector(".set-found").hidden`), true);
+});
+
+test("with hundreds of settings on the page, each key typed is drawn at once", async () => {
+  const spec = example("settings");
+  for (const q of spec.features) for (let i = 0; i < 70; i++) q.fields.push({ id: `${q.id}.more${i}`, label: `Setting ${i} of ${q.id}`, kind: "text", value: "", normal: "", extra: true, more: true });
+  await openPage(spec);
+  await type(".set-find", "setting");
+  const took = await js(`(() => { const el = document.querySelector('[data-setting="git.more3"] input'); const t = performance.now(); for (let i = 0; i < 10; i++) { el.value += "x"; el.dispatchEvent(new Event("input", { bubbles: true })); } return (performance.now() - t) / 10; })()`);
+  assert.ok(took < 120, `${Math.round(took)} ms a key`);
+});
+
+test("a search leaves the rest of the page working: Apply finds a gap, J keeps to what is found, and what was open comes back", async () => {
+  const spec = withMoreSettings();
+  Object.assign(spec.features.find((q) => q.id === "git").fields.find((f) => f.id === "branches.slugMax"), { kind: "number", value: 40, normal: 40, min: 1 });
+  await openPage(spec, { height: 700 });
+  await click("#q-git .set-name");
+  // A wrong value under More settings, folded away again, is gone to.
+  await type(".set-find", "longest");
+  await type(`[id="s-git-branches.slugMax"]`, "abc");
+  await type(".set-find", "");
+  assert.equal(await js(`document.querySelector("#q-git .set-more").open`), false);
+  await click("footer.commit .btn.primary");
+  assert.equal(await js(`document.activeElement.id`), "s-git-branches.slugMax");
+  // What a search opens is not kept as left open.
+  await type(".set-find", "review");
+  const kept = await js(`Object.values(sessionStorage).map((v) => { try { return JSON.parse(v).rows; } catch { return null; } }).filter(Array.isArray).flat()`);
+  assert.ok(!kept.includes("app"), JSON.stringify(kept));
+  await js(`document.activeElement.blur(), null`);
+  for (let i = 0; i < 6; i++) await press("j");
+  assert.equal(await js(`document.activeElement.closest(".set-row")?.classList.contains("set-out") ?? false`), false);
+});
+
+test("a search from far down shows its results from the top, and an answer in a row it hides can be gone to", async () => {
+  const { addAsk, addMore, moreBlocks } = await import("../lib/life/more.mjs");
+  const spec = withMoreSettings();
+  for (let i = 0; i < 40; i++) spec.features.find((q) => q.id === "git").fields.push({ id: `git.more${i}`, label: `Number ${i}`, help: "One of many.", kind: "text", value: "", normal: "", extra: true, more: true });
+  const page = await openPage(spec, { height: 700 });
+  addAsk(page.view, page.spec, { question: "review", kind: "more", text: "What fits?" });
+  await until(`document.querySelector("#q-review .more-thread").children.length`, "the ask on the page", 9000);
+  await click("#q-git .set-name");
+  await click("#q-git .set-more summary");
+  await until(`document.querySelector('[data-setting="git.more39"]')`, "the settings");
+  await js(`scrollTo({ top: document.body.scrollHeight, behavior: "instant" }), null`);
+  await type(".set-find", "number");
+  const top = await js(`(() => { const r = document.querySelector(".set-found").getBoundingClientRect(); return [r.top, document.querySelector(".set-lead").getBoundingClientRect().bottom]; })()`);
+  assert.ok(top[0] >= top[1] - 1 && top[0] < 300, `the count is in view under the search: ${top}`);
+  await js(`document.querySelector('[data-setting="git.more3"] input').focus(), null`);
+  addMore(page.view, page.spec, "review", moreBlocks({ md: "A light one." }, {}));
+  await until(`/answered under Code review/.test(document.querySelector(".toast").textContent)`, "word of the answer", 9000);
+  await click(".toast button", "Show it");
+  assert.equal(await js(`document.querySelector(".set-find").value`), "");
+  assert.equal(await open("review"), true);
+});
+
+test("a setting that comes whole keeps what the person gave it, and the focus", async () => {
+  const { addMore } = await import("../lib/life/more.mjs");
+  const spec = withMoreSettings();
+  spec.features.find((q) => q.id === "git").fields.push({ id: "branches.protected", label: "Branches", kind: "list", value: ["main"], normal: ["main"], extra: true, more: true });
+  const page = await openPage(spec);
+  await click("#q-git .set-name");
+  await click("#q-git .set-more summary");
+  await until(`document.querySelector('[data-setting="branches.protected"] input')`, "the field");
+  await type(`[id="s-git-branches.protected"]`, "main, dev");
+  await js(`document.querySelector('[id="s-git-branches.protected"]').focus(), null`);
+  addMore(page.view, page.spec, "git", { recommend: [{ row: "git", id: "branches.protected", value: [], why: "x", field: { ...steps({ value: [], was: ["main"], diff: ["- main"] }), id: "branches.protected", keys: ["branches", "protected"], label: "Branches", value: ["main"], normal: ["main"], care: "" } }] });
+  await until(`document.querySelectorAll('[data-setting="branches.protected"] .set-opt').length === 3`, "the setting, whole", 9000);
+  assert.equal(await js(`document.querySelector('[data-setting="branches.protected"] .set-opt:has(:checked)').innerText.trim()`), "Keep what you picked");
+  assert.deepEqual(await changes(), ["Branches"]);
+  assert.equal(await js(`document.activeElement.closest("[data-setting]")?.dataset.setting`), "branches.protected");
+  await click("footer.commit .btn.primary");
+  await until(`!document.querySelector(".receipt").hidden`, "the receipt");
+  assert.deepEqual(page.sent().answers, { git: { fields: { "branches.protected": ["main", "dev"] } } });
 });

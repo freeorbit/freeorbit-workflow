@@ -46,6 +46,12 @@ after(async () => {
   await rm(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
 
+/**
+ * The settings of a person who picked full motion, for openPage's `settings`: the tests' browser asks for reduced
+ * motion. Set on the page by hand instead, it is gone once the page has loaded its themes and draws its look again.
+ */
+export const FULL_MOTION = { read: () => ({ "wf-ask:look": { motion: "full" } }), write: () => ({ "wf-ask:look": { motion: "full" } }) };
+
 /** Build `raw` in a project of its own, with a stand-in for each picture it names, serve it, and open it in a window of this size. */
 export async function openPage(raw, { before: prepare, width = 1280, height = 900, config = null, settings } = {}) {
   const root = mkdtempSync(join(scratch, "project-"));

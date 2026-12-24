@@ -113,7 +113,7 @@ test("what is taken is written, a whole value and an empty one too, and one chan
 });
 
 test("every setting has a row to be shown in, and only a settings page takes a recommendation", () => {
-  assert.deepEqual(["review.scans.full", "teamServer.tokenEnv", "disk.leftovers", "hooks.chain", "tracks.check", "logs.ledger"].map(rowOwning), ["review", "team", "app", "git", "project", "project"]);
+  assert.deepEqual(["review.scans.full", "teamServer.tokenEnv", "disk.leftovers", "hooks.chain", "tracks.check", "logs.ledger"].map(rowOwning), ["review", "team", "app", "git", "checks", "review"]);
   const { wf } = project();
   wf(["ask", "page", "-"], JSON.stringify({ id: "plain", title: "Plain", local: true, questions: [{ id: "q", text: "Q?" }] }));
   const { status, stdout } = wf(["ask", "more", "plain", "q", "--recommend", '{"setting":"review.prComment","value":true,"why":"x"}']);
@@ -146,7 +146,7 @@ test("a group, a change too long to read, and an entry the page's field would pa
   assert.match(refused("logs.ledgerKeep", "banana"), /"banana" is no value for it: .*It takes drop, archive/);
   // A map and an entry of it, both picked, would write over each other.
   assert.equal(more({ setting: "docs.words.B", value: "b", why: "x" }).status, 0);
-  assert.match(refused("docs.words", { C: "c" }), /docs\.words\.B is on the page already/);
+  assert.match(refused("docs.words", { C: "c" }), /docs\.words\.B is suggested already/);
 });
 
 test("none is a value to take whole, a map's name may hold a dot, and a map in another order is done once written", () => {
@@ -196,10 +196,11 @@ test("on a set-up page, who decides follows from the people, and a dotted name l
   const { spec } = normalize(setupSpec(root));
   for (const setting of ["team", "github.adminBypass"]) assert.match(suggestions(root, spec, [{ setting, value: setting === "team" ? "team" : false, why: "x" }]).problems[0], /follows from the people/);
   // Shown against what the set-up writes, not the kit's defaults: the docs check, and the branch found here, are seen to go.
-  const { recommend } = suggestions(root, spec, [{ setting: "check.steps", value: [TEST], why: "x" }, { setting: "branches.protected", value: ["main"], why: "x" }]);
-  assert.deepEqual(plain(recommend[0].field.value), [DOCS]);
+  const { recommend, problems } = suggestions(root, spec, [{ setting: "check.steps", value: [TEST], why: "x" }, { setting: "branches.protected", value: ["main"], why: "x" }]);
+  assert.deepEqual(problems, [], "one settled after a set-up is shown with the project");
+  assert.deepEqual([recommend[0].row, plain(recommend[0].field.value)], ["project", [DOCS]]);
   assert.ok(recommend[1].field.value.includes("master"));
-  assert.ok(recommend[1].field.offers[0].diff.some((line) => line.startsWith("-") && line.includes("master")));
+  assert.ok(recommend[1].diff.some((line) => line.startsWith("-") && line.includes("master")));
   // Empty, taken there, is written: it is the value suggested, not a field left empty.
   const { initAnswers } = await import("../../setup/lib/setuppage.mjs");
   const [tag] = suggestions(root, spec, [{ setting: "release.tagPrefix", value: "", why: "x" }]).recommend;
@@ -283,8 +284,40 @@ test("an entry added to a list is the only line shown as changed, and a feature 
   const { more, field, spec } = project({ project: "demo", features: { team: "on" }, teamServer: { url: "https://a.example.com", project: "demo" }, testdata: { chunkScope: "all" } });
   const sent = more([{ setting: "branches.protected", value: ["main", "release/\\d+\\.\\d+", "production"], why: "x" }, { setting: "features.team", value: "off", why: "x" }, { setting: "testdata.chunkScope", value: "high", why: "x" }, { setting: "review.diffExclude", value: ["**"], why: "x" }]);
   assert.equal(sent.status, 0, sent.stdout + sent.stderr);
-  assert.deepEqual(field("branches.protected").offers[0].diff.filter((each) => /^[+-]/.test(each)), ['+   "production"']);
+  assert.deepEqual(field("branches.protected").recommended.diff.filter((each) => /^[+-]/.test(each)), ["+ production"]);
   assert.equal(spec().questions.find((q) => q.id === "team").switch.recommended.care ?? "", "");
   assert.match(field("testdata.chunkScope").care, /turns some checking off/);
   assert.match(field("review.diffExclude").care, /merged with no review/);
+});
+
+test("a less common setting takes what its control holds, and comes whole in its place for what it does not", () => {
+  const { more, field, spec, send, wf, read } = project();
+  assert.deepEqual([field("branches.protected").kind, field("branches.protected").more, field("check.steps").more ?? false], ["list", true, false]);
+  assert.equal(more({ setting: "branches.protected", value: ["main", "live"], why: "x" }).status, 0);
+  assert.equal(field("branches.protected").kind, "list");
+  // None is a value here, which an empty field cannot say, so both proposals are shown whole.
+  assert.equal(more([{ setting: "branches.protected", value: [], why: "x" }, { setting: "release.tagPrefix", value: "", why: "x" }]).status, 0);
+  assert.deepEqual([field("branches.protected").kind, field("branches.protected").more, field("release.tagPrefix").kind], ["whole", true, "whole"]);
+  assert.equal(spec().questions.flatMap((q) => q.fields).filter((f) => f.id === "branches.protected").length, 1, "in its place, never beside it");
+  send(take("branches.protected"));
+  assert.equal(wf(["config", "--from", "settings", "--write"]).status, 0);
+  assert.deepEqual(read().branches.protected, []);
+  assert.equal(more({ setting: "docs.words.B", value: "b", why: "x" }).status, 0, "an entry of a map the page shows");
+});
+
+test("what the person gave a setting stays theirs when it comes whole, and two proposals in one reply are both ones to pick", () => {
+  const { more, spec, field, wf, send, read } = project();
+  assert.equal(more([{ setting: "branches.protected", value: [], why: "x" }, { setting: "branches.protected", value: ["main"], why: "x" }]).status, 0);
+  assert.deepEqual(field("branches.protected").offers.map(({ value }) => value), [[], ["main"]]);
+  const mine = (A, qs) => RULES.setSetting(A, qs.find((q) => q.id === "git"), qs.find((q) => q.id === "git").fields.find((f) => f.id === "branches.protected"), ["main", "live"]);
+  const A = {};
+  mine(A, spec().questions);
+  assert.deepEqual(plain(RULES.settingsState(spec().questions, A)).wrong, []);
+  send(mine);
+  assert.equal(wf(["config", "--from", "settings", "--write"]).status, 0);
+  assert.deepEqual(read().branches.protected, ["main", "live"]);
+  // Too many for a field, or with a line break: whole, never refused.
+  const long = more([{ setting: "docs.notHeld", value: Array.from({ length: 55 }, (_, i) => `docs/${i}.md`), why: "x" }]);
+  assert.equal(long.status, 0, long.stdout);
+  assert.equal(field("docs.notHeld").kind, "whole");
 });

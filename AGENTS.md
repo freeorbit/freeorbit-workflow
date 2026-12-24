@@ -45,5 +45,5 @@ Imports go one way, from a feature to the shared code it builds on, so a feature
 
 The checks to run are in [CONTRIBUTING.md](CONTRIBUTING.md#build-and-test), with the branch names, the commit format, and sign-off.
 
-- **A new setting** gets its description, then, once the version is bumped, `node dev/since.mjs`, which records the version it arrived in.
+- **A new setting** gets its description, and its plain words in `features/config/lib/morewords.mjs`, for a person new to the kit; then, once the version is bumped, `node dev/since.mjs`, which records the version it arrived in.
 - **A change a project sees** is a release: `npm run bump <version> "<title>"`, then the entry under that heading in [CHANGELOG.md](CHANGELOG.md).

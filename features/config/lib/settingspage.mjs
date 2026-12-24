@@ -13,7 +13,8 @@ import { RULES } from "../../ask/lib/rules.mjs";
 import { CHOICES, CONFIG_PATH, resolveConfig } from "./config.mjs";
 import { DEFAULTS } from "./defaults.mjs";
 import { DESCRIPTIONS } from "./descriptions.mjs";
-import { MORE, ROWS } from "./presentation.mjs";
+import { MORE } from "./morewords.mjs";
+import { ROWS } from "./presentation.mjs";
 import { MAPS, shapeOf } from "./types.mjs";
 import { at as own } from "./write.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
@@ -83,18 +84,17 @@ export function pageRows(config, states, recommended = {}) {
   return [...FEATURE_IDS.map((feature) => rows.find((row) => row.id === feature)), ...rows.filter((row) => !row.switch)].filter(Boolean);
 }
 
-/** The page's rows with each setting that arrived after a version marked, `fresh` as arrivedAfter gives them: its control, its row's switch, or the setting added to it. */
-function withFresh(rows, config, fresh) {
+/**
+ * The page's rows with every other setting added to its own, `more` for those under More settings, and each that arrived
+ * after a version marked, `fresh` as arrivedAfter gives them.
+ */
+function withRest(rows, config, fresh) {
   const version = new Map(fresh.filter(({ on }) => on).map(({ path, version: came }) => [path, came]));
-  const held = new Set(rows.flatMap((row) => [...row.fields.map(({ id }) => id), row.switch?.id]));
-  const rest = [...version].filter(([path]) => !held.has(path));
+  const marked = (each) => (version.has(each.id) ? { ...each, since: version.get(each.id) } : each);
   return rows.map((row) => ({
     ...row,
-    ...(version.has(row.switch?.id) ? { switch: { ...row.switch, since: version.get(row.switch.id) } } : {}),
-    fields: [
-      ...row.fields.map((field) => (version.has(field.id) ? { ...field, since: version.get(field.id) } : field)),
-      ...rest.filter(([path]) => rowOwning(path) === row.id).map(([path, came]) => ({ ...extraField(path, path.split("."), config), since: came })),
-    ],
+    ...(row.switch ? { switch: marked(row.switch) } : {}),
+    fields: [...row.fields, ...MORE.filter((words) => words.row === row.id).map(({ path, top }) => ({ ...extraField(path, path.split("."), config), ...(top ? {} : { more: true }) }))].map(marked),
   }));
 }
 
@@ -117,14 +117,14 @@ export const wholeField = (path, keys, config) => {
     value: own(config, keys) ?? null, normal: own(DEFAULTS, keys) ?? null, offers: [],
   };
 };
-/** A setting that is no row's main one, as the page shows it when it is new or suggested: with a control where one holds it, On and Off for one that is true or false, else whole. */
+/** A setting that is no row's main one, as the page shows it: with a control where one holds it, On and Off for one that is true or false, else whole. */
 export function extraField(path, keys, config) {
   const words = wordsOf(path, keys[0]);
   // Nor has an entry of a map, such as one decision's roles.
   const held = own(DEFAULTS, keys) !== undefined && !Object.hasOwn(MAPS, keys.slice(0, -1).join("."));
   const kind = held ? kindOf(path, words.options) : null;
-  // A value that may be none, or a name of the project's own, has no control that says so; a list reads best before and after.
-  if (!kind || shapeOf(path).includes("null") || ["list", "numbers"].includes(kind)) return wholeField(path, keys, config);
+  // A value that may be none, one a wrong word in would stop something, or a name of the project's own, has no control that says so.
+  if (!kind || words.whole || shapeOf(path).includes("null")) return wholeField(path, keys, config);
   const field = { placeholder: "", unit: "", min: null, max: null, must: false, start: null, ...fieldOf(words, config, null), needs: null, extra: true };
   return unshown(field) || field.options.length === 1 ? wholeField(path, keys, config) : field;
 }
@@ -135,7 +135,7 @@ export function extraField(path, keys, config) {
  * config are never taken for picks over this one.
  */
 export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = "", recommended = {}, fresh = [] } = {}) {
-  const rows = withFresh(pageRows(config, states, recommended), config, fresh);
+  const rows = withRest(pageRows(config, states, recommended), config, fresh);
   // Opened on what is new when no row was asked for.
   const first = open || (fresh.length && rows.find((row) => row.switch?.since || row.fields.some((field) => field.since))?.id) || "";
   return {
@@ -161,7 +161,7 @@ export function rowOwning(path) {
 }
 
 /** The row a word names: a row's id, or a setting's path, or a part of one, such as review.gates; "" for none. */
-export const rowNamed = (word) => (ROWS.find((row) => row.id === word) ?? ROWS.find((row) => row.settings.some(({ path }) => path === word || path.startsWith(`${word}.`))))?.id ?? "";
+export const rowNamed = (word) => (ROWS.find((row) => row.id === word.replace(/^features\./, "")) ?? ROWS.find((row) => [...row.settings, ...MORE.filter((each) => each.row === row.id)].some(({ path }) => path === word || path.startsWith(`${word}.`) || word.startsWith(`${path}.`))))?.id ?? "";
 
 /** A config with one setting set, for asking what a feature's "auto" would then give. */
 const withSetting = (config, [key, ...rest], value) => ({ ...config, [key]: rest.length ? withSetting(config[key] ?? {}, rest, value) : value });
@@ -193,7 +193,9 @@ export function pageEdits(spec, answers, config, plugins, applied = {}) {
       // One the agent proposed whole is read and written by its own keys, as a map's name may hold a dot, and is held to
       // what it was when that proposal was made.
       const held = own(config, field.keys) ?? null;
-      const base = field.offers.find((offer) => RULES.sameJson(offer.value, now))?.was ?? null;
+      const offer = field.offers.find((each) => RULES.sameJson(each.value, now));
+      // One the person gave it themself, before it came whole, is held to what the page showed.
+      const base = (offer ? offer.was : field.value) ?? null;
       const done = Object.hasOwn(ours, id) && isDeepStrictEqual(held, asHeld(field.keys, ours[id]));
       if (isDeepStrictEqual(held, plain(now))) continue;
       if (!isDeepStrictEqual(held, plain(base)) && !done) clashes.push(`${id}: the page picks what the agent suggested, but the config changed after it did`);
@@ -202,9 +204,10 @@ export function pageEdits(spec, answers, config, plugins, applied = {}) {
     }
     // Emptied, a setting is at its default, which is what the config then says it is.
     const held = (value) => (RULES.sameValue(value, "") ? field.normal : value);
-    const is = (value) => RULES.sameValue(held(current), held(value));
-    if (is(now)) continue;
-    if (!is(was) && !(Object.hasOwn(ours, id) && is(ours[id]))) clashes.push(`${id}: the page picks ${JSON.stringify(now)}, but the config changed from ${JSON.stringify(was)} to ${JSON.stringify(current)} after the page was built`);
+    // The file's own value is taken as it is: empty there is a value set so by hand, which a pick of the default changes.
+    const is = (value) => RULES.sameValue(current, value);
+    if (is(held(now))) continue;
+    if (!is(was) && !is(held(was)) && !(Object.hasOwn(ours, id) && is(held(ours[id])))) clashes.push(`${id}: the page picks ${JSON.stringify(now)}, but the config changed from ${JSON.stringify(was)} to ${JSON.stringify(current)} after the page was built`);
     else edits.push(RULES.sameValue(now, "") ? { path: id, unset: true } : { path: id, value: stored(id, now) });
   }
   const next = edits.reduce((so, { path, value, keys = path.split(".") }) => withSetting(so, keys, value ?? at(DEFAULTS, path)), config);
