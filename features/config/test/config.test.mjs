@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -240,4 +240,20 @@ test("a person's own config sets what the project leaves out of how they are tol
   assert.equal(loadConfig(root, env).ask.open, "print");
   // A relative $XDG_CONFIG_HOME is ignored, so a folder a repository holds is never read as it.
   assert.notEqual(userConfigPath({ XDG_CONFIG_HOME: "conf" }), join("conf", "freeorbit-workflow", "config.json"));
+});
+
+test("a file's start is its first 256 bytes, and a link out of the project is not read for it", { skip: process.platform === "win32" && "a link needs rights on Windows" }, (t) => {
+  const root = mkdtempSync(join(tmpdir(), "wf-start-"));
+  const outside = mkdtempSync(join(tmpdir(), "wf-outside-"));
+  t.after(() => [root, outside].forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  writeFileSync(join(root, "run"), `#!/bin/sh\n${"x".repeat(1000)}`);
+  writeFileSync(join(root, "empty"), "");
+  writeFileSync(join(outside, "secret"), "s");
+  symlinkSync(join(outside, "secret"), join(root, "away"));
+  const { start } = project(root);
+  assert.equal(start("run"), `#!/bin/sh\n${"x".repeat(246)}`);
+  assert.equal(start("empty"), "");
+  assert.throws(() => start("away"), /leads out of the project/);
+  assert.throws(() => start("gone"), /ENOENT/);
 });

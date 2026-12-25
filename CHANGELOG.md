@@ -4,6 +4,20 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.34.0: a shell rubric for the code review
+
+A project's shell code had no rubric of its own: a review judged it by the generic rules, which say nothing of quoting, `set -e`, or a trap. The dotfiles project is mostly bash and zsh, and needs one.
+
+### Upgrading
+
+1. Pin `v2.34.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. **A project with shell code:** run `npx wf docs languages`, add the `shell` globs it suggests to `review.languages`, less any script the project does not write itself, such as `gradlew`, and run `npx wf docs sync` again. Any other project has nothing to set.
+
+### Added
+
+- **`languages/shell.md`**, the `SH-` rules for sh, bash, and zsh, each sharpening a generic one. Structure: ShellCheck, the shell a script names, failures that stop it or are handled, sourced files, usage, clean-up traps, running twice, and tests away from the real home folder. Security: quoting, outside text that becomes code, options, file names, deletes, temp files, secrets, root, and downloads. Performance: a program started per item, a shell's start files, waits, streams, and background jobs.
+- **`wf docs languages`** suggests `shell` for a project with a `.sh`, `.bash`, `.zsh`, or `.bats` file. It also names a shell's start files, such as `.zshrc` or chezmoi's `dot_zshrc`, and scripts with no dot in their name whose first line names a shell: a folder with nothing but shell in it as one glob, such as `bin/*`, and any other script by its path, so run the command again after adding one there. The branch hooks the kit writes are left out.
+
 ## v2.33.0: every setting is on the settings page, with a search
 
 The settings page showed the 50 settings most projects change, and the rest could only be read in a long doc and changed by their path. Now every setting is on it, in plain words, and a search finds any of them. This was the last part of the design in [docs/features/settings-page.md](docs/features/settings-page.md).

@@ -51,8 +51,8 @@ export const commands = {
     const { syncDocs } = await import("./lib/sync/sync.mjs");
     if (sub === "languages") {
       const { detectLanguages } = await import("./lib/languages.mjs");
-      const { config, tracked, files } = project();
-      const found = detectLanguages(tracked, files);
+      const { config, tracked, files, start } = project();
+      const found = detectLanguages(tracked, files, start);
       console.log(`review.languages, from this project's files:\n${JSON.stringify(found, null, 2)}`);
       console.log(Object.keys(config.review.languages).length ? `Set now: ${Object.keys(config.review.languages).join(", ")}.` : "Not set yet: narrow the globs to where each language's code is, set review.languages in .workflow/config.json, then run wf docs sync.");
       return 0;

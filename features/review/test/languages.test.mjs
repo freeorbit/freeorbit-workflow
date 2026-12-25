@@ -88,7 +88,7 @@ test("each language rubric has its three passes' sections, a project part, and r
   const generic = ["code-standards", "performance-standards", "data-standards"].map((name) => readFileSync(new URL(`workflow/${name}.md`, kit), "utf8")).join("\n");
   const known = new Set([...generic.matchAll(/\*\*([A-Z]+-[A-Z]+)\.\*\*/g)].map((match) => match[1]));
   const names = shipped(KIT_DOCS, "languages");
-  assert.deepEqual(names, ["bicep", "python", "react", "rust", "terraform", "typescript"]);
+  assert.deepEqual(names, ["bicep", "python", "react", "rust", "shell", "terraform", "typescript"]);
   const prefixes = new Set();
   for (const name of names) {
     const text = readFileSync(new URL(`languages/${name}.md`, kit), "utf8");
