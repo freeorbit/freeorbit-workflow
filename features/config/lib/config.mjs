@@ -3,7 +3,7 @@
 // location (K0: an installed kit lives elsewhere).
 
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 
@@ -456,7 +456,8 @@ export function matcher(globs) {
 /**
  * Everything a script needs about the project: its root, config, files, and a
  * cached reader. A file deleted but not yet staged is left out, since git
- * still lists it, and so is a submodule. `links` holds the files that are symbolic links, which a
+ * still lists it, and so is a submodule. `start` gives a file's first 256
+ * bytes, read each time, for a look at its first line. `links` holds the files that are symbolic links, which a
  * step that writes must leave alone: one can point outside the project.
  */
 export function project(cwd = process.cwd()) {
@@ -485,19 +486,29 @@ export function project(cwd = process.cwd()) {
       }
     });
   const cache = new Map();
+  // Read by the real path it was judged by, so a link made after the check is not followed; a file that is not there,
+  // or a link to nothing, is missing, as the read would say.
+  const realPath = (path) => {
+    const full = join(root, path);
+    const real = inRoot(full);
+    if (real === null && existsSync(full)) throw new Error(`${path} leads out of the project, so the kit does not read it`);
+    if (real === null) throw Object.assign(new Error(`ENOENT: no such file or directory, open '${full}'`), { code: "ENOENT", syscall: "open", path: full });
+    return real;
+  };
   const files = (path) => {
-    if (!cache.has(path)) {
-      // Read by the real path it was judged by, so a link made after the check is not followed; a file that is not there,
-      // or a link to nothing, is missing, as the read would say.
-      const full = join(root, path);
-      const real = inRoot(full);
-      if (real === null && existsSync(full)) throw new Error(`${path} leads out of the project, so the kit does not read it`);
-      if (real === null) throw Object.assign(new Error(`ENOENT: no such file or directory, open '${full}'`), { code: "ENOENT", syscall: "open", path: full });
-      cache.set(path, lf(readFileSync(real, "utf8")));
-    }
+    if (!cache.has(path)) cache.set(path, lf(readFileSync(realPath(path), "utf8")));
     return cache.get(path);
   };
-  return { root, config, tracked, files, links };
+  const start = (path) => {
+    const file = openSync(realPath(path), "r");
+    try {
+      const bytes = Buffer.alloc(256);
+      return bytes.toString("utf8", 0, readSync(file, bytes, 0, bytes.length, 0));
+    } finally {
+      closeSync(file);
+    }
+  };
+  return { root, config, tracked, files, start, links };
 }
 
 /** The screens.* keys before v0.87.0, which screens.runs replaced; a project still setting one is told what to write. */

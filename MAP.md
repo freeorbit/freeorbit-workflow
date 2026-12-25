@@ -901,6 +901,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `python.md`: The rules for this project's Python, beside the generic ones.
 - `react.md`: The rules for this project's React code, beside the generic ones and the [TypeScript rubric](typescript.md), which React files are under too.
 - `rust.md`: The rules for this project's Rust code, beside the generic ones.
+- `shell.md`: The rules for this project's shell code, in sh, bash, or zsh, beside the generic ones: scripts, the files they source, and the files a shell reads when it starts.
 - `terraform.md`: The rules for this project's Terraform, the configuration that makes its cloud resources, written for AWS, beside the generic ones.
 - `typescript.md`: The rules for this project's TypeScript and JavaScript, on Node or in the browser, beside the generic ones.
 

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { detectLanguages } from "../lib/languages.mjs";
 
 const TERRAFORM = ["**/*.tf", "**/*.tf.json", "**/*.tfvars", "**/*.tfvars.json", "**/*.tfbackend", "**/*.tftest.hcl", "**/.terraform.lock.hcl", "**/terragrunt.hcl"];
+const SHELL = ["**/*.sh", "**/*.bash", "**/*.zsh", "**/*.bats"];
 
 test("the languages a project's files show, as globs for review.languages", () => {
   const rows = [
@@ -19,7 +20,21 @@ test("the languages a project's files show, as globs for review.languages", () =
     ["Python by an older project file", { "setup.py": "" }, { python: ["**/*.py", "**/*.pyi"] }],
     ["Python by its requirements, in a folder", { "services/jobs/requirements-dev.txt": "" }, { python: ["**/*.py", "**/*.pyi"] }],
     ["a lone script is Python too", { "tools/fix.py": "" }, { python: ["**/*.py", "**/*.pyi"] }],
+    ["shell scripts by extension", { "scripts/backup.sh": "#!/bin/sh\n" }, { shell: SHELL }],
+    ["shell scripts with no extension, by their first line, in a folder with other files", { "bin/dots": "#!/bin/bash\n", "bin/env": "#!/usr/bin/env -S bash -e\n", "bin/tool": "#!/usr/bin/env node\n", "bin/fish": "#!/usr/bin/fish\n", "bin/odd": "#!/opt/bash/bin/python\n", LICENSE: "MIT" }, { shell: [...SHELL, "bin/dots", "bin/env"] }],
+    ["a folder of nothing but shell is one glob, so a new script is covered", { "bin/dots": "#!/bin/bash\n", "bin/more": "#!/bin/sh", "bin/old.sh": "", "bin/sub/a.md": "" }, { shell: [...SHELL, "bin/*"] }],
+    ["a script at the root is named by its path", { build: "#!/bin/sh\n" }, { shell: [...SHELL, "build"] }],
+    ["the start files of a shell or a session, by name, chezmoi's too, and no other dotfile", { ".zshrc": "", ".xinitrc": "", "home/dot_bash_profile": "", "home/private_dot_zshenv": "", "home/dot_zshrc.tmpl": "", ".envrc": "#!/bin/sh\n" }, { shell: [...SHELL, ".zshrc", ".xinitrc", "home/dot_bash_profile", "home/private_dot_zshenv"] }],
+    ["the branch hooks the kit writes are not the project's shell", { ".workflow/hooks/pre-commit": "#!/bin/sh\n" }, {}],
     ["nothing the kit has rules for", { "main.go": "", "README.md": "" }, {}],
   ];
   for (const [what, files, want] of rows) assert.deepEqual(detectLanguages(Object.keys(files), (p) => files[p]), want, what);
+});
+
+test("a path that cannot be read, such as a link to a folder, is no shell script", () => {
+  const read = (p) => {
+    if (p === "current") throw Object.assign(new Error("EISDIR: illegal operation on a directory, read"), { code: "EISDIR" });
+    return "#!/bin/sh\n";
+  };
+  assert.deepEqual(detectLanguages(["current", "bin/run"], read), { shell: [...SHELL, "bin/*"] });
 });
