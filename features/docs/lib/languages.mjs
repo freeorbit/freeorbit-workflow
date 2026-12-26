@@ -67,6 +67,8 @@ export function detectLanguages(files, read, start = read) {
   // By .tf and .tfvars, or their JSON forms, only: an .hcl file alone may be Packer's or Nomad's.
   if (files.some((f) => /\.tf(vars)?(\.json)?$/.test(f))) out.terraform = TERRAFORM;
   if (files.some((f) => /(^|\/)(pyproject\.toml|setup\.py|requirements[^/]*\.txt)$|\.pyi?$/.test(f))) out.python = ["**/*.py", "**/*.pyi"];
+  // A rockspec is Lua too.
+  if (files.some((f) => /\.(lua|rockspec)$/.test(f))) out.lua = ["**/*.lua", "**/*.rockspec"];
   const plain = plainShellGlobs(files, start);
   if (plain.length || files.some((f) => SHELL_NAME.test(f))) out.shell = [...SHELL, ...plain];
   return out;

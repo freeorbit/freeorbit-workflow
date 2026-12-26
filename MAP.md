@@ -898,6 +898,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## sync/languages/
 
 - `bicep.md`: The rules for this project's Bicep, the templates that make its cloud resources on Azure, beside the generic ones.
+- `lua.md`: The rules for this project's Lua, on its own or inside a program such as Neovim, beside the generic ones.
 - `python.md`: The rules for this project's Python, beside the generic ones.
 - `react.md`: The rules for this project's React code, beside the generic ones and the [TypeScript rubric](typescript.md), which React files are under too.
 - `rust.md`: The rules for this project's Rust code, beside the generic ones.
