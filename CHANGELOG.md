@@ -4,6 +4,24 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.35.1: a browser that fails to start says why at once, and a stuck one is ended
+
+A macOS CI run of the kit's own tests hung for 16 minutes after one of two browsers did not start, and nothing said why it had not. The design tools open their browser through the same code.
+
+### Upgrading
+
+1. Pin `v2.35.1` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Nothing to set.
+
+### Fixed
+
+- **A browser that stops as it starts fails at once,** with its exit code or the signal that stopped it, and the last lines it printed. `wf design render`, `wf design check`, and `wf design annotate` used to wait 30 seconds, then say only that its debugging port did not open. A launcher that exits with 0 while its browser starts is still waited for.
+- **A browser whose debugging port opens and never answers fails after 5 seconds.** The first request to it had no limit of its own.
+- **A browser that a launcher started is closed too.** It used to run on after each command, as only the launcher was stopped.
+- **A failed start keeps its reason** when the browser's profile cannot be removed after it. The removal's error used to take its place.
+- **A browser that ignores the request to stop is killed after 3 seconds.** It used to run on, and could keep the command from ending.
+- **A command ends as soon as its browser has.** It used to stay up to 3 seconds longer, also when the browser was not found.
+
 ## v2.35.0: a Lua rubric for the code review
 
 A project's Lua had no rubric of its own. The dotfiles project's editor config is Lua, where a wrong comparison or a backtick in a file's name goes unseen by the generic rules.

@@ -38,7 +38,7 @@ test("CI's lint job fails on a finding, as dev/lint.mjs's exit code 1 says, not 
   assert.doesNotMatch(job, /continue-on-error/);
 });
 
-test("each CI job runs every test file and Python suite npm test runs", () => {
+test("each CI job runs npm test's files and Python suites, with its flags and time limits", () => {
   // CI names them itself, since a flag after npm test's globs is read as one more glob; a glob that matches nothing passes.
   const script = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts.test;
   const workflow = readFileSync(new URL("../.github/workflows/check.yml", import.meta.url), "utf8");
@@ -47,7 +47,12 @@ test("each CI job runs every test file and Python suite npm test runs", () => {
   // Each run's temp folders go in one folder test/temp.mjs makes and removes, so a run leaves nothing in the system's temp.
   const scripts = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts;
   for (const name of ["test", "test:windows"]) assert.match(scripts[name], /^node --test --test-global-setup=test\/temp\.mjs /, `npm run ${name}`);
-  assert.equal(workflow.split("--test-global-setup=test/temp.mjs").length - 1, 3, "each CI job's tests");
+  // The same flags too, the time limits among them; CI adds only how many files run at once.
+  const flags = (command) => /node --test ((?:--\S+ )*)/.exec(command)[1].trim().split(" ").filter((flag) => !flag.startsWith("--test-concurrency="));
+  assert.deepEqual(flags(scripts["test:windows"]), flags(scripts.test));
+  for (const limit of [/^--import=\.\/test\/limit\.mjs$/, /^--test-timeout=\d+$/]) assert.ok(flags(scripts.test).some((flag) => limit.test(flag)), `npm test has ${limit}`);
+  const jobs = [...workflow.matchAll(/node --test (?:--\S+ )+/g)].map((m) => flags(m[0]));
+  assert.deepEqual(jobs, Array(3).fill(flags(scripts.test)), "each CI job's flags");
   assert.deepEqual(runs, [globs, globs, globs], "the check, macos, and windows jobs");
   const suites = [...script.matchAll(/python3 -I (\S+_test\.py)/g)].map((m) => m[1]);
   assert.ok(suites.length >= 3, "npm test runs the Python suites");

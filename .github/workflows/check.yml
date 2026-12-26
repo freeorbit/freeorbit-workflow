@@ -27,12 +27,12 @@ jobs:
           node-version: 24
       # The Actions runner has no user systemd, so the smoke run is the process runner's, as on macOS.
       # The Python suites and the smoke run start beside the tests, so their time hides under the tests'. node --test runs
-      # 4 files at once, past the runner's cores less one, as most test files wait more than they compute. The files are
-      # npm test's, which test/scripts.test.mjs holds equal.
+      # 4 files at once, past the runner's cores less one, as most test files wait more than they compute. The files and the
+      # other flags are npm test's, which test/scripts.test.mjs holds equal; test/limit.mjs says what the time limits stop.
       - run: |
           { python3 -I features/review/scripts/ledger_test.py && python3 -I features/review/scripts/scan_test.py && python3 -I features/review/scripts/perf_scan_test.py && node dev/smoke.mjs; } > "$RUNNER_TEMP/beside.log" 2>&1 &
           beside=$!
-          tests=0; node --test --test-concurrency=4 --test-global-setup=test/temp.mjs "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
+          tests=0; node --test --test-concurrency=4 --test-global-setup=test/temp.mjs --import=./test/limit.mjs --test-timeout=120000 "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
           side=0; wait $beside || side=$?
           exit $(( tests || side ))
       # What the Python suites and the smoke run said, also when the step above failed, was stopped, or timed out.
@@ -69,12 +69,12 @@ jobs:
           node-version: 24
       - run: brew install imagemagick
       # The Python suites and the smoke run start beside the tests, so their time hides under the tests'. node --test runs
-      # 4 files at once, past the runner's cores less one, as most test files wait more than they compute. The files are
-      # npm test's, which test/scripts.test.mjs holds equal.
+      # 4 files at once, past the runner's cores less one, as most test files wait more than they compute. The files and the
+      # other flags are npm test's, which test/scripts.test.mjs holds equal; test/limit.mjs says what the time limits stop.
       - run: |
           { python3 -I features/review/scripts/ledger_test.py && python3 -I features/review/scripts/scan_test.py && python3 -I features/review/scripts/perf_scan_test.py && node dev/smoke.mjs; } > "$RUNNER_TEMP/beside.log" 2>&1 &
           beside=$!
-          tests=0; node --test --test-concurrency=4 --test-global-setup=test/temp.mjs "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
+          tests=0; node --test --test-concurrency=4 --test-global-setup=test/temp.mjs --import=./test/limit.mjs --test-timeout=120000 "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
           side=0; wait $beside || side=$?
           exit $(( tests || side ))
       # What the Python suites and the smoke run said, also when the step above failed, was stopped, or timed out.
@@ -99,12 +99,12 @@ jobs:
       # The runner's image has ImageMagick in Program Files, where this job's steps do not find it, so its folder is added to their PATH.
       - run: cygpath -w "$(ls -d "/c/Program Files/ImageMagick-"* | head -1)" >> "$GITHUB_PATH"
       # The Python suites and the smoke run start beside the tests, so their time hides under the tests'. node --test runs
-      # 4 files at once, past the runner's cores less one, as most test files wait more than they compute. The files are
-      # npm test's, which test/scripts.test.mjs holds equal.
+      # 4 files at once, past the runner's cores less one, as most test files wait more than they compute. The files and the
+      # other flags are npm test's, which test/scripts.test.mjs holds equal; test/limit.mjs says what the time limits stop.
       - run: |
           { py -3 -I features/review/scripts/ledger_test.py && py -3 -I features/review/scripts/scan_test.py && py -3 -I features/review/scripts/perf_scan_test.py && node dev/smoke.mjs; } > "$RUNNER_TEMP/beside.log" 2>&1 &
           beside=$!
-          tests=0; node --test --test-concurrency=4 --test-global-setup=test/temp.mjs "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
+          tests=0; node --test --test-concurrency=4 --test-global-setup=test/temp.mjs --import=./test/limit.mjs --test-timeout=120000 "test/*.test.mjs" "shared/test/*.test.mjs" "features/*/test/*.test.mjs" || tests=$?
           side=0; wait $beside || side=$?
           exit $(( tests || side ))
       # What the Python suites and the smoke run said, also when the step above failed, was stopped, or timed out.

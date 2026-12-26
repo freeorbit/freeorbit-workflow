@@ -1,6 +1,6 @@
 {
   "name": "freeorbit-workflow",
-  "version": "2.35.0",
+  "version": "2.35.1",
   "description": "The Freeorbit agent workflow: one Claude Code plugin, wf, shared with OpenCode, and the scripts it runs.",
   "license": "MIT",
   "type": "module",
@@ -9,8 +9,8 @@
   "files": ["bin", "docs", "sync", "shared", "features", ".claude-plugin", "LICENSE", "README.md", "CHANGELOG.md", "SECURITY.md"],
   "engines": { "node": ">=24" },
   "scripts": {
-    "test": "node --test --test-global-setup=test/temp.mjs \"test/*.test.mjs\" \"shared/test/*.test.mjs\" \"features/*/test/*.test.mjs\" && python3 -I features/review/scripts/ledger_test.py && python3 -I features/review/scripts/scan_test.py && python3 -I features/review/scripts/perf_scan_test.py",
-    "test:windows": "node --test --test-global-setup=test/temp.mjs \"test/*.test.mjs\" \"shared/test/*.test.mjs\" \"features/*/test/*.test.mjs\"",
+    "test": "node --test --test-global-setup=test/temp.mjs --import=./test/limit.mjs --test-timeout=120000 \"test/*.test.mjs\" \"shared/test/*.test.mjs\" \"features/*/test/*.test.mjs\" && python3 -I features/review/scripts/ledger_test.py && python3 -I features/review/scripts/scan_test.py && python3 -I features/review/scripts/perf_scan_test.py",
+    "test:windows": "node --test --test-global-setup=test/temp.mjs --import=./test/limit.mjs --test-timeout=120000 \"test/*.test.mjs\" \"shared/test/*.test.mjs\" \"features/*/test/*.test.mjs\"",
     "map": "node dev/map.mjs",
     "bump": "node dev/bump.mjs"
   }
