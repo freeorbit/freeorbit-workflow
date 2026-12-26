@@ -6,6 +6,7 @@
 //   finally { await browser.close(); }
 
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -21,23 +22,43 @@ export async function openChromium(root, program = "chromium") {
   const chrome = spawn(
     program,
     ["--headless", "--disable-gpu", ...profileFlags(profile, { sandbox: false }), "--hide-scrollbars", REDUCED_MOTION, "--remote-debugging-port=0", "about:blank"],
-    { stdio: "ignore", windowsHide: true },
+    { stdio: ["ignore", "ignore", "pipe"], windowsHide: true },
   );
+  // The end of what it prints, for a start that fails. Read all along, so the browser never waits on a full pipe, and
+  // unref'd, so a helper that still holds the pipe does not keep this process alive.
+  let printed = "";
+  chrome.stderr.setEncoding("utf8").on("data", (text) => {
+    printed = (printed + text).slice(-2000);
+  });
+  chrome.stderr.unref();
+  const why = () => {
+    const ended = chrome.signalCode ?? (chrome.exitCode === null ? "" : `exit code ${chrome.exitCode}`);
+    const lines = printed.trim().split("\n").slice(-5).join("\n");
+    return `${ended && `: ${ended}`}${lines && `. It printed:\n${lines}`}`;
+  };
   // A browser that is not there fails to spawn: kept, so the wait below stops at once and says why.
   let spawnError = null;
   chrome.on("error", (err) => {
     spawnError = err;
   });
+  const running = () => chrome.pid !== undefined && chrome.exitCode === null && chrome.signalCode === null;
   let ws;
   const close = async () => {
+    // A launcher that handed over and exited cannot be signalled for its browser, so the browser itself is asked to close.
+    if (ws && !running()) {
+      ws.send(JSON.stringify({ id: 0, method: "Browser.close" }));
+      await once(ws, "close", { signal: AbortSignal.timeout(3000) }).catch(() => {});
+    }
     ws?.close();
-    // Chromium can still be writing to its profile as it exits. Wait for it,
-    // and retry the removal.
-    const exited = new Promise((r) => chrome.once("exit", r));
-    // On Windows a kill stops the browser alone, and its helpers keep the profile's files open, so its tree is stopped.
-    if (process.platform === "win32" && chrome.exitCode === null && chrome.pid) killTree(chrome.pid);
-    else chrome.kill();
-    await Promise.race([exited, sleep(3000)]);
+    // Asked to stop, then killed: a stuck browser can ignore the first, and would keep this process alive.
+    for (const signal of ["SIGTERM", "SIGKILL"]) {
+      if (!running()) break;
+      // On Windows a kill stops the browser alone, and its helpers keep the profile's files open, so its tree is stopped.
+      if (process.platform === "win32" && signal === "SIGTERM") killTree(chrome.pid);
+      else chrome.kill(signal);
+      // Chromium can still be writing to its profile as it exits, so wait for it, 3 seconds at most.
+      await once(chrome, "exit", { signal: AbortSignal.timeout(3000) }).catch(() => {});
+    }
     rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   };
   try {
@@ -47,6 +68,8 @@ export async function openChromium(root, program = "chromium") {
     let port = "";
     for (let i = 0; i < 300 && !/^\d+\n/.test(port); i++) {
       if (spawnError) throw new Error(`${program} did not start: ${spawnError.message}`);
+      // One that exits with 0 can be a launcher whose browser is still starting, so only a failure ends the wait.
+      if (chrome.exitCode || chrome.signalCode) throw new Error(`${program} stopped before its debugging port opened${why()}`);
       await sleep(100);
       // On Windows the file cannot be read while Chromium writes it: the next look reads it.
       try {
@@ -56,8 +79,12 @@ export async function openChromium(root, program = "chromium") {
       }
     }
     port = port.split("\n")[0];
-    if (!port) throw new Error("Chromium did not start its debugging port within 30 seconds.");
-    const version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+    if (!port) throw new Error(`${program} did not open its debugging port within 30 seconds${why()}`);
+    const version = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(5000) })
+      .then((res) => res.json())
+      .catch((error) => {
+        throw new Error(`${program}'s debugging port did not answer (${error.cause?.message ?? error.message})${why()}`, { cause: error });
+      });
     ws = await openSocket(version.webSocketDebuggerUrl, { failed: "Chromium's debugging connection failed", silent: "Chromium's debugging connection did not open in 5 seconds" });
     const events = [];
     const page = channel((msg) => ws.send(JSON.stringify(msg)));
@@ -89,7 +116,8 @@ export async function openChromium(root, program = "chromium") {
       close,
     };
   } catch (err) {
-    await close();
+    // Why it did not start is what to say, also when its profile cannot be removed.
+    await close().catch(() => {});
     throw err;
   }
 }

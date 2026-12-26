@@ -29,12 +29,19 @@ before(async () => {
   const port = await new Promise((done) => { const t = createServer(); t.listen(0, "127.0.0.1", () => { const p = t.address().port; t.close(() => done(p)); }); });
   origin = `http://127.0.0.1:${port}`;
   server = await teamServe({ dir: mkdtempSync(join(scratch, "team-")), origin, port, host: "127.0.0.1", adminToken: ADMIN, secureCookie: false, log: () => {} });
-  [kenB, anaB] = await Promise.all([openChromium(mkdtempSync(join(scratch, "ken-")), browserFor(DEFAULTS)), openChromium(mkdtempSync(join(scratch, "ana-")), browserFor(DEFAULTS))]);
+  const opened = await Promise.allSettled(["ken-", "ana-"].map((who) => openChromium(mkdtempSync(join(scratch, who)), browserFor(DEFAULTS))));
+  // Each browser that opened is kept, so after() closes it when the other did not: left open, it would keep this file from ending.
+  [kenB, anaB] = opened.map((one) => one.value);
+  const failed = opened.find((one) => one.status === "rejected");
+  if (failed) throw failed.reason;
 });
 after(async () => {
-  await Promise.all([kenB?.close(), anaB?.close()]);
+  // The server closes also when a browser's close fails, as it too would keep this file from ending.
+  const closed = await Promise.allSettled([kenB?.close(), anaB?.close()]);
   await server?.close();
   await rm(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  const failed = closed.find((one) => one.status === "rejected");
+  if (failed) throw failed.reason;
 });
 
 const api = (path, { method = "GET", token = ADMIN, body } = {}) => fetch(`${origin}${path}`, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });

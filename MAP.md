@@ -882,7 +882,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## shared/test/
 
-- Tests: `cdp.test.mjs`, `envfile.test.mjs`, `json.test.mjs`, `jsonedit.test.mjs`, `kinds.test.mjs`, `linediff.test.mjs`, `lock.test.mjs`, `platform.test.mjs`, `reachable.test.mjs`, `reader.test.mjs`, `within.test.mjs`
+- Tests: `cdp.test.mjs`, `envfile.test.mjs`, `headless.test.mjs`, `json.test.mjs`, `jsonedit.test.mjs`, `kinds.test.mjs`, `linediff.test.mjs`, `lock.test.mjs`, `platform.test.mjs`, `reachable.test.mjs`, `reader.test.mjs`, `within.test.mjs`
 
 ## shared/test/fixtures/
 
@@ -933,7 +933,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## test/
 
-- Tests: `bump.test.mjs`, `guard-timing.test.mjs`, `layout.test.mjs`, `lint.test.mjs`, `map.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `scripts.test.mjs`, `shell.test.mjs`, `temp.mjs`, `text-and-paths.test.mjs`, `windows.test.mjs`
+- Tests: `bump.test.mjs`, `guard-timing.test.mjs`, `layout.test.mjs`, `limit.mjs`, `limit.test.mjs`, `lint.test.mjs`, `map.test.mjs`, `plugins.test.mjs`, `process.test.mjs`, `reduced-motion-browser.test.mjs`, `repo-issues.test.mjs`, `scripts.test.mjs`, `shell.test.mjs`, `temp.mjs`, `text-and-paths.test.mjs`, `windows.test.mjs`
 
 ## test/fixtures/
 
