@@ -4,6 +4,20 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.35.0: a Lua rubric for the code review
+
+A project's Lua had no rubric of its own. The dotfiles project's editor config is Lua, where a wrong comparison or a backtick in a file's name goes unseen by the generic rules.
+
+### Upgrading
+
+1. Pin `v2.35.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. **A project with Lua:** run `npx wf docs languages`, add the `lua` globs it suggests to `review.languages`, and run `npx wf docs sync` again. Any other project has nothing to set.
+
+### Added
+
+- **`languages/lua.md`**, the `LUA-` rules for Lua on its own or in a program such as Neovim, each sharpening a generic one. Structure: a linter, locals, modules, types, errors, what counts as false, lists, callbacks, autocommands, deprecated calls, and tests. Security: processes, editor commands, loading code, modules from the current folder, patterns, paths, temp files, secrets, TLS, and pinned plugins. Performance: start-up, blocking the editor, limits, events that fire often, closing what is opened, work that grows, and slow patterns.
+- **`wf docs languages`** suggests `lua` for a project with a `.lua` or `.rockspec` file. A Lua script with no extension is added to its globs by hand.
+
 ## v2.34.0: a shell rubric for the code review
 
 A project's shell code had no rubric of its own: a review judged it by the generic rules, which say nothing of quoting, `set -e`, or a trap. The dotfiles project is mostly bash and zsh, and needs one.

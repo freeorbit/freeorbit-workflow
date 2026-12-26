@@ -20,6 +20,8 @@ test("the languages a project's files show, as globs for review.languages", () =
     ["Python by an older project file", { "setup.py": "" }, { python: ["**/*.py", "**/*.pyi"] }],
     ["Python by its requirements, in a folder", { "services/jobs/requirements-dev.txt": "" }, { python: ["**/*.py", "**/*.pyi"] }],
     ["a lone script is Python too", { "tools/fix.py": "" }, { python: ["**/*.py", "**/*.pyi"] }],
+    ["Lua, such as an editor's config", { "nvim/init.lua": "", "nvim/lazy-lock.json": "" }, { lua: ["**/*.lua", "**/*.rockspec"] }],
+    ["Lua by its rockspec alone", { "kit-1.0-1.rockspec": "" }, { lua: ["**/*.lua", "**/*.rockspec"] }],
     ["shell scripts by extension", { "scripts/backup.sh": "#!/bin/sh\n" }, { shell: SHELL }],
     ["shell scripts with no extension, by their first line, in a folder with other files", { "bin/dots": "#!/bin/bash\n", "bin/env": "#!/usr/bin/env -S bash -e\n", "bin/tool": "#!/usr/bin/env node\n", "bin/fish": "#!/usr/bin/fish\n", "bin/odd": "#!/opt/bash/bin/python\n", LICENSE: "MIT" }, { shell: [...SHELL, "bin/dots", "bin/env"] }],
     ["a folder of nothing but shell is one glob, so a new script is covered", { "bin/dots": "#!/bin/bash\n", "bin/more": "#!/bin/sh", "bin/old.sh": "", "bin/sub/a.md": "" }, { shell: [...SHELL, "bin/*"] }],
