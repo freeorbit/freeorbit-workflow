@@ -4,6 +4,19 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.35.2: the docs index leaves out a log git ignores, as doc:check does
+
+A public repository can keep its review ledger out of git, since open findings are its weaknesses. There `npx wf docs sync` listed the ledger in the docs index, and `npx wf doc:check` and `npx wf doctor` then failed the index as out of date, which another sync never cleared.
+
+### Upgrading
+
+1. Pin `v2.35.2` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Nothing to set. In a project that git-ignores a log, the sync takes its row out of the index.
+
+### Fixed
+
+- **`npx wf docs sync` lists only the files `npx wf doc:check` sees:** those git tracks, or would take. A log git ignores gets no row in the index, and one that is tracked all the same keeps its row.
+
 ## v2.35.1: a browser that fails to start says why at once, and a stuck one is ended
 
 A macOS CI run of the kit's own tests hung for 16 minutes after one of two browsers did not start, and nothing said why it had not. The design tools open their browser through the same code.

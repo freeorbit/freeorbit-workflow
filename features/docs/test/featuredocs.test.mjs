@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -207,4 +207,31 @@ test("a line either of two features needs stays while any of them is on", () => 
   assert.equal(withFeatures(text, new Set(["app"])), "| `chromium` | frames and the web driver |\n- Ask in the chat.");
   assert.equal(withFeatures(text, new Set(["board"])), "");
   assert.throws(() => withFeatures("x <!-- wf:feature design|nope -->", ALL_ON), /names nope/);
+});
+
+test("the logs table leaves out a log git ignores, as doc:check does, and lists one that is tracked all the same", async () => {
+  const root = initProject();
+  const git = (...args) => execFileSync("git", args, { cwd: root });
+  const index = () => readFileSync(join(root, "docs/README.md"), "utf8");
+  mkdirSync(join(root, "docs/log/review"), { recursive: true });
+  for (const name of ["findings.md", "closed.md"]) writeFileSync(join(root, "docs/log/review", name), "# Findings\n\nNone yet.\n");
+  syncDocs(root, project(root).config);
+  assert.match(index(), /log\/review\/findings\.md/, "listed while git takes it");
+  // As a public repository does, whose open findings are its weaknesses.
+  appendFileSync(join(root, ".gitignore"), "\n/docs/log/review/\n");
+  assert.deepEqual(syncDocs(root, project(root).config), ["docs/README.md"]);
+  assert.doesNotMatch(index(), /log\/review\/(findings|closed)\.md/);
+  assert.match(index(), /log\/build-order\.md/, "the other logs stay");
+  assert.deepEqual(await problems(project(root)), []);
+  assert.deepEqual(syncDocs(root, project(root).config), [], "a second sync has nothing to write");
+  git("add", "-f", "docs/log/review/findings.md");
+  syncDocs(root, project(root).config);
+  assert.match(index(), /log\/review\/findings\.md/, "a tracked file is in the repository, whatever .gitignore says");
+  assert.doesNotMatch(index(), /log\/review\/closed\.md/);
+  assert.deepEqual(await problems(project(root)), []);
+  const { config } = project(root);
+  const before = index();
+  writeFileSync(join(root, ".git", "index"), "broken");
+  assert.throws(() => syncDocs(root, config), /git ls-files failed/, "with no listing, it stops rather than list what git ignores");
+  assert.equal(index(), before);
 });

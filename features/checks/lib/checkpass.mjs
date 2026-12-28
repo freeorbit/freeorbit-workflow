@@ -17,7 +17,7 @@ import { closeSync, lstatSync, openSync, readFileSync, readlinkSync, readSync, s
 import { join } from "node:path";
 
 import { SETS_EVERY_STEP } from "./checkgroups.mjs";
-import { matcher } from "../../config/lib/config.mjs";
+import { LIST_FILES, matcher } from "../../config/lib/config.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
 import { replaceFile } from "../../../shared/files.mjs";
 
@@ -26,7 +26,7 @@ export const PASSES_FILE = "passed.json";
 
 /** The project's files, tracked or not ignored, as paths from its root; null when git cannot list them, and a throw on Windows with no git on PATH. */
 export function projectFiles(root) {
-  const result = spawnSync(gitProgram(), ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
+  const result = spawnSync(gitProgram(), LIST_FILES, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
   if (result.status !== 0) return null;
   return [...new Set(result.stdout.split("\0").filter(Boolean))];
 }
