@@ -83,7 +83,7 @@ import { keepTime } from "./times.mjs";
 import { flagValue, git } from "../../../shared/process.mjs";
 import { shell } from "../../../shared/shell.mjs";
 import { magickProgram } from "../../../shared/platform.mjs";
-import { matcher, retiredRuns } from "../../config/lib/config.mjs";
+import { LIST_FILES, matcher, retiredRuns } from "../../config/lib/config.mjs";
 import { reviewCoversHead } from "./reviewed.mjs";
 
 const ON_A_SHEET = 6;
@@ -222,7 +222,7 @@ const BUILD_TIMEOUT = 30 * 60 * 1000;
 
 /** The project's files git knows or would add, untracked ones included, such as a migration not yet added; throws when git cannot list them. */
 function trackedFiles(root) {
-  return git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).split("\0").filter(Boolean);
+  return git(root, LIST_FILES).split("\0").filter(Boolean);
 }
 
 /**

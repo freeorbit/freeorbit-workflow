@@ -453,6 +453,9 @@ export function matcher(globs) {
   return (path) => patterns.some((pattern) => pattern.test(path));
 }
 
+/** The git command that lists the project's files, tracked or new, less what git ignores. -z: each path as it is, not quoted, as git quotes one with a space or a letter outside ASCII. */
+export const LIST_FILES = ["ls-files", "-z", "--cached", "--others", "--exclude-standard"];
+
 /**
  * Everything a script needs about the project: its root, config, files, and a
  * cached reader. A file deleted but not yet staged is left out, since git
@@ -467,8 +470,7 @@ export function project(cwd = process.cwd()) {
   // A link that leads out of the project is left out, so no reader takes text from outside it. The root is followed once.
   const inRoot = realWithinOf(root);
   const inside = (path) => inRoot(join(root, path)) !== null;
-  // -z: each path as it is, not quoted, as git quotes one with a space or a letter outside ASCII.
-  const tracked = git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+  const tracked = git(root, LIST_FILES)
     .split("\0")
     .filter((path) => {
       if (!path) return false;

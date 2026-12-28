@@ -20,7 +20,7 @@ import path from "node:path";
 import { KIT_ROOT } from "../../../../shared/kit.mjs";
 import { ALL_ON, docIsOn, docOwner, withFeatures } from "./featureblocks.mjs";
 import { featuresOn } from "../../../config/lib/switches.mjs";
-import { lf, readText } from "../../../config/lib/config.mjs";
+import { lf, LIST_FILES, readText } from "../../../config/lib/config.mjs";
 import { configDoc, configSchema, SCHEMA_FILE } from "../../../config/lib/doc.mjs";
 import { syncLine } from "../../../config/lib/fresh.mjs";
 import { indexProblems, withIndex } from "./index.mjs";
@@ -28,6 +28,7 @@ import { BLOCK_END, BLOCK_START, rolesBlock } from "../../../config/lib/roles.mj
 import { withUnion } from "../logs/union.mjs";
 import { localToday } from "../../../../shared/dates.mjs";
 import { realWithin } from "../../../../shared/files.mjs";
+import { git, gitRun, zPaths } from "../../../../shared/process.mjs";
 import { gitProgram } from "../../../../shared/shell.mjs";
 
 export const KIT_DOCS = path.join(KIT_ROOT, "sync");
@@ -155,6 +156,18 @@ export const fromDisk = (root) => (file) => {
   const full = inside(root, file);
   return existsSync(full) ? lf(readFileSync(full, "utf8")) : null;
 };
+
+/**
+ * A reader of the project's files for the index: null too for one git ignores, such as a review ledger a public
+ * repository keeps out of git, as doc:check sees it. One tracked all the same is read. Outside a clone, all on disk;
+ * in one, a listing git fails throws, so an ignored log is never listed for want of an answer.
+ */
+function fromListed(root) {
+  const read = fromDisk(root);
+  if (gitRun(root, ["rev-parse", "--git-dir"]).status !== 0) return read;
+  const files = new Set(zPaths(git(root, LIST_FILES)));
+  return (file) => (files.has(file) ? read(file) : null);
+}
 
 /**
  * A project path's full path, once the deepest part of it that exists, links
@@ -386,7 +399,7 @@ export function syncDocs(root, config, kitDir = KIT_DOCS, { date = localToday(),
   const index = inside(root, config.docs.index);
   if (existsSync(index)) {
     const text = readText(index);
-    const next = withIndex(text, config, fromDisk(root), indexPlaces(config, kitDir, on));
+    const next = withIndex(text, config, fromListed(root), indexPlaces(config, kitDir, on));
     if (next !== text) {
       writeFileSync(index, next);
       changed.push(config.docs.index);

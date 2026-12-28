@@ -5,6 +5,7 @@
 //   workflow  one row per kit doc the project syncs
 //   logs      one row per log that exists: the build order and each area's file,
 //             the questions, the chunks done, the review ledger, the decisions, ...
+//             but none git ignores, which only this computer has
 //
 // The project keeps its own rows in tables of its own. doc:check fails a table
 // that is out of date.
