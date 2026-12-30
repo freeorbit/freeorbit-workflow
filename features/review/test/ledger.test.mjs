@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 import { scratchProject } from "../../../test/fixtures/kit.mjs";
 
 import { ledgerState } from "../choose.mjs";
-import { allDetails, deferral, lightRunCount, openFindings, stateCommit, stateLine, summaryRows } from "../lib/ledger.mjs";
+import { allDetails, deferral, lightRunCount, openFindings, recordedAt, stateCommit, stateLine, summaryRows, wholeState } from "../lib/ledger.mjs";
 
 const LEDGER = `# Review findings
 
@@ -67,7 +67,7 @@ test("the summary rows, the open ones, and the details, an escaped pipe kept in 
   assert.deepEqual([...rows.keys()], ["SEC-002", "MOD-001"]);
   assert.deepEqual(rows.get("SEC-002"), { severity: "High", status: "proposed", title: "A \\| pipe", where: "`a.js:3`", link: "#sec-002" });
   assert.deepEqual(openFindings(LEDGER).map((each) => each.id), ["SEC-002"]);
-  assert.deepEqual(allDetails(LEDGER).get("SEC-002"), { Status: "proposed", Evidence: "Here \\| there." });
+  assert.deepEqual(allDetails(LEDGER).get("SEC-002"), { title: "A \\| pipe", Status: "proposed", Evidence: "Here \\| there." });
 });
 
 test("a finding is open while proposed, accepted, or deferred, as ledger.py counts it, and only a summary row is a finding", () => {
@@ -98,10 +98,27 @@ test("wf ledger add gives each finding a reserved ID, past what another branch t
   mkdirSync(join(root, "docs/log/review"), { recursive: true });
   writeFileSync(join(root, "docs/log/review/findings.md"), `${LEDGER.replace("## Open\n\n### SEC-002", "### Fixed, waiting for review\n\nNone.\n\n## Open\n\n### SEC-002").replace("| [MOD-001](#mod-001) | Low | fixed | Done | `b.js:1` |\n", "")}`);
   writeFileSync(join(root, "docs/log/review/closed.md"), "# Closed findings\n\n## Summary\n\n| ID | Severity | Status | Title | Where |\n| --- | --- | --- | --- | --- |\n");
+  assert.equal(wf("ledger", "migrate").status, 0);
   assert.equal(wf("id", "next", "finding", "SEC").stdout, "SEC-003\n", "taken by another branch, say");
   const finding = (prefix) => ({ prefix, title: "New", severity: "Low", confidence: "High", rule: "CS-MOD", where: "`a.js:1`", evidence: "E.", why: "W.", suggestion: "S." });
   writeFileSync(join(root, "new.json"), JSON.stringify([finding("SEC"), finding("MOD"), finding("SEC")]));
   const added = wf("ledger", "add", "new.json");
   assert.deepEqual([added.status, added.stdout.trim().split(/\s+/)], [0, ["SEC-004", "MOD-001", "SEC-005"]], added.stderr);
-  assert.match(readFileSync(join(root, "docs/log/review/findings.md"), "utf8"), /### SEC-005/);
+  const [own, ...more] = readdirSync(join(root, "docs/log/review/reviews"));
+  assert.deepEqual(more, []);
+  assert.match(readFileSync(join(root, "docs/log/review/reviews", own), "utf8"), /### SEC-005/);
+});
+
+test("the whole ledger's state is the newest run's over every file, the branch's own first, and a light run any deep run names waits for none", () => {
+  const file = (path, lines, runs = "None.\n") => ({ path, text: `# x\n\n${lines.join("\n")}\n\n## Light runs\n\n${runs}\n## Summary\n` });
+  const table = (...ranges) => `| Range | Date | Mode |\n| --- | --- | --- |\n${ranges.map((range) => `| \`${range}\` | 2026-12-29 | diff |\n`).join("")}`;
+  const old = file("findings.md", ["Last reviewed: aaaaaaa on 2026-12-29, diff.", "Deep reviewed: 1111111 on 2026-12-20.", "Deferred: 1 times, last at aaaaaaa on 2026-12-28."], table("a..b", "b..c"));
+  const early = file("reviews/a.md", ["Last reviewed: bbbbbbb on 2026-12-30, diff.", "Deep reviewed: none.", "Deferred: none.", "Recorded: 2026-12-30T08:00:00Z"], table("c..d"));
+  const late = file("reviews/b.md", ["Last reviewed: ccccccc on 2026-12-30, full.", "Deep reviewed: ccccccc on 2026-12-30.", "Deferred: 2 times, last at ddddddd on 2026-12-30.", "Recorded: 2026-12-30T09:30:00Z", "Light runs covered: `a..b`, `c..d`"]);
+  const all = [old, early, late];
+  const state = wholeState(all);
+  assert.deepEqual([state.last.commit, state.deep.commit, state.deferred, state.lightRuns], ["ccccccc", "ccccccc", 2, 1], "a deferral before the newest run is covered by it");
+  assert.equal(wholeState(all, (path) => path === "reviews/a.md").last.commit, "bbbbbbb", "the branch's own run is where its next one starts, whatever main brought");
+  assert.deepEqual([recordedAt(old.text), recordedAt("Last reviewed: none.")], ["2026-12-29T00:00:00Z", ""]);
+  assert.deepEqual(wholeState([]), { last: null, deep: null, deferred: 0, deferredIn: null, lightRuns: 0 });
 });

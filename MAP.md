@@ -85,6 +85,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `later-questions.md`: A question marked "Later" on an ask page keeps the options, reasons, and recommendation it was asked with, and the people who answer it see where it came from.
 - `personal-settings.md`: Each person on an ask page or the team server keeps their own settings: how pages look and read, what their inbox shows, and what they are told.
 - `review-gates.md`: How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done.
+- `review-ledger.md`: Why the review ledger is one file per pull request, and how its files are read as one.
 - `screen-runs.md`: Two more runs for the chunk-end screen review, for when shared code reaches most screens.
 - `settings-page.md`: One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here.
 - `shared-ids.md`: How a new ID gets a number no other branch takes.
@@ -588,7 +589,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/git/test/fixtures/workflows/
 
-- Fixtures: `board-npm.yml`, `board-own.yml`, `board-pnpm.yml`, `board-pulls.yml`, `check-groups.yml`, `check-plain.yml`, `review-both.yml`, `review-comment.yml`, `review-gate.yml`, `track.yml`
+- Fixtures: `board-npm.yml`, `board-own.yml`, `board-pnpm.yml`, `board-pulls.yml`, `check-groups.yml`, `check-plain.yml`, `review-both.yml`, `review-comment.yml`, `review-gate.yml`, `review-summary.yml`, `track.yml`
 
 ## features/guard/
 
@@ -624,11 +625,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `asks.mjs`: What review gives ask pages: the review ledger's open findings, for a table block's ledger source, which finds this file through the registry's hook(), so it is empty while review is off.
 - `choose.mjs`: The code review's choice page: light, deep, full, or defer, from the ledger's state and the changes since, with the performance and verify passes as options.
-- `commands.mjs`: The wf commands the review feature adds: `wf scan`, the scans a code review reads, `wf ledger`, its findings ledger, and `wf review check`, the pull request's review gate.
-- `docchecks.mjs`: What review adds to doc:check: its threat model and hot-paths doc, drafted once an area is past Step 3.
+- `commands.mjs`: The wf commands the review feature adds: `wf scan`, the scans a code review reads, `wf ledger`, its findings ledger, and `wf review`, the pull request's review gate and comment and the ledger's summa…
+- `docchecks.mjs`: What review adds to doc:check and doc:facts: its threat model and hot-paths doc, drafted once an area is past Step 3, and where the review ledger stands.
 - `doctor.mjs`: What review adds to wf doctor: whether the review ledger is in its folder, which the doctor asks through the registry's hook() while review is on, and how many findings it holds open, which it asks t…
 - `feature.json`
-- `files.mjs`: The files the review writes into a project: the review workflow, which `wf github sync` writes while review.gates.pr or review.prComment is on, and the threat model's and hot paths doc's starters, wh…
+- `files.mjs`: The files the review writes into a project: the review workflow, which `wf github sync` writes while review.gates.pr or review.prComment is on, the review summary's, while review.summaryPage is, and…
 - `gates.mjs`: The track gates review adds, and the one question the screen review asks of it: whether the code review covers HEAD.
 - `guard.json`
 
@@ -641,21 +642,28 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `changesdiff.mjs`: Writes changes.diff, the diff a light review run's reviewer starts from: the change since a commit, each text file's lines shown whatever .gitattributes says.
 - `comment.mjs`: The pull request's review comment: what the code review found and what was done with it, its own findings first, read from the committed ledger at the head against the base's, as Markdown tables.
 - `depsdiff.mjs`: Writes deps.diff, for the review's security pass: the change to each lockfile review.diffExclude leaves out of changes.diff, with what to look at first.
-- `gate.mjs`: The review gates: whether a review run covers HEAD, read from the committed ledger.
+- `gate.mjs`: The review gates: whether a review run covers HEAD, read from the committed ledger, any of whose files may name it.
 - `languages.mjs`: The languages a project's code is in, each with its own rubric: rules that sharpen the generic code, performance, and data standards for that language.
-- `ledger.mjs`: Reads the review ledger's Markdown, as ledger.py writes it: its state lines, its Light runs table, each finding's summary row, and each finding's detail table.
-- `ledgerrun.mjs`: `wf ledger`: runs ledger.py on the config's ledger files, and moves a ledger still in its older layout with ledger_migrate.py; doctor asks here whether one waits for that move.
+- `ledger.mjs`: Reads the review ledger's Markdown, as ledger.py writes it: its state lines, its Light runs table, and each finding's section or closed row.
+- `ledgerfiles.mjs`: Which files hold the review ledger, and which of them is the branch's own: findings.md, which every branch shares, and one file per pull request in logs.ledgerReviews, which only its own branch adds…
+- `ledgerown.mjs`: `wf ledger own`: in the middle of a merge of the base, settles the ledger's conflicts: those of a branch that wrote in the shared ledger, as every branch did before v2.36.0, and those in the file of…
+- `ledgerrun.mjs`: `wf ledger`: runs ledger.py on the config's ledger files, giving it the file of the branch at work, and moves a ledger still in its older layout with ledger_migrate.py; doctor asks here whether one w…
 - `scan.mjs`: `wf scan`: runs the scanners a project lists in its config into .cache/review-scan, works out the files in scope, and writes the diff the reviewer starts from, each scan's errors beside its output.
+- `summary.mjs`: The review ledger's summary page: every finding of every file in one page, with where the reviews stand.
 - `threatmodel.mjs`: Whether a project past Step 3 has drafted its threat model and its hot-paths doc, the two docs the code review reads: doc:check's line for each still missing or still the kit's empty template.
-- `workflow.mjs`: The review workflow, which `wf github sync` writes through the review's files.mjs while review.gates.pr or review.prComment is on: its two jobs, the gate's check and the review comment, and the kit i…
+- `workflow.mjs`: The review's two workflows, which `wf github sync` writes through the review's files.mjs: the review workflow, while review.gates.pr or review.prComment is on, with its two jobs, the gate's check and…
 
 ## features/review/scripts/
 
 - `bundle-size.py`: Measure what a web build ships, and what changed since the last measure.
 - `direct-outdated.py`: List direct deps of workspace crates that are behind the newest crates.io version.
-- `ledger.py`: Edit the review ledger, so a finding's rows stay in step and in the right group.
-- `ledger_md.py`: The review ledger's Markdown, as ledger.py edits it: a finding's summary row in its group's table, its detail block and the rows of its detail table, a heading's section, and the next free number for…
+- `ledger.py`: Edit the review ledger, so a finding's row and details stay in step, and two branches do not edit the same lines.
+- `ledger_closed.py`: The review ledger's closed files, as ledger.py edits them: the closed summary, with a row per finding, and the details files, one per week or month the findings closed in; and the statuses, IDs, and…
+- `ledger_files.py`: The review ledger's open files, as ledger.py edits them: findings.md and each branch's own, their state lines, light runs, and findings, and how a changed finding is put back.
+- `ledger_md.py`: The review ledger's Markdown, as ledger.py edits it: a finding's section and the rows of its detail table, a closed finding's summary row, a heading's section, a state line, and the next free number…
 - `ledger_migrate.py`: Move a project's review ledger into the review folder, once.
+- `ledger_old.py`: The review ledger as a kit before v2.36.0 wrote it, with summary tables in findings.md and every branch's words in it: the tables taken out, and what one branch wrote told apart from the base's.
+- `ledger_own.py`: What `ledger.py own` does in a merge of the base: what a branch wrote in the shared ledger, as each did before v2.36.0, or in a file the merge conflicts in, moved into the branch's own file, and what…
 - `perf-clippy.py`: Run Clippy's performance lints and list what they found, for the performance pass.
 - `perf-scan.py`: List the places a performance review should look first.
 - `scanlib.py`: What the review's scans share: git, the tracked files, the paths the review leaves out, what a test file is, and a Rust file's lines above its tests.
@@ -674,7 +682,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/review/test/
 
-- Tests: `choose.test.mjs`, `cli.test.mjs`, `comment.test.mjs`, `depsdiff.test.mjs`, `gate.test.mjs`, `languages.test.mjs`, `ledger.test.mjs`, `review.test.mjs`, `threat-model.test.mjs`
+- Tests: `choose.test.mjs`, `cli.test.mjs`, `comment.test.mjs`, `depsdiff.test.mjs`, `gate.test.mjs`, `languages.test.mjs`, `ledger.test.mjs`, `ledgerfiles.test.mjs`, `review.test.mjs`, `summary.test.mjs`, `threat-model.test.mjs`
 
 ## features/screens/
 

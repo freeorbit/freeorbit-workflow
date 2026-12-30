@@ -37,7 +37,7 @@ test("the comment says the last run, then what was fixed, decided, dropped, and 
   assert.match(body, /- \*\*Light reviews since the last deep one:\*\* 1\n/);
   assert.match(body, /### Raised and fixed in this pull request \(1\)\n\n\| ID \| Severity \| Status \| Title \| Where \| What was done \|\n\| --- \|.*\n\| MOD-005 \| Low \| fixed \| Found and fixed here \| `a\.js:1` \| def5678: Split it\. \|\n/);
   assert.match(body, /### Older findings fixed in this pull request \(1\)\n\n.*\n.*\n\| SEC-001 \| High \| verified \| Old one \| `a\.js:1` \| abc1234 plus uncommitted changes: Checked the input\. \|\n/, "an archived verified finding's details from its period file");
-  assert.match(body, /Verified or superseded in this pull request, and not kept, as `logs\.ledgerKeep` is "drop": MOD-002\.\n/);
+  assert.doesNotMatch(body, /MOD-002/, "one the head lacks may be the base's own since, so it is not called this pull request's");
   assert.match(body, /### Closed by a decision in this pull request \(2\)\n\n.*\n.*\n\| SEC-009 \| High \| rejected \| Reads outside \| `a\.js:1` \|  \|\n\| MOD-003 \| Low \| rejected \| Will be rejected \| `a\.js:1` \| Reject: not a risk here, 2026-12-21\. \|\n/, "the worst first, and a link out of the details folder is never read");
   assert.doesNotMatch(body, /ARCH-001|LEAKED/, "a decision from before the base is not this pull request's");
   // With the changed files unknown, a finding this pull request raised is its own, and the rest are folded.
@@ -182,13 +182,12 @@ test("a ledger file that links out of the project is not read", { skip: process.
   assert.match(out.join("\n"), /### Open, from this pull request \(0\)/);
 });
 
-test("a superseded finding is named, one pruned before is not this pull request's, and the reason follows the keep setting", () => {
+test("a superseded finding is named, and one pruned before is not this pull request's", () => {
   const archive = merge(DEFAULTS, { logs: { ledgerKeep: "archive", ledgerKeepFor: "90d" } });
   const was = { [L]: ledger(row("MOD-001", "Low", "proposed", "Replaced") + row("MOD-002", "Low", "proposed", "Fixed and pruned"), "", ""), [C]: `# Closed\n\n## Summary\n\n${HEAD}${row("SEC-001", "High", "verified", "Old", "closed/2026-W01.md#sec-001")}` };
   const now = { [L]: ledger("", "", ""), [C]: `# Closed\n\n## Summary\n\n${HEAD}${row("MOD-001", "Low", "superseded", "Replaced", "closed/2026-W52.md#mod-001")}` };
   const body = reviewComment(archive, read(now), read(was));
   assert.match(body, /Superseded in this pull request, each replaced by another finding: MOD-001\.\n/);
-  assert.match(body, /Verified or superseded in this pull request, and not kept: MOD-002\.\n/, "archive's own words");
   assert.doesNotMatch(body, /SEC-001/, "pruned by age before this pull request");
 });
 

@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join, posix } from "node:path";
 
 import { DEFAULTS } from "./defaults.mjs";
 import { readJsonFile } from "../../../shared/json.mjs";
@@ -13,7 +13,7 @@ import { git } from "../../../shared/process.mjs";
 import { refProblems } from "./refs.mjs";
 import { MAPS, typeProblems } from "./types.mjs";
 import { FEATURE_IDS, SWITCH } from "../../index.mjs";
-import { realWithinOf } from "../../../shared/files.mjs";
+import { realWithinOf, relativeInside } from "../../../shared/files.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
 import { KIT_ROOT } from "../../../shared/kit.mjs";
 
@@ -198,9 +198,12 @@ export function valueProblems(config, given = config) {
   }
   // How long archived fixed findings are kept: no limit, or a number of days or weeks.
   if (typeof config.logs?.ledgerKeepFor !== "string" || !/^(?:[1-9]\d{0,3}[dw])?$/.test(config.logs.ledgerKeepFor)) problems.push(`logs.ledgerKeepFor is "" for no limit, or a number of days or weeks, such as "90d" or "12w", not ${JSON.stringify(config.logs?.ledgerKeepFor)}`);
+  const reviews = config.logs?.ledgerReviews;
+  // Every Markdown file in it is read as the ledger's, so it is a folder of its own.
+  if (!relativeInside(reviews) || posix.normalize(reviews) !== reviews || reviews.endsWith("/") || [config.logs?.ledger, config.logs?.ledgerClosed].some((file) => dirname(String(file)) === dirname(`${reviews}/x`)) || dirname(`${reviews}/x`) === config.logs?.ledgerClosedDetails) problems.push(`logs.ledgerReviews is a folder of its own inside the project, such as "docs/log/review/reviews", not ${JSON.stringify(reviews)}`);
   if (config.logs?.ledgerKeepFor && config.logs?.ledgerKeep !== "archive") problems.push(`logs.ledgerKeepFor is "${config.logs.ledgerKeepFor}", but logs.ledgerKeep is "${config.logs?.ledgerKeep}", which keeps nothing to age; set it to "archive", or leave ledgerKeepFor out`);
   if (typeof config.ids?.shared !== "boolean") problems.push(`ids.shared is true or false, not ${JSON.stringify(config.ids?.shared)}`);
-  if (typeof config.review?.prComment !== "boolean") problems.push(`review.prComment is true or false, not ${JSON.stringify(config.review?.prComment)}`);
+  for (const name of ["prComment", "summaryPage"]) if (typeof config.review?.[name] !== "boolean") problems.push(`review.${name} is true or false, not ${JSON.stringify(config.review?.[name])}`);
   // The scripts the e2e tester may eval in the page: the guard's rule (evalsOf), which blocks the tester on any other value.
   const evals = config.e2e?.evals;
   if (evals != null && (!Array.isArray(evals) || evals.some((script) => typeof script !== "string"))) problems.push(`e2e.evals is null, or a list of the scripts the tester may eval, such as ["document.title"], not ${JSON.stringify(evals)}`);
@@ -304,7 +307,7 @@ export function logGlobs(config) {
   const union = [`${logs.decisions}/**`, logs.efficiencyLog, logs.troubleshooting, logs.e2eRuns, buildOrder.done, logs.questionsResolved];
   // A hand-written agent file sync kept is a record of then, like research.
   // The feedback log holds what a client named, an ID or a link that is not there included.
-  const history = ["docs/research/**", logs.feedback, `${dirname(logs.ledger)}/**`, "docs/log/review-findings*", `${logs.decisionsClosed}/**`, `${logs.efficiencyLog.replace(/\.md$/, "")}*`, "docs/archive/agent-rules-*/**"];
+  const history = ["docs/research/**", logs.feedback, `${dirname(logs.ledger)}/**`, ...(logs.ledgerReviews.startsWith(`${dirname(logs.ledger)}/`) ? [] : [`${logs.ledgerReviews}/**`]), "docs/log/review-findings*", `${logs.decisionsClosed}/**`, `${logs.efficiencyLog.replace(/\.md$/, "")}*`, "docs/archive/agent-rules-*/**"];
   // A moved log is named itself, never its folder, so the docs beside it keep their own dates.
   const logged = [logs.openQuestions, logs.questionsResolved, logs.troubleshooting, logs.efficiencyLog, logs.e2eRuns, buildOrder.file, buildOrder.done, `${logs.decisions}/**`];
   const moved = [...new Set(logged.filter((path) => !path.startsWith("docs/log/")))];

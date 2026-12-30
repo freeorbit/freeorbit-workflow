@@ -14,7 +14,13 @@ description: >-
 
 The rubric, the ledger, and the scans are in the `review` and `logs` settings of `.workflow/config.json`; `npx wf config` prints them. The agent is `code-reviewer`, which is read-only. Only this skill writes the ledger, and only through `npx wf ledger`. Verdicts go to the reviewer in **Who decides** in `AGENTS.md`.
 
-The ledger's header keeps three lines of state, a fourth once a run says what it was, and a `Light runs` table:
+The ledger is several files read as one, so two pull requests do not conflict over it:
+
+- **The branch's own file**, in `logs.ledgerReviews`: `wf ledger` makes it, and puts the branch's runs, deferrals, and new findings there. Commit it with the rest.
+- **`logs.ledger`**, the findings from before v2.36.0, and the files of pull requests already merged. A finding there is changed where it stands.
+- **`.cache/review-summary.md`**, every finding in one page, which each `wf ledger` change and scan builds again. Read this one; nothing commits it.
+
+`npx wf ledger summary` prints where the reviews stand. Each file's head keeps three lines of state, a fourth once a run says what it was, and a `Light runs` table:
 
 ```text
 Last reviewed: <short commit> on <date>, <diff | full>[, plus uncommitted changes].
@@ -23,7 +29,7 @@ Deferred: none. | Deferred: <n> times, last at <short HEAD> on <date>.
 Last run: <light | deep | full> at <short HEAD> on <date>: <each pass, on its model>; verify <on its model | off>.
 ```
 
-`Last reviewed` moves on any run, never on a deferral, so the backlog is always `Last reviewed..HEAD` plus uncommitted changes. `Deep reviewed` moves only on a deep or full run.
+`Last reviewed` moves on any run, never on a deferral, so the backlog is always `Last reviewed..HEAD` plus uncommitted changes. `Deep reviewed` moves only on a deep or full run. The summary gives the branch's own lines once it has run a review, and until then the newest of any file.
 
 ## 0. Trigger
 
@@ -38,7 +44,7 @@ Last run: <light | deep | full> at <short HEAD> on <date>: <each pass, on its mo
 
 ## 1. Scan
 
-A light run starts from `Last reviewed`, a deep run from `Deep reviewed`; that commit is `<since>`.
+A light run starts from `Last reviewed`, a deep run from `Deep reviewed`, as `npx wf ledger summary` prints them; that commit is `<since>`.
 
 ```bash
 npx wf scan diff <since> --light   # light: scope list, scans, and the diff the agent starts from
@@ -72,9 +78,7 @@ Scope: full | <the lines of scope.txt>
 Diff: .cache/review-scan/changes.diff
 Dependency diff: .cache/review-scan/deps.diff; security mode only
 Scanner output: .cache/review-scan, files: <file names; languages.txt when written; structure mode: the structure scan files; performance mode: hot-paths.txt and the perf scan files>
-Ledger: <logs.ledger>
-Closed: <logs.ledgerClosed>
-Closed details: <logs.ledgerClosedDetails>
+Ledger: .cache/review-summary.md
 Decisions: <logs.decisions>
 Rubric: <review.rubric>
 Performance rubric: <review.performanceRubric; performance mode only>
@@ -109,11 +113,11 @@ Drop what it drops and apply its downgrades. Keep each dropped draft's ID and re
 
 ## 4. Apply
 
-Change the ledger only with `npx wf ledger`; it keeps every row in step and refuses a change that would break the ledger. Never read the closed file or a closed details file in full. The commands and the ledger's shape are in [ledger-format.md](ledger-format.md).
+Change the ledger only with `npx wf ledger`; it keeps every row in step and refuses a change that would break the ledger. Never read a ledger file in full: find an ID in the summary, and read its section. The commands and the ledger's shape are in [ledger-format.md](ledger-format.md).
 
-- New findings: write them to `.cache/review-scan/findings.json`, a list with the fields [ledger-format.md](ledger-format.md) names, then `npx wf ledger add .cache/review-scan/findings.json`. It gives each the next ID, `proposed`, and Found.
+- New findings: write them to `.cache/review-scan/findings.json`, a list with the fields [ledger-format.md](ledger-format.md) names, then `npx wf ledger add .cache/review-scan/findings.json`. It gives each the next ID, `proposed`, and Found, in the branch's own file.
 - "Changed": `set <ID>` with `--severity` when it changed, and the new evidence in a dated `--note`.
-- "Now fixed": a `fixed` finding becomes `verified`, which drops it from the ledger and keeps its ID in the closed file's Highest IDs line, or, with `logs.ledgerKeep` `"archive"`, files it in the closed files as a rejected one is. A `proposed` or `accepted` one that is gone becomes `fixed`, with the evidence in its Note and `--fixed-in "<short HEAD>[ plus uncommitted changes]"`, what this run reviewed, and is shown to the reviewer.
+- "Now fixed": a `fixed` finding becomes `verified`. It stays where it is, as every closed one does, until step 7. A `proposed` or `accepted` one that is gone becomes `fixed`, with the evidence in its Note and `--fixed-in "<short HEAD>[ plus uncommitted changes]"`, what this run reviewed, and is shown to the reviewer.
 - A `fixed` finding still there, or an archived `verified` one that is back, goes back to `accepted`, with a dated Note; its `Fixed in` goes.
 
 ## 5. Ask the reviewer
@@ -122,18 +126,24 @@ Ask once, as the asking rules say: the question tool for four or fewer quick one
 
 In the same batch, read the `Revisit` lines of `npx wf doc:facts status` against this run's findings. Where a trigger now holds, such as a kind of finding it names coming up again, ask that question's role whether it moves under the chunk.
 
-Write each answer as its Status and a Decision of `<note>, <date>`. An accepted `STD-` finding adds its rule to the rubric, with the date, and becomes `verified`. A finding another one replaces becomes `superseded`, and is dropped or archived the same way. Accepted findings are work: fix the small ones in this chunk with the reviewer's yes, and propose a larger one as a session of its own.
+Write each answer as its Status and a Decision of `<note>, <date>`. An accepted `STD-` finding adds its rule to the rubric, with the date, and becomes `verified`. A finding another one replaces becomes `superseded`. Accepted findings are work: fix the small ones in this chunk with the reviewer's yes, and propose a larger one as a session of its own.
 
 ## 6. Close
 
 `npx wf ledger state --last "<short HEAD> on <date>, <diff | full>[, plus uncommitted changes]."`. It also sets `Deferred: none.`, since the run covered the backlog.
 
 - **Light run:** also `--light "| \`<since>..<HEAD>\`[ and uncommitted] | <date> | diff |"`.
-- **Deep or full run:** also `--deep "<short HEAD> on <date>."`, which clears `Light runs`.
+- **Deep or full run:** also `--deep "<short HEAD> on <date>."`, which names every light run it covers, in any file.
 - **Every run:** also `--run "<light | deep | full> at <short HEAD> on <date>: <each pass that ran, on its model>; verify <on its model | off>."`, such as `--run "light at abc1234 on 2026-12-21: security and structure on sonnet; verify off."`, for the pull request's review comment.
 
-The ledger is committed with the chunk, in a commit after the one `Last reviewed` names. `wf done chunk` and a chunk-end screen review pass when every commit after it changes only the ledger, its closed file, and the closed details folder; a code change after it needs another run or a deferral.
+The ledger is committed with the chunk, in a commit after the one `Last reviewed` names. `wf done chunk` and a chunk-end screen review pass when every commit after it changes only the ledger's files; a code change after it needs another run or a deferral.
 
 With `review.gates.chunk` `"light"` or `"deep"`, the choice page offers that run and deeper ones, and no deferral, and `wf done chunk` passes no deferral.
 
-With `review.gates.pr` on, every pull request's head needs a run, a deep or full one when it says `"deep"`, and a deferral does not pass: CI's review job runs `npx wf review check`, which reads the same ledger lines. So commit the code before the run, and the fixes before another, so `Last reviewed` names a commit and not uncommitted changes; after it, a commit may change only the ledger and what `review.diffExclude` leaves out, such as the done list, the proof file, and the build order, but no file `review.depFiles` names, such as a lockfile.
+With `review.gates.pr` on, every pull request's head needs a run, a deep or full one when it says `"deep"`, and a deferral does not pass: CI's review job runs `npx wf review check`, which takes a run any of the ledger's files names, so one stays good when the base is merged in without a conflict in code. So commit the code before the run, and the fixes before another, so `Last reviewed` names a commit and not uncommitted changes; after it, a commit may change only the ledger and what `review.diffExclude` leaves out, such as the done list, the proof file, and the build order, but no file `review.depFiles` names, such as a lockfile.
+
+## 7. File what is closed
+
+A closed finding stays in its file, marked closed, so no pull request moves another's. `npx wf ledger prune` files each one closed over 7 days ago in the closed files, and drops the `verified` and `superseded` ones, or, with `logs.ledgerKeep` `"archive"`, those past `logs.ledgerKeepFor`.
+
+It moves many findings at once, so never run it on a branch with other work. When `npx wf ledger summary` says some wait for it, say so at the end of the review, and on a yes run it on a branch of its own from the base, and propose that as a pull request.

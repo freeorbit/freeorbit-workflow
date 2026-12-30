@@ -35,9 +35,9 @@ const IN_HEADING = /^#{2,4}\s+`?\[?([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)(?!\.\d)/;
 
 /** Where each kind may be defined in a project, so a table that happens to start with `SHA-256` or `UTF-8` defines nothing. */
 function places(config) {
-  const { ledger, ledgerClosed, ledgerClosedDetails } = config.logs;
+  const { ledger, ledgerReviews, ledgerClosed, ledgerClosedDetails } = config.logs;
   const order = config.buildOrder;
-  const finding = matcher([ledger, ledgerClosed, ledgerClosedDetails && `${ledgerClosedDetails}/**`].filter(Boolean));
+  const finding = matcher([ledger, ledgerReviews && `${ledgerReviews}/**`, ledgerClosed, ledgerClosedDetails && `${ledgerClosedDetails}/**`].filter(Boolean));
   const chunk = matcher([order.file, order.done, `${posix.dirname(order.file)}/build-order/**`].filter(Boolean));
   const story = matcher(config.stories.files ?? []);
   return { finding, chunk, story };
@@ -67,7 +67,8 @@ export function sameDefinition(a, b) {
   if (a === b) return true;
   const [[ta, ...A], [tb, ...B]] = [a.split("\n"), b.split("\n")];
   if (ta && ta === tb) return true;
-  if (!A.length || !B.length) return false;
+  // A title alone, as a finding's section has, and a row that has it in a cell, as a ledger had before v2.36.0.
+  if (!A.length || !B.length) return Boolean((ta && B.includes(ta)) || (tb && A.includes(tb)));
   const longest = (cells) => Math.max(...cells.map((cell) => cell.length));
   const [la, lb] = [longest(A), longest(B)];
   const top = (cells, length) => cells.find((cell) => cell.length === length);
@@ -87,7 +88,9 @@ export function definedIn(entries, config) {
   const kindOf = kindIn(idKinds(config));
   const where = places(config);
   const ids = new Map();
-  for (const { path, line } of entries) {
+  // A finding's heading is its ID alone, so its title, the bold line under it, says which finding it is.
+  const titled = (at, path) => entries.slice(at + 1, at + 3).find((next) => next.path === path && /^\*\*.+\*\*$/.test(next.line))?.line.slice(2, -2).trim().toLowerCase();
+  for (const [at, { path, line }] of entries.entries()) {
     const heading = line.match(IN_HEADING);
     const cell = heading ? null : line.match(IN_CELL);
     const raw = (heading ?? cell)?.[1];
@@ -101,7 +104,7 @@ export function definedIn(entries, config) {
     if (kind === "story" && !(heading && where.story(path))) continue;
     const id = kind === "chunk" ? raw.toLowerCase() : raw;
     if (!ids.has(id)) ids.set(id, new Set());
-    ids.get(id).add(signature(line, heading !== null, raw));
+    ids.get(id).add((heading && kind === "finding" && titled(at, path)) || signature(line, heading !== null, raw));
   }
   return ids;
 }
@@ -196,7 +199,8 @@ export function idClashes(root, config, { fetch = true } = {}) {
   if (!mine.size) return { clashes: [], notes };
   const own = ownRefs(root);
   // Branches whose work HEAD holds already share nothing new with it.
-  const refs = must(root, ["for-each-ref", "--no-merged=HEAD", "--format=%(refname:short)", "refs/remotes/origin"]).split("\n").filter((ref) => ref && !own.has(ref));
+  // A branch under wf/ is the kit's own, such as the review ledger's page, with no history or IDs of its own.
+  const refs = must(root, ["for-each-ref", "--no-merged=HEAD", "--format=%(refname:short)", "refs/remotes/origin"]).split("\n").filter((ref) => ref && !own.has(ref) && !ref.startsWith("origin/wf/"));
   const clashes = new Map();
   for (const ref of [...new Set([main, ...refs])]) {
     const base = run(root, ["merge-base", "HEAD", ref]);

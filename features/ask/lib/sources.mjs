@@ -104,10 +104,10 @@ function decisions(root, config, block) {
  */
 function ledger(root, config, review) {
   if (!review) return { columns: COLUMNS.ledger, rows: [], empty: "Review is off in this project." };
-  const text = read(root, config.logs.ledger);
-  if (text == null) return { columns: COLUMNS.ledger, rows: [], empty: `No ${config.logs.ledger} in this project.` };
+  const open = review.openFindings(root, config);
+  if (!open) return { columns: COLUMNS.ledger, rows: [], empty: `No ${config.logs.ledger} in this project.` };
   const unescape = (cell) => cell.replace(/\\\|/g, "|");
-  const rows = review.openFindings(text).map((f) => ({ id: f.id, severity: f.severity, status: f.status, title: unescape(f.title), where: plain(unescape(f.where)) }));
+  const rows = open.map((f) => ({ id: f.id, severity: f.severity, status: f.status, title: unescape(f.title), where: plain(unescape(f.where)) }));
   return { columns: COLUMNS.ledger, rows, empty: rows.length ? "" : "No open findings." };
 }
 

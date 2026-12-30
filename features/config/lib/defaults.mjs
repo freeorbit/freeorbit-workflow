@@ -82,8 +82,9 @@ export const DEFAULTS = {
     looseQuestions: [],
     troubleshooting: "docs/log/troubleshooting.md",
     efficiencyLog: "docs/log/efficiency-log.md",
-    // The review ledger's folder: open and fixed findings, the closed summary, and the closed details, one file per week or month.
+    // The review ledger's folder: the findings all branches share, one file per pull request, the closed summary, and the closed details, one file per week or month.
     ledger: "docs/log/review/findings.md",
+    ledgerReviews: "docs/log/review/reviews",
     ledgerClosed: "docs/log/review/closed.md",
     ledgerClosedDetails: "docs/log/review/closed",
     ledgerClosedPeriod: "week",
@@ -183,6 +184,8 @@ export const DEFAULTS = {
     gates: { pr: "off", commit: "off", chunk: "choose" },
     // One comment on each pull request, from the ledger, with what the review found and what was done, edited on each push.
     prComment: false,
+    // The ledger's summary, every finding in one page, on GitHub: a job writes it to the branch wf/review-summary each time the base branch changes.
+    summaryPage: false,
   },
   ask: {
     // Ask-page block kinds, question types, and page features every page leaves out, such as "chart", "form", or "bulk"; a page's own "on" brings one back.
@@ -561,6 +564,10 @@ export const REASONS = {
     "The choice page let a chunk end defer its review again and again, and one project had three light runs waiting and no deep run; a project that wants a depth at each chunk end sets it, and the page then offers that run and deeper ones only.",
   "review.prComment":
     "A reviewer of a pull request saw neither what the review found nor what was done with it, and a project that reviewed in pull requests before the kit kept its findings in them; a comment, not the body, keeps the tables out of main's history (the owner's call, 2026-12-21).",
+  "review.summaryPage":
+    "With a ledger file per pull request, no file on the base branch holds every finding, and one that did would conflict in every pull request again; a page built on a branch of its own is always whole, and nothing merges it. Off by default: its job may write to the repository (the owner's call, 2026-12-30).",
+  "logs.ledgerReviews":
+    "Every review run edited the same lines of one file, so of 92 merges of main into a pull request in a project of five, 78 conflicted in the ledger, and GitHub runs no check while one does; with a file per pull request, 4 did (replayed 2026-12-30).",
   "logs.ledgerKeep":
     "Dropping fixed findings kept the ledger small once a project closed 854 of them (v1.25.0); a project that wants to show what each review fixed archives them in the closed period files instead, each the size of a week or month; the closed summary gains a row each, about 110 bytes, until logs.ledgerKeepFor prunes them (the owner's call, 2026-12-21).",
   "logs.ledgerClosedPeriod":

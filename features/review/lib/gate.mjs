@@ -1,25 +1,19 @@
-// The review gates: whether a review run covers HEAD, read from the committed ledger. `wf review check` is the
+// The review gates: whether a review run covers HEAD, read from the committed ledger, any of whose files may name it. `wf review check` is the
 // commit's and the pull request's gate; the chunk track's `reviewed` gate (gates.mjs) reads the ledger with
 // `runCovers` or `reviewCovers` and `reviewedAfter`; the screen review asks `reviewCoversHead`, which uses them
 // too. Each ignores the same files after the run, by `reviewIgnored`, so they agree on a commit.
 
-import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { git, gitRun, zPaths } from "../../../shared/process.mjs";
 import { plural } from "../../../shared/words.mjs";
 import { matcher, merge, parseJson } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { deferral, stateCommit } from "./ledger.mjs";
+import { allDetails, deferral, sectionDigest, stateCommit, summaryRows } from "./ledger.mjs";
+import { changedFiles, inGateOrder, isLedgerFile, ledgerFiles, ledgerFilesAt } from "./ledgerfiles.mjs";
 
 /** Whether a change touches a dependency manifest or lockfile, by its name. */
 export const touchesDeps = (paths, depFiles) => paths.some((p) => depFiles.includes(path.basename(p)));
-
-/** The ledger, its closed file, and the closed details folder, which a review or deferral writes. */
-export const ledgerFiles = (config) => [config.logs.ledger, config.logs.ledgerClosed, config.logs.ledgerClosedDetails].filter(Boolean);
-
-/** Whether a path is one of `files` or inside one of them, as the ledger's files and its closed details folder. */
-export const isOneOf = (files) => (path) => files.some((each) => path === each || path.startsWith(`${each}/`));
 
 /**
  * What every review gate ignores after a run, from a config, called *such files* below: the ledger's files, and
@@ -28,7 +22,7 @@ export const isOneOf = (files) => (path) => files.some((each) => path === each |
  * leaves it to the scans.
  */
 export function reviewIgnored(config) {
-  const own = isOneOf(ledgerFiles(config));
+  const own = (file) => isLedgerFile(config, file);
   const excluded = matcher(config.review?.diffExclude ?? []);
   const deps = config.review?.depFiles ?? [];
   return (file) => own(file) || (excluded(file) && !touchesDeps([file], deps));
@@ -38,23 +32,75 @@ export function reviewIgnored(config) {
 const sameCommit = (commit, head) => head.startsWith(commit) || (head.length >= 7 && commit.startsWith(head));
 
 /**
- * Whether the code review ledger has reviewed or deferred at this commit, so a chunk-end screen review shoots
- * the code the review left. A named commit also covers HEAD when `after` says nothing after it needs a review
- * (`reviewedAfter`).
+ * The most commits one gate asks git about. A branch's own file is asked first, so this only bounds a head no run
+ * covers, in a ledger of hundreds of files.
  */
-export function reviewCovers(ledger, head, after = () => false) {
-  const covers = (commit) => Boolean(commit) && (sameCommit(commit, head) || after(commit));
-  return covers(stateCommit(ledger, "Last reviewed")) || covers(deferral(ledger).at);
+const MOST_ASKED = 12;
+
+/** The first of `commits` that covers `head`, or undefined: the head itself, or one `after` says nothing after needs a review. */
+function covering(commits, head, after) {
+  const asked = [...new Set(commits.filter(Boolean))];
+  return asked.find((commit) => sameCommit(commit, head)) ?? asked.slice(0, MOST_ASKED).find((commit) => after(commit));
 }
 
+/** A ledger as its texts, in the order they are asked: one text, or a list. */
+const textsOf = (ledger) => (Array.isArray(ledger) ? ledger : [ledger]);
+
 /**
- * Whether a run of `depth` covers `head`, as { commit, covers }: a light gate by `Last reviewed`, which any
- * run moves, and a deep one by `Deep reviewed`; a deferral covers neither. A commit covers the head when
- * it is the head, or when `after` says nothing after it needs a review.
+ * Whether the code review ledger, one text or a list of its files' texts, has reviewed or deferred at this commit, so
+ * a chunk-end screen review shoots the code the review left. A named commit also covers HEAD when `after` says nothing
+ * after it needs a review (`reviewedAfter`).
+ */
+export const reviewCovers = (ledger, head, after = () => false) => Boolean(covering(textsOf(ledger).flatMap((text) => [stateCommit(text, "Last reviewed"), deferral(text).at]), head, after));
+
+/**
+ * Whether a run of `depth` that any of the ledger's texts names covers `head`, as { commit, covers }: a light gate by
+ * `Last reviewed`, which any run moves, and a deep one by `Deep reviewed`; a deferral covers neither. A commit covers
+ * the head when it is the head, or when `after` says nothing after it needs a review. With none that covers it,
+ * `commit` is the first one named, the branch's own when it has one, or "".
  */
 export function runCovers(ledger, head, depth, after = () => false) {
-  const commit = stateCommit(ledger, depth === "deep" ? "Deep reviewed" : "Last reviewed") ?? "";
-  return { commit, covers: Boolean(commit) && (sameCommit(commit, head) || after(commit)) };
+  const commits = textsOf(ledger).map((text) => stateCommit(text, depth === "deep" ? "Deep reviewed" : "Last reviewed"));
+  const commit = covering(commits, head, after);
+  return { commit: commit ?? commits.find(Boolean) ?? "", covers: Boolean(commit) };
+}
+
+/** The texts of the project's ledger at `root`, in the order a gate asks them (`inGateOrder`); `base` as `changedFiles` takes it. */
+export const gateTexts = (root, config, options) => inGateOrder(ledgerFiles(root, config), config, changedFiles(root, config, options)).map((file) => file.text);
+
+/**
+ * What is wrong with the findings that more than one of the ledger's files has, in a tree, as a Map of ID to { files,
+ * titles, stale }, or null when git fails. A filed finding's one copy in an open file is right, and left out, unless
+ * the filed one has changed since the copy was made (`stale`): the copy would hide what another branch said of it.
+ */
+function sharedIds(root, tree, config, options) {
+  const files = ledgerFilesAt(root, tree, config, { ...options, closed: true });
+  if (!files) return null;
+  const at = new Map();
+  for (const { path: file, text } of files) {
+    const closed = file === config.logs.ledgerClosed;
+    const details = closed ? null : allDetails(text);
+    for (const [id, { title, link }] of summaryRows(text)) {
+      if (!at.has(id)) at.set(id, { files: [], titles: new Set(), stale: false });
+      const each = at.get(id);
+      each.files.push(file);
+      each.titles.add(title);
+      if (closed) each.filed = link;
+      else each.copied = details.get(id)?.["Copied from"];
+    }
+  }
+  const wrong = new Map();
+  for (const [id, each] of at) {
+    if (each.files.length < 2) continue;
+    if (each.titles.size === 1 && each.files.length === 2 && each.filed) {
+      const file = path.posix.join(path.posix.dirname(config.logs.ledgerClosed), each.filed.split("#")[0]);
+      const shown = gitRun(root, ["show", `${tree}:${file}`], options);
+      if (shown.status !== 0 || sectionDigest(shown.stdout, id) === each.copied) continue;
+      each.stale = true;
+    }
+    wrong.set(id, each);
+  }
+  return wrong;
 }
 
 /**
@@ -232,6 +278,9 @@ export function baseSettings(root, base, { timeout, run = gitIn(root, timeout) }
   return listed && !listed.some((path) => path === ".workflow" || path === ".workflow/config.json") ? DEFAULTS : null;
 }
 
+/** A path as the check's line shows it, with only a path's plain characters. */
+const plainPath = (file) => file.replace(/[^\w./ -]/g, "?");
+
 /** How the reviewed commit stands, for the check's FAIL line, by `coverage`'s `at`. */
 const NOT_COVERED = {
   ancestor: (commit) => `is ${commit}, and a commit after it changes code`,
@@ -273,7 +322,6 @@ export function runReviewCheck(root, config, log = console.log, { depth = null, 
   const shown = run("rev-parse", "HEAD");
   if (shown.status !== 0) return fail("git could not read HEAD here, so no review can be checked: run it in the project's checkout, with a commit.");
   const head = shown.stdout.trim();
-  const ledger = settings.logs.ledger;
   const ignored = reviewIgnored(settings);
   const deps = settings.review.depFiles ?? [];
   // With the base, the tree the pull request would merge to as well, so a link the base holds counts; the base's own tree when git cannot merge.
@@ -282,22 +330,42 @@ export function runReviewCheck(root, config, log = console.log, { depth = null, 
     const named = linked ? `${linked.map((each) => each.replace(/[^\w./ -]/g, "?")).join(", ")} ${linked.length === 1 ? "is a symbolic link" : "are symbolic links"}` : "git could not list the files the head holds";
     return fail(`${named}, and review.depFiles names ${linked ? (linked.length === 1 ? "it" : "them") : "the files the gate holds as code"}: the gate counts a lockfile by its name, so a link's target, which the review may leave out, could change what an install runs unreviewed. Commit each as a file.`);
   }
+  if (base) {
+    // Two branches that gave one ID to two findings merge with no conflict, each in its own file, so this says it.
+    const [merged, ...conflicted] = mergeOf(run, base, "HEAD");
+    // A merge that conflicts in the ledger, or that git cannot make, is none to read: what comes after decides it.
+    const taken = merged && !conflicted.some((file) => isLedgerFile(settings, file)) ? sharedIds(root, merged, settings, { timeout }) : new Map();
+    const before = taken?.size ? sharedIds(root, base, settings, { timeout }) : new Map();
+    if (!taken || !before) return fail("git could not read the ledger's files as they would merge, so whether one ID names two findings is unknown: run the check again.");
+    const anew = [...taken].filter(([id]) => !before.has(id));
+    if (anew.length) {
+      const where = ({ files }) => files.map(plainPath).join(" and in ");
+      const said = anew.map(([id, at]) => {
+        if (at.titles.size > 1) return `${id} is a finding in ${where(at)}: merged, one ID would name two findings. Run npx wf id renumber --write on this branch, before the base is merged in, and commit what it changes`;
+        // One title: a finding this branch and another each have a copy of, so no number is to change.
+        const what = at.stale ? `${id} has changed in the closed files since this branch copied it` : `${id} is one finding in ${where({ files: at.files.filter((file) => file !== settings.logs.ledgerClosed) })}`;
+        return `${what}: merge the base in, run npx wf ledger uncopy ${id}, make this branch's change to it again with npx wf ledger set, and commit the ledger`;
+      });
+      return fail(`${said.join(". ")}.`);
+    }
+  }
   // A branch that changes no code needs no review, whatever its ledger says, as a docs change after a squash merge.
   if (base && onlyIgnoredSince(run, ignored, base)) {
     log(`ok   the branch changes only the ledger and what the review leaves out since ${base.slice(0, 7)}: no review is needed.`);
     return 0;
   }
-  const file = path.join(root, ledger);
-  if (!existsSync(file)) {
-    return fail(`${ledger.replace(/[^\w./ -]/g, "?")} is not here, so no review covers ${head.slice(0, 7)}: run the code-review-ledger skill, a ${depth} run, and commit its ledger.`);
+  const files = ledgerFiles(root, settings);
+  if (!files.length) {
+    return fail(`${plainPath(settings.logs.ledger)} is not here, so no review covers ${head.slice(0, 7)}: run the code-review-ledger skill, a ${depth} run, and commit its ledger.`);
   }
-  // The predicate keeps where the commit stood, so the line below words what decided the check.
-  let at = "head";
-  const { commit, covers } = runCovers(readFileSync(file, "utf8"), head, depth, (named) => {
+  // The predicate keeps where each commit stood, so the line below words what decided the check.
+  const stood = new Map();
+  const { commit, covers } = runCovers(inGateOrder(files, settings, changedFiles(root, settings, { base, timeout })).map((file) => file.text), head, depth, (named) => {
     const result = coverage(run, named, ignored, base);
-    at = result.at;
+    stood.set(named, result.at);
     return result.covers;
   });
+  const at = stood.get(commit) ?? "head";
   if (covers) {
     const why = { head: "", ancestor: ", and the commits after it change only the ledger and what the review leaves out", off: ", which is not on this history, perhaps after a squash merge or a rebase, and the head differs from it only in the ledger and what the review leaves out" }[at];
     log(`ok   a ${depth === "deep" ? "deep" : "review"} run at ${commit} covers ${head.slice(0, 7)}${why}.`);
@@ -314,7 +382,5 @@ export function runReviewCheck(root, config, log = console.log, { depth = null, 
  */
 export function reviewCoversHead(root, config) {
   const head = git(root, ["rev-parse", "--short", "HEAD"]).trim();
-  const file = path.join(root, config.logs.ledger);
-  const covers = existsSync(file) && reviewCovers(readFileSync(file, "utf8"), head, reviewedAfter(root, config));
-  return { covers, head };
+  return { covers: reviewCovers(gateTexts(root, config), head, reviewedAfter(root, config)), head };
 }

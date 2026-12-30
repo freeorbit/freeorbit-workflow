@@ -4,6 +4,38 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.36.0: a review ledger file for each pull request, so two rarely conflict over it
+
+Every review run rewrote the top of the one shared ledger, so two open pull requests conflicted as soon as one merged, with nothing in common in their code. GitHub runs no check while a pull request conflicts, and resolving it could lose the branch's own proof of review. Replaying 92 merges of `main` in a project of five: 78 conflicted in the ledger. With a file for each pull request, 4 do, each where both sides changed one finding. A branch built on another can still conflict when the lower one lands; `npx wf ledger own` settles that too.
+
+### Upgrading
+
+1. Pin `v2.36.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync`, `npx wf ai:sync`, and `npx wf github sync`.
+2. In the same pull request, run `npx wf ledger migrate`. It takes the summary tables out of `logs.ledger` and leaves each finding's section. The closed files stay as they are.
+3. On each branch already open that ran a review or changed the ledger, once that has merged: `git merge --no-commit --no-ff origin/main`, the package install, `npx wf ledger own`, then `git add` what it names and commit the merge. Do it whether or not the ledger conflicts. It moves what the branch added, its runs too, into its own file. Its review still covers it, unless code conflicted too. GitHub may ask for the approval again.
+4. For the summary on GitHub, set `review.summaryPage` to `true` and run `npx wf github sync`. Its job may write to the repository.
+5. A project that keeps its ledger out of git adds `docs/log/review/reviews/` to `.gitignore`, unless it ignores the whole folder; `wf ledger` stops until it does.
+
+### Added
+
+- **One file for each pull request,** in `logs.ledgerReviews`: its review runs and the findings they raised. Work on the base branch itself shares one a week.
+- **`npx wf ledger summary` builds one page of every finding,** `.cache/review-summary.md`, and prints where the reviews stand.
+- **`review.summaryPage`,** off by default, puts that page on GitHub, on the branch `wf/review-summary`, each time the base branch's ledger changes. The review comment links to it.
+- **`npx wf ledger own`** settles the ledger's conflicts in a merge: on a branch open at the upgrade, or one built on another that has landed.
+- **`npx wf ledger uncopy <ID>`** takes a finding out of the pull request's own file when another file has it too, and says what it held, to be said again with `set`.
+- The review gate fails a pull request that would leave one ID on two findings, or two copies of one, which git now merges with no conflict.
+
+### Changed
+
+- **A finding changes where it stands.** Fixing or closing one moves nothing. `npx wf ledger prune` files those closed over 7 days ago in the closed files, on a branch of its own, and drops verified and superseded ones as `logs.ledgerKeep` says. Before, each closed finding moved at once.
+- **The review gate takes any run the pull request recorded,** so a merge of the base with no conflict in code needs no new review, whichever side's ledger text is kept.
+- **Only `npx wf ledger prune` writes the closed files.** A filed finding that comes back, or whose words change, is copied to the pull request's own file, whose copy is the one read.
+- A deep run names the light runs it covers, in place of clearing their table.
+- The review agent reads the summary page, in place of the ledger and its closed file.
+- `wf ledger check` and every change refuse a ledger file with git's conflict marks in it.
+- `wf ledger add` refuses a prefix that is no ID's, such as `CS-MOD`, whose finding no command could then find.
+- The review comment no longer lists findings as "not kept": one the pull request lacked could be the base's own since.
+
 ## v2.35.2: the docs index leaves out a log git ignores, as doc:check does
 
 A public repository can keep its review ledger out of git, since open findings are its weaknesses. There `npx wf docs sync` listed the ledger in the docs index, and `npx wf doc:check` and `npx wf doctor` then failed the index as out of date, which another sync never cleared.

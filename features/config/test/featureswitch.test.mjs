@@ -158,7 +158,7 @@ test("the doctor warns of a feature turned off with items still open", () => {
   const leftOpen = (config) => doctorSteps(root, { config }).find(([label]) => label === "a feature turned off leaves nothing open")[1]();
   const step = leftOpen(merge(DEFAULTS, { features: { review: "off" } }));
   assert.equal(step.status, "WARN");
-  assert.match(step.note, /^review is off with 1 open finding in docs\/log\/review\/findings\.md; settle them/);
+  assert.match(step.note, /^review is off with 1 open finding in the review ledger; settle them/);
   assert.equal(leftOpen(merge(DEFAULTS, {})).status, "OK");
   // A ledger outside the project, by its path or through a link, is not read (SECURITY.md).
   const outside = mkdtempSync(join(tmpdir(), "wf-outside-"));

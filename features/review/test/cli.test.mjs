@@ -27,10 +27,14 @@ test("wf ledger hands logs.ledgerKeep and logs.ledgerKeepFor to the ledger, and 
   const head = "| ID | Severity | Status | Title | Where |\n| --- | --- | --- | --- | --- |\n";
   writeFileSync(join(root, "docs/log/review/findings.md"), `# Review findings\n\nLast reviewed: abc on 2026-01-01, diff.\nDeep reviewed: none.\nDeferred: none.\n\n## Summary\n\n### Open\n\nNone.\n\n### Fixed, waiting for review\n\n${head}${row}\n\n## Open\n\nNone.\n\n## Fixed, waiting for review\n\n${block}`);
   writeFileSync(join(root, "docs/log/review/closed.md"), "# Closed review findings\n\nIntro.\n\n## Summary\n\nNone.\n");
+  assert.equal(wf("ledger", "migrate").status, 0);
   const run = wf("ledger", "set", "MOD-001", "--status", "verified");
   assert.equal(run.status, 0, run.stdout + run.stderr);
-  const closed = readFileSync(join(root, "docs/log/review/closed.md"), "utf8");
-  assert.match(closed, /\[MOD-001\]\(closed\/\d{4}-W\d{2}\.md#mod-001\) \| Low \| verified/, "archived, not dropped");
+  const kept = readFileSync(join(root, "docs/log/review/findings.md"), "utf8");
+  assert.match(kept, /### MOD-001[^]*\| Status \| verified \|/, "it stays where it closed");
+  writeFileSync(join(root, "docs/log/review/findings.md"), kept.replace(/\| Closed \| [\d-]+ \|/, "| Closed | 2026-01-05 |"));
+  const pruned = wf("ledger", "prune");
+  assert.match(pruned.stdout, /Filed 1 finding closed over 7 days ago in the closed files\.\r?\nDropped 1 verified and superseded findings closed more than 30d ago\./, pruned.stderr);
   const config = (logs) => merge(DEFAULTS, { logs });
   assert.deepEqual(valueProblems(config({})).filter((each) => each.startsWith("logs.ledgerKeep")), []);
   assert.match(valueProblems(config({ ledgerKeep: "keep" })).join("\n"), /logs\.ledgerKeep is drop, archive, not "keep"/);

@@ -26,7 +26,7 @@ The prompt names:
 - **Dependency diff:** in security mode, and in verify mode when a draft cites it, the change to the dependency files the scope and the diff leave out, such as lockfiles, under a list of what to look at first.
 - **Scanner output:** a folder of JSON and text files, in security, structure, and performance mode.
 - **Drafts:** the draft findings to check, in verify mode.
-- **Ledger**, **Closed**, **Closed details**, **Decisions:** the findings ledger, its closed summary, the folder of closed findings' details, and the decisions folder.
+- **Ledger**, **Decisions:** the findings ledger's summary, every finding in one page, and the decisions folder.
 - **Rubric**, **Performance rubric**, **Data rubric**, **Language rubrics**, **Threat model**, **Hot paths**, **Reads**, **Web:** the rubric, the `PERF-` rules (performance and verify mode), the `DATA-` rules (structure and verify mode), the rubric of each language the scope touches, the threat model, the hot-paths doc, the other docs you may read, and the web sources you may use. A line left out means there is none.
 
 ## What you may read
@@ -38,8 +38,7 @@ Only what the prompt names, and:
 - Each language rubric's section for your mode: Structure, Security, or Performance. In verify mode, the section of a rule a draft cites. `languages.txt` in the scanner output folder lists the files each covers.
 - The threat model, the hot-paths doc, and each doc in Reads. Search a large one for the piece you are checking rather than reading it whole.
 - The decisions log, the files under the Decisions folder, one per area and topic. Search them for a draft finding's topic, and never read one in full.
-- The ledger. Read its Summary, which ends at the `## Open` heading. Search for one ID when you need a finding's details, and never read the file in full. Verify mode does not read the ledger.
-- The closed summary: one row per finding closed as rejected, accepted-risk, or accepted-cost, each linking to its details in a file of the closed details folder. Verified and superseded findings are not kept, unless its intro says they are archived there. Search the summary for a file path or a few title words, then search the linked file for that one ID. Never read either in full.
+- The ledger's summary. Read it to the end of its Open and Fixed tables. Its last two tables, Closed by a decision and Verified or superseded, can be long: search them for a file path or a few title words. Each ID links the file that holds the finding's details: search that file for the one ID, and never read it in full. Verify mode does not read the ledger.
 - The diff file, the dependency diff, the scope list, and the scanner output folder the prompt names, including any files copied into that folder for review.
 - On the web, only the sources Web names. A search names them in `allowed_domains`; the guard refuses one that does not.
 
@@ -57,7 +56,7 @@ In diff scope with no diff file, read the changed files and what they call or ar
 - **The most specific rule.** A language rule holds only for the files `languages.txt` lists under it. Where one sharpens the rule you would cite, cite the language rule; one defect is one finding, never one per rule. A language rule never loosens the rule it sharpens. An `STD-` finding for one language names that language's rubric.
 - **Confidence.** High, medium, or low, and if it isn't high, one line on what would settle it.
 - **Decisions win.** If a finding goes against a decision, say "Conflicts with D-XX-NNN", its ID, and quote the decision in a few words. Do not argue it as a defect.
-- **The ledger comes first.** Read its Summary before you look. Do not raise an open finding again. Before you raise a draft, search the closed file's Summary for its file path or a few title words. When a row resembles it, read that ID's details in the file its row links to before you decide. Put its ID under "Still present". A finding that is `rejected` or `accepted-risk` comes back only with evidence that is new since its decision, and you say what is new. A `deferred` finding is listed under "Still present" if it still holds. A `fixed` finding is checked: put it under "Now fixed" with evidence, or under "Changed" if it is still there. An archived `verified` finding that is back goes under "Changed", with the evidence that it is. With a diff file, check it only if its file is in scope.
+- **The ledger comes first.** Read its summary before you look. Do not raise an open finding again. Before you raise a draft, search the summary's closed tables for its file path or a few title words. When a row resembles it, read that ID's details in the file its row links to before you decide. Put its ID under "Still present". A finding that is `rejected` or `accepted-risk` comes back only with evidence that is new since its decision, and you say what is new. A `deferred` finding is listed under "Still present" if it still holds. A `fixed` finding is checked: put it under "Now fixed" with evidence, or under "Changed" if it is still there. A `verified` finding that is back goes under "Changed", with the evidence that it is. With a diff file, check it only if its file is in scope.
 - **No findings is a fine result.** Do not fill a quota.
 - **The cap.** Critical, High, and Medium findings are never capped, in security, structure, or performance mode. Low and Info findings are capped at 20 per run, the most severe first, and a full scope has no cap. List each one you held back in one line.
 
