@@ -1,6 +1,6 @@
 # The review ledger's files
 
-Why the review ledger is one file per pull request, and how its files are read as one. Built in v2.36.0, as step 1 of three. The format is in [ledger-format.md](../../features/review/skills/code-review-ledger/ledger-format.md), and the gate's rules in [review-gates.md](review-gates.md).
+Why the review ledger is one file per pull request, and how its files are read as one. Built in v2.36.0 and v2.37.0, steps 1 and 2 of three. The format is in [ledger-format.md](../../features/review/skills/code-review-ledger/ledger-format.md), and the gate's rules in [review-gates.md](review-gates.md).
 
 ## The problem
 
@@ -42,7 +42,28 @@ Every review run rewrote one shared file: its state lines, the top of its light 
 | One file per finding | 512 files where 46 pull requests hold them |
 | Run records alone in files | 49 of the 78 conflicts stay |
 
+## Where a run starts
+
+Built in v2.37.0, step 2. Until then a light run started from the newest `Last reviewed` line, another pull request's commit on a new branch, so it read what others had landed and had reviewed.
+
+- **The start is the branch's last run, merged by git with the base the head holds** (`runStart`, `features/review/lib/start.mjs`), or, with no run yet, where the branch parts from the base. What the head differs from that in is what no run has read. It is the merge the gate itself makes for a run off the head's history.
+- **It never reads less than the gate asks for.** The gate refuses a merge with a conflict even where its result reads as git's own, as a file the base deleted and the branch kept, so a file a merge conflicted in is in scope whatever its diff shows.
+- **Of several runs, the one that leaves the fewest files, then lines.** Any of them is sound, since each comparison is with the head itself.
+- **It reads more, never less, when git cannot tell.** Where git cannot make the merge, the branch's whole change is read. After a criss-cross merge, the base is git's merge of every merge base, since one would hide what a merge took back of another. A merge driver only this clone has counts as a conflict. A run made while the config left out other files is no start. With no published copy of the base, the scan stops.
+- **A run is from a list of commits, and reads all that differs from any of them.** A light run has one. A deep run on a branch has the last deep run and what a light one starts from, as code a merge took back can read as it did at the last deep run. The scope, the lockfiles' changes, and the files gone are each worked out from every one.
+- **A lockfile in conflict is compared with each side of the merge,** since git's conflict marks would stop it parsing.
+- **It leaves out only what the base's config does too,** since the gate goes by the base's.
+- **It rests on the base's code having been read in its own pull request,** so it holds only while `review.gates.pr` is on. What came in without a run, as a bot's or an admin's merge can, is named by the scan (`features/review/lib/unread.mjs`), and read by the next deep run. A commit counts as read when it recorded a run and holds only what that run read, or when a light run's range has it; a deferral or a verdict is no run. With no deep run recorded, only a full run reads everything.
+
+Replayed over the 86 past review runs of the project of five: a branch's 38 later runs would have read 9,623 changed lines, not 20,862, and its 48 first runs 21,969, not 22,763. A few read more than they had: the old start had passed over a conflict's resolution.
+
+**Known limits,** found with random histories, about 7,300 in two rounds. Each needs an uncommon step, and most need a landing that is not the squash the kit's ruleset asks for.
+
+- **A stacked branch that undoes the lower one.** Branch B is built on A and undoes part of A's change. A lands by a fast-forward, or by a merge commit once B has its run, and B merges the base in cleanly. The gate then passes B, though no run was shown the undoing, since B's run was compared with a base that did not hold A yet. A run made after that reads it when A landed by a merge commit. It cannot happen where pull requests are squashed, as the kit lands them: git then conflicts, or shows it.
+- **An edit not committed at the run that undoes a committed line.** The run reads the work tree and is recorded at the commit, so the line goes unread if the edit is then dropped. It was so before. The skill says to commit first.
+- **A file moved into code.** A branch edits a file `review.diffExclude` leaves out, and the base moves it where it does not. Git's merge carries the edit there, and neither the gate nor a light run shows it; a deep run does.
+- **The list of unread commits rests on squash landings.** Landing by rebase gives reviewed commits new hashes, so they are named though they were read. A branch rebased between two runs and landed by a merge commit or a fast-forward can leave a bot's commit off. So can a run made before a glob left `review.diffExclude`. A deep run reads all of these.
+
 ## Next
 
-1. **Where a run starts:** a branch's first run at its merge base with the base branch, and a later one at its last run merged by git with the base it now holds, so it reads only what no run has. In the replay, 38 repeat runs would have read 4,722 lines, not 16,107.
-2. **Fewer files:** `wf ledger prune` folds pull request files over a week old into one a week.
+**Fewer files:** `wf ledger prune` folds pull request files over a week old into one a week.

@@ -3,7 +3,7 @@
 // language: the commands come from the config.
 
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { git, gitRun, zPaths } from "../../../shared/process.mjs";
@@ -11,7 +11,7 @@ import { KIT_ROOT } from "../../../shared/kit.mjs";
 import { gitProgram, python as pythonCommand, shell } from "../../../shared/shell.mjs";
 import { globRegex, matcher } from "../../config/lib/config.mjs";
 import { movedScan } from "../../setup/lib/ai.mjs";
-import { writeChangesDiff } from "./changesdiff.mjs";
+import { binaryNote, goneDiff, writeChangesDiff } from "./changesdiff.mjs";
 import { writeDepsDiff } from "./depsdiff.mjs";
 import { touchesDeps } from "./gate.mjs";
 import { cellsOf } from "../../docs/lib/table.mjs";
@@ -34,8 +34,8 @@ export function inScope(paths, exclude, exists) {
 /** The files changed since `since`, committed or not, untracked included. */
 export function changedFiles(root, since) {
   // -z: each path as it is, not quoted, as git quotes one with a space or a letter outside ASCII.
-  const committed = zPaths(git(root, ["diff", "-z", "--name-only", `${since}..HEAD`]));
-  return [...committed, ...statusPaths(git(root, ["status", "--porcelain", "-z", "--untracked-files=all"]))];
+  const committed = zPaths(git(root, ["diff", "-z", "--no-renames", "--name-only", "--ignore-submodules=dirty", `${since}..HEAD`]));
+  return [...committed, ...statusPaths(git(root, ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all"]))];
 }
 
 /** The paths in `git status --porcelain -z`: each entry's path, a rename's or copy's new one, whose old one follows it. */
@@ -187,34 +187,48 @@ function runAll(root, scans, env) {
   );
 }
 
+/** The files a run from `start`, as `runStart` gives it, reads: all that differ from any commit it is from, those a merge conflicted in, and those that are code now and were not. */
+export const filesFrom = (root, start) => [...new Set([...start.froms.flatMap((from) => changedFiles(root, from.since)), ...(start.conflicts ?? []), ...(start.whole ?? [])])];
+
 /**
- * A review's scans. `mode` is "full" or "diff"; a diff run needs `since`, and `light` also writes changes.diff.
- * Returns { scope, ran: [[name, code, last error line]], deps, depsDiff, performance: { runs, touched }, languages }, depsDiff
+ * A review's scans. `mode` is "full" or "diff"; a diff run needs `since`, a commit named by hand, or `start`, where the
+ * run starts as `runStart` gives it, with the `settings` a named one reads by, and reads all that differs from any commit that is from; `light` also writes
+ * changes.diff, which a deep run writes only for what no whole file shows.
+ * Returns { scope, gone, noted, ran: [[name, code, last error line]], deps, depsDiff, performance: { runs, touched }, languages },
+ * gone the changed files that are not there any more, whose change is in changes.diff alone, noted those a merge
+ * conflicted in that it names at its top, depsDiff
  * whether it wrote deps.diff (depsdiff.mjs), the change to the dependency files review.diffExclude leaves out, and leaves every
  * output in .cache/review-scan, with hot-paths.txt naming the hot paths the performance pass walks,
  * and languages.txt the files in scope each language rubric covers.
  */
-export async function scan(root, config, { mode, since, light = false, performance: override = null }) {
-  // --performance on or off overrides review.performance for this run.
-  const review = override ? { ...config.review, performance: override === "on" ? "always" : "off" } : config.review;
-  if (mode === "diff") {
+export async function scan(root, config, { mode, since = null, start: given = null, settings = null, light = false, performance: override = null }) {
+  const start = mode === "diff" ? (given ?? { froms: [{ since }], review: settings }) : null;
+  // --performance on or off overrides review.performance for this run; a branch's run reads by the base's settings too.
+  const review = { ...config.review, ...(start?.review ?? {}), ...(override ? { performance: override === "on" ? "always" : "off" } : {}) };
+  if (since !== null) {
     // Check the commit before emptying the folder, so a bad one keeps the last run's output.
     const ok = !since.startsWith("-") && gitRun(root, ["rev-parse", "--verify", "--quiet", `${since}^{commit}`]).status === 0;
-    if (!ok) throw new Error(`${since} is not a commit; give the commit to review from, such as the ledger's Last reviewed`);
+    if (!ok) throw new Error(`${since} is not a commit; give the commit to review from, or none, and the scan finds its own start`);
   }
   const dir = path.join(root, SCAN_DIR);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   let scope = [];
+  // Changed files with nothing to read in the work tree, those of them taken out, and the ones the diff's note names.
+  let absent = [];
+  let gone = [];
+  let noted = [];
   let deps = mode === "full";
   let depsDiff = false;
-  if (mode === "diff") {
-    const changed = changedFiles(root, since);
+  if (start) {
+    const changed = filesFrom(root, start);
     deps = touchesDeps(changed, review.depFiles);
-    scope = inScope(changed, review.diffExclude, (p) => existsSync(path.join(root, p)));
+    scope = inScope(changed, review.diffExclude, (file) => readable(root, file));
+    absent = inScope(changed, review.diffExclude, (file) => !readable(root, file));
+    noted = inScope(start.conflicts ?? [], review.diffExclude, () => true);
     writeFileSync(path.join(dir, "scope.txt"), scope.length ? `${scope.join("\n")}\n` : "");
     // A lockfile the review's diff leaves out still changes what an install fetches, so the security pass reads its change.
-    if (deps) depsDiff = writeDepsDiff(root, dir, since, review, changed);
+    if (deps) depsDiff = writeDepsDiff(root, dir, start.froms, review, changed);
   }
   const languages = languagesIn(review.languages, { mode, scope });
   if (languages.length) writeFileSync(path.join(dir, "languages.txt"), languagesText(config, languages));
@@ -233,9 +247,48 @@ export async function scan(root, config, { mode, since, light = false, performan
     writeFileSync(path.join(dir, "hot-paths.txt"), performance.touched.length ? `${performance.touched.join("\n")}\n` : "");
     ran.push(...(await runAll(root, moved(review.scans.perf), env)));
   }
-  if (mode === "diff" && light) writeChangesDiff(root, path.join(dir, "changes.diff"), { since, scope, exclude: review.diffExclude });
-  return { scope, ran, deps, depsDiff, performance, languages };
+  if (start) {
+    // A light run starts from the whole diff. A deep one reads whole files, so its diff holds only what they cannot show.
+    const note = conflictNote(noted);
+    const file = path.join(dir, "changes.diff");
+    const { taken, deleted } = missing(root, start.froms, absent);
+    gone = [...taken, ...deleted].sort();
+    // A light run's diff, up to the work tree, shows every other one already.
+    const lost = goneDiff(root, start.froms, light ? deleted : absent);
+    if (light) writeChangesDiff(root, file, { since: start.froms[0].since, scope: [...scope, ...absent], exclude: review.diffExclude, note, more: lost });
+    else if (note || lost) writeFileSync(file, note + binaryNote(lost) + lost);
+  }
+  return { scope, gone, noted, ran, deps, depsDiff, performance, languages };
 }
+
+/** Whether the work tree has a changed path to read: not one gone, a link to nothing, or a file whose name a folder now has, but a submodule's folder. */
+function readable(root, file) {
+  const at = path.join(root, file);
+  if (!existsSync(at)) return false;
+  // git names a repository inside this one, not added yet, with a / at its end.
+  if (file.endsWith("/") || !lstatSync(at).isDirectory()) return true;
+  return zPaths(git(root, ["ls-files", "-s", "-z", "--", `:(literal)${file}`], { quiet: true })).some((entry) => entry.startsWith("160000 ") && entry.endsWith(`\t${file}`));
+}
+
+/**
+ * Of `absent`, changed files with nothing to read in the work tree, { taken, deleted }: those a commit of `froms` has and
+ * the head has not, and those the head has, deleted since and not committed. A link to nothing, or a file outside a sparse checkout, is neither.
+ */
+function missing(root, froms, absent) {
+  if (!absent.length) return { taken: [], deleted: [] };
+  const [head, index] = [["ls-tree", "-r", "-z", "--name-only", "--full-tree", "HEAD"], ["ls-files", "-z", "--deleted"]].map((args) => new Set(zPaths(git(root, args))));
+  const staged = new Set(zPaths(git(root, ["diff", "-z", "--cached", "--no-renames", "--name-only", "--diff-filter=D", "HEAD"])));
+  const isFolder = (file) => lstatSync(path.join(root, file), { throwIfNoEntry: false })?.isDirectory();
+  const off = absent.filter((file) => !head.has(file));
+  const before = new Set(off.length ? froms.flatMap(({ since }) => zPaths(git(root, ["ls-tree", "-r", "-z", "--name-only", "--full-tree", since]))) : []);
+  return { taken: off.filter((file) => before.has(file)), deleted: absent.filter((file) => head.has(file) && (index.has(file) || staged.has(file) || isFolder(file))) };
+}
+
+/** The note at the top of changes.diff on the files a merge conflicted in, or "" for none. */
+export const conflictNote = (files) =>
+  files.length
+    ? `# A merge conflicted in ${files.length === 1 ? "this file" : `these ${files.length} files`} since the last run, and a person chose what each holds. Read each whole, even one with no change below. A line taken out below that is between <<<<<<< and >>>>>>> is from git's own merge of the two sides, never in the code.\n${files.map((file) => `# - ${file}\n`).join("")}`
+    : "";
 
 /** Whether a scan's result means it never ran or never finished: a missing command (127), one it could not run (126), or a signal. */
 export const didNotRun = (code) => code === 127 || code === 126 || typeof code === "string";

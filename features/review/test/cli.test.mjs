@@ -12,10 +12,15 @@ import { scratchProject as scratch } from "../../../test/fixtures/kit.mjs";
 
 test("wf scan takes full, or diff with a base, and on or off for --performance; anything else is its usage", () => {
   const { wf } = scratch();
-  for (const args of [[], ["half"], ["diff"], ["diff", "--light"], ["full", "--performance", "maybe"], ["full", "--performance"]]) {
+  for (const args of [[], ["half"], ["full", "--performance", "maybe"], ["full", "--performance"]]) {
     const run = wf("scan", ...args);
     assert.equal(run.status, 2, args.join(" "));
-    assert.match(run.stdout, /^Usage: wf scan full \| wf scan diff <since>/, args.join(" "));
+    assert.match(run.stdout, /^Usage: wf scan full \| wf scan diff \[<since>\]/, args.join(" "));
+  }
+  for (const args of [["diff"], ["diff", "--light"]]) {
+    const run = wf("scan", ...args);
+    assert.equal(run.status, 2);
+    assert.match(run.stdout, /^Nothing to start from: no review is recorded yet.*Run npx wf scan full/, "it finds its own start, once there is one");
   }
 });
 

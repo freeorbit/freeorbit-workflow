@@ -33,7 +33,8 @@ test("wf choose review writes a launch spec from the project that builds as it i
   writeFileSync(join(root, "a.ts"), "b\n");
   const spec = reviewSpec(root, merge(DEFAULTS, {}));
   assert.deepEqual(spec.runs.map((r) => r.id), ["light", "deep", "full", "defer"]);
-  assert.equal(spec.runs[0].command, `npx wf scan diff ${first} --light`);
+  assert.equal(spec.runs[0].command, "npx wf scan diff --light");
+  assert.match(spec.runs[0].why, new RegExp(`^The diff since the last run, at ${first}: 0 commits, 1 file$`));
   assert.equal(spec.recommended, "light");
   assert.deepEqual(normalize(spec).problems, []);
 });

@@ -25,10 +25,11 @@ const GIT_OUTPUT = 64 * 1024 * 1024;
 
 /**
  * Run git in `root`: spawnSync's result, its output as text. `timeout` ms ends it as a failure, so a job never
- * waits on it; `maxBuffer` is the most output it keeps, 64 MiB by default; `input` is what it reads on stdin.
+ * waits on it; `maxBuffer` is the most output it keeps, 64 MiB by default; `input` is what it reads on stdin; `env` is
+ * set beside this process's own.
  */
-export function gitRun(root, args, { timeout, maxBuffer = GIT_OUTPUT, input } = {}) {
-  return spawnSync(gitProgram(), args, { cwd: root, encoding: "utf8", maxBuffer, ...(timeout ? { timeout } : {}), ...(input === undefined ? {} : { input }) });
+export function gitRun(root, args, { timeout, maxBuffer = GIT_OUTPUT, input, env } = {}) {
+  return spawnSync(gitProgram(), args, { cwd: root, encoding: "utf8", maxBuffer, ...(timeout ? { timeout } : {}), ...(input === undefined ? {} : { input }), ...(env ? { env: { ...process.env, ...env } } : {}) });
 }
 
 /** The paths in git's -z output, each as it is, not quoted as git quotes a path with a space or a letter outside ASCII. */

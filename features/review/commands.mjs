@@ -2,6 +2,7 @@
 // `wf ledger`, its findings ledger, and `wf review`, the pull request's review gate and comment and the ledger's summary
 // page on GitHub. bin/wf.mjs takes them in; each loads its code only when run.
 
+import { plural } from "../../shared/words.mjs";
 import { loadConfig, projectRoot } from "../config/lib/config.mjs";
 
 const USAGE = "Usage: wf review check [--depth light|deep] [--base <commit>] | wf review comment --base <commit> [--post --pr <number>] | wf review summary [--post]";
@@ -29,16 +30,43 @@ export const commands = {
   async scan(args) {
     const { depsLine, didNotRun, performanceLine, scan, scanFile, SCAN_DIR } = await import("./lib/scan.mjs");
     const { languageLine } = await import("./lib/languages.mjs");
-    const [mode, since] = args;
     const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
     const performance = value("--performance");
-    if (!["full", "diff"].includes(mode) || (mode === "diff" && (!since || since.startsWith("--"))) || (args.includes("--performance") && !["on", "off"].includes(performance))) {
-      console.log("Usage: wf scan full | wf scan diff <since> [--light] [--performance on|off] [--verify | --no-verify]");
+    const FLAGS = new Set(["--light", "--performance", "--verify", "--no-verify"]);
+    const [mode, named = null, ...stray] = args.filter((arg, i) => !FLAGS.has(arg) && args[i - 1] !== "--performance");
+    if (!["full", "diff"].includes(mode) || stray.length || (named && (mode === "full" || named.startsWith("-"))) || (args.includes("--performance") && !["on", "off"].includes(performance))) {
+      console.log("Usage: wf scan full | wf scan diff [<since>] [--light] [--performance on|off] [--verify | --no-verify]");
       return 2;
     }
     const root = projectRoot();
     const config = loadConfig(root);
-    const result = await scan(root, config, { mode, since: mode === "diff" ? since : undefined, light: args.includes("--light"), performance });
+    const light = args.includes("--light");
+    const { namedSettings, onBranch, runStart } = await import("./lib/start.mjs");
+    const { unreadLine, unreadOnBase } = await import("./lib/unread.mjs");
+    const start = mode === "diff" && !named ? runStart(root, config, { light }) : null;
+    if (mode === "diff" && !named && (!start || start.problem)) {
+      console.log(start ? `Cannot start: ${start.problem}` : "Nothing to start from: no review is recorded yet. Run npx wf scan full, or give the commit to start from, npx wf scan diff <since>.");
+      return 2;
+    }
+    const settings = named ? namedSettings(root, config) : null;
+    const result = await scan(root, config, { mode, since: named, start, settings, light, performance });
+    if (start) {
+      const { whole = [] } = start;
+      const { noted } = result;
+      const locks = start.conflicts.length - noted.length;
+      const both = start.froms.length > 1 ? `, and ${start.froms[1].words}` : "";
+      console.log(`Start: ${start.words}${both}.${noted.length ? ` A merge conflicted in ${plural(noted.length, "file")} since the branch's last run: ${noted.length === 1 ? "it is" : "they are"} named at the top of changes.diff, to be read whatever the diff shows.` : ""}${locks > 0 ? ` One conflicted in ${plural(locks, "lockfile")} too, whose change from each side is in deps.diff.` : ""}`);
+      console.log(`Range: \`${start.range}\``);
+      if (whole.length) console.log(`Read whole: ${plural(whole.length, "file")} the review left out at that run, and code now.`);
+      const unread = light ? unreadLine(unreadOnBase(root, config, start), config) : "";
+      if (unread) console.log(unread);
+    } else if (named) {
+      const { git } = await import("../../shared/process.mjs");
+      const short = (commit) => git(root, ["rev-parse", "--short", commit]).trim();
+      console.log(`Range: \`${short(`${named}^{commit}`)}..${short("HEAD")}\``);
+      if (!settings && onBranch(root, config)) console.log(`Read by this branch's own review.diffExclude, as no ${config.design.base} from a remote is in this clone: check that the branch adds no glob to it, which the gate would not leave out.`);
+    }
+    if (result.gone?.length) console.log(`Gone: ${plural(result.gone.length, "file")} the change takes out, which the scope leaves out; read ${result.gone.length === 1 ? "its" : "their"} change in ${SCAN_DIR}/changes.diff.`);
     // The page the reviewer reads the ledger from, every file of it in one.
     const { writeSummary } = await import("./lib/summary.mjs");
     writeSummary(root, config);

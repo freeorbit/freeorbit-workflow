@@ -649,8 +649,10 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `ledgerown.mjs`: `wf ledger own`: in the middle of a merge of the base, settles the ledger's conflicts: those of a branch that wrote in the shared ledger, as every branch did before v2.36.0, and those in the file of…
 - `ledgerrun.mjs`: `wf ledger`: runs ledger.py on the config's ledger files, giving it the file of the branch at work, and moves a ledger still in its older layout with ledger_migrate.py; doctor asks here whether one w…
 - `scan.mjs`: `wf scan`: runs the scanners a project lists in its config into .cache/review-scan, works out the files in scope, and writes the diff the reviewer starts from, each scan's errors beside its output.
+- `start.mjs`: Where a review run starts, so it reads what no run has.
 - `summary.mjs`: The review ledger's summary page: every finding of every file in one page, with where the reviews stand.
 - `threatmodel.mjs`: Whether a project past Step 3 has drafted its threat model and its hot-paths doc, the two docs the code review reads: doc:check's line for each still missing or still the kit's empty template.
+- `unread.mjs`: The code on the base branch that no run read.
 - `workflow.mjs`: The review's two workflows, which `wf github sync` writes through the review's files.mjs: the review workflow, while review.gates.pr or review.prComment is on, with its two jobs, the gate's check and…
 
 ## features/review/scripts/
@@ -682,7 +684,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/review/test/
 
-- Tests: `choose.test.mjs`, `cli.test.mjs`, `comment.test.mjs`, `depsdiff.test.mjs`, `gate.test.mjs`, `languages.test.mjs`, `ledger.test.mjs`, `ledgerfiles.test.mjs`, `review.test.mjs`, `summary.test.mjs`, `threat-model.test.mjs`
+- Tests: `choose.test.mjs`, `cli.test.mjs`, `comment.test.mjs`, `depsdiff.test.mjs`, `gate.test.mjs`, `languages.test.mjs`, `ledger.test.mjs`, `ledgerfiles.test.mjs`, `review.test.mjs`, `start.test.mjs`, `summary.test.mjs`, `threat-model.test.mjs`
 
 ## features/screens/
 

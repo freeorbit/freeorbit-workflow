@@ -4,6 +4,29 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.37.0: a review reads only what no run on the branch has read
+
+A light run started from the newest `Last reviewed` line in the ledger. On a new branch that was another pull request's commit, and after a merge of `main` the run read all that `main` had brought, though each part had its own review. Replayed over 86 past runs in a project of five, a branch's 38 later runs would have read 9,600 changed lines, not 20,900; one of them 8, not 6,607. Its 48 first runs change little, 22,000 for 22,800.
+
+### Upgrading
+
+1. Pin `v2.37.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Nothing to set. It holds while `review.gates.pr` is on; with it off, a run starts where it did.
+
+### Changed
+
+- **`npx wf scan diff` finds its own start,** and prints it with the range to record. A light run starts where the branch parts from the base, or from the branch's own last run with the base merged in since, by git. After a merge with no conflict there is nothing to read; after a conflict resolved by hand, the files that conflicted. When git here cannot tell, as in a clone with no copy of the base, it stops and says what to do. Naming a commit, `npx wf scan diff <since>`, works as before.
+- **A light run no longer reads code that reached the base with no review,** as a bot's pull request or an admin's merge can bring. The scan names those commits, and the choice page counts them; a deep run reads them, from the last deep run as before. With no deep run recorded, a deep run stops and asks for a full one, `npx wf scan full`.
+- **A run on a branch leaves out only what the base's `review.diffExclude` does too,** as the gate already judged. A glob the branch adds takes effect once it lands.
+- **The skills review a pull request once, before anyone is asked to approve it,** not after each push. They bring the base in only for a real conflict, by a merge, not a rebase, which leaves CI no commit the review ran at. After it they run `npx wf review check`, and offer a new review only when that fails.
+- **A deep run on a branch reads what a light one would as well,** since code a merge took back can read as it did at the last deep run. Files a change takes out, which no scope lists, are in `changes.diff` on a deep run too, and the scan counts them.
+
+### Fixed
+
+- A file two branches changed, one deleting it, was not in the scope of the review the gate asked for when the merge kept it, since its text was the branch's own. Each file a merge conflicted in is in scope now, whatever its diff shows.
+- The choice page failed in a clone that did not hold the last run's commit. It offers the runs that can start there.
+- A submodule's new commit counts as code to the gate and the scan even where `.gitmodules` says to ignore it.
+
 ## v2.36.0: a review ledger file for each pull request, so two rarely conflict over it
 
 Every review run rewrote the top of the one shared ledger, so two open pull requests conflicted as soon as one merged, with nothing in common in their code. GitHub runs no check while a pull request conflicts, and resolving it could lose the branch's own proof of review. Replaying 92 merges of `main` in a project of five: 78 conflicted in the ledger. With a file for each pull request, 4 do, each where both sides changed one finding. A branch built on another can still conflict when the lower one lands; `npx wf ledger own` settles that too.

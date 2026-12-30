@@ -22,7 +22,7 @@ The prompt names:
 
 - **Mode:** `security`, `structure`, `performance`, or `verify`.
 - **Scope:** `full`, or a list of files changed since the last review.
-- **Diff:** a file holding the changes in scope, on a light diff run.
+- **Diff:** a file holding the changes in scope, on a light diff run. When a merge conflicted since the last run, its first lines name those files: read each whole, since what a person chose there is what no run has read, and a line taken out between `<<<<<<<` and `>>>>>>>` is git's own merge of the two sides, never the code.
 - **Dependency diff:** in security mode, and in verify mode when a draft cites it, the change to the dependency files the scope and the diff leave out, such as lockfiles, under a list of what to look at first.
 - **Scanner output:** a folder of JSON and text files, in security, structure, and performance mode.
 - **Drafts:** the draft findings to check, in verify mode.

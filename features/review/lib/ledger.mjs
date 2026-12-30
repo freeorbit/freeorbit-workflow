@@ -31,7 +31,7 @@ export function deferral(text) {
 const filesOf = (ledger) => (Array.isArray(ledger) ? ledger : [{ path: "", text: textOf(ledger) }]);
 
 /** The ranges a text's Light runs table names, not its head. */
-function lightRuns(text) {
+export function lightRanges(text) {
   const part = textOf(text).split(/^## Light runs[ \t]*$/m)[1]?.split(/^#/m)[0] ?? "";
   const rows = part.split("\n").map((line) => line.trim()).filter((line) => line.startsWith("|") && !/^\|\s*(?:Range|:?-+:?)\s*\|/.test(line));
   return rows.map((line) => (cellsOf(line)[0] ?? "").replaceAll("`", "").trim());
@@ -41,7 +41,7 @@ function lightRuns(text) {
 export function lightRunCount(ledger) {
   const files = filesOf(ledger);
   const covered = new Set(files.flatMap(({ text }) => [...stateLine(text, "Light runs covered").matchAll(/`([^`]+)`/g)].map((found) => found[1])));
-  return files.flatMap(({ text }) => lightRuns(text)).filter((range) => !covered.has(range)).length;
+  return files.flatMap(({ text }) => lightRanges(text)).filter((range) => !covered.has(range)).length;
 }
 
 /** When a file's last run was recorded, as text that sorts by time: its Recorded line, else the day its Last reviewed or Deferred line gives, else "". */
