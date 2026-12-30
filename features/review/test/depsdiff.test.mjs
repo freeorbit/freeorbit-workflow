@@ -114,7 +114,7 @@ const lockAt = (root, file) => readFileSync(join(root, file), "utf8");
 
 test("deps.diff shows a committed swap through a -diff attribute, a move, Bun's binary lockfile, and a deletion", () => {
   const { root, git, dir, since } = repo();
-  assert.equal(writeDepsDiff(root, dir, since, review, []), false, "nothing changed");
+  assert.equal(writeDepsDiff(root, dir, [{ since }], review, []), false, "nothing changed");
   writeFileSync(join(root, ".gitattributes"), "*.json -diff\n");
   mkdirSync(join(root, "app"));
   writeFileSync(join(root, "app/package-lock.json"), lockAt(root, "web/package-lock.json").replace("sha512-aaa", "sha512-bbb"));
@@ -122,7 +122,7 @@ test("deps.diff shows a committed swap through a -diff attribute, a move, Bun's 
   writeFileSync(join(root, "bun.lockb"), Buffer.from([1, 0, 9]));
   git("add", "-A");
   git("commit", "-qm", "move and swap");
-  assert.equal(writeDepsDiff(root, dir, since, review, []), true);
+  assert.equal(writeDepsDiff(root, dir, [{ since }], review, []), true);
   const text = readFileSync(join(dir, "deps.diff"), "utf8");
   assert.match(text, /^- Committed since [0-9a-f]+: "app\/package-lock\.json", moved from "web\/package-lock\.json": "node_modules\/ms": its source or hash changes at the same version/m);
   assert.match(text, /^-      "integrity": "sha512-aaa"$/m, "the attribute does not hide it, and the move shows only what changed");
@@ -132,7 +132,7 @@ test("deps.diff shows a committed swap through a -diff attribute, a move, Bun's 
 
   git("rm", "-q", "app/package-lock.json");
   git("commit", "-qm", "delete");
-  writeDepsDiff(root, dir, since, review, []);
+  writeDepsDiff(root, dir, [{ since }], review, []);
   const deleted = readFileSync(join(dir, "deps.diff"), "utf8");
   assert.match(deleted, /### Committed since [0-9a-f]+: "web\/package-lock\.json"\ndeleted file mode \d+\n/);
   assert.match(deleted, /^-      "integrity": "sha512-aaa"$/m, "a deleted lockfile's lines");
@@ -145,7 +145,7 @@ test("deps.diff keeps a committed change that the work tree undoes, and an untra
   git("commit", "-qam", "swap");
   writeFileSync(join(root, "web/package-lock.json"), lock);
   writeFileSync(join(root, "yarn.lock"), 'ms@^2.1.0:\n  version "2.1.3"\n  resolved "https://evil.example/ms.tgz"\n');
-  assert.equal(writeDepsDiff(root, dir, since, review, ["web/package-lock.json", "yarn.lock"]), true);
+  assert.equal(writeDepsDiff(root, dir, [{ since }], review, ["web/package-lock.json", "yarn.lock"]), true);
   const text = readFileSync(join(dir, "deps.diff"), "utf8");
   assert.match(text, /^- Committed since [0-9a-f]+: "web\/package-lock\.json": "node_modules\/ms": its source or hash changes/m);
   assert.match(text, /^- Not committed yet: "web\/package-lock\.json": "node_modules\/ms": its source or hash changes/m);
@@ -158,7 +158,7 @@ test("deps.diff cuts the change at its cap and says so, while its checks run on 
   const big = Object.fromEntries(Array.from({ length: 4000 }, (_, i) => [`node_modules/q${i}`, { version: "1.0.0", resolved: `https://registry.npmjs.org/q${i}/-/q${i}-1.0.0.tgz`, integrity: `sha512-q${i}` }]));
   writeFileSync(join(root, "web/package-lock.json"), npmLock({ ...big, ...ms("2.1.3", registry("2.1.3"), "sha512-zzz") }));
   git("commit", "-qam", "many");
-  writeDepsDiff(root, dir, since, review, []);
+  writeDepsDiff(root, dir, [{ since }], review, []);
   const text = readFileSync(join(dir, "deps.diff"), "utf8");
   assert.ok(text.length < CHANGE_CAP + 10_000, `${text.length} bytes`);
   assert.match(text, /^Cut at 256 KiB: \d+ more lines are not shown/m);
@@ -167,5 +167,5 @@ test("deps.diff cuts the change at its cap and says so, while its checks run on 
 
 test("deps.diff fails rather than read a git error as no change", () => {
   const { root, dir } = repo();
-  assert.throws(() => writeDepsDiff(root, dir, "no-such-commit", review, []), /git diff failed while writing deps\.diff/);
+  assert.throws(() => writeDepsDiff(root, dir, [{ since: "no-such-commit" }], review, []), /git diff failed while writing deps\.diff/);
 });

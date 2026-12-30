@@ -365,23 +365,40 @@ class Report {
 }
 
 /**
- * Write `dir`/deps.diff when a file review.depFiles names and review.diffExclude matches changed since `since`:
- * first the committed change, since..HEAD, which the gate holds, then the one not committed yet, so a work tree that
- * undoes a commit cannot hide it. `changed` is the scan's changed paths, for the untracked ones. Returns whether it
- * wrote the file; it throws when git fails, so a run never reads a part as no change.
+ * Write `dir`/deps.diff when a file review.depFiles names and review.diffExclude matches changed since any of `froms`,
+ * each { since, sides, conflicts, words } as `runStart` gives them: first the committed changes, up to HEAD, which the
+ * gate holds, then the one not committed yet, so a work tree that undoes a commit cannot hide it. A file git's own merge
+ * at `since` conflicts in is compared with each side of that merge, whose text parses, not with git's marks; one
+ * compared with the same text already is left out. `changed` is the scan's changed paths, for the untracked ones. Returns
+ * whether it wrote the file; it throws when git fails, so a run never reads a part as no change.
  */
-export function writeDepsDiff(root, dir, since, review, changed) {
+export function writeDepsDiff(root, dir, froms, review, changed) {
   const excluded = matcher(review.diffExclude);
   const ours = (file) => excluded(file) && review.depFiles.includes(path.basename(file));
-  const committed = zPaths(gitOut(root, ["diff", "-z", "--name-only", "--no-renames", since, "HEAD"])).filter(ours);
-  const working = zPaths(gitOut(root, ["diff", "-z", "--name-only", "--no-renames", "HEAD"])).filter(ours);
+  const differing = (...revs) => zPaths(gitOut(root, ["diff", "-z", "--name-only", "--no-renames", ...revs])).filter(ours);
+  const working = differing("HEAD");
   const candidates = [...new Set(changed)].filter((file) => file && ours(file));
   const untracked = candidates.length ? zPaths(gitOut(root, ["ls-files", "-z", "--others", "--exclude-standard", "--", ...literal(candidates)])) : [];
-  if (!committed.length && !working.length && !untracked.length) return false;
   const report = new Report();
-  section(root, report, { label: `Committed since ${since}`, from: since, to: "HEAD", changes: pairs(root, since, "HEAD", committed) });
+  const seen = new Set();
+  let wrote = false;
+  const compare = (from, words, files) => {
+    const changes = pairs(root, from, "HEAD", files).filter((change) => {
+      const key = `${change.now ?? change.was}\0${change.was ? gitOut(root, ["rev-parse", `${from}:${change.was}`]).trim() : ""}`;
+      return !seen.has(key) && seen.add(key);
+    });
+    section(root, report, { label: `Committed since ${words}`, from, to: "HEAD", changes });
+    wrote ||= changes.length > 0;
+  };
+  for (const { since, sides = [since], conflicts = [], words = since } of froms) {
+    const marked = new Set(conflicts);
+    compare(since, words, differing(since, "HEAD").filter((file) => !marked.has(file)));
+    const inMarked = conflicts.filter(ours);
+    if (inMarked.length) for (const side of sides) compare(side, `${side.slice(0, 7)}, one side of a merge that conflicted in it`, differing(side, "HEAD").filter((file) => marked.has(file)));
+  }
   const notCommitted = [...pairs(root, "HEAD", null, working), ...untracked.map((file) => ({ was: null, now: file, untracked: true }))];
+  if (!wrote && !notCommitted.length) return false;
   section(root, report, { label: "Not committed yet", from: "HEAD", to: null, changes: notCommitted });
-  writeFileSync(path.join(dir, "deps.diff"), report.text(since));
+  writeFileSync(path.join(dir, "deps.diff"), report.text(froms.map((from) => from.words ?? from.since).join(", and since ")));
   return true;
 }

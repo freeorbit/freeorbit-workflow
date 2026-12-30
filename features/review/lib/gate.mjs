@@ -166,7 +166,7 @@ function each(items, check) {
 }
 
 /** Whether every file `git diff` lists for `revs`, two commits or trees, or a range, passes `ignored`, or null when git fails. */
-const onlyIgnoredIn = (run, ignored, ...revs) => namesIn(run, ["diff", "-z", "--no-renames", "--name-only", ...revs])?.every(ignored) ?? null;
+const onlyIgnoredIn = (run, ignored, ...revs) => namesIn(run, ["diff", "-z", "--no-renames", "--ignore-submodules=dirty", "--name-only", ...revs])?.every(ignored) ?? null;
 
 /**
  * Whether git's own merge of the commits `ours` and `theirs` gives `tree` outside the files `ignored` passes: true
@@ -224,7 +224,7 @@ function coverage(run, commit, ignored, base = null) {
     return result(bases.length ? each(bases, (one) => mergesTo(run, commit, one, "HEAD", ignored)) : null, "base");
   }
   const range = [`${commit}..HEAD`, ...(base ? ["--not", base] : [])];
-  const commits = namesIn(run, ["log", "-z", "--no-merges", "--no-renames", "--format=", "--name-only", ...range])?.every(ignored) ?? null;
+  const commits = namesIn(run, ["log", "-z", "--no-merges", "--no-renames", "--ignore-submodules=dirty", "--format=", "--name-only", ...range])?.every(ignored) ?? null;
   return commits === true ? result(mergesOwn(run, range, ignored), "merge") : result(commits);
 }
 
@@ -254,7 +254,7 @@ export function reviewedAfter(root, config, { timeout } = {}) {
 const onlyIgnoredSince = (run, ignored, base) => mergesTo(run, base, "HEAD", base, ignored) === true;
 
 /** The project's config as the commit `base` holds it, on the defaults, or null when it holds none git can read. */
-function configAt(root, base, { timeout, run = gitIn(root, timeout) } = {}) {
+export function configAt(root, base, { timeout, run = gitIn(root, timeout) } = {}) {
   const shown = run("show", `${base}:.workflow/config.json`);
   if (shown.status !== 0) return null;
   try {

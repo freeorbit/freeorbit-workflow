@@ -152,11 +152,11 @@ test("binary changes in git's raw and numstat output: a rename's two paths, a na
   const [a, b, c, zero] = ["a".repeat(40), "b".repeat(40), "c".repeat(40), "0".repeat(40)];
   const out = z(`:100644 100644 ${a} ${zero} M`, "x.png", `:100644 100644 ${b} ${zero} R090`, "old.mjs", "new.mjs", `:000000 100644 ${zero} ${zero} A`, "tab\there.mjs", `:100644 100644 ${c} ${zero} M`, "t.ts", "-\t-\tx.png", "-\t-\t", "old.mjs", "new.mjs", "-\t-\ttab\there.mjs", "1\t1\tt.ts");
   assert.deepEqual(binaryChanges(out), [
-    { was: "x.png", now: "x.png", oid: a },
-    { was: "old.mjs", now: "new.mjs", oid: b },
-    { was: "tab\there.mjs", now: "tab\there.mjs", oid: null },
+    { was: "x.png", now: "x.png", oid: a, next: null },
+    { was: "old.mjs", now: "new.mjs", oid: b, next: null },
+    { was: "tab\there.mjs", now: "tab\there.mjs", oid: null, next: null },
   ]);
-  assert.deepEqual(binaryChanges(z(`:100644 100644 ${a} ${zero} M`, "x.png", "-\t-\ty.png")), [{ was: "y.png", now: "y.png", oid: undefined }], "lists that do not pair up leave the blob unknown");
+  assert.deepEqual(binaryChanges(z(`:100644 100644 ${a} ${zero} M`, "x.png", "-\t-\ty.png")), [{ was: "y.png", now: "y.png", oid: undefined, next: undefined }], "lists that do not pair up leave the blob unknown");
   assert.deepEqual(binaryChanges(""), []);
 });
 

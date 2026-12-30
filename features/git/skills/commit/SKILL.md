@@ -39,10 +39,10 @@ Run `git status`, `git diff` (staged and unstaged), and `git log -5 --oneline`. 
 
 While `npx wf features check review` passes, read `npx wf config review.gates.commit` once a session. While it is `light` or `deep`, each code commit gets a code review: a model run of two to four passes, as a chunk end's is, so check the usage limit before a deep one. A commit that changes only the ledger, or only what `review.diffExclude` leaves out, `docs/**` by default, needs none; one that changes a file `review.depFiles` names, such as a lockfile, needs one.
 
-1. **Before proposing**, run `npx wf review check --depth <it>`. While it fails, earlier commits were not reviewed; say so in the proposal. The review after this commit covers them too, since a run starts from the ledger's last review.
+1. **Before proposing**, run `npx wf review check --depth <it>`. While it fails, earlier commits were not reviewed; say so in the proposal. The review after this commit covers them too, since a run starts from the last one.
 2. **Commit** the change, as this skill says.
 3. **Review the new commit** with the `code-review-ledger` skill at that depth, with no choice page; at a chunk end, at the deeper of this and `review.gates.chunk`.
-   - A light run starts from `Last reviewed`, and a deep run from `Deep reviewed`, as `npx wf ledger summary` prints them, or from `Last reviewed` while that is none. With no `Last reviewed` yet, the run is a full one.
+   - The scan finds where the run starts. With `Nothing to start from`, the run is a full one; with `Cannot start`, do what it says, such as a fetch, and run it again.
    - Ask the reviewer about its findings as that skill does.
 4. **Commit the ledger** alone, by its paths, the branch's own new file in `logs.ledgerReviews` too, as `review: the review of <short hash>`, so nothing else staged goes with it. The yes to the commit covers this one commit and no other.
    - A fix the reviewer accepts is new work: its commit needs its own yes, as **When to ask** says, and is reviewed the same way.

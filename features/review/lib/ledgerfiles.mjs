@@ -83,10 +83,33 @@ export function ledgerFilesAt(root, tree, config, { timeout, closed = false } = 
   return paths.map((file, i) => ({ path: file, text: texts[i].replace(/\n$/, "") }));
 }
 
-/** The base branch as this clone has it, origin's copy first, or null. */
-function baseRef(root, config) {
+/** The remote that has the base branch: origin, else the one the base branch tracks, else the only one; "" for none, or when it cannot be told. */
+export function baseRemote(root, config) {
+  const quiet = (...args) => git(root, args, { quiet: true }).trim();
+  const remotes = quiet("remote").split("\n").filter(Boolean);
+  const tracked = quiet("config", `branch.${config.design.base}.remote`);
+  return ["origin", tracked].find((name) => remotes.includes(name)) ?? (remotes.length === 1 ? remotes[0] : "");
+}
+
+/**
+ * The base branch as this clone has it, or null: the copy of the remote that has it (`baseRemote`), or of the only one
+ * with a copy; else the local branch, but, `published`, only where there is no remote, since it can hold
+ * commits never pushed, which no review of the base's saw.
+ */
+function baseRef(root, config, { published = false } = {}) {
   const { base } = config.design;
-  return [`refs/remotes/origin/${base}`, `refs/heads/${base}`].find((ref) => gitRun(root, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).status === 0) ?? null;
+  const quiet = (...args) => git(root, args, { quiet: true }).trim();
+  const copies = quiet("for-each-ref", "--format=%(refname)", `refs/remotes/*/${base}`).split("\n").filter(Boolean);
+  const named = `refs/remotes/${baseRemote(root, config)}/${base}`;
+  const remote = copies.includes(named) ? named : copies.length === 1 ? copies[0] : null;
+  if (remote || (published && quiet("remote"))) return remote;
+  return quiet("rev-parse", "--verify", "--quiet", `refs/heads/${base}^{commit}`) ? `refs/heads/${base}` : null;
+}
+
+/** The commit the base branch is at, as this clone last saw it published, or "". */
+export function baseCommit(root, config) {
+  const ref = baseRef(root, config, { published: true });
+  return ref ? git(root, ["rev-parse", ref], { quiet: true }).trim() : "";
 }
 
 /**

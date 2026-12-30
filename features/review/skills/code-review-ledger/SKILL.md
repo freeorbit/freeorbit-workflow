@@ -33,9 +33,10 @@ Last run: <light | deep | full> at <short HEAD> on <date>: <each pass, on its mo
 
 ## 0. Trigger
 
+- **For a pull request**, while `review.gates.pr` is on: review once, when the branch is ready and before anyone is asked to approve it, not after each push. Commit the ledger, then ask. A run recorded later is one more push, which can dismiss an approval; after changes the approver asks for, run once more before asking again.
 - **Asked for a review.** No defer prompt. Ask once whether to run deep or light, unless they named one.
 - **Chunk end**, before the commit proposal. Ask the reviewer once, on the choice page: `npx wf choose review | npx wf ask page -`, then the `ask-page` skill's steps.
-  - **The page shows** the backlog since `Last reviewed`, the light runs waiting, the deferrals, and the hot paths touched. Each run, light, deep, full, or defer, shows what it covers and its command; the performance and verify passes are options. It recommends light, or deep when two or more light runs are waiting, and full when nothing was reviewed yet.
+  - **The page shows** what each run would read, the light runs waiting, the deferrals, and the hot paths touched. Each run, light, deep, full, or defer, shows what it covers and its command; the performance and verify passes are options. It recommends light, or deep when two or more light runs are waiting, and full when nothing was reviewed yet.
   - **Its answer is a command.** Run it as step 1 says; `Command:` heads the answers. Recommend deep yourself in a note when the change is mostly in a repo the scope list does not reach.
   - **Before a deep run**, check how much of the usage limit is left, and call any cost or time you give an estimate.
   - **Defer:** the command is `npx wf ledger defer --at <short HEAD>`; run it, then go on with chunk end's next steps in `four-steps.md`, such as the screen review and `wf done chunk`, before the commit proposal. The ledger edit is committed with the chunk, as step 6 says.
@@ -44,15 +45,21 @@ Last run: <light | deep | full> at <short HEAD> on <date>: <each pass, on its mo
 
 ## 1. Scan
 
-A light run starts from `Last reviewed`, a deep run from `Deep reviewed`, as `npx wf ledger summary` prints them; that commit is `<since>`.
-
 ```bash
-npx wf scan diff <since> --light   # light: scope list, scans, and the diff the agent starts from
-npx wf scan diff <since>           # deep: scope list and scans; the agent reads whole files
-npx wf scan full                   # when asked, or when Last reviewed is none
+npx wf scan diff --light   # light: scope list, scans, and the diff the agent starts from
+npx wf scan diff           # deep: scope list and scans; the agent reads whole files
+npx wf scan full           # when asked, or when the scan says so
 ```
 
-It empties `.cache/review-scan`, writes `scope.txt`, runs the `every` scans, the `deps` scans when a dependency file changed or in full mode, the `full` scans in full mode, then the `structure` scans. A diff run whose change reaches a `review.depFiles` file that `review.diffExclude` leaves out of the diff, such as a lockfile, also writes `deps.diff`, since a swapped source or hash at the same version is what the deps scans miss. It holds the change committed since `<since>` and the one not committed yet, apart, under a **Look at these first** list of what its checks found, parsing each side of npm's, Bun's, Yarn's, and pnpm's lockfiles by entry: a host the lockfile did not use, a source other than a registry, a registry tarball named for another package, a source or hash changed at the same version, and an address, key, or field that could make the parse differ from the package manager's. Below it, the change leaves out only a dependency's range lines, and stops at 256 KiB, saying so. Its `Scope:` line says when it wrote one.
+**The scan finds its own start,** and its first lines give it: `Start:`, what that is, and `Range:`, which step 6 records. With `review.gates.pr` on, a light run reads what the branch adds and no run of its own has read:
+
+- **The first run** starts where the branch parts from the base.
+- **A later one** starts from the branch's last run, with the base as the branch holds it now merged in by git. So it reads none of what the base brought. After a conflict resolved by hand it reads the files that conflicted, which `changes.diff` names at its top.
+- **`Not read by any run:`** names commits on the base with code no recorded review read, such as a bot's pull request, or code pushed after a pull request's last run. Only a deep run reads them: say so to the reviewer in the summary, and recommend a deep run when they matter.
+
+A deep run starts from the last deep one, over everything landed since, and on a branch reads what a light run would as well. With the gate off, or on the base branch, a light run starts from the last run of any branch. When git here cannot tell, the scan stops and says what to fetch or run. To start elsewhere, name the commit: `npx wf scan diff <since> --light`; the scan prints that range too.
+
+It empties `.cache/review-scan`, writes `scope.txt`, runs the `every` scans, the `deps` scans when a dependency file changed or in full mode, the `full` scans in full mode, then the `structure` scans. A diff run whose change reaches a `review.depFiles` file that `review.diffExclude` leaves out of the diff, such as a lockfile, also writes `deps.diff`, since a swapped source or hash at the same version is what the deps scans miss. It holds the change committed since the start and the one not committed yet, apart, under a **Look at these first** list of what its checks found, parsing each side of npm's, Bun's, Yarn's, and pnpm's lockfiles by entry: a host the lockfile did not use, a source other than a registry, a registry tarball named for another package, a source or hash changed at the same version, and an address, key, or field that could make the parse differ from the package manager's. Below it, the change leaves out only a dependency's range lines, and stops at 256 KiB, saying so. Its `Scope:` line says when it wrote one.
 
 `--performance on` or `off` overrides `review.performance` for the run, and `--verify` or `--no-verify` overrides `review.verify`; the choice page adds them.
 
@@ -60,7 +67,8 @@ Its `Performance pass:` line says whether the performance pass runs, from `revie
 
 Its `Language rubrics:` line names the rubric of each language in `review.languages` that the scope touches, and the scan writes `languages.txt`, the files each covers. Every pass reads them.
 
-- **Nothing in scope** and no dependency file changed: say "No new findings", close the run as in step 6, and stop.
+- **Nothing in scope**, no dependency file changed, and no change in `changes.diff`, which a deep run writes only when it has something: say "No new findings", close the run as in step 6, and stop. After a merge or a revert this is common.
+- **Nothing in scope** but `changes.diff` has a change, or names a file at its top, as when a merge left out a file the base added: run the passes on the diff. The scan's `Gone:` line says when files the change takes out are only there, on a deep run too: give the agent the `Diff` line then.
 - **Nothing in scope** but the scan wrote `deps.diff`, as for a lockfile-only change: run the security pass alone in step 2.
 - **Nothing in scope**, a dependency file changed, and no `deps.diff`, as for a deleted `package.json`: run the security pass alone when a deps scan wrote output, else say "No new findings" and close the run as in step 6.
 - **Code in a repo the scope list does not reach:** copy those files into `.cache/review-scan` now, after the scan has emptied it, so the agent can read them.
@@ -132,7 +140,7 @@ Write each answer as its Status and a Decision of `<note>, <date>`. An accepted 
 
 `npx wf ledger state --last "<short HEAD> on <date>, <diff | full>[, plus uncommitted changes]."`. It also sets `Deferred: none.`, since the run covered the backlog.
 
-- **Light run:** also `--light "| \`<since>..<HEAD>\`[ and uncommitted] | <date> | diff |"`.
+- **Light run:** also `--light "| <the scan's Range, in its code span>[ and uncommitted] | <date> | diff |"`.
 - **Deep or full run:** also `--deep "<short HEAD> on <date>."`, which names every light run it covers, in any file.
 - **Every run:** also `--run "<light | deep | full> at <short HEAD> on <date>: <each pass that ran, on its model>; verify <on its model | off>."`, such as `--run "light at abc1234 on 2026-12-21: security and structure on sonnet; verify off."`, for the pull request's review comment.
 
