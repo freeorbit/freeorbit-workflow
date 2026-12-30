@@ -5,7 +5,7 @@
 import { git, gitRun, zPaths } from "../../../shared/process.mjs";
 import { plural } from "../../../shared/words.mjs";
 import { reviewIgnored } from "./gate.mjs";
-import { lightRanges, stateCommit } from "./ledger.mjs";
+import { lightRanges, runCommits } from "./ledger.mjs";
 import { baseCommit, ledgerFiles } from "./ledgerfiles.mjs";
 import { gateOn, heldOf, mergedCommit, noDrivers } from "./start.mjs";
 
@@ -59,7 +59,7 @@ export function unreadOnBase(root, config, start) {
   const files = ledgerFiles(root, config);
   const tip = baseCommit(root, config);
   // Every deep run held, not the newest alone: one on a branch that parted earlier does not undo what another read.
-  const deep = [...heldOf(root, files.map((file) => stateCommit(file.text, "Deep reviewed"))).values()];
+  const deep = [...heldOf(root, files.flatMap((file) => runCommits(file.text, "Deep reviewed"))).values()];
   if (!deep.length || !tip) return null;
   const since = deep.map((commit) => `^${commit}`);
   let all = true;

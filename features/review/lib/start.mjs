@@ -4,7 +4,7 @@
 
 import { git, gitRun, zPaths } from "../../../shared/process.mjs";
 import { matcher } from "../../config/lib/config.mjs";
-import { lightRanges, recordedAt, stateCommit, wholeState } from "./ledger.mjs";
+import { lightRanges, recordedAt, runCommits, stateCommit, wholeState } from "./ledger.mjs";
 import { baseCommit, baseRemote, changedFiles, ledgerFiles, ownFiles } from "./ledgerfiles.mjs";
 import { configAt, reviewIgnored } from "./gate.mjs";
 
@@ -197,7 +197,7 @@ export function runStart(root, config, { light = true } = {}) {
   // While light runs leave the base's code to its own pull requests, the last one is no place for a deep run to start.
   if (!light && !deep && gateOn(config)) return { problem: "no deep run is recorded yet, and with review.gates.pr on a light run does not read what the base holds, so only a full run reads it all: npx wf scan full." };
   const line = light || !deep ? "Last reviewed" : "Deep reviewed";
-  const named = [(deep || state.last).commit, ...files.map((file) => stateCommit(file.text, line))];
+  const named = [(deep || state.last).commit, ...files.map((file) => stateCommit(file.text, line)), ...files.flatMap((file) => runCommits(file.text, line).slice(1))];
   const [since] = heldOf(root, named).values();
   if (!since) return { problem: `git here holds none of the commits the ledger's ${line} lines name, such as ${named[0]}, as in a clone made after their branches were deleted. Run npx wf scan full, or name the commit to start from` };
   const review = branch?.review ?? { diffExclude: config.review.diffExclude, depFiles: config.review.depFiles };

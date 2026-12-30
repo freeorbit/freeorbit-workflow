@@ -22,7 +22,7 @@ GROUPS = {"Open", "Fixed, waiting for review"}
 # where git would take a change to it and the next one's removal as one change.
 ABOUT = (
     "## About this file\n\nPart of the review ledger, which only `npx wf ledger` writes. A finding stays in the file that raised it and changes there, "
-    "whatever its status, until `npx wf ledger prune` files it. `npx wf ledger summary` puts every finding of every file in one page.\n"
+    "whatever its status, until `npx wf ledger prune` files it, or folds its file into its week's. `npx wf ledger summary` puts every finding of every file in one page.\n"
 )
 
 

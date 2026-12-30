@@ -25,6 +25,12 @@ const NAME = /^[\w.-]+\.md$/;
 /** Whether a path names one branch's file: a Markdown file right in the reviews folder. */
 const isReview = (config, file) => path.posix.dirname(file) === config.logs.ledgerReviews && NAME.test(path.posix.basename(file));
 
+/** A week's file: work on the base branch itself, and the older pull requests' files `wf ledger prune` folds. No branch's own. */
+const WEEK = /^\d{4}-W\d{2}\.md$/;
+
+/** Whether a path names a week's file in the reviews folder. */
+export const isWeekFile = (config, file) => isReview(config, file) && WEEK.test(path.posix.basename(file));
+
 /** A closed details file, named for the week or month it holds. */
 const PERIOD = /^\d{4}-(?:W\d{2}|\d{2})\.md$/;
 
@@ -113,19 +119,21 @@ export function baseCommit(root, config) {
 }
 
 /**
- * Whether a file is this branch's own, by its path: one of the reviews folder that `base`, a commit, or else the base
- * branch, does not hold. On the base branch itself, and where no base can be read, none is.
+ * Whether a file is this branch's own, by its path: one of the reviews folder that neither `base`, a commit, or else the
+ * base branch, holds, nor the commit this branch parts from it at, whose files the base may have folded since; and never
+ * a week's. On the base branch itself, and where no base can be read, none is.
  */
 export function ownFiles(root, config, { base = null, timeout } = {}) {
   const at = base ?? baseRef(root, config);
   const held = at ? ledgerPathsAt(root, at, config, { timeout }) : null;
   if (!held) return () => false;
-  const known = new Set(held);
-  return (file) => isReview(config, file) && !known.has(file);
+  const parted = git(root, ["merge-base", "HEAD", at], { quiet: true }).trim();
+  const known = new Set([...held, ...((parted && ledgerPathsAt(root, parted, config, { timeout })) || [])]);
+  return (file) => isReview(config, file) && !isWeekFile(config, file) && !known.has(file);
 }
 
 /** The ISO week of a day written 2026-12-30, such as 2026-W53. */
-function weekOf(day) {
+export function weekOf(day) {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + 4 - (date.getUTCDay() || 7));
   const year = date.getUTCFullYear();

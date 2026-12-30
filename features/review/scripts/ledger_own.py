@@ -8,24 +8,30 @@ import sys
 from datetime import date
 
 from ledger_closed import DAY, HIGHEST, ID, group_of
-from ledger_files import LIGHT_ROW, STATE, covered_runs, dated, found_in, light_runs, place, put, put_line, with_light
+from ledger_files import LIGHT_ROW, STATE, USED, covered_runs, dated, found_in, light_runs, place, put, put_line, with_light
 from ledger_md import ROWS, drop_field, field, fill_group, section, set_field, state_line, title_of
 from ledger_old import fields_of, merged, version
 
 def settle_copies(ledger):
     """
     Take out of the branch's own file each finding that another file has too, as when a branch this one was built on
-    landed, so both had moved it into a file of their own; gives the lines for what the two say differently.
+    landed, so both had moved it into a file of their own, or that the base has filed since, as when a branch built on
+    this one landed first; gives the lines for what the two say differently. A filed one's copy says so, and stays.
     """
     own, say = next((book for book in ledger.books if book.path == ledger.own_path), None), []
     if own is None:
         return say
     for finding in list(own.findings()):
         other = next((book for book in ledger.books if book is not own and finding in book.findings()), None)
-        if not other:
+        start, end = own.findings()[finding]
+        here = own.text[start:end]
+        if other:
+            at = other.findings()[finding]
+            there = other.text[at[0] : at[1]]
+        elif (hit := ledger.closed.find(finding)) and field(here, "Copied from") is None:
+            there = ledger.closed.files[hit[0]][hit[1][0] : hit[1][1]]
+        else:
             continue
-        (start, end), at = own.findings()[finding], other.findings()[finding]
-        here, there = own.text[start:end], other.text[at[0] : at[1]]
         if title_of(here) != title_of(there):
             continue
         ours, theirs = fields_of(here), fields_of(there)
@@ -39,7 +45,24 @@ def unsettled(finding, name, there, here):
     return f"{finding}: {name} is \"{there or ''}\" on the base and \"{here or ''}\" here; the base's is kept. Settle it with npx wf ledger set {finding}."
 
 
-def carry(args, ledger, ours, was, theirs, held):
+def named_landed(ledger, landed):
+    """
+    The lines for what this branch says otherwise of findings in `landed`, {name: text}: the files of branches it was
+    built on, which landed, and which the base has folded since, so this branch's copy of each file goes.
+    """
+    say = []
+    for finding, here in version({"ledger": "", "closed": "", "files": {}, "reviews": landed}).items():
+        book = next((each for each in ledger.books if finding in each.findings()), None)
+        there = found_in(ledger, finding)[1] if book or ledger.closed.find(finding) else None
+        ours, theirs = fields_of(here), fields_of(there or "")
+        if there and title_of(there) == title_of(here):
+            say += [unsettled(finding, name, theirs.get(name), ours.get(name)) for name in dict.fromkeys([*ours, *theirs]) if name != "Copied from" and ours.get(name) != theirs.get(name)]
+        elif group_of(ours["Status"]) != "Closed":
+            say.append(f"{finding}: \"{title_of(here)}\", {ours['Status']} here, is not on the base, which dropped it or gave it another ID; look at whether it is still there.")
+    return say
+
+
+def carry(args, ledger, ours, was, theirs, held, landed=None):
     """
     Take what a branch wrote in the shared ledger, `ours` since `was`, out of it: the findings it raised, its runs, and
     the IDs it dropped go in its own file, and what it changed in an older finding goes where that finding stands now.
@@ -47,7 +70,7 @@ def carry(args, ledger, ours, was, theirs, held):
     """
     mine, base = version(ours, whole=True), version(was)
     today = args.date or date.today().isoformat()
-    say = settle_copies(ledger)
+    say = settle_copies(ledger) + named_landed(ledger, landed or {})
     # Raised by a branch this one was built on, seen fixed here, and dropped as kits before v2.36.0 did.
     for finding in held:
         book = next((each for each in ledger.books if finding in each.findings()), None)
@@ -105,9 +128,9 @@ def carry_state(ledger, ours, was, theirs):
         take_light(book, text, others)
     # An ID raised and dropped on the branch is only on its Highest IDs line.
     highest = [set(re.findall(ID, found.group(1))) if (found := HIGHEST.search(texts["closed"])) else set() for texts in (ours, was)]
-    used = sorted({*re.findall(ID, state_line(book.text, STATE[-1]) or ""), *(highest[0] - highest[1])})
+    used = sorted({*re.findall(ID, state_line(book.text, USED) or ""), *(highest[0] - highest[1])})
     if used:
-        book.text = put_line(book.text, STATE[-1], f"{', '.join(used)}.")
+        book.text = put_line(book.text, USED, f"{', '.join(used)}.")
 
 
 def recorded(text):

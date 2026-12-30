@@ -4,6 +4,27 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.38.0: wf ledger prune folds old pull request files into one a week
+
+Since v2.36.0 each reviewed pull request adds a file to `logs.ledgerReviews`, and nothing took one out: a project of five would gain about 50 in a busy week.
+
+### Upgrading
+
+1. Pin `v2.38.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Everyone upgrades before the first prune that folds. An older kit reads a week's file, but `wf ledger own` there does not settle a merge with one.
+
+### Changed
+
+- **`npx wf ledger prune` folds pull request files too,** once it has filed what closed. The files of one week, each with no run or deferral for over 7 days, become that week's file, such as `2026-W53.md`. Every finding is kept word for word, with every light run and each commit a run was last at, so the gate, the scan, and the counts read as before. The week's file names the files folded into it. What goes is each file's branch name, and the `Last run` line of all but the newest: git history has them. A file still on its branch, a week with only one, and a file with text of a person's own stay as they are, the last named.
+- **`npx wf ledger summary` says how many files wait to be folded.**
+- **`npx wf ledger own` settles a merge with a base that has folded a file.** A verdict this branch gave a finding there goes to where the finding is now. A branch built on one that landed drops its old copy of that one's file. It also runs right after the merge is committed, not only during it. In 77 past ledger changes of that project, at most 9 would have met such a conflict if each pull request had been open for 3 days; half are open for under 20 minutes.
+- **The review gate fails a verdict git carried into the closed files,** which it can with no conflict, taking a folded file for one renamed there, and says to run `npx wf ledger own`.
+
+### Fixed
+
+- The newest deep run is the one of the latest day. A file with an older deep run and a later light one stood before it.
+- `wf ledger own` left a branch's findings there twice when a branch built on it had landed them and the base had filed them since.
+
 ## v2.37.0: a review reads only what no run on the branch has read
 
 A light run started from the newest `Last reviewed` line in the ledger. On a new branch that was another pull request's commit, and after a merge of `main` the run read all that `main` had brought, though each part had its own review. Replayed over 86 past runs in a project of five, a branch's 38 later runs would have read 9,600 changed lines, not 20,900; one of them 8, not 6,607. Its 48 first runs change little, 22,000 for 22,800.

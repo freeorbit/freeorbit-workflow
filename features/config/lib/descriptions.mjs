@@ -55,7 +55,7 @@ export const DESCRIPTIONS = {
   "logs.troubleshooting": "Every issue that took real debugging, with its symptom, cause, and fix.",
   "logs.efficiencyLog": "Real wasted effort, the change it led to, and whether the change held.",
   "logs.ledger": "The review ledger's shared file: the findings from before v2.36.0, each edited where it stands. New ones go in logs.ledgerReviews.",
-  "logs.ledgerReviews": "The review ledger's folder of one file per pull request: its review runs and the findings they raised, so two pull requests do not conflict. Work on the base branch itself shares one file a week. `wf ledger summary` puts every file in one page.",
+  "logs.ledgerReviews": "The review ledger's folder of one file per pull request: its review runs and the findings they raised, so two pull requests do not conflict. Work on the base branch itself shares one file a week, which `wf ledger prune` folds the pull requests' files into once they are over 7 days old. `wf ledger summary` puts every file in one page.",
   "logs.ledgerClosed": "The closed findings' summary: one row per closed finding, each linking to its details.",
   "logs.ledgerClosedDetails": "The folder of the closed findings' details, one file per week or month they closed in; a finding is looked up by its ID.",
   "logs.ledgerKeep": 'What happens to a verified or superseded finding: "drop", row and details, keeping only its ID; or "archive", filed in the closed summary and details as a rejected one is. Set back to "drop", `wf ledger prune` drops the archived ones too.',

@@ -9,8 +9,9 @@ import { git, gitRun, zPaths } from "../../../shared/process.mjs";
 import { plural } from "../../../shared/words.mjs";
 import { matcher, merge, parseJson } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { allDetails, deferral, sectionDigest, stateCommit, summaryRows } from "./ledger.mjs";
+import { allDetails, deferral, runCommits, sectionDigest, summaryRows } from "./ledger.mjs";
 import { changedFiles, inGateOrder, isLedgerFile, ledgerFiles, ledgerFilesAt } from "./ledgerfiles.mjs";
+import { foldedNames } from "./ledgerfold.mjs";
 
 /** Whether a change touches a dependency manifest or lockfile, by its name. */
 export const touchesDeps = (paths, depFiles) => paths.some((p) => depFiles.includes(path.basename(p)));
@@ -46,12 +47,15 @@ function covering(commits, head, after) {
 /** A ledger as its texts, in the order they are asked: one text, or a list. */
 const textsOf = (ledger) => (Array.isArray(ledger) ? ledger : [ledger]);
 
+/** Each text's commits as one list: the first `count` of each, in the texts' order, then the earlier runs a week's folded file names. */
+const newestFirst = (lists, count = 1) => [...lists.flatMap((list) => list.slice(0, count)), ...lists.flatMap((list) => list.slice(count))];
+
 /**
  * Whether the code review ledger, one text or a list of its files' texts, has reviewed or deferred at this commit, so
  * a chunk-end screen review shoots the code the review left. A named commit also covers HEAD when `after` says nothing
  * after it needs a review (`reviewedAfter`).
  */
-export const reviewCovers = (ledger, head, after = () => false) => Boolean(covering(textsOf(ledger).flatMap((text) => [stateCommit(text, "Last reviewed"), deferral(text).at]), head, after));
+export const reviewCovers = (ledger, head, after = () => false) => Boolean(covering(newestFirst(textsOf(ledger).map((text) => [runCommits(text, "Last reviewed")[0], deferral(text).at, ...runCommits(text, "Last reviewed").slice(1)]), 2), head, after));
 
 /**
  * Whether a run of `depth` that any of the ledger's texts names covers `head`, as { commit, covers }: a light gate by
@@ -60,7 +64,7 @@ export const reviewCovers = (ledger, head, after = () => false) => Boolean(cover
  * `commit` is the first one named, the branch's own when it has one, or "".
  */
 export function runCovers(ledger, head, depth, after = () => false) {
-  const commits = textsOf(ledger).map((text) => stateCommit(text, depth === "deep" ? "Deep reviewed" : "Last reviewed"));
+  const commits = newestFirst(textsOf(ledger).map((text) => runCommits(text, depth === "deep" ? "Deep reviewed" : "Last reviewed")));
   const commit = covering(commits, head, after);
   return { commit: commit ?? commits.find(Boolean) ?? "", covers: Boolean(commit) };
 }
@@ -101,6 +105,20 @@ function sharedIds(root, tree, config, options) {
     wrong.set(id, each);
   }
   return wrong;
+}
+
+/**
+ * The findings a branch's merge would leave with one status in the closed files' summary and another in their details, as
+ * [id, row, details]: git can take a file the base has folded for one renamed to the closed details, where its findings
+ * went, and carry this branch's verdict there with no conflict. Null when git fails. One git call when no such file changes.
+ */
+function carriedToClosed(run, base, tree, { ledgerClosed, ledgerClosedDetails }) {
+  const changed = namesIn(run, ["diff", "-z", "--no-renames", "--name-only", "--diff-filter=AM", base, tree, "--", ledgerClosedDetails]);
+  if (!changed?.length) return changed;
+  const texts = [ledgerClosed, ...changed].map((file) => run("show", `${tree}:${file}`));
+  if (texts.some((shown) => shown.status !== 0)) return null;
+  const rows = summaryRows(texts[0].stdout);
+  return texts.slice(1).flatMap((shown) => [...allDetails(shown.stdout)]).filter(([id, { Status }]) => rows.has(id) && rows.get(id).status !== Status).map(([id, { Status }]) => [id, rows.get(id).status, Status]);
 }
 
 /**
@@ -337,10 +355,19 @@ export function runReviewCheck(root, config, log = console.log, { depth = null, 
     const taken = merged && !conflicted.some((file) => isLedgerFile(settings, file)) ? sharedIds(root, merged, settings, { timeout }) : new Map();
     const before = taken?.size ? sharedIds(root, base, settings, { timeout }) : new Map();
     if (!taken || !before) return fail("git could not read the ledger's files as they would merge, so whether one ID names two findings is unknown: run the check again.");
+    const carried = merged && !conflicted.length ? carriedToClosed(run, base, merged, settings.logs) : [];
+    if (!carried) return fail("git could not read the ledger's closed files as they would merge, so whether they agree is unknown: run the check again.");
+    if (carried.length) {
+      return fail(`${carried.map(([id, row, details]) => `${id} would be ${plainPath(row)} in the closed files' summary and ${plainPath(details)} in its details`).join(", and ")}, since git carried this branch's change there: merge the base in, run npx wf ledger own, and commit the ledger.`);
+    }
     const anew = [...taken].filter(([id]) => !before.has(id));
     if (anew.length) {
       const where = ({ files }) => files.map(plainPath).join(" and in ");
+      // A file the base has folded into a week's, which a branch built on that one still has: own takes it out whole.
+      const folded = foldedNames(ledgerFilesAt(root, merged, settings, { timeout }) ?? [], settings);
+      const copied = ({ files }) => files.some((file) => folded.has(path.posix.basename(file)));
       const said = anew.map(([id, at]) => {
+        if (copied(at)) return `${id} is in ${where(at)}, since the base has folded the file of a branch this one was built on: merge the base in, run npx wf ledger own, and commit the ledger`;
         if (at.titles.size > 1) return `${id} is a finding in ${where(at)}: merged, one ID would name two findings. Run npx wf id renumber --write on this branch, before the base is merged in, and commit what it changes`;
         // One title: a finding this branch and another each have a copy of, so no number is to change.
         const what = at.stale ? `${id} has changed in the closed files since this branch copied it` : `${id} is one finding in ${where({ files: at.files.filter((file) => file !== settings.logs.ledgerClosed) })}`;

@@ -5,17 +5,19 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
+import { localToday } from "../../../shared/dates.mjs";
 import { realWithin, writeWhole } from "../../../shared/files.mjs";
 import { git, gitRun } from "../../../shared/process.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 import { bySeverity, fileOf, heldAtHead, plain, whereCell } from "./comment.mjs";
 import { allDetails, findingsOf, OPEN_STATUSES, stateLine, wholeState } from "./ledger.mjs";
+import { daysBefore, foldPlan, stillOwn } from "./ledgerfold.mjs";
 import { closedFile, ledgerFiles, ownFiles, SUMMARY_BRANCH, summaryAddress } from "./ledgerfiles.mjs";
 
 /** Where a checkout's own page is, in the folder git ignores. */
 export const SUMMARY_FILE = ".cache/review-summary.md";
 
-/** How many days a finding stays where it closed before `wf ledger prune` files it, so no open branch is still at work on it. */
+/** How many days a finding stays where it closed, and a pull request's file as it is, before `wf ledger prune` files or folds them, so few open branches are still at work on either. */
 export const FILED_AFTER = 7;
 
 const DONE = new Set(["verified", "superseded"]);
@@ -31,10 +33,13 @@ function findings(files, closed) {
 }
 
 /** How many findings of the open files closed over FILED_AFTER days ago, for `wf ledger prune` to file; an open one has no Closed day. */
-function toFile(files, now = Date.now()) {
-  const cutoff = new Date(now - FILED_AFTER * 86_400_000).toISOString().slice(0, 10);
+function toFile(files) {
+  const cutoff = daysBefore(localToday(), FILED_AFTER);
   return files.flatMap((file) => [...allDetails(file.text).values()]).filter(({ Closed }) => /^\d{4}-\d\d-\d\d/.test(Closed ?? "") && Closed.slice(0, 10) <= cutoff).length;
 }
+
+/** How many pull request files are old enough for `wf ledger prune` to fold. */
+const toFold = (files, config, own) => Object.values(foldPlan(files, config, { today: localToday(), after: FILED_AFTER, own }).weeks).flat().length;
 
 /**
  * The groups' tables, each [heading, rows], one under the other, the worst finding first and a group with none left
@@ -58,9 +63,9 @@ function groupTables(groups, { id, cell, where }, most) {
 /**
  * The page from the ledger's open `files` and its closed one. `show` writes the cells: `id` a finding's ID with its
  * link, `cell` a text, and `where` a finding's place. `built` says what the page was built from, `own` tells the
- * branch's own file by its path, and `most` is the most bytes its tables take.
+ * branch's own file by its path, `fold` is how many pull request files wait to be folded, and `most` is the most bytes its tables take.
  */
-export function summaryPage(files, closed, { built, own, show, most = Infinity }) {
+export function summaryPage(files, closed, { built, own, show, fold = 0, most = Infinity }) {
   const all = findings(files, closed);
   const state = wholeState(files, own);
   const of = (test) => all.filter(test);
@@ -86,6 +91,7 @@ export function summaryPage(files, closed, { built, own, show, most = Infinity }
       `- **Light runs waiting for a deep one:** ${state.lightRuns}`,
       `- **Deferrals no run has covered:** ${state.deferred}`,
       waiting ? `- **Closed over ${FILED_AFTER} days ago:** ${waiting}, for \`npx wf ledger prune\` to file, on a branch of its own` : "",
+      fold ? `- **Pull request files over ${FILED_AFTER} days old:** ${fold}, for \`npx wf ledger prune\` to fold into one a week, on a branch of its own` : "",
     ].filter(Boolean).join("\n"),
   ].filter(Boolean).join("\n\n")}\n\n${groupTables([["Open", open], ["Fixed, waiting for review", fixed], ["Closed by a decision", decided], ["Verified or superseded", done]], show, most)}`.trimEnd().concat("\n");
 }
@@ -99,7 +105,7 @@ export function writeSummary(root, config) {
   const up = path.posix.relative(path.posix.dirname(SUMMARY_FILE), ".");
   const show = { id: (row) => `[${row.id}](${up}/${row.at})`, cell: (text) => text, where: (row) => row.where };
   const closed = closedFile(root, config);
-  const page = summaryPage(files, closed, { built: `This checkout's, with what is not committed yet${head ? `, at \`${head}\`` : ""}.`, own, show });
+  const page = summaryPage(files, closed, { built: `This checkout's, with what is not committed yet${head ? `, at \`${head}\`` : ""}.`, own, show, fold: toFold(files, config, stillOwn(root, config)) });
   const file = path.join(root, SUMMARY_FILE);
   // A branch can commit .cache, or the page itself, as a link: a folder that leads out is refused, and a linked page replaced.
   if (realWithin(root, path.dirname(file), { below: true, missing: true }) === null) throw new Error(`${path.posix.dirname(SUMMARY_FILE)} leads out of the project, so the summary is not written there`);
@@ -123,7 +129,7 @@ export function githubPage(root, config, { repo, head, branch }) {
     return link && !link[1].split("/").includes("..") ? `[${row.id}](https://github.com/${repo}/blob/${encodeURI(branch)}/${link[1]}#${link[2]})` : row.id;
   };
   const show = { id: at, cell: (text) => plain(text, 200), where: (row) => whereCell(row.where, { repo, head }, held) };
-  return summaryPage(files, closed, { built: `\`${plain(branch, 80)}\` at [\`${head.slice(0, 7)}\`](https://github.com/${repo}/commit/${head}); a pull request's own findings are in its review comment.`, own: undefined, show, most: MOST });
+  return summaryPage(files, closed, { built: `\`${plain(branch, 80)}\` at [\`${head.slice(0, 7)}\`](https://github.com/${repo}/commit/${head}); a pull request's own findings are in its review comment.`, own: undefined, show, fold: toFold(files, config), most: MOST });
 }
 
 /**

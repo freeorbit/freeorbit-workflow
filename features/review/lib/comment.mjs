@@ -11,7 +11,7 @@ import { gitRun, zPaths } from "../../../shared/process.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 import { baseSettings, runReviewCheck } from "./gate.mjs";
 import { allDetails, findingsOf, OPEN_STATUSES, stateLine, wholeState } from "./ledger.mjs";
-import { ledgerFiles, ledgerFilesAt, summaryAddress } from "./ledgerfiles.mjs";
+import { isWeekFile, ledgerFiles, ledgerFilesAt, summaryAddress } from "./ledgerfiles.mjs";
 
 /** The comment's first line, by which the job finds its own comment to edit. */
 export const COMMENT_MARK = "<!-- wf:review-comment -->";
@@ -163,8 +163,9 @@ function standing(config, read, readBase, pr) {
     // Raised: not in the base's ledger, so a run on this pull request found it. Touched: in a file it changes.
     return { id, label: plain(id, 40), ...row, was: (base.get(id) ?? parted.get(id))?.status ?? null, raised: !base.has(id) && !parted.has(id), touched: Boolean(file && changed?.has(file)), file };
   });
-  const before = new Set(baseFiles.map((each) => each.path));
-  return { files: headFiles, own: (file) => !before.has(file), base, head, all, changed, held, details };
+  // Nor is a file the base has folded since this pull request's own, nor a week's, which a prune's folds into.
+  const before = new Set([...baseFiles, ...(pr.ledger?.parted ?? [])].map((each) => each.path));
+  return { files: headFiles, own: (file) => !before.has(file) && !isWeekFile(config, file), base, head, all, changed, held, details };
 }
 
 /** The findings by what the comment says of each: fixed or decided in this pull request, and the open ones by whose they are. */
