@@ -22,8 +22,8 @@ const config = merge(DEFAULTS, CONFIG);
 const readFileSync = (file, encoding) => readRaw(file, encoding).replaceAll("\r\n", "\n");
 const finding = (prefix, title, where = "src/a.js:1") => ({ prefix, title, severity: "Low", confidence: "High", rule: "CS-MOD", where: `\`${where}\``, evidence: "E.", why: "W.", suggestion: "S." });
 
-/** A project on main with the review gate on and three open findings in the shared ledger; `old`, as a kit before v2.36.0 left it. */
-function project({ old = false } = {}) {
+/** A project on main with the review gate on and three open findings in the shared ledger; `old`, as a kit before v2.36.0 left it; `asWritten`, with git changing no line end, whatever the computer sets. */
+function project({ old = false, asWritten = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), "wf-ledger-files-"));
   const run = (args, options = {}) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: root, encoding: "utf8", ...options });
   const git = (...args) => {
@@ -65,6 +65,7 @@ function project({ old = false } = {}) {
     return at;
   };
   git("init", "-q", "-b", "main");
+  if (asWritten) git("config", "core.autocrlf", "false");
   const rows = ["SEC-001", "MOD-001", "ERR-001"];
   const head = "| ID | Severity | Status | Title | Where |\n| --- | --- | --- | --- | --- |\n";
   const block = (id) => `### ${id}\n\n**Old ${id}**\n\n| Field | Value |\n| --- | --- |\n| Status | accepted |\n| Severity | Low |\n| Found | 2026-12-01 |\n| Evidence | E. |\n| Decision |  |\n\n`;
@@ -265,7 +266,7 @@ test("logs.ledgerReviews is a folder of its own inside the project", () => {
 
 /** The project with two branches as a kit before v2.36.0 left them: each wrote its run and a finding at the top of the shared ledger, and closed another. */
 function oldBranches({ ends = "\n" } = {}) {
-  const p = project({ old: true });
+  const p = project({ old: true, asWritten: ends !== "\n" });
   const write = (name, id, closes) => {
     const at = p.branch(name);
     const text = readFileSync(join(p.root, LEDGER), "utf8");
@@ -655,7 +656,7 @@ test("two stacked branches upgraded apart end with one copy of each finding, onc
 
 test("a branch that committed its ledger with Windows line ends loses nothing in wf ledger own", () => {
   const p = oldBranches({ ends: "\r\n" });
-  p.git("config", "core.autocrlf", "false");
+  assert.match(p.run(["show", `two:${LEDGER}`]).stdout, /\r\n/, "committed as they are");
   p.git("switch", "-q", "main");
   p.migrate();
   own(p, "two");
