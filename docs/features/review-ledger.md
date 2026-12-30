@@ -1,6 +1,6 @@
 # The review ledger's files
 
-Why the review ledger is one file per pull request, and how its files are read as one. Built in v2.36.0 and v2.37.0, steps 1 and 2 of three. The format is in [ledger-format.md](../../features/review/skills/code-review-ledger/ledger-format.md), and the gate's rules in [review-gates.md](review-gates.md).
+Why the review ledger is one file per pull request, and how its files are read as one. Built in v2.36.0, v2.37.0, and v2.38.0. The format is in [ledger-format.md](../../features/review/skills/code-review-ledger/ledger-format.md), and the gate's rules in [review-gates.md](review-gates.md).
 
 ## The problem
 
@@ -25,7 +25,7 @@ Every review run rewrote one shared file: its state lines, the top of its light 
 - **A finding is a section, with no table beside it.** The first build kept a summary table in each file, and two branches that closed two findings in neighbouring rows conflicted: git takes changed lines next to each other as one change. Status is only in the finding's own section, and the tables are in the built page.
 - **Nothing moves or goes in a pull request with other work.** Closing a finding used to take it out of one file and put it at the top of two others. Now only `wf ledger prune` moves findings, in a pull request of its own.
 - **The closed files are written by the prune alone.** Their rows and sections are neighbours, so a finding that comes back is copied to the branch's own file, and the copy is the one read.
-- **A run deletes no file.** Git pairs a deleted file with a similar new one as a rename, and in the replay two deep runs that each cleared old run records conflicted that way. A deep run names the light runs it covers instead.
+- **A run deletes no file; only the prune does.** Git pairs a deleted file with a similar new one as a rename, and in the replay two deep runs that each cleared old run records conflicted that way. A deep run names the light runs it covers instead.
 - **The gate asks every file,** the branch's own first, by the rule it had. So whichever side's text a merge keeps, the branch's proof is there.
 - **A branch built on another** can still conflict: it may change a finding in the file of the branch below it, which then lands by a squash, so git sees two new files. `wf ledger own` settles it in the merge, and names each word the two sides have differently.
 - **One ID on two findings** no longer conflicts in git. The shared counter ([shared-ids.md](shared-ids.md)) keeps it from happening, and the gate and `wf ledger check` fail it.
@@ -64,6 +64,16 @@ Replayed over the 86 past review runs of the project of five: a branch's 38 late
 - **A file moved into code.** A branch edits a file `review.diffExclude` leaves out, and the base moves it where it does not. Git's merge carries the edit there, and neither the gate nor a light run shows it; a deep run does.
 - **The list of unread commits rests on squash landings.** Landing by rebase gives reviewed commits new hashes, so they are named though they were read. A branch rebased between two runs and landed by a merge commit or a fast-forward can leave a bot's commit off. So can a run made before a glob left `review.diffExclude`. A deep run reads all of these.
 
-## Next
+## Fewer files
 
-**Fewer files:** `wf ledger prune` folds pull request files over a week old into one a week.
+Built in v2.38.0, step 3. One pull request, one file is about 50 files in a busy week of the project of five. `wf ledger prune` folds those of one week into that week's file. `features/review/lib/ledgerfold.mjs` says which, and `ledger_fold.py` writes them.
+
+- **By the week of a file's last run or deferral,** over 7 days ago, so few open branches are still at work on what it holds. A file the base does not hold is a branch's still, and stays.
+- **Nothing a gate or a scan reads is lost.** Each finding goes over word for word, with every light run. `Earlier reviewed` and `Earlier deep reviewed` name the commit each folded file's last run was at, since a fresh clone may hold only an older one, and a deep run on the base must still count as having read what it read. `Folded here` names the files. A file with text the kit does not know is left, and named.
+- **A week's file is no branch's own,** though the branch that prunes adds it: else its old runs would read as that pull request's.
+- **A verdict on a finding in a folded file conflicts,** as one side deletes what the other changed. Leaving files with open findings alone would avoid it, but most files have one, so the folder would not get short: of 44 past changes there that raised a finding, 37 still had one open. It happens once for each file: a finding does not move again while it is open. Of 77 past changes to that project's ledger, 9 would have met one if each pull request had been open for 3 days around a weekly prune, and none for 1 day. Half are open for under 20 minutes, 5 of 60 for over a day.
+- **`wf ledger own` settles it,** by putting the verdict where the finding stands now. For a branch built on one that landed, git merges with no conflict and brings the lower one's file back: `own` knows such a file by its name on a `Folded here` line, and takes it out. Never by a commit both name: two branches can share one with neither landed. Without `own`, the gate fails on each finding that is then there twice.
+- **Git can take a folded file for one renamed to the closed details,** where its closed findings went, and carry an open branch's verdict there with no conflict, so the summary's row and the details disagree. The gate fails on that, and `own` puts the verdict in the branch's own file.
+- **A known limit.** Such an old copy whose every finding the base has dropped is there only once, so the gate says nothing. Unless `own` is run, those findings come back as they were, until a run sees them gone.
+
+Checked with about 350 random histories of stacked branches, verdicts, landings, and prunes, each run with folding and without: in the last 80, once what the rest had found was fixed, findings, verdicts, and counts agreed, and so did the gate, but for one branch it told to run `own`.

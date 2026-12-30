@@ -183,7 +183,7 @@ function logFiles(config, plugins) {
       "",
       "## About this file",
       "",
-      "Part of the review ledger, which only `npx wf ledger` writes. A finding stays in the file that raised it and changes there, whatever its status, until `npx wf ledger prune` files it.",
+      "Part of the review ledger, which only `npx wf ledger` writes. A finding stays in the file that raised it and changes there, whatever its status, until `npx wf ledger prune` files it, or folds its file into its week's.",
     ),
   );
   add(logs.ledgerClosed, lines("# Closed review findings", "", "One row per finding closed over a week ago, filed here by `npx wf ledger prune`, newest first, each linking to its details in the closed folder, one file per week or month it closed in. Statuses rejected, accepted-risk, accepted-cost, and verified and superseded while logs.ledgerKeep archives them. Nothing reads this file in full: search it for a path or a few title words, then look a finding up by its ID.", "", "## Summary", "", "| ID | Severity | Status | Title | Where |", "| --- | --- | --- | --- | --- |"));

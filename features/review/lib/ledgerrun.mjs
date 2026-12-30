@@ -13,6 +13,7 @@ import { KIT_ROOT } from "../../../shared/kit.mjs";
 import { gitRun } from "../../../shared/process.mjs";
 import { gitProgram, python as pythonCommand } from "../../../shared/shell.mjs";
 import { ledgerFiles, ownFile } from "./ledgerfiles.mjs";
+import { foldPlan, stillOwn } from "./ledgerfold.mjs";
 import { ownLedger } from "./ledgerown.mjs";
 import { FILED_AFTER, SUMMARY_FILE, summaryHead, writeSummary } from "./summary.mjs";
 
@@ -101,8 +102,26 @@ export function ledger(root, config, args) {
   }
   const all = [...places, "--reviews", reviews, "--own", own.path, "--branch", own.branch, "--keep", keep, "--keep-for", keepFor];
   const firsts = args[0] === "add" && args.length === 2 ? firstIds(root, config, args[1]).flatMap((id) => ["--first", id]) : [];
-  const code = args[0] === "own" && args.length === 1 ? ownLedger(root, config, (input) => python("ledger.py", [...all, "own"], input)) : python("ledger.py", [...all, ...args, ...firsts, ...(args[0] === "prune" && args.length === 1 ? ["--after", String(FILED_AFTER)] : [])]);
+  const code =
+    args[0] === "own" && args.length === 1
+      ? ownLedger(root, config, (input) => python("ledger.py", [...all, "own"], input))
+      : args[0] === "prune"
+        ? pruneLedger(root, config, args, (rest, input) => python("ledger.py", [...all, ...rest], input))
+        : python("ledger.py", [...all, ...args, ...firsts]);
   if (args[0] !== "check") writeSummary(root, config);
+  return code;
+}
+
+/** `wf ledger prune [--after <days>]`, by `run`: what closed is filed, then the pull request files as old are folded, one a week. */
+function pruneLedger(root, config, args, run) {
+  // The last one given, as ledger.py reads it, in either form.
+  const given = args.flatMap((arg, i) => (arg === "--after" ? [args[i + 1]] : arg.startsWith("--after=") ? [arg.slice("--after=".length)] : [])).at(-1);
+  const after = given === undefined ? FILED_AFTER : /^\d{1,5}$/.test(given) ? Number(given) : null;
+  // ledger.py says what is wrong with any other number, and with any other argument.
+  if (after === null) return run(args);
+  const { weeks, left } = foldPlan(ledgerFiles(root, config), config, { today: localToday(), after, own: stillOwn(root, config) });
+  const code = run([...args, ...(given === undefined ? ["--after", String(after)] : []), "--fold"], JSON.stringify(weeks));
+  if (code === 0) for (const { path: file, strange } of left) console.log(`Left ${file} as it is, not folded: ${strange === "a heading is missing" ? strange : `"${strange.trim().slice(0, 60)}" is in no finding, and would be lost`}.`);
   return code;
 }
 

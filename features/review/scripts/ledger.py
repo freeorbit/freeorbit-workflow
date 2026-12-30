@@ -14,7 +14,9 @@
     ledger.py prune                   file the findings closed over a week ago in
                                       the closed files, and drop the verified and
                                       superseded ones, or with --keep archive
-                                      those past --keep-for
+                                      those past --keep-for; with --fold, then
+                                      fold the pull request files stdin names
+                                      into one a week
     ledger.py migrate                 once, take findings.md's summary tables out
     ledger.py own                     move what a branch wrote in the shared
                                       ledger into its own file, from stdin
@@ -55,6 +57,7 @@ from pathlib import Path
 # Run with python3 -I, which leaves the script's own folder off the path; its helpers sit beside it.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ledger_closed import CLOSED_STATES, DAY, DROPPED, FIXED, FIXED_IN, ID, OPEN, SUMMARY_ROW, blocks_of, closed_problems, days_of, digest, expired, file_closed, group_of, intro_said, kept_sentence, read_closed, remember, unfile
+from ledger_fold import fold
 from ledger_files import LIGHT_ROW, MARK, Ledger, covered_runs, dated, found_in, light_runs, own_file, place, put, put_line, read_books, with_light
 from ledger_md import ROWS, cell, field, fill_group, next_number, none_if_empty, section, set_field, state_line, title_of
 from ledger_old import fields_of, flat
@@ -317,7 +320,9 @@ def parse():
     lines.add_argument("--run")
     commands.add_parser("defer").add_argument("--at", required=True)
     commands.add_parser("check")
-    commands.add_parser("prune").add_argument("--after", type=int, default=7, help="how many days a finding stays where it closed, so no open branch is still at work on it")
+    file = commands.add_parser("prune", allow_abbrev=False)
+    file.add_argument("--after", type=int, default=7, help="how many days a finding stays where it closed, so no open branch is still at work on it")
+    file.add_argument("--fold", action="store_true", help="read from stdin which pull request files to fold, as { a week's file: [the files] }")
     commands.add_parser("migrate")
     commands.add_parser("uncopy").add_argument("id")
     commands.add_parser("own")
@@ -341,6 +346,9 @@ def write(ledger, closed_path, details_path):
         if text != was:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8", newline="\n")
+    # Only once what they held is in another file.
+    for path in ledger.gone:
+        path.unlink()
 
 
 def main():
@@ -374,6 +382,9 @@ def main():
     elif args.command == "prune":
         prune(ledger, args.keep, args.keep_for, args.date, args.after)
         ledger.closed.summary = intro_said(ledger.closed.summary, args.keep, args.keep_for)
+        if args.fold:
+            for line in fold(ledger, Path(args.reviews), json.loads(sys.stdin.buffer.read().decode("utf-8"))):
+                print(line)
     elif args.command == "defer":
         defer(args, ledger)
     elif args.command == "uncopy":
@@ -381,7 +392,7 @@ def main():
     elif args.command == "own":
         # By its bytes: Windows reads a pipe in its own code page, which would garble every letter outside ASCII.
         given = json.loads(sys.stdin.buffer.read().decode("utf-8"))
-        settle = carry(args, ledger, given["ours"], given["was"], given["theirs"], given["held"])
+        settle = carry(args, ledger, given["ours"], given["was"], given["theirs"], given["held"], given.get("landed"))
     else:
         state(args, ledger)
     # A change that would put the files out of step is not written; problems

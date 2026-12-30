@@ -5,7 +5,7 @@ ledger.py and ledger_own.py import it from beside them.
 
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field as fields
 from pathlib import Path
 
 from ledger_closed import DROPPED, Closed, blocks_of, digest, group_of
@@ -37,6 +37,7 @@ class Ledger:
     closed: Closed
     own_path: Path | None = None
     branch: str = ""
+    gone: list = fields(default_factory=list)  # the files a prune folded into another, to be taken out
 
     def texts(self):
         """Every file's text, for an ID's next number."""
@@ -55,8 +56,10 @@ class Ledger:
 
 # What git writes where it could not merge.
 MARK = re.compile(r"^(?:<{7}|>{7}) ", re.M)
-# The state lines of a branch's own file, in the order they are written.
-STATE = ["Branch", "Last reviewed", "Deep reviewed", "Deferred", "Last run", "Recorded", "Light runs covered", "Used and dropped, so none is used again"]
+# The line for the IDs a branch from before v2.36.0 used and no file has now.
+USED = "Used and dropped, so none is used again"
+# The state lines of a branch's own file, in the order they are written; the Earlier ones, and Folded here, only a week's folded file has.
+STATE = ["Branch", "Last reviewed", "Deep reviewed", "Deferred", "Last run", "Recorded", "Earlier reviewed", "Earlier deep reviewed", "Light runs covered", USED, "Folded here"]
 
 
 def own_file(branch):

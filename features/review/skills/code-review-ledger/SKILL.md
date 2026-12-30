@@ -150,8 +150,10 @@ With `review.gates.chunk` `"light"` or `"deep"`, the choice page offers that run
 
 With `review.gates.pr` on, every pull request's head needs a run, a deep or full one when it says `"deep"`, and a deferral does not pass: CI's review job runs `npx wf review check`, which takes a run any of the ledger's files names, so one stays good when the base is merged in without a conflict in code. So commit the code before the run, and the fixes before another, so `Last reviewed` names a commit and not uncommitted changes; after it, a commit may change only the ledger and what `review.diffExclude` leaves out, such as the done list, the proof file, and the build order, but no file `review.depFiles` names, such as a lockfile.
 
-## 7. File what is closed
+## 7. File what is closed, and fold what is old
 
 A closed finding stays in its file, marked closed, so no pull request moves another's. `npx wf ledger prune` files each one closed over 7 days ago in the closed files, and drops the `verified` and `superseded` ones, or, with `logs.ledgerKeep` `"archive"`, those past `logs.ledgerKeepFor`.
 
-It moves many findings at once, so never run it on a branch with other work. When `npx wf ledger summary` says some wait for it, say so at the end of the review, and on a yes run it on a branch of its own from the base, and propose that as a pull request.
+It then folds the pull request files with no run or deferral for over 7 days into one a week, each finding and run kept. An open branch that changed a finding in one of them meets a conflict, which `npx wf ledger own` settles in the merge.
+
+It moves many findings at once, so never run it on a branch with other work. When `npx wf ledger summary` says findings or files wait for it, say so at the end of the review, and on a yes run it on a branch of its own from the base, and propose that as a pull request.

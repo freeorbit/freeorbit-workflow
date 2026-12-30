@@ -21,6 +21,15 @@ export const stateLine = (text, name) => textOf(text).match(new RegExp(`^${name}
 /** The commit a state line names, "Last reviewed" or "Deep reviewed", or null when it names none. */
 export const stateCommit = (text, name) => textOf(text).match(new RegExp(`^${name}: ${COMMIT}`, "m"))?.[1] ?? null;
 
+/**
+ * The commits a text's runs were at, by its "Last reviewed" or "Deep reviewed" line, the newest first: the line's own,
+ * then those of the files `wf ledger prune` folded into it, which its Earlier lines name.
+ */
+export function runCommits(text, name) {
+  const earlier = stateLine(text, name === "Deep reviewed" ? "Earlier deep reviewed" : "Earlier reviewed");
+  return [stateCommit(text, name), ...[...earlier.matchAll(/`([0-9a-f]{7,40})`/g)].map((found) => found[1])].filter(Boolean);
+}
+
 /** The Deferred line: how many times the review was deferred, and the commit it was last deferred at, or null. */
 export function deferral(text) {
   const line = stateLine(text, "Deferred");
@@ -80,7 +89,9 @@ export function findingsOf(files, closed) {
 export function wholeState(ledger, own = () => false) {
   const files = filesOf(ledger).map((file) => ({ ...file, at: recordedAt(file.text), own: own(file.path) }));
   const newest = (name) => {
-    const named = files.filter((file) => stateCommit(file.text, name)).sort((a, b) => Number(b.own) - Number(a.own) || b.at.localeCompare(a.at))[0];
+    // A file's time is its last run's, so an older deep run beside a newer light one goes by the day its own line gives.
+    const day = ({ text }) => (name === "Deep reviewed" ? (stateLine(text, name).match(/\b\d{4}-\d\d-\d\d\b/)?.[0] ?? "") : "");
+    const named = files.filter((file) => stateCommit(file.text, name)).sort((a, b) => Number(b.own) - Number(a.own) || day(b).localeCompare(day(a)) || b.at.localeCompare(a.at))[0];
     return named ? { commit: stateCommit(named.text, name), text: named.text, at: named.at } : null;
   };
   const last = newest("Last reviewed");

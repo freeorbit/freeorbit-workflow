@@ -646,6 +646,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `languages.mjs`: The languages a project's code is in, each with its own rubric: rules that sharpen the generic code, performance, and data standards for that language.
 - `ledger.mjs`: Reads the review ledger's Markdown, as ledger.py writes it: its state lines, its Light runs table, and each finding's section or closed row.
 - `ledgerfiles.mjs`: Which files hold the review ledger, and which of them is the branch's own: findings.md, which every branch shares, and one file per pull request in logs.ledgerReviews, which only its own branch adds…
+- `ledgerfold.mjs`: Which pull request files of the review ledger `wf ledger prune` folds into one a week, for the prune to give ledger.py, which writes them, and for the summary to say how many wait; and which files a…
 - `ledgerown.mjs`: `wf ledger own`: in the middle of a merge of the base, settles the ledger's conflicts: those of a branch that wrote in the shared ledger, as every branch did before v2.36.0, and those in the file of…
 - `ledgerrun.mjs`: `wf ledger`: runs ledger.py on the config's ledger files, giving it the file of the branch at work, and moves a ledger still in its older layout with ledger_migrate.py; doctor asks here whether one w…
 - `scan.mjs`: `wf scan`: runs the scanners a project lists in its config into .cache/review-scan, works out the files in scope, and writes the diff the reviewer starts from, each scan's errors beside its output.
@@ -662,6 +663,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `ledger.py`: Edit the review ledger, so a finding's row and details stay in step, and two branches do not edit the same lines.
 - `ledger_closed.py`: The review ledger's closed files, as ledger.py edits them: the closed summary, with a row per finding, and the details files, one per week or month the findings closed in; and the statuses, IDs, and…
 - `ledger_files.py`: The review ledger's open files, as ledger.py edits them: findings.md and each branch's own, their state lines, light runs, and findings, and how a changed finding is put back.
+- `ledger_fold.py`: What `ledger.py prune` does with pull request files a week after their last run: folds those of one week into that week's file, so the reviews folder stays short.
 - `ledger_md.py`: The review ledger's Markdown, as ledger.py edits it: a finding's section and the rows of its detail table, a closed finding's summary row, a heading's section, a state line, and the next free number…
 - `ledger_migrate.py`: Move a project's review ledger into the review folder, once.
 - `ledger_old.py`: The review ledger as a kit before v2.36.0 wrote it, with summary tables in findings.md and every branch's words in it: the tables taken out, and what one branch wrote told apart from the base's.
@@ -684,7 +686,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/review/test/
 
-- Tests: `choose.test.mjs`, `cli.test.mjs`, `comment.test.mjs`, `depsdiff.test.mjs`, `gate.test.mjs`, `languages.test.mjs`, `ledger.test.mjs`, `ledgerfiles.test.mjs`, `review.test.mjs`, `start.test.mjs`, `summary.test.mjs`, `threat-model.test.mjs`
+- Tests: `choose.test.mjs`, `cli.test.mjs`, `comment.test.mjs`, `depsdiff.test.mjs`, `gate.test.mjs`, `languages.test.mjs`, `ledger.test.mjs`, `ledgerfiles.test.mjs`, `ledgerfold.test.mjs`, `review.test.mjs`, `start.test.mjs`, `summary.test.mjs`, `threat-model.test.mjs`
 
 ## features/screens/
 
