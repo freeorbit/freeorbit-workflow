@@ -19,10 +19,11 @@ const conflicted = (root, { logs }) => zPaths(git(root, ["diff", "-z", "--name-o
 
 /** The files at `places` that are the ledger's, at a commit: a Map of path to text. */
 function textsAt(root, commit, config, places) {
-  // Plain files alone: a link committed there would be written through.
+  // Plain files alone: a link committed there would be written through. With \n line ends, which are all ledger.py reads:
+  // a file committed with \r\n would show it no finding, and what the branch wrote would be lost.
   const listed = zPaths(git(root, ["ls-tree", "-r", "-z", "--full-tree", commit, "--", ...places])).filter((entry) => entry.startsWith("100"));
   const paths = listed.map((entry) => entry.slice(entry.indexOf("\t") + 1));
-  return new Map(paths.filter((file) => isLedgerFile(config, file)).map((file) => [file, git(root, ["show", `${commit}:${file}`])]));
+  return new Map(paths.filter((file) => isLedgerFile(config, file)).map((file) => [file, git(root, ["show", `${commit}:${file}`]).replaceAll("\r\n", "\n")]));
 }
 
 /** Those files as ledger.py reads them: { ledger, closed, files, reviews }, the closed details and the branches' files each by name. */
@@ -32,7 +33,7 @@ function versionOf(texts, { logs }) {
 }
 
 /** The IDs whose sections the branch's commits since `was` ever put in the shared ledger, whatever came of them after. */
-const heldSince = (root, { logs }, was) => [...new Set([...git(root, ["log", "-p", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--format=", `${was}..HEAD`, "--", logs.ledger]).matchAll(/^\+### ([A-Z][A-Z0-9]*-\d+)$/gm)].map((found) => found[1]))];
+const heldSince = (root, { logs }, was) => [...new Set([...git(root, ["log", "-p", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--format=", `${was}..HEAD`, "--", logs.ledger]).matchAll(/^\+### ([A-Z][A-Z0-9]*-\d+)\r?$/gm)].map((found) => found[1]))];
 
 /** Whether a file of the branch's own, one `theirs` does not hold, has a finding another file has too. */
 function hasCopies(root, config, theirs) {

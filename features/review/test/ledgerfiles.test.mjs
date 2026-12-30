@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync as readRaw, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -18,6 +18,8 @@ const CLOSED = "docs/log/review/closed.md";
 const REVIEWS = "docs/log/review/reviews";
 const CONFIG = { project: "P", areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], review: { gates: { pr: "light" } }, logs: { ledgerKeep: "archive" }, ids: { shared: false } };
 const config = merge(DEFAULTS, CONFIG);
+/** A file's text with \n line ends: git checks files out with \r\n on Windows, where core.autocrlf is on. */
+const readFileSync = (file, encoding) => readRaw(file, encoding).replaceAll("\r\n", "\n");
 const finding = (prefix, title, where = "src/a.js:1") => ({ prefix, title, severity: "Low", confidence: "High", rule: "CS-MOD", where: `\`${where}\``, evidence: "E.", why: "W.", suggestion: "S." });
 
 /** A project on main with the review gate on and three open findings in the shared ledger; `old`, as a kit before v2.36.0 left it. */
@@ -41,7 +43,11 @@ function project({ old = false } = {}) {
     git("commit", "-q", "-m", message);
     return git("rev-parse", "--short", "HEAD");
   };
-  const wf = (...args) => spawnSync(process.execPath, [join(KIT, "bin/wf.mjs"), ...args], { cwd: root, encoding: "utf8" });
+  /** wf's result, its output with \n line ends, since Python prints \r\n on Windows. */
+  const wf = (...args) => {
+    const done = spawnSync(process.execPath, [join(KIT, "bin/wf.mjs"), ...args], { cwd: root, encoding: "utf8" });
+    return { ...done, stdout: done.stdout.replaceAll("\r\n", "\n"), stderr: done.stderr.replaceAll("\r\n", "\n") };
+  };
   const ledger = (...args) => {
     const done = wf("ledger", ...args);
     assert.equal(done.status, 0, `wf ledger ${args.join(" ")}: ${done.stdout}${done.stderr}`);
@@ -258,14 +264,14 @@ test("logs.ledgerReviews is a folder of its own inside the project", () => {
 });
 
 /** The project with two branches as a kit before v2.36.0 left them: each wrote its run and a finding at the top of the shared ledger, and closed another. */
-function oldBranches() {
+function oldBranches({ ends = "\n" } = {}) {
   const p = project({ old: true });
   const write = (name, id, closes) => {
     const at = p.branch(name);
     const text = readFileSync(join(p.root, LEDGER), "utf8");
     const block = text.match(/### SEC-001[^]*?(?=### )/)[0].replace("**Old SEC-001**", `**${name}'s**`).replaceAll("SEC-001", id);
     const closed = text.match(new RegExp(`### ${closes}[^]*?(?=^## |^### )`, "m"))[0];
-    p.commit({
+    const files = {
       [LEDGER]: text
         .replace(/^Last reviewed: .*$/m, `Last reviewed: ${at} on 2026-12-29, diff.`)
         .replace("## Light runs\n\nNone.", `## Light runs\n\n| Range | Date | Mode |\n| --- | --- | --- |\n| \`base..${at}\` | 2026-12-29 | diff |`)
@@ -275,7 +281,8 @@ function oldBranches() {
         .replace("\n## Open\n\n", `\n## Open\n\n${block}`),
       [CLOSED]: `# Closed review findings\n\nIntro.\n\n## Summary\n\n| ID | Severity | Status | Title | Where |\n| --- | --- | --- | --- | --- |\n| [${closes}](closed/2026-W53.md#${closes.toLowerCase()}) | Low | rejected | Old ${closes} | \`src/a.js:1\` |\n`,
       "docs/log/review/closed/2026-W53.md": `# Closed review findings, 2026-W53\n\nIntro.\n\n## Details\n\n${closed.replace("| accepted |", "| rejected |").replace("| Evidence", "| Closed | 2026-12-29 |\n| Evidence")}`,
-    }, `${name}'s review, the old way`);
+    };
+    p.commit(Object.fromEntries(Object.entries(files).map(([file, words]) => [file, words.replaceAll("\n", ends)])), `${name}'s review, the old way`);
     return at;
   };
   const one = write("one", "SEC-010", "MOD-001");
@@ -644,4 +651,18 @@ test("two stacked branches upgraded apart end with one copy of each finding, onc
   const holding = (id) => ledgerFiles(p.root, config).filter((file) => file.text.includes(`### ${id}`)).length;
   assert.deepEqual([holding("CMT-001"), holding("CMT-002")], [1, 1]);
   assert.match(p.ledger("check"), /in step/);
+});
+
+test("a branch that committed its ledger with Windows line ends loses nothing in wf ledger own", () => {
+  const p = oldBranches({ ends: "\r\n" });
+  p.git("config", "core.autocrlf", "false");
+  p.git("switch", "-q", "main");
+  p.migrate();
+  own(p, "two");
+  const mine = readFileSync(join(p.root, REVIEWS, readdirSync(join(p.root, REVIEWS))[0]), "utf8");
+  assert.match(mine, /### SEC-011[^]*\| Where \| `src\/two\.js:1` \|/);
+  assert.match(mine, new RegExp(`Last reviewed: ${p.two} on`));
+  assert.match(mine, new RegExp(`\\| \`base\\.\\.${p.two}\` \\|`), "its light run too");
+  assert.match(readFileSync(join(p.root, LEDGER), "utf8"), /### ERR-001[^#]*\| Status \| rejected/);
+  assert.equal(p.check().code, 0, p.check().said);
 });

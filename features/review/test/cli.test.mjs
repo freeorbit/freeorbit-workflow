@@ -34,7 +34,7 @@ test("wf ledger hands logs.ledgerKeep and logs.ledgerKeepFor to the ledger, and 
   assert.match(kept, /### MOD-001[^]*\| Status \| verified \|/, "it stays where it closed");
   writeFileSync(join(root, "docs/log/review/findings.md"), kept.replace(/\| Closed \| [\d-]+ \|/, "| Closed | 2026-01-05 |"));
   const pruned = wf("ledger", "prune");
-  assert.match(pruned.stdout, /Filed 1 finding closed over 7 days ago in the closed files\.\nDropped 1 verified and superseded findings closed more than 30d ago\./, pruned.stderr);
+  assert.match(pruned.stdout, /Filed 1 finding closed over 7 days ago in the closed files\.\r?\nDropped 1 verified and superseded findings closed more than 30d ago\./, pruned.stderr);
   const config = (logs) => merge(DEFAULTS, { logs });
   assert.deepEqual(valueProblems(config({})).filter((each) => each.startsWith("logs.ledgerKeep")), []);
   assert.match(valueProblems(config({ ledgerKeep: "keep" })).join("\n"), /logs\.ledgerKeep is drop, archive, not "keep"/);
