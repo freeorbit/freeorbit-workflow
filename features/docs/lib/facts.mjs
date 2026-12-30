@@ -13,11 +13,9 @@ import {
   areaRows,
   chunkRows,
   efficiencyDue,
-  findingRows,
   frontmatter,
   longBlocks,
   repeatedHeadings,
-  section,
   tokens,
   wholeReads,
 } from "./shape.mjs";
@@ -47,16 +45,6 @@ export async function status(context) {
   const builtRows = read(donePath).split("\n").filter((line) => line.startsWith("| "));
   const check = efficiencyDue(read(config.logs.efficiency), builtRows, config.efficiency.checkEvery);
   out.push(`  Efficiency check: last ${check.last}, ${check.since} chunks built since${check.due ? ", due" : ""}`);
-  const ledger = read(config.logs.ledger);
-  for (const name of ["Last reviewed", "Deep reviewed", "Deferred"]) {
-    out.push(`  ${ledger.match(new RegExp(`^${name}: .*$`, "m"))?.[0] ?? `${name}: missing`}`);
-  }
-  const groups = ["### Open", "### Fixed, waiting for review"].map((h) => findingRows(section(ledger, h)).length);
-  const closed = findingRows(section(read(config.logs.ledgerClosed), "## Summary")).length;
-  out.push(`  Findings: ${groups[0]} open, ${groups[1]} fixed waiting for review, ${closed} closed`);
-  const proposed = findingRows(section(ledger, "### Open")).filter((row) => row.includes("| proposed |")).length;
-  const owner = config.people[0]?.name;
-  if (proposed) out.push(`  Findings waiting for ${owner ? `${owner}'s` : "a"} verdict: ${proposed}`);
   out.push("  Open questions:");
   const openText = read(config.logs.openQuestions);
   for (const group of questionCounts(openText)) out.push(`    ${group.count}  ${group.heading}`);

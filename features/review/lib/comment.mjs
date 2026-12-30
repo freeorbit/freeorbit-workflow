@@ -10,15 +10,14 @@ import path from "node:path";
 import { gitRun, zPaths } from "../../../shared/process.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 import { baseSettings, runReviewCheck } from "./gate.mjs";
-import { allDetails, lightRunCount, OPEN_STATUSES, stateLine, summaryRows } from "./ledger.mjs";
+import { allDetails, findingsOf, OPEN_STATUSES, stateLine, wholeState } from "./ledger.mjs";
+import { ledgerFiles, ledgerFilesAt, summaryAddress } from "./ledgerfiles.mjs";
 
 /** The comment's first line, by which the job finds its own comment to edit. */
 export const COMMENT_MARK = "<!-- wf:review-comment -->";
 
 const FIXED = new Set(["fixed", "verified"]);
 const DECIDED = new Set(["rejected", "accepted-risk", "accepted-cost"]);
-// Closed as done with, and not kept by "drop", or pruned by age with "archive".
-const GONE = new Set(["verified", "superseded"]);
 // A table shows this many rows, then says how many more; GitHub keeps a comment up to 65,536 characters.
 const SHOWN = 50;
 const MOST = 60000;
@@ -103,7 +102,7 @@ export function fileOf(cell) {
  * A finding's Where as the comment shows it: a code span, linked to the file at the head when `pr` names the
  * repository and the head, and the head holds the file; the ledger's text, made plain, when it names no file.
  */
-function whereCell(cell, pr, held) {
+export function whereCell(cell, pr, held) {
   const at = whereOf(cell);
   if (!at) {
     // An advisory's ID, or what else names no file: a code span when it holds only the characters a path may.
@@ -118,7 +117,7 @@ function whereCell(cell, pr, held) {
 }
 
 /** Severity order, the worst first, then by ID. */
-const bySeverity = (a, b) => (RANK[a.severity.toLowerCase()] ?? 9) - (RANK[b.severity.toLowerCase()] ?? 9) || a.id.localeCompare(b.id, "en", { numeric: true });
+export const bySeverity = (a, b) => (RANK[a.severity.toLowerCase()] ?? 9) - (RANK[b.severity.toLowerCase()] ?? 9) || a.id.localeCompare(b.id, "en", { numeric: true });
 
 /** "1 High, 2 Low", the worst first, or "". */
 const severities = (list) => {
@@ -130,20 +129,26 @@ const severities = (list) => {
 const short = (commit) => (/^[0-9a-f]{7,40}$/.test(commit ?? "") ? commit.slice(0, 7) : "");
 
 /** Where each finding the ledger holds at the head stands, against the base's ledger and the files the pull request changes. */
-function findingsOf(config, read, readBase, pr) {
+function standing(config, read, readBase, pr) {
   const { ledger: ledgerPath, ledgerClosed, ledgerClosedDetails } = config.logs;
-  const ledger = read(ledgerPath);
-  const head = new Map([...summaryRows(ledger), ...summaryRows(read(ledgerClosed))]);
-  const base = new Map([...summaryRows(readBase(ledgerPath)), ...summaryRows(readBase(ledgerClosed))]);
+  // The ledger's files at each side: the shared one, and each branch's own, which `pr` gives.
+  const headFiles = pr.ledger?.head ?? [{ path: ledgerPath, text: read(ledgerPath) }];
+  const baseFiles = pr.ledger?.base ?? [{ path: ledgerPath, text: readBase(ledgerPath) }];
+  const rowsOf = (files, closed) => new Map(findingsOf(files, { path: ledgerClosed, text: closed }).map(({ id, ...row }) => [id, row]));
+  const head = rowsOf(headFiles, read(ledgerClosed));
+  const base = rowsOf(baseFiles, readBase(ledgerClosed));
+  // Where the branch parts from the base: a finding there that the base has pruned since is neither raised nor fixed here.
+  const parted = rowsOf((pr.ledger?.parted ?? []).filter((each) => each.path !== ledgerClosed), pr.ledger?.parted?.find((each) => each.path === ledgerClosed)?.text ?? "");
+  const texts = new Map(headFiles.map((each) => [each.path, each.text]));
   // Each file is read and parsed once, however many of its findings are shown.
   const parsed = new Map();
   const detailsIn = (file) => {
-    if (!parsed.has(file)) parsed.set(file, allDetails(file === ledgerPath ? ledger : read(file)));
+    if (!parsed.has(file)) parsed.set(file, allDetails(texts.get(file) ?? read(file)));
     return parsed.get(file);
   };
-  // A finding's details, from the ledger, or from a closed details file named as the kit names them, never from a path the link makes up.
+  // A finding's details, from its own file, or from a closed details file named as the kit names them, never from a path the link makes up.
   const details = (id, row) => {
-    if (row.link.startsWith("#")) return detailsIn(ledgerPath).get(id) ?? {};
+    if (row.link.startsWith("#")) return detailsIn(row.from ?? ledgerPath).get(id) ?? {};
     const name = path.posix.basename(row.link.split("#")[0]);
     return PERIOD_FILE.test(name) ? (detailsIn(`${ledgerClosedDetails}/${name}`).get(id) ?? {}) : {};
   };
@@ -156,9 +161,10 @@ function findingsOf(config, read, readBase, pr) {
     // A word is a file when the pull request changes it, the head holds it, or it reads as a path.
     const file = word && (changed?.has(word) || held?.has(word) || /[./]/.test(word)) ? word : null;
     // Raised: not in the base's ledger, so a run on this pull request found it. Touched: in a file it changes.
-    return { id, label: plain(id, 40), ...row, was: base.get(id)?.status ?? null, raised: !base.has(id), touched: Boolean(file && changed?.has(file)), file };
+    return { id, label: plain(id, 40), ...row, was: (base.get(id) ?? parted.get(id))?.status ?? null, raised: !base.has(id) && !parted.has(id), touched: Boolean(file && changed?.has(file)), file };
   });
-  return { ledger, base, head, all, changed, held, details };
+  const before = new Set(baseFiles.map((each) => each.path));
+  return { files: headFiles, own: (file) => !before.has(file), base, head, all, changed, held, details };
 }
 
 /** The findings by what the comment says of each: fixed or decided in this pull request, and the open ones by whose they are. */
@@ -218,32 +224,35 @@ function headSection(groups, changed, pr) {
   return [COMMENT_MARK, "## Code review", "", ...(verdict ? [verdict, ""] : []), counts, "", commits, ""].join("\n");
 }
 
-/** The comment's tail: the ledger's state lines, and the whole ledger's counts. */
-function stateSection(ledger, all, open) {
-  const state = (name) => plain(stateLine(ledger, name), 200) || "not recorded";
+/**
+ * The comment's tail: where the reviews stand, by this pull request's own file before any other, the whole ledger's
+ * counts, and, with review.summaryPage, the address of the page that has every finding.
+ */
+function stateSection(config, { files, own, all }, open, repo) {
+  const { last, deep, deferredIn, lightRuns } = wholeState(files, own);
+  const line = (text, name) => plain(stateLine(text, name), 200) || "not recorded";
+  const first = files[0]?.text;
   const fixedCount = all.filter((each) => each.status === "fixed").length;
   const decidedCount = all.filter((each) => DECIDED.has(each.status)).length;
   return [
     "### Review state",
     "",
-    `- **Last review run:** ${state("Last run")}`,
-    `- **Last reviewed commit:** ${state("Last reviewed")}`,
-    `- **Last deep review:** ${state("Deep reviewed")}`,
-    `- **Review deferred at a chunk end:** ${state("Deferred")}`,
-    `- **Light reviews since the last deep one:** ${lightRunCount(ledger)}`,
+    `- **Last review run:** ${line(last?.text ?? first, "Last run")}`,
+    `- **Last reviewed commit:** ${line(last?.text ?? first, "Last reviewed")}`,
+    `- **Last deep review:** ${line(deep?.text ?? first, "Deep reviewed")}`,
+    `- **Review deferred at a chunk end:** ${deferredIn ? line(deferredIn, "Deferred") : files.length ? "none." : "not recorded"}`,
+    `- **Light reviews since the last deep one:** ${lightRuns}`,
     "",
-    `In the whole ledger: ${open.length} open, ${fixedCount} fixed and waiting for the next run, ${decidedCount} closed by a decision.`,
+    `In the whole ledger: ${open.length} open, ${fixedCount} fixed and waiting for the next run, ${decidedCount} closed by a decision.${config.review.summaryPage && repo ? ` [Every finding on the base branch](${summaryAddress(repo)}).` : ""}`,
   ].join("\n");
 }
 
 /** The comment's middle parts, each [name, text], this pull request's own first; a part with nothing to show is left out. */
 function bodySections(config, found, groups, pr) {
-  const { all, base, head, changed, held, details } = found;
+  const { all, changed, held, details } = found;
   const { fixedNow, decided, mine, raisedOutside, touched, elsewhere } = groups;
   const ids = (list) => list.map((each) => each.id ?? each).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).map((id) => plain(id, 40));
   const superseded = ids(all.filter((each) => each.status === "superseded" && each.was !== "superseded"));
-  // Gone since the base: verified or superseded in this pull request and not kept. One already gone at the base was pruned by age, not by this work.
-  const dropped = ids([...base].filter(([id, row]) => !head.has(id) && !GONE.has(row.status) && !DECIDED.has(row.status)).map(([id]) => id));
   const list = (names) => `${names.slice(0, SHOWN * 2).join(", ")}${names.length > SHOWN * 2 ? `, and ${names.length - SHOWN * 2} more` : ""}`;
   const fieldOf = (each, name, max) => plain(details(each.id, each)[name] ?? "", max);
   // Only the rows a table shows have their details read; the count is the whole list's.
@@ -264,7 +273,6 @@ function bodySections(config, found, groups, pr) {
     ["Raised and fixed", fixedTable("Raised and fixed in this pull request", fixedNow.filter((each) => each.raised))],
     ["Older findings fixed", fixedTable("Older findings fixed in this pull request", fixedNow.filter((each) => !each.raised))],
     ["Superseded", superseded.length ? `Superseded in this pull request, each replaced by another finding: ${list(superseded)}.\n` : null],
-    ["Not kept", dropped.length ? `Verified or superseded in this pull request, and not kept${config.logs.ledgerKeep === "archive" ? "" : ', as `logs.ledgerKeep` is "drop"'}: ${list(dropped)}.\n` : null],
     ["Closed by a decision", decided.length ? table("Closed by a decision in this pull request", OPEN_COLUMNS, shown(decided, openCells)) : null],
     ["Raised outside its files", raisedOutside.length ? table("Open, raised during this pull request outside the files it changes", OPEN_COLUMNS, shown(raisedOutside, openCells)) : null],
     ["Already open in its files", touched.length ? table("Already open, in files this pull request changes", OPEN_COLUMNS, shown(touched, openCells)) : null],
@@ -299,15 +307,16 @@ function fitted(top, sections, tail) {
  *
  * `pr` is what git says of the pull request: `base` and `head` commits, `changed`, the files it changes (null
  * when unknown: the findings are then split only by whether it raised them), `files`, those the head holds, for
- * the links, `repo`, and `gate`, { status: "off" | "passes" | "fails", depth, why }.
+ * the links, `repo`, `ledger`, the ledger's open files at each side, { head, base }, as `ledgerFiles` gives them, the
+ * shared one alone when it is not given, with `parted`, all of them where the two part, and `gate`, { status: "off" | "passes" | "fails", depth, why }.
  *
  * A finding's details are read from the ledger, or from a closed details file named as the kit names them,
  * inside the details folder, never from a path the summary's link makes up.
  */
 export function reviewComment(config, read, readBase, pr = {}) {
-  const found = findingsOf(config, read, readBase, pr);
+  const found = standing(config, read, readBase, pr);
   const groups = groupsOf(found.all, found.changed);
-  return fitted(headSection(groups, found.changed, pr), bodySections(config, found, groups, pr), stateSection(found.ledger, found.all, groups.open));
+  return fitted(headSection(groups, found.changed, pr), bodySections(config, found, groups, pr), stateSection(config, found, groups.open, pr.repo));
 }
 
 /** A file's text at a commit, through git, or "" when it is not there. */
@@ -367,7 +376,10 @@ export function pullRequest(root, config, base, repo) {
   const depth = baseSettings(root, base, { timeout: GIT_TIMEOUT })?.review.gates?.pr ?? "off";
   const why = said.join(" ").replace(/^(?:ok|FAIL)\s+/, "");
   const status = code !== 0 ? "fails" : depth === "off" ? "off" : "passes";
-  return { base, head, changed, files: heldAtHead(root), repo, gate: { status, depth, why } };
+  const parts = gitRun(root, ["merge-base", base, "HEAD"], { timeout: GIT_TIMEOUT });
+  const at = (commit, options) => ledgerFilesAt(root, commit, config, { timeout: GIT_TIMEOUT, ...options }) ?? [];
+  const ledger = { head: ledgerFiles(root, config), base: at(base), parted: parts.status === 0 ? at(parts.stdout.trim(), { closed: true }) : [] };
+  return { base, head, changed, files: heldAtHead(root), repo, ledger, gate: { status, depth, why } };
 }
 
 /**

@@ -72,11 +72,11 @@ test("the schema a project has says how far behind it is, and one that is none o
 
 test("an upgrade is told of once by sync, explained until it is committed, and by its version after", () => {
   const { git, wf } = project(without("ids", "logs.feedback", "board.clients"));
-  assert.match(wf("docs", "sync").stdout, /This upgrade brought 1 setting/);
+  assert.match(wf("docs", "sync").stdout, /This upgrade brought 3 settings/);
   assert.doesNotMatch(wf("docs", "sync").stdout, /This upgrade/);
   const said = wf("config", "new");
   assert.equal(said.status, 0, said.stderr);
-  assert.match(said.stdout, /1 setting is new after v2\.20\.0/);
+  assert.match(said.stdout, /3 settings are new after v2\.20\.0/);
   assert.match(said.stdout, /Reserve ID numbers on GitHub\n {2}ids\.shared, new in v2\.21\.0\n[^\n]*\n {2}- true: On\.[^\n]*\n {2}- false: Off\.[^\n]*\n {2}Default: true\./);
   assert.match(said.stdout, /2 more belong to a feature that is off: [^\n]*Who your clients are/);
   git("add", "-A");

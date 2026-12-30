@@ -8,15 +8,19 @@ import { join } from "node:path";
 
 import { git } from "../../shared/process.mjs";
 import { plural } from "../../shared/words.mjs";
-import { deferral, lightRunCount, stateCommit } from "./lib/ledger.mjs";
+import { wholeState } from "./lib/ledger.mjs";
+import { ledgerFiles, ownFiles } from "./lib/ledgerfiles.mjs";
 import { changedFiles, hotPaths, inScope, performancePass } from "./lib/scan.mjs";
 
 const gitText = (root, args) => git(root, args, { quiet: true }).trim();
 // The chunk-end depths that need a run, so the page offers no deferral.
 const GATED = new Set(["light", "deep"]);
 
-/** The ledger's state lines: the commit each names, or null for none; the deferrals; and the light runs waiting. */
-export const ledgerState = (text) => ({ last: stateCommit(text, "Last reviewed"), deep: stateCommit(text, "Deep reviewed"), deferred: deferral(text).count, lightRuns: lightRunCount(text) });
+/** The ledger's state, one text's or all its files': the commit each line names, or null for none; the deferrals; and the light runs waiting. */
+export function ledgerState(ledger, own) {
+  const { last, deep, deferred, lightRuns } = wholeState(ledger, own);
+  return { last: last?.commit ?? null, deep: deep?.commit ?? null, deferred, lightRuns };
+}
 
 /**
  * The run to recommend and why, by the skill's rule: full with no review yet,
@@ -35,8 +39,7 @@ export const point = { use: "The code review: light, deep, full, or defer, with 
 
 /** The review's launch spec, from the project at `root`. */
 export function reviewSpec(root, config) {
-  const ledgerFile = join(root, config.logs.ledger);
-  const state = ledgerState(existsSync(ledgerFile) ? readFileSync(ledgerFile, "utf8") : "");
+  const state = ledgerState(ledgerFiles(root, config), ownFiles(root, config));
   const head = gitText(root, ["rev-parse", "--short", "HEAD"]);
   const count = (since) => (since ? Number(gitText(root, ["rev-list", "--count", `${since}..HEAD`]) || 0) : Number(gitText(root, ["rev-list", "--count", "HEAD"]) || 0));
   const files = (since) => (since ? inScope(changedFiles(root, since), config.review.diffExclude, (p) => existsSync(join(root, p))) : []);

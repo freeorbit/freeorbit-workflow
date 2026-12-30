@@ -22,7 +22,7 @@ function project(files = {}) {
   roots.push(root);
   const all = {
     "package-lock.json": JSON.stringify({ packages: { "node_modules/freeorbit-workflow": { resolved: "git+ssh://git@github.com/freeorbit/freeorbit-workflow.git#8941425a4ee228c84f202e9111efedb8f71988b2" } } }),
-    "node_modules/freeorbit-workflow/package.json": JSON.stringify({ version: "2.14.0" }),
+    "node_modules/freeorbit-workflow/package.json": JSON.stringify({ version: "2.36.0" }),
     ...files,
   };
   for (const [file, text] of Object.entries(all)) {
@@ -48,6 +48,7 @@ const CASES = [
   ["review-gate", ".github/workflows/review.yml", {}, config({ review: { gates: { pr: "deep" } } })],
   ["review-comment", ".github/workflows/review.yml", {}, config({ review: { prComment: true } })],
   ["review-both", ".github/workflows/review.yml", {}, config({ review: { gates: { pr: "light" }, prComment: true } })],
+  ["review-summary", ".github/workflows/review-summary.yml", {}, config({ review: { summaryPage: true }, design: { base: "trunk" } })],
   ["board-npm", ".github/workflows/board-sync.yml", {}, config({ board: { boardId: "42" } })],
   ["board-pulls", ".github/workflows/board-sync.yml", {}, config({ board: { boardId: "42", show: { pullRequests: true } } })],
   ["board-pnpm", ".github/workflows/board-sync.yml", { "pnpm-lock.yaml": "", "package.json": JSON.stringify({ packageManager: "pnpm@10.4.1+sha512.abc" }) }, config({ board: { boardId: "42" } })],

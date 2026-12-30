@@ -4,7 +4,7 @@
 //
 // A series is an ID without its number: Q for Q-012, D-GM, SEC, CH, GM for a story, and "" for a chunk with no letters,
 // such as 37n. A number counts where an ID is defined, a table's first cell or a heading, so an example in a sentence
-// moves nothing; a finding's counts anywhere in the ledger's files, whose Highest IDs line names the dropped ones.
+// moves nothing; a finding's counts anywhere in the ledger's files, whose Highest IDs and Used and dropped lines name the ones gone.
 
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -36,7 +36,7 @@ const firstLine = (res) => String(res.error?.message || res.stderr || `exit ${re
 
 /** The searches that find these series: each a pattern, the files it holds in, and how a hit is read. */
 function searches(config, wants) {
-  const { ledger, ledgerClosed, ledgerClosedDetails } = config.logs;
+  const { ledger, ledgerReviews, ledgerClosed, ledgerClosedDetails } = config.logs;
   const of = (test) => wants.filter(test).map((want) => want.series);
   const findings = of((want) => want.kind === "finding");
   const bare = of((want) => want.series === "");
@@ -44,7 +44,7 @@ function searches(config, wants) {
   const out = [];
   // The kit's own docs hold example IDs, such as DS-GM-22.
   if (defined.length) out.push({ pattern: `^(\\| *|#{2,4} +)\`?\\[?(${defined.join("|")})-[0-9]+`, paths: ["*.md", ...(config.docs?.workflow ? [`:(exclude)${config.docs.workflow}`] : [])] });
-  if (findings.length) out.push({ pattern: `(^|[^A-Za-z0-9_-])(${findings.join("|")})-[0-9]{3,}`, paths: [ledger, ledgerClosed, ledgerClosedDetails].filter(Boolean) });
+  if (findings.length) out.push({ pattern: `(^|[^A-Za-z0-9_-])(${findings.join("|")})-[0-9]{3,}`, paths: [ledger, ledgerReviews, ledgerClosed, ledgerClosedDetails].filter(Boolean) });
   if (bare.length) {
     const { file, done } = config.buildOrder;
     // The number, its letters or lane, then the cell's end or a title, so a table of dates in the same file counts for nothing.

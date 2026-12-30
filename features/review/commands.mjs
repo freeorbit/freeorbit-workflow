@@ -1,9 +1,10 @@
 // The wf commands the review feature adds: `wf scan`, the scans a code review reads,
-// `wf ledger`, its findings ledger, and `wf review check`, the pull request's review gate. bin/wf.mjs takes them in; each loads its code only when run.
+// `wf ledger`, its findings ledger, and `wf review`, the pull request's review gate and comment and the ledger's summary
+// page on GitHub. bin/wf.mjs takes them in; each loads its code only when run.
 
 import { loadConfig, projectRoot } from "../config/lib/config.mjs";
 
-const USAGE = "Usage: wf review check [--depth light|deep] [--base <commit>] | wf review comment --base <commit> [--post --pr <number>]";
+const USAGE = "Usage: wf review check [--depth light|deep] [--base <commit>] | wf review comment --base <commit> [--post --pr <number>] | wf review summary [--post]";
 
 /** `wf review comment`: the pull request's review comment, printed, or posted with --post. */
 async function reviewCommentCommand(args) {
@@ -38,6 +39,9 @@ export const commands = {
     const root = projectRoot();
     const config = loadConfig(root);
     const result = await scan(root, config, { mode, since: mode === "diff" ? since : undefined, light: args.includes("--light"), performance });
+    // The page the reviewer reads the ledger from, every file of it in one.
+    const { writeSummary } = await import("./lib/summary.mjs");
+    writeSummary(root, config);
     if (mode === "diff") console.log(`Scope: ${result.scope.length} files, in .cache/review-scan/scope.txt.${depsLine(result.deps, config.review.scans.deps, result.depsDiff)}`);
     console.log(performanceLine(performance ? { ...config.review, performance: performance === "on" ? "always" : "off" } : config.review, result.performance));
     console.log(languageLine(config, result.languages));
@@ -56,6 +60,15 @@ export const commands = {
 
   async review(args) {
     if (args[0] === "comment") return reviewCommentCommand(args.slice(1));
+    if (args[0] === "summary") {
+      if (args.length > 2 || (args.length === 2 && args[1] !== "--post")) {
+        console.log(USAGE);
+        return 2;
+      }
+      const { runReviewSummary } = await import("./lib/summary.mjs");
+      const root = projectRoot();
+      return runReviewSummary(root, loadConfig(root), { post: args.includes("--post") });
+    }
     // CI gives the pull request's base commit, whose config the gate's settings are read from.
     const flags = new Map();
     for (let at = 1; at < args.length; at += 2) flags.set(args[at], args[at + 1]);

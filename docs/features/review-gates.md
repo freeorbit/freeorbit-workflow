@@ -1,6 +1,6 @@
 # Review gates, kept findings, and the review comment
 
-How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done. Design, 2026-12-21. Every step is built: step 1 in v2.12.0, step 2 in v2.13.0, step 3 in v2.14.0, and step 4 in v2.15.0. v2.15.2 fixed the pull request gate after a squash merge or a rebase, v2.15.3 after a merge that is not git's own, v2.16.1 checks against the base branch's tip, and again when the base changes, v2.16.2 counts a lockfile, which `review.diffExclude` left out, as code, and v2.16.3 shows the run it asks for the lockfile's change.
+How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done. Design, 2026-12-21. Since v2.36.0 each pull request has a ledger file of its own, and any run it names passes the gate: [review-ledger.md](review-ledger.md) says why; what this doc says of one shared ledger is how it was before. Every step is built: step 1 in v2.12.0, step 2 in v2.13.0, step 3 in v2.14.0, and step 4 in v2.15.0. v2.15.2 fixed the pull request gate after a squash merge or a rebase, v2.15.3 after a merge that is not git's own, v2.16.1 checks against the base branch's tip, and again when the base changes, v2.16.2 counts a lockfile, which `review.diffExclude` left out, as code, and v2.16.3 shows the run it asks for the lockfile's change.
 
 The owner's calls on 2026-12-21:
 

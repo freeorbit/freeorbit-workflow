@@ -1,5 +1,5 @@
-"""The review ledger's Markdown, as ledger.py edits it: a finding's summary row in its group's table, its detail
-block and the rows of its detail table, a heading's section, and the next free number for an ID's prefix. Nothing
+"""The review ledger's Markdown, as ledger.py edits it: a finding's section and the rows of its detail table, a closed
+finding's summary row, a heading's section, a state line, and the next free number for an ID's prefix. Nothing
 here reads or writes a file. ledger.py and ledger_migrate.py import it from beside them.
 """
 
@@ -9,12 +9,12 @@ import sys
 # A summary table's head, which a group's rows follow.
 HEAD = "| ID | Severity | Status | Title | Where |\n| --- | --- | --- | --- | --- |\n"
 # A detail table's rows, in the order they are written.
-ROWS = ["Status", "Severity", "Confidence", "Rule", "Note", "Found", "Fixed in", "Closed", "Evidence", "Why it matters", "Suggestion", "Decision"]
+ROWS = ["Status", "Severity", "Confidence", "Rule", "Where", "Note", "Found", "Fixed in", "Closed", "Copied from", "Evidence", "Why it matters", "Suggestion", "Decision"]
 
 
 def cell(text):
     """Text as one table cell."""
-    return text.replace("\n", " ").replace("|", "\\|")
+    return re.sub(r"\r\n|\r|\n", " ", text).replace("|", "\\|")
 
 
 def block_at(text, finding):
@@ -76,6 +76,24 @@ def add_row(text, group, row, level="###"):
 def drop_row(text, group, row, level="###"):
     """Take a summary row out, and say "None." if its table is left empty."""
     return none_if_empty(text.replace(row, "", 1), group, level)
+
+
+def row_cells(row):
+    """A summary row's Severity, Status, Title, and Where, as they are written, or None for a row in another form."""
+    match = re.match(r"^\| \[[^\]]*\]\([^)]*\) \| ((?:\\\||[^|])*?) \| ((?:\\\||[^|])*?) \| ((?:\\\||[^|])*?) \| ((?:\\\||[^|])*?) \|$", row.rstrip("\n"))
+    return list(match.groups()) if match else None
+
+
+def title_of(block):
+    """A finding's title, from the bold line under its heading."""
+    match = re.search(r"^\*\*(.*)\*\*$", block, re.M)
+    return match.group(1) if match else ""
+
+
+def state_line(text, name):
+    """A state line's words, such as Last reviewed's, or None."""
+    match = re.search(rf"^{name}: (.*)$", text, re.M)
+    return match.group(1) if match else None
 
 
 def none_if_empty(text, group, level="###"):

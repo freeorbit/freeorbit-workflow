@@ -4,7 +4,7 @@ The commands that change the review ledger, and the shape they keep. Read this w
 
 ## Commands
 
-`npx wf ledger` runs `ledger.py` on the config's `logs.ledger` and `logs.ledgerClosed` files and its `logs.ledgerClosedDetails` folder, filing by `logs.ledgerClosedPeriod`, and keeping verified and superseded findings by `logs.ledgerKeep` and `logs.ledgerKeepFor`.
+`npx wf ledger` runs `ledger.py` on the config's `logs.ledger`, the files in `logs.ledgerReviews`, `logs.ledgerClosed`, and the `logs.ledgerClosedDetails` folder. It files closed findings by `logs.ledgerClosedPeriod`, and keeps verified and superseded ones by `logs.ledgerKeep` and `logs.ledgerKeepFor`.
 
 ```bash
 npx wf ledger add .cache/review-scan/findings.json      # prints each new ID
@@ -16,20 +16,22 @@ npx wf ledger state --last "abc on 2026-11-02, diff." --run "light at abc on 202
 npx wf ledger defer --at abc1234
 npx wf ledger summary
 npx wf ledger check
-npx wf ledger prune                                      # drops the verified and superseded findings a ledger kept, or archived ones past logs.ledgerKeepFor
-npx wf ledger migrate                                    # once, from the layout before v1.3.0
+npx wf ledger uncopy SEC-012   # takes a finding out of this branch's own file, when another file has it too: when the review gate, `check`, or `prune` says so
+npx wf ledger prune      # on a branch of its own: files what closed over 7 days ago, and drops verified and superseded findings, or archived ones past logs.ledgerKeepFor
+npx wf ledger migrate    # once, from an older layout: before v2.36.0, or before v1.3.0
+npx wf ledger own        # in a merge of the base, before it is committed: settles the ledger's conflicts, and moves what a branch from before v2.36.0 wrote into its own file
 ```
 
 `add` reads a JSON list of objects with `prefix`, `title`, `severity`, `confidence`, `rule`, `where`, `evidence`, `why`, `suggestion`, and optionally `note` and `found`.
 
 ## Shape
 
-- **Three groups**, by what is left to do. **Open**: proposed, accepted, deferred. **Fixed, waiting for review**: fixed. **Closed**: rejected, accepted-risk, accepted-cost. An empty group says "None." and is kept.
-- **Verified and superseded findings are not kept**, by default. Setting either status drops the finding, row and details; git history has it. The closed file's intro keeps one line, `Highest IDs used, so none is used again: ARCH-014, E2E-051, SEC-111.`, the highest number of each prefix used, so `add` never gives an ID twice. `prune` does the same for a ledger that kept them.
-- **Or archived.** With `logs.ledgerKeep` `"archive"`, either status files the finding in the closed files, as a rejected one is filed, and the closed file's intro says so. With `logs.ledgerKeepFor`, such as `"90d"` or `"12w"`, `prune` drops those that closed longer ago, keeping their IDs in the Highest IDs line; with none, it drops nothing. A rejected or accepted finding is never pruned.
-- **Summary.** One table per group, one row per finding: `| [ID](#id) | Severity | Status | Title | Where |`. Where is the main file and line, or the advisory ID, as a short code span.
+- **Files.** `logs.ledger` holds the findings from before v2.36.0. Each pull request has one file in `logs.ledgerReviews`, such as `2026-12-30-app--sign-in.md`, whose Branch line says whose it is; work on the base branch itself shares one a week, `2026-W53.md`. `wf ledger` picks the file. They are read as one ledger.
+- **Head.** The state lines, `Recorded`, the time of the last run, `Light runs covered`, the light runs a deep run covers in any file, `Used and dropped`, IDs a branch from before v2.36.0 used and no file has now, and the `Light runs` table.
+- **Findings.** Under `## Findings`, each is `### <ID>`, its title in bold, and a `| Field | Value |` table with the rows Status, Severity, Confidence, Rule, Where, Note (only when there is one), Found, Fixed in (once fixed: what the run that saw it gone reviewed), Closed (only while closed), Evidence, Why it matters, Suggestion, Decision. Where is the main file and line, or the advisory ID, as a short code span. A `|` in a cell is `\|`.
+- **No table of them, and nothing moves.** Git takes two changed lines next to each other as one change, so two branches that closed two findings in neighbouring rows would conflict, as two that each moved one to the top of a file would. A finding changes in its own section alone, whatever its status. The tables are in `.cache/review-summary.md`, and with `review.summaryPage` on GitHub.
 - **IDs** are a prefix and a number, such as `SEC-012`. A prefix may hold a digit after its first letter, such as `E2E-051`.
-- **Details.** Each finding is `### <ID>`, its title in bold, and a `| Field | Value |` table with the rows Status, Severity, Confidence, Rule, Note (only when there is one), Found, Fixed in (once fixed: what the run that saw it gone reviewed), Closed (only while closed), Evidence, Why it matters, Suggestion, Decision. A `|` in a cell is `\|`.
-- **The closed file** holds only the Closed summary under `## Summary`, newest first, so the ledger stays the size of what is left to do. A finding moves there when it closes, and back under Open when it returns.
-- **The closed details** are in the details folder, one file per ISO week a finding closed in (`2026-W46.md`), or per month (`2026-11.md`), each with its details under `## Details`, newest first. Closing stamps the Closed row with the date, which picks the file; the finding stays in that file while it stays closed. Only the newest file grows.
-- **Links.** A ledger row links `#id` in the ledger; a closed row links its details file, such as `closed/2026-W46.md#sec-001`.
+- **The last section**, About this file, keeps the last finding off the file's end, where git takes two changes as one.
+- **Statuses.** Open: proposed, accepted, deferred. Waiting for the next run: fixed. Closed: rejected, accepted-risk, accepted-cost, verified, superseded.
+- **The closed file** has one row for each finding `wf ledger prune` filed, under `## Summary`, newest first, linking its details, such as `closed/2026-W46.md#sec-001`. Only `wf ledger prune` writes it and the closed details. A filed finding that comes back, or whose words change, is copied to the branch's own file, with a Copied from row, and that copy is the one read, until the next prune takes the filed one out. A copy whose filed finding has changed since fails `check`, the review gate, and `prune`, since it would hide that change.
+- **The closed details** are in the details folder, one file per ISO week a finding closed in (`2026-W46.md`), or per month (`2026-11.md`), each with its details under `## Details`. The Closed date picks the file.

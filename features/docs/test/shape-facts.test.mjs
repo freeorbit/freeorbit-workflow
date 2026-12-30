@@ -1,17 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { efficiencyDue, findingRows, frontmatter, repeatedHeadings, section, tokens, wholeReads } from "../lib/shape.mjs";
+import { efficiencyDue, frontmatter, repeatedHeadings, section, tokens, wholeReads } from "../lib/shape.mjs";
 
 test("a section ends at the next heading at its level or above", () => {
   const text = "## A\none\n### B\ntwo\n## C\nthree\n";
   assert.equal(section(text, "## A"), "one\n### B\ntwo");
   assert.equal(section(text, "### B"), "two");
   assert.equal(section(text, "## Missing"), "");
-});
-
-test("finding rows are the linked rows of a table", () => {
-  assert.deepEqual(findingRows("| ID | Status |\n| --- | --- |\n| [A-001](#a-001) | open |\n"), ["| [A-001](#a-001) | open |"]);
 });
 
 test("a heading repeated at one level is found, and one in code is not", () => {

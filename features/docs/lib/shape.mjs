@@ -220,9 +220,6 @@ export function section(text, heading) {
   return lines.slice(start + 1, end < 0 ? undefined : end).join("\n");
 }
 
-/** Summary rows of a findings table: `| [ID](...) |`. */
-export const findingRows = (text) => text.split("\n").filter((line) => line.startsWith("| ["));
-
 /** The last efficiency check's date, and the chunks built after it. */
 export function efficiencyDue(efficiency, done, every) {
   // The latest date, whichever order the rows are in.

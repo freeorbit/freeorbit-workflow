@@ -65,7 +65,7 @@ export function logRows(config, has) {
     // One kept out of git is on this computer alone, so no index names it.
     [logs.feedback.startsWith(".cache/") ? "" : logs.feedback, "What the client and the team asked for on the board, one row a point under its story, and what came of it."],
     [buildOrder.done, "Every finished chunk, with what it delivered."],
-    [logs.ledger, "The review's open and fixed findings, and the end-to-end tester's as `E2E-`, each with evidence, a rule, and the reviewer's verdict."],
+    [logs.ledger, `The review's findings from before v2.36.0. Newer ones are in \`${path.posix.relative(path.posix.dirname(config.docs.index), logs.ledgerReviews)}/\`, one file per pull request; \`npx wf ledger summary\` puts all in one page.`],
     [logs.ledgerClosed, `One row per closed review finding, linking to its details in \`${path.posix.relative(path.posix.dirname(config.docs.index), logs.ledgerClosedDetails)}/\`, one file per ${logs.ledgerClosedPeriod}; look a finding up by its ID.`],
     [logs.e2eRuns, "One row per end-to-end test run, with what it found after replay, to judge whether it earns its cost."],
     [logs.troubleshooting, "Every issue that took real debugging, with the symptom, cause, and fix. Search it before debugging a symptom."],

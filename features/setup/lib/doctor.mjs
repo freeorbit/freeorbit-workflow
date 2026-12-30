@@ -56,7 +56,7 @@ function configSteps(root, { config }) {
       const left = [];
       if (!on.has("review")) {
         const open = everyHook("doctor").find((each) => each.id === "review")?.openCount(root, config) ?? 0;
-        if (open) left.push(`review is off with ${open} open finding${open === 1 ? "" : "s"} in ${config.logs.ledger}`);
+        if (open) left.push(`review is off with ${open} open finding${open === 1 ? "" : "s"} in the review ledger`);
       }
       return left.length ? warn(`${left.join("; ")}; settle them, or turn the feature on until they are`) : ok();
     }],

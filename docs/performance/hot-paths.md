@@ -53,6 +53,7 @@ What each hot path reads. The hook and the git hooks keep nothing between calls,
 | A team server's members, each looked up by name or by their kit token's hash | Tens | 200, `TEAM_LIMITS.members` |
 | A team server's browser sessions, one looked up by its hash on each browser request | A few per member | 2,000: 200 members with 10 each, `TEAM_LIMITS.sessions` |
 | A team server's pages answered more than 30 days ago | Most of a long-lived server's pages | Every page ever published; they stay served, but leave the inbox walk |
+| The review ledger, which each `wf ledger` command and review gate reads whole | About 50 files and 500 findings, in a project of five after a month | 1,500 files and 5,000 findings. There `wf review check` took 0.5 s and `wf ledger set` 0.7 s (2026-12-30). |
 
 ## Hot paths
 

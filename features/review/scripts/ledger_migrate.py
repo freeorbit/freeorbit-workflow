@@ -25,7 +25,7 @@ from pathlib import Path
 # The scripts run with python3 -I, which leaves the script's own folder off the
 # path; the shared helpers sit beside it, in the kit, so that folder is added.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ledger import Closed, details_file, period_of, problems, relative
+from ledger_closed import Closed, closed_problems, details_file, period_of, relative
 from ledger_md import add_detail, block_at, field
 from scanlib import git
 
@@ -140,7 +140,7 @@ def main():
     closed.summary = re.sub(ANCHOR, to_finding(closed.link), summary)
     ledger = rebase(Path(old_ledger).read_text(encoding="utf-8"), os.path.dirname(old_ledger), os.path.dirname(new_ledger), moved)
 
-    found = problems(ledger, closed)
+    found = closed_problems(closed)
     if found:
         sys.exit("Nothing moved; the new files would leave:\n" + "\n".join(found))
 
