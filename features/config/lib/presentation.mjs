@@ -358,7 +358,7 @@ export const ROWS = [
         options: {
           off: { label: "Do not show", line: "The client sees nothing about how work was checked" },
           summary: { label: "Show the result", line: "How and when each was checked, and the name of who tried it" },
-          steps: { label: "Result and details", line: "Also the name of each test, and the notes from trying it" },
+          steps: { label: "Result and details", line: "Also what each test tried and what happened, and notes from trying it" },
         },
         needs: { field: "board.boardId", is: undefined },
       },

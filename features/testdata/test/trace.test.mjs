@@ -46,6 +46,47 @@ test("a test is its body and the comment lines above it, in Rust and in JavaScri
   assert.deepEqual(testsIn("web/view.test.ts", CODE["web/view.test.ts"]).map((t) => t.name), ["GM-06 shows the list", "a plain helper"]);
 });
 
+test("a JavaScript test run over a list of cases is named by the words after the list, and one on a single line ends there", () => {
+  const code = [
+    "// GM-01.1", "it.each([", "  [1, \"one\"],", "  [2, \"two\"],", "])(\"counts to %s\", (n) => {", "  check(n);", "});",
+    "test.concurrent.each`a | b`(\"adds $a and $b\", () => {", "});",
+    "it.each(CASES)(", "  \"takes a name on the next line\",", "  (each) => check(each),", ");",
+    "it(\"fits one line\", () => check(1));", "// GM-01.2", "it(\"comes after it\", () => {", "});",
+  ].join("\n");
+  const found = testsIn("web/list.test.tsx", code);
+  const spread = ["  it.each(", "    codes.map((c) => [c]),", "  )(\"refuses %s\", (c) => {", "    const text = `", "at the margin", "`;", "    expect(use(c)).toBe(400);", "  });", "  it(\"adds\", () =>", "    expect(add(1, 2)).toBe(3));", "  // GM-01.3", "  it(\"comes last\", () =>", "    check());", "});"].join("\n");
+  const [refuses, adds, last] = testsIn("web/spread.test.ts", spread);
+  assert.match(refuses.text, /toBe\(400\)/, "the body after the list is the test's");
+  assert.doesNotMatch(adds.text, /GM-01\.3|comes last/, "one that closes on a deeper line ends before the next");
+  assert.match(last.text, /GM-01\.3[^]*check\(\)\);$/);
+  assert.deepEqual(found.map((t) => [t.line, t.name]), [[2, "counts to %s"], [8, "adds $a and $b"], [10, "takes a name on the next line"], [14, "fits one line"], [16, "comes after it"]]);
+  assert.match(found[0].text, /GM-01\.1[^]*check\(n\)/);
+  assert.doesNotMatch(found[3].text, /GM-01\.2/, "the next test's citation is not its");
+});
+
+test("a Python test is its decorators, the comments above them, and its body, never its neighbour's", () => {
+  const code = [
+    "# GM-02.1", "@pytest.mark.parametrize(", "    (\"email\", \"problem\"),", "    [", "        (\"\", \"empty\"),", "        (\"a@b\", \"bad\"),", "    ],", ")", "def test_a_bad_email_is_explained(", "    world, email, problem", "):", "    \"\"\"def test_not_a_test\"\"\"", "    assert world",
+    "", "# GM-02.2", "async def test_a_code_works_once(world):", "    assert True", "",
+    "class TestPause:", "    # GM-02.3", "    def test_it_pauses(self):", "        assert True", "    def test_it_ends(self):", "        assert True", "",
+    "def helper():", "    return 1",
+  ].join("\r\n");
+  const found = testsIn("apps/api/app_tests/test_sign_in.py", code);
+  assert.deepEqual(found.map((t) => t.name), ["test_a_bad_email_is_explained", "test_a_code_works_once", "test_it_pauses", "test_it_ends"]);
+  assert.deepEqual(found.map((t) => t.text.match(/GM-\d\d\.\d/g)), [["GM-02.1"], ["GM-02.2"], ["GM-02.3"], null]);
+  assert.match(found[0].text, /assert world$/);
+  const quoted = testsIn("tests/test_load.py", ["def test_a_bad_file_is_refused(app):", "    app.load(\"\"\"", "name,qty", "bolt,3", "\"\"\")", "    assert app.status == 400", "", "def test_next():", "    pass"].join("\n"));
+  assert.match(quoted[0].text, /assert app\.status == 400$/, "text at the margin, in a string of three quotes, does not end the test");
+  assert.equal(testsIn("apps/api/check_sign_in.py", code).length, 0, "a file pytest does not collect holds no tests");
+});
+
+test("a line cited in a test_*.py file is proven wherever the file is, and a heading's citation above a blank line is not", async () => {
+  const { namedInCode } = await import("../lib/trace.mjs");
+  const texts = { "apps/tower/test_terms.py": "# Terms (GM-03.1)\n\n# GM-03.2\ndef test_terms():\n    pass\n" };
+  const named = namedInCode({ tracked: Object.keys(texts), files: (path) => texts[path] }, { tests: true });
+  assert.deepEqual([named.has("GM-03.1"), named.has("GM-03.2")], [false, true]);
+});
+
 test("the trace: spec rows no code names, and tests that name no row and no story", () => {
   const found = trace(context);
   assert.deepEqual(found.areas.map((a) => [a.area, a.ids, a.unnamed.map((each) => each.id)]), [["uplink", 9, ["R-13", "C-03", "gmail-later"]]], "a fixture named with underscores, and a state as a file name, count");

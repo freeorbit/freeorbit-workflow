@@ -22,7 +22,12 @@ const CODE = /\.(rs|ts|tsx|js|mjs|cjs|py|toml|json|ya?ml)$/;
 const RUST_TEST = /^\s*#\[(?:tokio::)?test\b|^\s*#\[rstest\b/;
 const RUST_FN = /^(\s*)(?:pub(?:\([a-z]+\))? )?(?:async )?fn (\w+)/;
 const JS_TEST = /^(\s*)(?:it|test)(?:\.\w+)?\(\s*(["'`])(.*?)\2/;
+// A test run over a list of cases, `it.each([...])("name"`: its name comes after the list, which may span lines.
+const JS_EACH = /^(\s*)(?:it|test)(?:\.\w+)*\.(?:each|for|skipIf|runIf)\b/;
+const EACH_NAME = /[)`]\s*\(\s*(["'`])(.*?)\1/;
 const JS_TESTS = /\.test\.(ts|tsx|mjs|js)$/;
+const PY_TEST = /^(\s*)(?:async )?def (test\w*)/;
+const PY_TESTS = /(^|\/)test_[^/]*\.py$|_test\.py$/;
 
 /** Every token a text holds, with each underscore also read as a hyphen, so `sweep_bad_dates` names `sweep-bad-dates`. */
 function tokens(text) {
@@ -35,9 +40,55 @@ function tokens(text) {
   for (const t of String(text).match(ACCEPTANCE_IN_TEXT) ?? []) out.add(t);
   return out;
 }
-/** Each test in a code file as `{ line, name, text }`: its body and the comment lines just above it. */
+
+/** How far a line is indented. */
+const depth = (line) => line.search(/\S|$/);
+
+/**
+ * The text of the Python test whose `def` is at `at`: its decorators and the comments above them, however many lines,
+ * then its body. A comment no deeper than the `def` ends the body, since it is the next test's.
+ */
+function pythonTest(lines, at) {
+  const indent = depth(lines[at]);
+  const above = (line) => line.trim() && (depth(line) > indent || (depth(line) === indent && /^\s*[@#)\]}]/.test(line)));
+  let from = at;
+  while (from > 0 && above(lines[from - 1])) from--;
+  // Deeper lines left at the top are the body of the test before, with no blank line between them.
+  while (depth(lines[from]) > indent) from++;
+  // Text in a string of three quotes may start at any column, so only a line outside one ends the body.
+  let quote = "";
+  let end = at;
+  for (; end < lines.length; end++) {
+    const line = lines[end];
+    if (end > at && !quote && line.trim() && depth(line) <= indent && !/^\s*\)/.test(line)) break;
+    if (!quote && /^\s*#/.test(line)) continue;
+    for (const [mark] of line.matchAll(/"""|'''/g)) quote = !quote ? mark : quote === mark ? "" : quote;
+  }
+  return lines.slice(from, end).join("\n").trimEnd();
+}
+
+/**
+ * The text of the JavaScript test that opens at `at`, which is `named` there or further down: that line alone when it
+ * also closes there, else to the `})` or `)` at its indent, or to the line before the next test, for one that closes on
+ * a deeper line. A line such as `])("name", (n) => {` closes the list of cases and opens the test's own body.
+ */
+function jsTest(lines, at, named) {
+  if (named && /\);?\s*$/.test(lines[at])) return lines[at];
+  const indent = depth(lines[at]);
+  for (let i = at + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.trim() || depth(line) > indent) continue;
+    if (/^\s*\}?\)/.test(line)) {
+      if (depth(line) < indent) return lines.slice(at, i).join("\n");
+      if (!/[[({,`]\s*$/.test(line)) return lines.slice(at, i + 1).join("\n");
+    } else if (/^\s*(\/\/|(?:it|test|describe)\b)/.test(line)) return lines.slice(at, i).join("\n");
+  }
+  return lines.slice(at).join("\n");
+}
+
+/** Each test in a code file, Rust, JavaScript, or Python, as `{ line, name, text }`: its body and the comment lines just above it. */
 export function testsIn(path, text) {
-  const lines = String(text).split("\n");
+  const lines = String(text).split(/\r?\n/);
   const out = [];
   const above = (at) => { const kept = []; for (let i = at - 1; i >= 0 && i >= at - 4 && /^\s*(\/\/|#\[)/.test(lines[i]); i--) kept.push(lines[i]); return kept.join("\n"); };
   const body = (from, indent, close) => { const end = lines.findIndex((l, i) => i > from && l.startsWith(indent + close)); return lines.slice(from, end < 0 ? lines.length : end + 1).join("\n"); };
@@ -49,8 +100,14 @@ export function testsIn(path, text) {
         if (fn) { out.push({ line: next + 1, name: fn[2], text: `${above(at)}\n${lines.slice(at, next).join("\n")}\n${body(next, fn[1], "}")}` }); break; }
       }
     } else if (JS_TESTS.test(path)) {
-      const t = line.match(JS_TEST);
-      if (t) out.push({ line: at + 1, name: t[3], text: `${above(at)}\n${body(at, t[1], "})")}` });
+      const t = line.match(JS_TEST) ?? line.match(JS_EACH);
+      if (!t) return;
+      const whole = jsTest(lines, at, Boolean(t[3] ?? line.match(EACH_NAME)));
+      const name = t[3] ?? whole.match(EACH_NAME)?.[2];
+      if (name) out.push({ line: at + 1, name, text: `${above(at)}\n${whole}` });
+    } else if (PY_TESTS.test(path)) {
+      const t = line.match(PY_TEST);
+      if (t) out.push({ line: at + 1, name: t[2], text: pythonTest(lines, at) });
     }
   });
   return out;
@@ -90,7 +147,7 @@ export function citingFiles({ tracked, files }, ids) {
 }
 
 /**
- * The tests that cite each ID, for the proof file: Map(id, [{ path, line, name }]),
+ * The tests that cite each ID, for the proof file: Map(id, [{ path, line, name, text }]),
  * a test by its name, and a file under tests, e2e, or scenarios that cites it
  * outside any test it names as a whole, with no name.
  */
@@ -98,21 +155,33 @@ export function testsCiting({ tracked, files }, ids) {
   const out = new Map(ids.map((id) => [id, []]));
   for (const path of codeFiles(tracked)) {
     const text = files(path);
+    // The file's tokens are looked up among the IDs, never each ID in the file: doc:check asks for a whole project's.
     // As namedInCode reads them, an underscore names a hyphen too: R_GM_01 cites R-GM-01.
-    if (!ids.some((id) => text.includes(id) || text.includes(id.replace(/-/g, "_")))) continue;
+    if (!/[A-Z][-_]\d/.test(text)) continue;
+    const named = [...tokens(text)].filter((id) => out.has(id));
+    if (!named.length) continue;
     const found = new Set();
     for (const each of testsIn(path, text)) {
-      const named = tokens(each.text);
-      for (const id of ids) if (named.has(id)) {
-        out.get(id).push({ path, line: each.line, name: each.name });
+      const inTest = tokens(each.text);
+      for (const id of named) if (inTest.has(id)) {
+        out.get(id).push({ path, line: each.line, name: each.name, text: each.text });
         found.add(id);
       }
     }
     if (!TEST_FILE.test(path) || /(^|\/)fixtures\//.test(path)) continue;
-    const named = tokens(text);
-    for (const id of ids) if (!found.has(id) && named.has(id)) out.get(id).push({ path, line: null, name: null });
+    for (const id of named) if (!found.has(id)) out.get(id).push({ path, line: null, name: null, text });
   }
   return out;
+}
+
+/**
+ * The tests that prove a line or a rule, from testsCiting: { tests, rule }, those that cite it, else those that cite the
+ * rule its By names, with `rule` that rule's ID; no tests when none does.
+ */
+export function provingTests(cites, id, by = "") {
+  if (cites.get(id)?.length) return { tests: cites.get(id), rule: "" };
+  if (RULE_ID.test(by) && cites.get(by)?.length) return { tests: cites.get(by), rule: by };
+  return { tests: [], rule: "" };
 }
 
 /**
@@ -255,6 +324,9 @@ export function chunkTrace(ctx, chunk, read) {
 
 /** How the chunk trace starts its count of low-risk lines with no test; `wf done chunk` reads the count after it. */
 export const LOW_NOTE = "low-risk lines no test cites, not gated: ";
+/** How it starts its count of what holds the chunk end, proven by nothing, and of the lines whose sentence for the client is wanting (sentences.mjs). */
+export const UNPROVEN_NOTE = "held by the chunk end and proven by nothing: ";
+export const SENTENCE_NOTE = "held by the chunk end for its sentence for the client: ";
 
 /** A chunk's acceptance lines and rules as lines to print; what nothing proves is what its end waits on. */
 export function chunkLines(found, { all = false } = {}) {
@@ -273,7 +345,7 @@ export function chunkLines(found, { all = false } = {}) {
   }
   if (found.legacy.checks) lines.push(`  check rows from before acceptance lines were the checks, not gated: ${found.legacy.checks}, ${found.legacy.cited} cited by a test; npx wf testdata prune <area> takes out those nothing cites`);
   if (found.unproven.length) {
-    lines.push(`  held by the chunk end and proven by nothing: ${found.unproven.length}`);
+    lines.push(`  ${UNPROVEN_NOTE}${found.unproven.length}`);
     for (const each of found.unproven) lines.push(`    ${each.id}  ${each.kind === "line" ? each.text.slice(0, 70) : `${each.path}:${each.line}`}${each.bad ? `  (${each.bad})` : ""}`);
     lines.push("  For each: cite it in the test that already shows it, such as // GM-07.3; a new test only where none does, never one just to cite (CS-TEST).");
     lines.push("  Else a row in the area's proof table, | Line | By |, with walk or a later open chunk; a rule's own By cell; or a dispute row in a gaps table.");

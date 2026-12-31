@@ -129,6 +129,7 @@ Before the commit proposal, in this order. The parts below say how.
 3. Run the `code-review-ledger` skill in diff mode, and fix the findings the reviewer accepts. With `review.gates.commit` on, commit the chunk's code with the `commit` skill instead: its review is this one. <!-- wf:feature review -->
 4. When UI files or frames changed: run the `screen-review` skill, after any accepted review findings are fixed and never beside the review. <!-- wf:feature screens -->
 5. `npx wf testdata trace --chunk <chunk>` lists no held line or rule proven by nothing. <!-- wf:feature testdata -->
+   - While `board.proof` is `"steps"`, `npx wf testdata sentences --chunk <chunk>` also lists no sentence to write, as in [Sentences for the client](#sentences-for-the-client). Write them here: `npx wf done chunk` fails without them, after a whole full check. <!-- wf:feature testdata --> <!-- wf:feature board -->
 6. Move the chunk's row, and give the owner each `walk` line to sign off, as below.
 7. Run `npx wf done chunk <chunk>`. Fix each FAIL and answer each ASK. It runs the full check again as the gate, but not a step with `paths` that passed above with the same inputs. It also checks that the migrations build each data model the chunk's datamodel pages approved (`npx wf ask model-check --chunk <chunk>`).
    - When the full check fails only for tests that can run nowhere but CI, and they passed there, a repository admin may bypass it: `npx wf done chunk <chunk> --bypass-full-check "<reason>"`. In a solo project, the one person may.
@@ -167,6 +168,23 @@ Each line or rule is:
 - disputed: a `dispute` row in its gaps table says it is wrong, for the next refresh.
 
 A line's By is its row in the area's proof table, `| Line | By |`, as [test-data-formats.md](test-data-formats.md) says. For one proven by nothing, cite it in the test that already shows it first. A new test is only for what no test shows, as CS-TEST says.
+
+<!-- wf:feature board -->
+### Sentences for the client
+
+While `board.proof` is `"steps"`, the client's board says under each acceptance line how it was checked. "Checked by an automated test" tells them little, so each line a test proves gets a sentence of what the test tried and what happened:
+
+> We used a code twice, used an old code after asking for a newer one, and used one after 10 minutes. Each was refused.
+
+- **Where.** `npx wf testdata sentences --chunk <chunk>` keeps a row for each under `## Client sentences` in the chunk's proof file, and lists the tests that prove it. Write the Sentence cell, and leave the Stamp cell alone.
+- **From the test's code,** not only its name. Say only what it shows, never what the line promises beyond that.
+- **In the client's words,** at most 300 characters: no ID, file name, or code. The command says what it refuses, and why.
+- **A stand-in is said.** When the test ran against a stand-in for a real service, end with that: "This used a stand-in for the email service, not the live one."
+- **Read again after a change.** Once a line's words or its tests change, the command puts `REREAD:` before its sentence, and the board leaves it out. Put the sentence right, then take the mark off. `npx wf doc:check` warns until then.
+- **A story in several chunks** starts from the sentences its last chunk wrote.
+
+`wf done chunk` waits on them as `testdata.chunkChecks` says. Whoever reviews the pull request reads each beside its tests, which the proof file names above it; the code review does not read it.
+<!-- /wf:feature board -->
 <!-- /wf:feature testdata -->
 
 <!-- wf:feature screens -->

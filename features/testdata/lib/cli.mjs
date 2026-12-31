@@ -1,7 +1,7 @@
 // `wf testdata`: the one place its steps are chosen (runTestdataCommand), and
 // the kit's own steps: `review`, `drop`, `budget`, `delta`, and `prune` on an
-// area's spec as a whole, `merge` and `fold`, `rename-ids`, `trace`, `proof`, and the
-// budget gate before `refresh-close`. Any other step is the project's own
+// area's spec as a whole, `merge` and `fold`, `rename-ids`, `trace`, `proof`, `sentences`,
+// and the budget gate before `refresh-close`. Any other step is the project's own
 // command (index.mjs). The feature's commands.mjs only calls runTestdataCommand.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
@@ -16,6 +16,8 @@ import { chunkStories } from "../../docs/lib/shape.mjs";
 import { areaSpec, runTestdata } from "./index.mjs";
 import { reviewSpec } from "./review.mjs";
 import { runProof } from "./proof.mjs";
+import { runSentences, sentenceLines } from "./sentences.mjs";
+import { proofPath } from "../../docs/lib/logs/proof.mjs";
 import { dropRows, dropsFromAnswers } from "./drop.mjs";
 import { citingFiles } from "./trace.mjs";
 import { budget, budgetLines, checkDelta, grown } from "./budget.mjs";
@@ -216,7 +218,7 @@ export function runRenameIds(root, ctx, args, log = console.log) {
   return 0;
 }
 
-/** `wf testdata trace`: it reads the spec and the code, and runs no project command. A chunk's trace gives 1 while any check is proven by nothing, 2 when the chunk has no row. */
+/** `wf testdata trace`: it reads the spec and the code, and runs no project command. A chunk's trace gives 1 while any check is proven by nothing or a sentence the client is shown is wanting, 2 when the chunk has no row. */
 export function runTrace(root, ctx, args, log = console.log) {
   const chunk = flagValue(args, "--chunk");
   if (chunk !== null) {
@@ -226,8 +228,9 @@ export function runTrace(root, ctx, args, log = console.log) {
       log(`No row for ${chunk} in the build order or the done list; name it as the row does, such as CH-12 or 37d.`);
       return 2;
     }
-    for (const line of chunkLines(found, { all: args.includes("--all") })) log(line);
-    return found.unproven.length ? 1 : 0;
+    const sentences = sentenceLines(ctx, found, read(proofPath(ctx.config, chunk)), { followUp: args.includes("--follow-up") });
+    for (const line of [...chunkLines(found, { all: args.includes("--all") }), ...sentences.lines]) log(line);
+    return found.unproven.length || sentences.held ? 1 : 0;
   }
   const area = args.find((a) => !a.startsWith("--")) ?? null;
   for (const line of traceLines(trace(ctx, area), { all: args.includes("--all") })) log(line);
@@ -246,13 +249,15 @@ const STEPS = {
   "rename-ids": runRenameIds,
   trace: runTrace,
   proof: runProof,
+  sentences: runSentences,
 };
 
 const USAGE = [
   "Usage: wf testdata <route|stale|covered|index|journeys|e2e-files|refresh-close> <area> [arguments]",
   "       wf testdata trace [area] [--all]",
-  "       wf testdata trace --chunk <id> [--all]",
+  "       wf testdata trace --chunk <id> [--all] [--follow-up]",
   "       wf testdata proof --chunk <id>",
+  "       wf testdata sentences --chunk <id>",
   "       wf testdata rename-ids [area] [--write] [--all]",
   "       wf testdata review <area> [--chunk <id> | --stories <ids>] [--team]",
   '       wf testdata drop <area> <ID>... --why "<why>" | --from <ask id> [--write]',

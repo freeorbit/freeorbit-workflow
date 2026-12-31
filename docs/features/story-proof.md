@@ -1,6 +1,6 @@
 # A story's proof and pull requests on the board
 
-How a story's item on the board shows how the story was proven, and every pull request that built it. Design, 2026-12-20, from issue #272 and a research pass on how a story's close is proven. Every step is built: step 1 in v2.8.0, step 2 in v2.9.0, step 3 in v2.10.0, and step 4 in v2.11.0.
+How a story's item on the board shows how the story was proven, and every pull request that built it. Design, 2026-12-20, from issue #272 and a research pass on how a story's close is proven. Every step is built: step 1 in v2.8.0, step 2 in v2.9.0, step 3 in v2.10.0, step 4 in v2.11.0, and step 5 in v2.39.0.
 
 The owner's calls on 2026-12-20:
 
@@ -99,7 +99,7 @@ A pull request merged before the `Track:` rule has no line to read.
   - **Where.** A `## Bypassed` part of the file, with who, when, and why, so the pull request's review sees it. The tracks write it, so it is kept with testdata off too. It is written only once every other gate passed.
   - **Only when needed.** The full check still runs. When it passes, no bypass is kept, and an earlier one is taken out. A rerun with the same reason keeps the first date, so the file stays the same.
   - **A follow-up keeps it.** The chunk was merged past the check, so a later fix leaves that on record, and a bypass of its own goes in a row below.
-  - **Never called a pass.** The file's opening says the full check was bypassed, and the board says "Covered by a test.", not "Checked by a test.", for that chunk's lines.
+  - **Never called a pass.** The file's opening says the full check was bypassed, and the board says "Covered by an automated test.", with no sentence, for that chunk's lines.
   - **Not read from CI.** Accepting a green run there would mean showing it ran the same code, with the same command; the reason names the run, and the admin answers for it.
 
 Per story, each acceptance line, by its ID:
@@ -114,7 +114,7 @@ Per story, each acceptance line, by its ID:
 
 Above the tables, the line that every gate passed. The E2E run that covered the story waits for a log that names stories: `logs.e2eRuns` names journeys. The merge commit is not in the file, which is written before it exists; the board reads it from history.
 
-- **A test by its name.** `testsIn` names a JavaScript `.test.*` test and a Rust `#[test]`, a Rust test's snake_case read as words. A whole file under `tests/`, `e2e/`, or `scenarios/` that cites the line reads as "the test file" with its path.
+- **A test by its name.** `testsIn` names a JavaScript `.test.*` test, one run over a list of cases (`it.each`) too, a Rust `#[test]`, and a Python `def test_*`, a Rust or Python test's snake_case read as words. A whole file under `tests/`, `e2e/`, or `scenarios/` that cites the line reads as "the test file" with its path.
 - **A walk keeps its note and who walked.** A sign-off page that names its `chunk`, with each check named by the acceptance line's ID, has `wf ask record` write each walk's verdict, note, and answerer into the proof file before `.cache` can be cleared, dated the day it was recorded.
   - The answerer is the team server's, or on a local page git's user, each as the person in `people` with that name or handle, with their first role; a team page with no answerer says "unknown".
   - A page's `chunk` must be a chunk's id, so it can name no path outside the folder.
@@ -125,25 +125,29 @@ Above the tables, the line that every gate passed. The E2E run that covered the 
 
 The board sync already owns the pinned story comment and edits it when it differs, so a pull request merged later, or a line proven in a later chunk, shows up there. The delivery note is posted once per chunk, so it cannot.
 
-Below the acceptance lines:
+Below the acceptance lines, and since v2.39.0 how each was checked under the line itself:
 
 - **`board.show.pullRequests`**, off by default: a "Pull requests" part, one line per chunk, each number a link, the closing one marked.
 - **`board.proof`**, `"off"` by default, a key of its own since `board.show` holds switches:
   - `"summary"` marks each line as checked by a test, walked, coming in a later chunk, not checked, or disputed, with a count such as "5 of 7 checked".
-  - `"steps"` adds how each was checked, in plain words: a test's name, or the walk's note.
+  - `"steps"` adds how each was checked, in plain words: a sentence on what its tests tried, as in [part 6](#6-a-sentence-for-the-client), or the walk's note.
 
 The delivery note gains the count in `"summary"` and `"steps"`. Its words, as every bot word, are in `features/board/lib/voice.mjs`.
 
 ```
+How it was checked: 5 of 7
+✓ You can sign in with your work email.
+    Automated test: We signed in with a listed email and the code sent to it. It opened the home page.
+✓ A wrong password says so.
+    Walked by Sam, the owner, on 20 Dec.
+… The account page lists your brands.
+    Not checked yet: planned for a later part of the work.
+– The sign-in page remembers your email.
+    Not checked on its own.
+
 Pull requests
 CH-12: #101, #104, #107 (closed it)
 CH-15: #112
-
-How it was checked: 5 of 7
-✓ You can sign in with your work email. Checked by a test.
-✓ A wrong password says so. Walked by Sam, the owner, on 20 Dec.
-… The account page lists your brands. Coming in CH-15.
-– The sign-in page remembers your email. Not checked on its own.
 ```
 
 **Edits notify.** With the list on, each follow-up's merge edits the pinned comment, which may notify the people following the item; [board-sync.md](board-sync.md) accepted that while edits were rare. Step 2 tries the links and the edits on a test board first, as `checkKept` does for the markup monday changes.
@@ -151,11 +155,27 @@ How it was checked: 5 of 7
 ### 5. What stays off the board
 
 - **Off by default.** Both parts stay off until the owner turns them on.
-- **Each line checked.** A test's name and a walk's note pass the same check as a work item's text, no ID, link, or path, so a spec ID, a SEC rule, or a fixture's name never reaches the client.
-  - A line that fails reads "Checked by a test" or "Walked".
+- **Each line checked.** A sentence and a walk's note pass the same check as a work item's text, no ID, link, or path, so a spec ID, a SEC rule, or a fixture's name never reaches the client.
+  - A line that fails reads "Checked by an automated test" or "Walked".
 - **Who walked it.** A walk shows the person's name from `people` and their role, such as "Sam, the owner". A name not in `people`, or one that fails the line check, shows the role alone.
 - **The "Never" list** in [board-sync.md](board-sync.md#what-never-goes-on-the-board) stays as it is.
 - **SECURITY.md** adds both parts to what `wf board` sends to monday, and, with the list on, the board sync's call to `api.github.com` with `pull-requests: read` in the job that holds the monday token.
+
+### 6. A sentence for the client
+
+From v2.11.0, `"steps"` gave the client a test's name. On a consumer project's first sign-in chunk, 8 of 12 checked lines read only "Checked by a test.", since `testsIn` read no Python, and the other 4 gave a developer's words. The owner's call on 2026-12-31: each says in plain words what was tried and what happened.
+
+- **Written, not worked out.** No command can say what a test shows, so the agent closing the chunk writes the sentence from the test's code, and whoever reviews the pull request reads it beside the test's name.
+- **In the proof file,** a part of its own, `## Client sentences`, as the walks are: `| Line | Sentence | Stamp |`. `wf testdata sentences --chunk <id>` keeps the rows. A rewrite keeps every part, one this version does not know too.
+- **The stamp** is two hashes: the line's words, and the text of the tests that prove it, without white space and lines that are all comment. Once it no longer fits, the command marks the sentence `REREAD:`, and the board leaves it out.
+  - The board checks the first itself, so a reworded line never stands over a sentence written for its old words. It cannot see the tests, so doc:check warns of those.
+  - It cannot see a change in a helper or a fixture the test uses.
+  - A rename changes it too. In 490 commits of one project, 53 would have asked for a second reading, about two in three of them for nothing that matters. That is why the mark comes off by hand, with no other step.
+- **Held at the chunk end** by the chunk's trace, so by `checksProven`, as `testdata.chunkChecks` says, while the board is on and `board.proof` is `"steps"`. A follow-up to a chunk closed with none is told, not held.
+- **`wf doc:check` only warns:** of a chunk the branch closes with one missing, of a done chunk's whose tests or words the branch changed or whose mark it left on, and of a line another chunk's file left to one the branch closes. With no sentence, the board still says something true.
+- **Copied within a story.** A later chunk of the same story lists every line again, so its rows start from the last chunk's sentences. The board shows the last done chunk's, and the command says when that is another.
+- **Never a test's name on the board,** and "Automated test:" before each sentence, since a walk's note, a person's own words, may say "We" too.
+- **A stand-in is said** in the sentence. No check can tell, so the command and [four-steps.md](../../sync/workflow/four-steps.md) ask for it.
 
 ## Steps
 
@@ -163,5 +183,6 @@ How it was checked: 5 of 7
 2. **The pull request list**, built in v2.9.0. `prs.mjs` reading every chunk's pull requests from history in one pass, keeping `chunkPrs` as the fallback; `board.show.pullRequests`, the pinned comment's part, and the bounded branch-name lookup with its permission. The try on a test board is the owner's, with the switch on.
 3. **The proof file**, built in v2.10.0. `logs.proof`, written by `wf done chunk` on a passing run through testdata's `afterDone`; the trace names its tests; `wf ask record` keeps each walk of a chunk's sign-off page, by the line's ID, in the file's Walks part. The E2E run that covered a story waits: `logs.e2eRuns` names journeys, not stories.
 4. **The proof on the board**, built in v2.11.0. `board.proof`, the pinned comment's part with each line checked, read from the committed proof files, and the count in the delivery note. Like step 2's list, the part's try on a test board is the owner's.
+5. **A sentence for the client**, built in v2.39.0. `wf testdata sentences`, the chunk end that waits on them, doc:check's warnings, each result under its line in the pinned comment, and Python and `it.each` tests by name.
 
 Each step is a release of its own. Step 1 helps from the day it ships, and step 2 needs it for exact lists.

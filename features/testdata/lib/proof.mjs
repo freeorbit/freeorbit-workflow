@@ -10,21 +10,27 @@ import { readText } from "../../config/lib/config.mjs";
 import { RULE_ID } from "../../docs/lib/ids/ids.mjs";
 import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
 import { cell, proofPath, readWalks, withPart } from "../../docs/lib/logs/proof.mjs";
-import { chunkTrace, testsCiting } from "./trace.mjs";
+import { chunkTrace, provingTests, testsCiting } from "./trace.mjs";
 
 const SHOWN = 3;
 
-/** A test as the proof names it: its name, a Rust test's snake_case read as words, then its file and line; a whole file by its path. */
-const testWords = (test) => `${test.name ? `"${test.path.endsWith(".rs") ? test.name.replace(/_/g, " ") : test.name}" in ` : "the test file "}${test.path}${test.line ? `:${test.line}` : ""}`;
-const tests = (list) => `${list.slice(0, SHOWN).map(testWords).join("; ")}${list.length > SHOWN ? `; and ${list.length - SHOWN} more` : ""}`;
+/** A test's name as words: a Rust or Python test's snake_case read as such, without Python's `test_`. */
+function nameWords({ path, name }) {
+  if (path.endsWith(".py")) return name.replace(/^test_*(?=.)/, "").replace(/_/g, " ");
+  return path.endsWith(".rs") ? name.replace(/_/g, " ") : name;
+}
+/** A test as the proof names it: its name, then its file and line; a whole file by its path. */
+const testWords = (test) => `${test.name ? `"${nameWords(test)}" in ` : "the test file "}${test.path}${test.line ? `:${test.line}` : ""}`;
+/** The tests that prove a line, by name: the first `shown`, and how many more. */
+export const testsWords = (list, shown = SHOWN) => `${list.slice(0, shown).map(testWords).join("; ")}${list.length > shown ? `; and ${list.length - shown} more` : ""}`;
 const walkWords = (walk) => [walk.who, walk.date].filter(Boolean).join(", ") + (walk.note ? `: "${walk.note}"` : "");
 
 /** How one sorted line or rule was proven, as [how, by], from the trace's sort, the tests that cite it, and the walks. */
 function howProven(kind, at, cites, walks) {
   const walk = walks.get(at.id);
   if (kind === "proven") {
-    if (cites.get(at.id)?.length) return ["test", tests(cites.get(at.id))];
-    if (RULE_ID.test(at.by) && cites.get(at.by)?.length) return [`test of ${at.by}`, tests(cites.get(at.by))];
+    const { tests, rule } = provingTests(cites, at.id, at.by);
+    if (tests.length) return [rule ? `test of ${rule}` : "test", testsWords(tests)];
     // Walked only as its By says, and as the sign-off page kept it: an objection is said, never shown as a pass.
     if (/^walked\s/i.test(at.by)) return walk?.verdict === "object" ? ["objected", walkWords(walk)] : ["walked", walk ? walkWords(walk) : at.by];
     return ["test", "a test cites it"];
