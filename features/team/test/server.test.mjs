@@ -161,6 +161,31 @@ test("the team server: nothing without signing in, an invite link signs a browse
   }
 });
 
+test("a publish cut off midway frees the server for the next one", async () => {
+  const s = await server();
+  try {
+    const sam = await s.enroll({ name: "sam", role: "designer", projects: ["atlas"] });
+    assert.equal((await s.publish(sam.token, page("pick"))).status, 200);
+    const path = "/__team/api/atlas/pick";
+    // Asks until the answer is, or is not, the 503 a publish gets while another is on.
+    const until = async (busy) => {
+      for (const end = Date.now() + 5000; Date.now() < end; await new Promise((done) => { setTimeout(done, 50); })) {
+        const { status } = await s.call(path, { method: "PUT", token: sam.token, body: {} });
+        if ((status === 503) === busy) return status;
+      }
+      return "no change in 5 s";
+    };
+    const cut = httpRequest({ host: "127.0.0.1", port: s.port, path, method: "PUT", headers: { Host: "asks.test", Origin: "http://asks.test", Authorization: `Bearer ${sam.token}`, "Content-Type": "application/json", "Content-Length": 1000 } });
+    cut.on("error", () => {});
+    cut.write("{");
+    assert.equal(await until(true), 503, "one publish at a time");
+    cut.destroy();
+    assert.equal(await until(false), 422, "read, and refused for what it holds");
+  } finally {
+    await s.close();
+  }
+});
+
 test("a client sees and answers only the pages for them; answers keep who gave them, and outlast a restart", async () => {
   const dir = mkdtempSync(join(tmpdir(), "wf-team-"));
   let s = await server(dir);
