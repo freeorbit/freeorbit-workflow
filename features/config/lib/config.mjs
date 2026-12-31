@@ -96,7 +96,7 @@ export const CHOICES = {
   },
   "board.proof": {
     off: "not shown",
-    summary: "each line marked checked by a test, walked and by whom, coming later, disputed, or not checked, with the count, which the delivery note gives too",
+    summary: "each line marked checked by a test, walked and by whom, coming later, disputed, not checked, or with no separate check by choice, with the count, which the delivery note gives too",
     steps: "as summary, with a sentence on what each test tried, a dated try of the real thing, and a walk's note as well",
   },
   "screens.runs.review.show": SHOW,

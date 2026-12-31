@@ -22,11 +22,11 @@ export const CLOSED_IT = "(closed it)";
 /** The line under the list when the pull requests from before the Track: line could not be read. */
 export const PULLS_PARTIAL = "Older pull requests are listed only by the one that closed each chunk.";
 
-/** The line above the acceptance criteria saying how many were checked, while board.proof is on; each says how under it. */
-export const proofHeading = (checked, total) => `How it was checked: ${checked} of ${total}`;
+/** The line above the acceptance criteria saying how many were checked, while board.proof is on; each says how under it. Those the team chose to leave without a check, `chosen`, are named, so they do not read as missed. */
+export const proofHeading = ({ checked, chosen, total }) => `How it was checked: ${checked} of ${total}${chosen ? ` checked, ${chosen} with no separate check` : ""}`;
 
-/** The mark before each acceptance line then: checked, coming later, disputed, or not checked. */
-export const PROOF_MARKS = { checked: "✓", coming: "…", disputed: "✗", unchecked: "–" };
+/** The mark before each acceptance line then: checked, coming later, disputed, left without a check by choice, or not checked. */
+export const PROOF_MARKS = { checked: "✓", coming: "…", disputed: "✗", chosen: "–", unchecked: "–" };
 
 /** "Sam, the owner", "Sam", "the owner", or "", from a walk's person, each part already checked. */
 const walker = ({ name, role }) => (name && role ? `${name}, the ${role}` : name || (role ? `the ${role}` : ""));
@@ -52,13 +52,17 @@ export const PROOF_SAID = {
   // Its proof was left to a later chunk, whether or not the line is built, so it never says "not built".
   later: () => "Not checked yet: planned for a later part of the work.",
   disputed: () => "Being looked at again: a check and the line disagree.",
+  // It never says "low risk": all the kit knows is that nobody marked the line high.
+  chosen: () => "No separate check for this one. We focus our checks on the points with the most risk.",
+  // No proof file names the line, so nobody is known to have chosen anything.
   unchecked: () => "Not checked on its own.",
   notYet: () => "Not checked yet.",
 };
 
-/** What the three words that say a line was not checked become above a live check, which tried some of it and settles nothing. */
+/** What the words that say a line was not checked become above a live check, which tried some of it and settles nothing. */
 export const PROOF_SAID_TRIED = new Map([
   [PROOF_SAID.later(), "Not fully checked yet: the rest is planned for a later part of the work."],
+  [PROOF_SAID.chosen(), "No separate check for this one, but we have tried it."],
   [PROOF_SAID.unchecked(), "Not fully checked."],
   [PROOF_SAID.notYet(), "Not fully checked yet."],
 ]);
@@ -70,9 +74,11 @@ const TRIED = { live: "on the live system", test: "on a test system", drill: "in
  */
 export const triedLine = ({ where, date, said }) => `Tried ${TRIED[where]} on ${date}: ${said}`;
 
-/** The delivery note's line saying how many of the story's lines were checked, while board.proof is on. */
-export const checkedLine = ({ checked, total }) =>
-  total === 1 ? `Its acceptance criterion was ${checked ? "" : "not yet "}checked; the pinned comment says how.` : `${checked} of its ${total} acceptance criteria ${checked === 1 ? "was" : "were"} checked; the pinned comment says how.`;
+/** The delivery note's line saying how many of the story's lines were checked, and how many the team chose to leave without a check, while board.proof is on. */
+export const checkedLine = ({ checked, chosen, total }) => {
+  if (total === 1) return chosen ? "Its acceptance criterion has no separate check; the pinned comment says more." : `Its acceptance criterion was ${checked ? "" : "not yet "}checked; the pinned comment says how.`;
+  return `${checked} of its ${total} acceptance criteria ${checked === 1 ? "was" : "were"} checked${chosen ? `, and ${chosen} ${chosen === 1 ? "has" : "have"} no separate check` : ""}; the pinned comment says how.`;
+};
 
 /** The heading before v0.34.0, when it led the comment; a comment with it is still found, and edited to the new shape. */
 const OLD_HEADING = `${MARK} ${HEADING}`;

@@ -4,6 +4,24 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.42.0: a line with no check of its own reads as a choice
+
+With `testdata.chunkScope` at `"high"`, a line nobody marked high-risk may have no test, by choice. The client read "Not checked on its own." under it, as if it had been missed.
+
+### Upgrading
+
+1. Pin `v2.42.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Nothing to set. While `board.proof` is on, the next `npx wf board sync` edits the pinned comment of each story with such a line, which may notify the people following it. `npx wf board plan` lists them first.
+3. Everyone upgrades together, the board's CI job too: a sync on an older version puts the old words back.
+
+### Changed
+
+- **A line the proof file says was not checked,** as nobody marked it high-risk, reads "No separate check for this one. We focus our checks on the points with the most risk." Above a live check, it reads "No separate check for this one, but we have tried it."
+- **The count names those lines apart:** "How it was checked: 2 of 5 checked, 3 with no separate check". The delivery note does too. With none, both read as before.
+- **Such a line reads "Not checked yet."** while another chunk of its story is open, which may still test it, and when it was marked high-risk after its chunk was done.
+- **A line someone walked and signed off** reads "Walked by", and counts as checked, even where the proof file says it was not checked.
+- **A line no proof file names** still reads "Not checked on its own."
+
 ## v2.41.0: plan risky work, and see all of a chunk's evidence on one page
 
 A plan for risky work was made only when someone thought of it, runs of the real thing went unwritten, and what shows a chunk works was spread over a dozen files. Now the agent offers a plan where one helps, a run has one table to go in, and one page gathers it all, with what is missing first.

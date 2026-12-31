@@ -39,7 +39,7 @@ function pullsHtml(pulls) {
 
 /**
  * The pinned comment's HTML for a story, with its pull requests when `pulls` lists any. With `proof`, storyProof's
- * { lines, checked, total }, each acceptance line has its mark, and how it was checked under it, after its own sub-points.
+ * { lines, checked, chosen, total }, each acceptance line has its mark, and how it was checked under it, after its own sub-points.
  */
 export function commentHtml(story, botName = "Orbit", pulls = null, proof = null) {
   const how = new Map((proof?.lines ?? []).map((line) => [line.id, line]));
@@ -51,7 +51,7 @@ export function commentHtml(story, botName = "Orbit", pulls = null, proof = null
   // A line taken out keeps its place in the story so no ID moves; the client is shown only what is promised.
   const items = story.acceptance.filter((line) => !line.removed).map(item).join("");
   // The count has a line of its own: sync finds the comment by a line that is HEADING alone.
-  const count = how.size ? `<p><strong>${escapeHtml(proofHeading(proof.checked, proof.total))}</strong></p>` : "";
+  const count = how.size ? `<p><strong>${escapeHtml(proofHeading(proof))}</strong></p>` : "";
   return `<blockquote><p>${MARK} ${escapeHtml(pinnedNote(botName))}</p></blockquote><p><strong>${HEADING}</strong></p><p>${inline(story.as)}</p>${count}${items ? `<ul>${items}</ul>` : ""}${pullsHtml(pulls)}`;
 }
 
@@ -123,7 +123,7 @@ export function wanted(context, { git = () => "", env = {}, pulls = null } = {})
       // The pull request of the lane finished last, or null; sync never clears a link it cannot work out.
       pr: pr ? { url: `${repo}/pull/${pr.number}`, text: `#${pr.number}` } : null,
       delivery,
-      checked: proof ? { checked: proof.checked, total: proof.total } : null,
+      checked: proof ? { checked: proof.checked, chosen: proof.chosen, total: proof.total } : null,
       // Built, with lines to check, and no proof file says how one was proven: the comment leaves the part out, so the run says it.
       unproven: Boolean(proofs) && !proof && !story.removed && status === "done" && story.acceptance.some((line) => !line.removed),
       story,
