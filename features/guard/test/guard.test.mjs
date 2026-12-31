@@ -560,3 +560,9 @@ test("the guard's root is the project or a worktree of it with a workflow config
   assert.equal(rootOf(forged, main), main, "another worktree's git folder, whose way back leads to that worktree");
   rmSync(top, { recursive: true, force: true });
 });
+
+test("the evidence page, which holds the stories' lines, is kept from a blind agent as the stories are, and the scans beside it are not", () => {
+  for (const [tool, input] of [["Read", { file_path: "/p/.cache/evidence/CH-02.md" }], ["Grep", { pattern: "code", path: "/p/.cache/evidence/CH-02.md" }], ["Grep", { pattern: "code", path: "/p/.cache/evidence" }], ["Grep", { pattern: "code", path: "/p/.cache" }]]) assert.ok(call("code-reviewer", tool, input), `${tool} ${JSON.stringify(input)}`);
+  assert.equal(call("code-reviewer", "Read", { file_path: "/p/.cache/review-scan/scope.txt" }), null);
+  assert.equal(call("code-reviewer", "Grep", { pattern: "x", path: "/p/.cache/review-scan" }), null);
+});

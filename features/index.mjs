@@ -23,7 +23,7 @@ const load = createRequire(import.meta.url);
 
 /**
  * Each hook an always-on part calls a feature through, features/<id>/<name>.mjs, and the names it may export: doc:check
- * and doc:facts call docchecks.mjs; the tracks gates.mjs, its afterDone once wf done passes, and the screens its coversHead; wf doctor doctor.mjs, review's open findings while it is off too; ask pages
+ * and doc:facts call docchecks.mjs; the tracks gates.mjs, its afterDone once wf done passes, and the screens its coversHead; wf evidence evidence.mjs, the feature's part of a chunk's page; wf doctor doctor.mjs, review's open findings while it is off too; ask pages
  * and wf question asks.mjs, team's to publish and wait, and review's for the ledger's open findings; wf github sync, wf init, and wf doctor files.mjs, the files a feature writes into a project:
  * its GitHub workflows, the checks they require, and its starter docs. A feature's commands.mjs and choose.mjs are found
  * by their own callers.
@@ -32,6 +32,7 @@ export const HOOKS = {
   docchecks: ["problems", "warnings", "status"],
   files: ["workflows", "problems", "required", "workflowState", "starterTemplates"],
   gates: ["gates", "coversHead", "afterDone"],
+  evidence: ["evidence"],
   doctor: ["ledgerLine", "openCount"],
   asks: ["closeQuestion", "framePictures", "openFindings", "pageAddress", "publishPage", "publishRecorded", "removePage", "runTeamQuestion", "sendLive", "sendMore", "sendReply", "teamFor", "teamOf", "Unreachable", "waitTeam"],
 };
@@ -96,11 +97,11 @@ export const FEATURES = (() => {
 
 /** The parts no switch turns off: the docs system, the tracks, the hooks, setup, and the guard's work. */
 export const ALWAYS_ON = {
-  commands: ["doc:find", "doc:facts", "doc:check", "roles", "ai:sync", "ai:check", "docs", "id", "github", "decision", "question", "signoffs", "ready", "done", "init", "doctor", "tools", "check", "hooks", "config", "features", "ask", "view", "choose"],
+  commands: ["doc:find", "doc:facts", "doc:check", "roles", "ai:sync", "ai:check", "docs", "id", "github", "decision", "question", "signoffs", "ready", "done", "plan", "evidence", "init", "doctor", "tools", "check", "hooks", "config", "features", "ask", "view", "choose"],
   skills: ["commit", "pull-request", "handoff", "handoff-resume", "doc-find", "workflow-config", "workflow-init", "workflow-doctor", "ask-page"],
   agents: [],
   docs: ["ai-tools", "asking", "branches", "build-order", "efficiency", "four-steps", "ids", "overview", "tools", "writing-docs", "root/AGENTS", "root/CLAUDE"],
-  gates: ["onBranch", "quickPaths", "quickCheck", "fullCheck", "docCheck", "signoffs", "chunkNamed", "followUpDone", "rowFound", "waitsDone", "contractCheck", "contractBreaking", "idClashes", "modelMatches"],
+  gates: ["onBranch", "quickPaths", "quickCheck", "fullCheck", "docCheck", "signoffs", "chunkNamed", "followUpDone", "rowFound", "waitsDone", "planned", "contractCheck", "contractBreaking", "idClashes", "modelMatches"],
   config: ["project", "team", "kind", "people", "roles", "scopes", "areas", "decisions", "docs", "ids", "stories", "buildOrder", "logs", "efficiency", "decisionTopics", "design", "github", "tracks", "check", "lanes", "branches", "commits", "ai", "hooks", "growth", "extensions", "features", "ask"],
 };
 

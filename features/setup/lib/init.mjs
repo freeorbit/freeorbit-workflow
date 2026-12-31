@@ -149,7 +149,7 @@ function buildOrderFiles(config) {
         buildOrder.groups.flatMap((group) => [`### ${group}`, "", "None.", ""]),
       ),
     ],
-    ...areas.map((area) => [areaFile(area), lines(`# ${area.id} build order`, "", `The ${area.id} area's chunk notes: what a chunk row in the [build order](${rel(areaFile(area), order)}) holds that its row has no room for. A done chunk keeps a one-line note.`, "", "## Chunk notes", "", "None yet.")]),
+    ...areas.map((area) => [areaFile(area), lines(`# ${area.id} build order`, "", `The ${area.id} area's chunk notes: what a chunk row in the [build order](${rel(areaFile(area), order)}) holds that its row has no room for. A done chunk keeps a one-line note, and its Plan: and Runbook: lines.`, "", "## Chunk notes", "", "None yet.")]),
     [buildOrder.done, lines("# Finished chunks", "", "Every finished chunk, with what it delivered, newest last. Ids name a chunk and are not always the build sequence.", "", `| ${doneColumns.join(" | ")} |`, `|${" --- |".repeat(doneColumns.length)}`)],
   ];
 }

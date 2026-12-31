@@ -4,7 +4,7 @@
 // status word, a paragraph or bullet too long to read at a glance, and a date
 // after today where a date says when something was written, and a question
 // log out of its table shape, and a kind or story Risk line the kit does not
-// know, a plan doc out of its shape, and an area past Step 3 with no data model. Its warnings, which never fail it, flag test data past its sizes, and an area that finished Step 3 before data models with none. A project adds its
+// know, a plan doc out of its shape, and an area past Step 3 with no data model. Its warnings, which never fail it, flag test data past its sizes, and an area that finished Step 3 before data models with none, a run with a cell left blank, and an open chunk's plan out of its shape. A project adds its
 // own checks through `extensions` in its config.
 
 import { existsSync, readdirSync } from "node:fs";
@@ -14,6 +14,9 @@ import { matcher } from "../../config/lib/config.mjs";
 import { loadExtensions } from "./extensions.mjs";
 import { decisionProblems } from "./logs/decisions.mjs";
 import { questionProblems, questionWarnings } from "./logs/questions.mjs";
+import { recordDocs } from "./logs/records.mjs";
+import { runWarnings } from "./logs/runs.mjs";
+import { chunkPlanWarnings } from "./chunkplan.mjs";
 import { readPlanDocs, workItemProblems } from "./plan.mjs";
 import { docProblems, ownText, syncedFiles } from "./sync/sync.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
@@ -373,5 +376,6 @@ export async function problems(context, today = latestToday()) {
 export function warnings(context) {
   const present = new Set(context.tracked);
   const added = hooks("docchecks", featuresOn(context.config, context.root)).flatMap((feature) => feature.warnings?.(context) ?? []);
-  return [...added, ...questionWarnings(context, localToday()), ...dataModels(context, (path) => present.has(path), { shape: true }).warnings];
+  const plans = [...chunkPlanWarnings(context), ...runWarnings(recordDocs(context), context.files, latestToday())];
+  return [...added, ...plans, ...questionWarnings(context, localToday()), ...dataModels(context, (path) => present.has(path), { shape: true }).warnings];
 }

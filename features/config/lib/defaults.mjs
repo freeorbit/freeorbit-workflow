@@ -415,6 +415,8 @@ export const DEFAULTS = {
     quickPaths: ["docs/**", "**/*.md", "tools/**", ".claude/**", ".opencode/**", ".workflow/**", ".github/**"],
     // Paths inside those that are still not quick, besides the story files: test-data specs feed the generator's tests.
     notQuick: ["docs/**/test-data/**"],
+    // Whether a chunk's work beyond its stories is planned first: "off", "suggest", or "mandatory", a plan or a reason for none.
+    plan: "suggest",
   },
   check: {
     // The project's checks for wf check, in order: { name, command, slow?, paths? }; a slow step runs only with --all,
@@ -619,6 +621,8 @@ export const REASONS = {
   "disk.stale.days":
     "A dependency change leaves old binaries behind under new names; a week keeps what any current branch still links, judged by when a file was last read or written, since cargo reads a unit it reuses without writing it, and cargo rebuilds the rest from local sources.",
   "tracks.notQuick": "A test-data spec is a doc, but the generator's stamp test reads it, so a one-cell edit there failed the full check (2026-11-10, Freeorbit PR #94); such a change takes the chunk track.",
+  "tracks.plan":
+    "Work on a live system was planned with nothing asking for it, and a chunk of stories alone never needed a plan, so it is offered where it helps and a reason always passes (docs/features/chunk-evidence.md, 2026-12-31).",
   "tracks.quickPaths":
     "Docs, tools, and the workflow's own files change no story or screen, so a fix there needs no chunk start, review, or screen check; anything else is a chunk.",
   "check.steps": "Each project's checks differ by stack, so the kit runs the list and the project names its steps; slow ones wait for --all so a check while working stays quick.",

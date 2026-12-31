@@ -1,0 +1,99 @@
+# A chunk's plans, its runs, and its evidence
+
+How a chunk gets a plan when it needs one, how a run of the real thing is recorded, and how everything that shows the chunk works is gathered on one page. Design, 2026-12-31, built in v2.41.0.
+
+The owner's calls on 2026-12-31:
+
+- a setting has the agent plan a chunk: off, suggest, or mandatory;
+- a plan's steps have IDs with no board set up, and can be put on monday;
+- the evidence is put together at the end;
+- all three parts below ship together;
+- a chunk may have several plans and several runbooks, and so may anything else the page gathers.
+
+## What was found first
+
+A look at three projects on the kit, 117 done chunks, and at what others measured.
+
+- **Risky work was planned already.** Each done chunk that moved a live system had a plan or a runbook, with nothing asking for one. No chunk that only built stories had one.
+- **No drop in rework was seen from a plan.** The planned chunks were the bigger and riskier ones, so it is no fair test. Outside, a written plan helped large changes and did nothing for small ones.
+- **The records were what went missing.** 5 of 14 runbooks held a run anyone could use later, and one move's timing tables were still blank.
+- **What found the faults early was trying the riskiest thing for real, small,** before the rest was built.
+- **A gate on everything makes filler,** which the kit's own past shows, and a warning with no choice in it is not read.
+
+So the plan is offered where it helps, the run has one shape, and the page says first what is missing.
+
+## 1. The plan: `tracks.plan`
+
+| Value | At `wf ready chunk` | At `wf done chunk` |
+| --- | --- | --- |
+| `off` | Nothing | Nothing |
+| `suggest`, the default | With no plan and no reason, an ASK to offer one | With a plan or a runbook, an ASK whether its steps and runs are written up |
+| `mandatory` | FAIL with neither a plan nor a reason for none | The same FAIL, and the ASK |
+
+- **When one helps.** The chunk changes a live system, moves data, needs someone else's hands, or takes several pull requests. Its stories stay in the build order.
+- **A reason passes `mandatory`.** A chunk that only builds stories needs no plan, and one line says so. The gate holds that the question was answered, not that a doc exists.
+- **Only the chunk track.** Never the quick or area track, and never a follow-up, whose chunk is done.
+- **The offer is made before `wf ready`,** with the chunk's other questions, so the owner is asked once.
+
+**Where it is said.** The chunk's note, `### <chunk>` in any file beside the build order, or its row's Detail, which a chunk of no area has too. A `Plan:` and a `Runbook:` line each name one doc or several, or one a bullet; `Plan: none, <why>` says why there is none. A finished chunk's note is cut to one line and keeps these.
+
+**Read with care.** One line may hold links, paths, or both, and may wrap; what names no doc is said, never dropped. A plan still in the template's words is no plan. A line over 2,000 characters is not read.
+
+**Found by name.** A doc named `ch-12-<words>.md`, or `ch-12-13-<words>.md`, is a plan when its first line is `# <Title>: plan`, and a runbook when its name or first line says so. These add to the lines, and never replace them, so naming one plan hides no other. On one project this found the plans of all nine chunks that had one, and no wrong doc.
+
+A plan `board.workItems.plans` does not list is read for its shape as a warning, and only while its chunk is open, so an upgrade fails no project.
+
+## 2. IDs, and monday, with no board set up
+
+A step's `W-` ID never needed the board: `wf id next work <area>` reserves one, and `wf id` finds it. What was missing was a way to see a plan, and to take its steps elsewhere, without one.
+
+`wf plan <chunk or path>` prints a plan's steps, where each stands, and what is wrong in its shape. With `--paste` it prints rows, Step, ID, Status, and Who, with a tab between.
+
+- **Only what a client may read,** and nothing while a cell holds what the board refuses, a hidden character, or a formula.
+- **One plan at a time,** since each numbers its steps from 1.1 and is a group of its own.
+- **Never a plan the board sync writes,** or the client would see each step twice.
+
+## 3. A run's record
+
+One table, in a runbook or a plan, under `## Runs`:
+
+| Date | Where | Tried | What happened | Differed |
+| --- | --- | --- | --- | --- |
+| 2026-12-31 | drill | Restored last night's backup | Back in 14 minutes, every table there | Step 3 needed a second login |
+
+- **Where** is `live`, `test`, or `drill`, as a live check's is.
+- **A runbook several chunks follow** holds all their runs, so a row that names only another chunk is left to that one.
+- **An older record in its own shape is left alone.** `wf doc:check` warns only in a table with these five columns, and the page links the other kind by its heading.
+
+## 4. The page: `wf evidence --chunk <id>`
+
+It writes `.cache/evidence/<chunk>.md`, which git ignores, and prints its top. It is built from the repository each time, so it cannot go out of date, and nothing reads it back. It is no gate.
+
+Its top is for a person who is no developer: the chunk's sentence for the client, a plain sentence for each part, and what is still missing. The tables come after it, for the team.
+
+| Part | From | Missing when |
+| --- | --- | --- |
+| Checks | The proof file: each line, walk, sentence, and bypass | A line is unproven, disputed, or waits for a person; a done chunk's was never written |
+| Runs | The chunk's runbooks and plans, rows elsewhere that name it, and live checks | A row has a blank; a done chunk's runbook has no run |
+| Code review | The ledger files its pull requests added, and each finding's status now | A finding is open and not put off, or no review ran |
+| Screens | The screen lists | No check opens a done chunk's frame |
+| Plans | Each plan, with its own count | A step of a done or waiting chunk says Now, Next, or Waiting |
+| Pull requests | The `Track:` lines on the base branch, as far as this branch has it | Never |
+| Questions | The open log, and the tables in its merged pull requests | One is open |
+| Client feedback | The feedback log | A point on its stories has no decision |
+
+- **Why the review is read at the merge.** A ledger file says its branch and not its chunk, and `wf ledger prune` folds old ones by the week. The commit that added the file has the chunk on its `Track:` line.
+- **A practice is not a try.** The top counts `live`, `test`, and `drill` apart, and gives what differed in the last run in its own words, so a run that failed never reads as one that worked.
+- **Not known is not missing.** Records began at different times. A chunk from before the `Track:` line says "Not known", never that nothing was done.
+- **A chunk in lanes** gets a page for each lane, and one over them all.
+- **Each feature gives its own part,** through the hook `evidence.mjs`, so a part is there while its feature is on. The always-on parts are built in `features/tracks/lib/evidence.mjs`, so a bypass shows with test data off. The reader of the `Track:` lines moved from the board to `features/git/lib/prs.mjs`.
+
+## What is not built
+
+- **No gate on a run's record.** The kit cannot tell that a chunk changed a live system, and a deploy often comes after the merge.
+- **No commit of the page.** A copy goes stale the day after.
+- **No word on a plan's quality.** The gate sees a doc, not whether it is any good.
+- **No end-to-end test runs.** Their log names areas and journeys, not chunks; what they find is in the ledger, which the page has.
+- **CI and deploy links, and `wf done chunk`'s own results,** come next.
+
+After ten chunks with the setting on, compare them with the ten before, and drop the setting if nothing got better.

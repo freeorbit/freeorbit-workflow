@@ -132,6 +132,11 @@ export const CHOICES = {
     fail: "a rule with no Type fails the check",
   },
   ...Object.fromEntries(FEATURE_IDS.map((id) => [`features.${id}`, SWITCH])),
+  "tracks.plan": {
+    off: "nothing is asked",
+    suggest: "wf ready chunk asks for a plan to be offered where one may help, and skipping it holds nothing up",
+    mandatory: "wf ready chunk and wf done chunk fail while the chunk has neither a plan nor a reason for none",
+  },
   "review.gates.commit": {
     off: "no review at a commit; the review stays at chunk end and, with review.gates.pr, at each pull request",
     light: "the commit skill reviews each code commit with a light run, and commits the ledger after it",
@@ -468,7 +473,11 @@ export const LIST_FILES = ["ls-files", "-z", "--cached", "--others", "--exclude-
  */
 export function project(cwd = process.cwd()) {
   const root = projectRoot(cwd);
-  const config = loadConfig(root);
+  return projectWith(root, loadConfig(root));
+}
+
+/** project, for a caller that has the root and the config already, such as the tracks. */
+export function projectWith(root, config) {
   const links = new Set();
   // A link that leads out of the project is left out, so no reader takes text from outside it. The root is followed once.
   const inRoot = realWithinOf(root);

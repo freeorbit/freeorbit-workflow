@@ -112,6 +112,8 @@ A chunk split into lanes runs chunk start and end once per lane, as in [build-or
 - With the screen check on, run `npx wf screens --gate <this> --start`, as `wf ready chunk` does. It fails a frame of this chunk's stories with no Reach, or `none` naming no chunk. A frame waiting on this chunk is reached in it; one waiting on a later chunk needs the designer's yes below. <!-- wf:feature screens -->
 - Read the status's `Revisit` lines. Each untied question whose trigger may now hold goes to its role in the questions below, and one that holds moves under this chunk's heading. Give a trigger to each question under `No revisit trigger`, or ask its role for one.
 
+- Decide whether the chunk needs a plan, by `tracks.plan`, as in [A chunk's plans and runbooks](writing-docs.md#a-chunks-plans-and-runbooks). When its work goes beyond its stories, offer the owner a short one with the questions below; they may skip it. If they do, or the chunk only builds its stories, write `Plan: none, <why>` in its note.
+
 <!-- wf:local chunk-start -->
 
 - Before building a guard, a check, a tool, or test data to make a check easier, say what it protects, what it costs, and what would show it is not worth keeping. Put it to the owner with the questions below.
@@ -136,7 +138,8 @@ Before the commit proposal, in this order. The parts below say how.
    - When the full check fails only for tests that can run nowhere but CI, and they passed there, a repository admin may bypass it: `npx wf done chunk <chunk> --bypass-full-check "<reason>"`. In a solo project, the one person may.
    - The reason names the tests and the CI run they passed in. Every other check still holds, and the chunk's proof file keeps who, when, and why.
    - Never bypass on your own: only when the owner asks, or says yes to it and gives the reason in chat.
-8. Commit with the `commit` skill, then propose the pull request with the `pull-request` skill.
+8. Run `npx wf evidence --chunk <chunk>`, as in [The evidence](#the-evidence), and put right what it says is missing.
+9. Commit with the `commit` skill, then propose the pull request with the `pull-request` skill.
 
 <!-- wf:feature review -->
 ### The code review
@@ -214,13 +217,21 @@ A chunk that changed UI files or frames also checks its screens:
 - Fix or record each difference it finds before the commit. A difference the designer accepts goes in the frame or the decisions log, never only in the code.
 <!-- /wf:feature screens -->
 
+### The evidence
+
+`npx wf evidence --chunk <chunk>` puts everything that shows the chunk works on one page, `.cache/evidence/<chunk>.md`, with what is still missing at the top. It has the chunk's checks, runs of the real thing, code review, screens, plans, pull requests, and questions, with links to the records.
+
+- **Show its top to the owner** with the pull request: what each part says, and what is missing, in the words it prints.
+- **It is built new each time** and never committed, so run it again after a change, or for a chunk done long ago. A chunk in lanes gets a page for each lane, and one over them all.
+- **It is no gate.** It names what the repository does not show. A run on a live system often comes after the merge, so write it up then, and run this again.
+
 <!-- wf:local chunk-end -->
 
 ### The row, the sign-off, and the pull request
 
 Move the chunk's row in [build-order.md]({{path:buildOrder.file}}#chunks): to Waiting if something about the chunk is left to check, or to [chunks-done.md]({{path:buildOrder.done}}) if not.
 
-- A row moved to the done list gets a Detail of only the date it was built and its pull request, such as `Built 2026-11-26, #297`. Its note in the area's file shrinks to one line.
+- A row moved to the done list gets a Detail of only the date it was built and its pull request, such as `Built 2026-11-26, #297`, and any `Plan:` and `Runbook:` pieces, each a `<br>•` bullet. Its note in the area's file shrinks to one line, and keeps its `Plan:` and `Runbook:` lines.
 - It also gets its "For the client" sentence: what the client can now do, in plain words, with no ids, such as "You can sign in with your work email and password." The client's board posts it when the chunk's stories are built.
 - When the owner checks what is left by hand, ask on a `signoff` page, one check for each `walk` line the trace lists, by its ID, so each is done or objected to with a note.
   - A low-risk line with a `walk` row is on it too. The low-risk lines with no test and no row get one line of text with their count, and no check each.

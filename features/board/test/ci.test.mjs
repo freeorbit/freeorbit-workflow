@@ -11,7 +11,8 @@ import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { githubFiles, syncGithub } from "../../git/lib/github.mjs";
 import { plan } from "../lib/index.mjs";
 import { wanted } from "../lib/wanted.mjs";
-import { chunkPrs, prNumber, runGit, storyPr } from "../lib/prs.mjs";
+import { storyPr } from "../lib/prs.mjs";
+import { chunkPrs, prNumber, runGit } from "../../git/lib/prs.mjs";
 import { repoUrl } from "../../git/lib/remote.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));

@@ -20,7 +20,7 @@ Nothing on the board says how anyone knows the story works.
 
 - **The proof exists at chunk end, and is dropped.** `wf testdata trace --chunk` sorts each acceptance line as proven, walk, later, disputed, unproven, low, or ungated (`chunkChecks`, `features/testdata/lib/trace.mjs`). `wf done chunk` runs its gates (`features/tracks/lib/tracks.mjs`). Both only print.
 - **A walk leaves one word.** Its By cell becomes `walked <chunk>`, set by hand. The sign-off page's answers stay under `.cache/view/ask/`, which `wf disk` may clear, and a local page records no answerer.
-- **One pull request per story.** `chunkPrs` (`features/board/lib/prs.mjs`) takes the commit that first added the chunk's done row and reads `(#N)` from its subject. `storyPr` keeps the one of the lane finished last.
+- **One pull request per story.** `chunkPrs` (`features/git/lib/prs.mjs`) takes the commit that first added the chunk's done row and reads `(#N)` from its subject. `storyPr` keeps the one of the lane finished last.
 
 ### What issue #272 found
 
