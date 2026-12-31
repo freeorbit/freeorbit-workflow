@@ -12,10 +12,10 @@ const PROOF = "docs/log/proof/CH-02.md";
 const proof = (...rows) => withPart("", "CH-02", `Stories: GM-01.\n\n### Story GM-01\n\n| Line | How it was proven | By |\n| --- | --- | --- |\n${rows.map(([line, how, by]) => `| GM-01.${line} | ${how} | ${by} |`).join("\n")}`);
 const PROVEN = proof([1, "test", '"a code" in t.py:2'], [2, "walked", "Sam"], [3, "later", "CH-03"]);
 
-/** The chunk's page made: the exit code, what was printed, and the page. */
+/** The chunk's page made: the exit code, what was printed, and the page. With no environment, so CI's own repository is not the project's. */
 function made(project, chunk = "CH-02", options = {}) {
   const lines = [];
-  const code = runEvidence(project.project(), ["--chunk", chunk], { log: (line) => lines.push(line), today: "2026-12-31", ...options });
+  const code = runEvidence(project.project(), ["--chunk", chunk], { log: (line) => lines.push(line), today: "2026-12-31", env: {}, ...options });
   return { code, lines, page: code ? "" : project.read(`.cache/evidence/${chunk}.md`) };
 }
 const said = ({ lines }, part) => lines.find((line) => line.startsWith(`${part}: `))?.slice(part.length + 2);
@@ -94,6 +94,7 @@ test("the pull requests come from their Track: lines, with the questions they se
   const run = made(project);
   assert.match(said(run, "Pull requests"), /^1 pull request merged, the last on \d{4}-\d\d-\d\d\. This branch, uplink\/ch-02-sign-in, is not merged yet\.$/);
   assert.match(run.page, /\| \[#7\]\(https:\/\/github\.com\/acme\/field-app\/pull\/7\) \|/);
+  assert.match(made(project, "CH-02", { env: { GITHUB_SERVER_URL: "https://github.com", GITHUB_REPOSITORY: "acme/in-ci" } }).page, /\(https:\/\/github\.com\/acme\/in-ci\/pull\/7\)/, "in CI, the repository it says it is in");
   assert.match(run.page, /Other branches named after it, as this clone last saw them: uplink\/ch-02-more\./);
   assert.equal(said(run, "Questions"), "1 asked and answered.");
   assert.match(run.page, /\| Q-009 Which code\? \| Eight digits \| D-GM-001 \|/);

@@ -217,7 +217,7 @@ function pullsPart(ctx) {
   const { commits, since, mine, branch, closed, chunk, config } = ctx;
   const { base } = config.design;
   // The remote is the clone's own word, so only a plain web address makes a link.
-  const remote = repoUrl(ctx.git) ?? "";
+  const remote = repoUrl(ctx.git, ctx.env) ?? "";
   const address = /^https:\/\/[\w.:-]+(?:\/[\w.~-]+)+$/.test(remote) ? remote : "";
   const last = commits[0]?.at.slice(0, 10);
   const here = mine ? `This branch, ${branch}, is not merged yet.` : "";
@@ -246,7 +246,7 @@ function questionsPart(ctx) {
 }
 
 /** What the parts are made from: the chunk's row, stories, lines, proof file, and commits, and whether this branch is its own. */
-function gather(context, chunk, { git, on }) {
+function gather(context, chunk, { git, on, env }) {
   const { root, config, tracked, files } = context;
   const read = (path) => (tracked.includes(path) ? files(path) : "");
   const done = read(config.buildOrder.done);
@@ -265,7 +265,7 @@ function gather(context, chunk, { git, on }) {
   // Its own branch is named for it, or is the one that closes it.
   const mine = Boolean(parted) && (branchNames(branch, chunk) || (closed && !findChunk([textAt(root, parted, config.buildOrder.done)], chunk)));
   return {
-    ...context, on, git, chunk, row, closed, stories,
+    ...context, on, git, env, chunk, row, closed, stories,
     // A lane that is done may leave steps to one that is not.
     whole: closed && !openChunks(read(config.buildOrder.file)).has(base),
     waiting: !closed && /^waiting\b/i.test(row.status),
@@ -330,7 +330,7 @@ function lanesPage(chunk, pages, today) {
 }
 
 /** `wf evidence --chunk <id>`: write the page, and print its top; 2 for words it does not take, or a chunk no row names. */
-export function runEvidence(context, args, { log = console.log, git = runGit(context.root), on = featuresOn(context.config, context.root), today = localToday() } = {}) {
+export function runEvidence(context, args, { log = console.log, git = runGit(context.root), on = featuresOn(context.config, context.root), today = localToday(), env = process.env } = {}) {
   const [flag, chunk, ...more] = args;
   if (flag !== "--chunk" || !CHUNK_ID.test(chunk ?? "") || more.length) {
     log(USAGE);
@@ -346,7 +346,7 @@ export function runEvidence(context, args, { log = console.log, git = runGit(con
   const say = (text) => log(cleanLine(text));
   const head = git(["rev-parse", "--short", "HEAD"]).trim();
   const pages = (lanes.length ? lanes : [chunk]).map((id) => {
-    const ctx = gather(context, id, { git, on });
+    const ctx = gather(context, id, { git, on, env });
     const made = evidenceParts(ctx);
     writeInside(root, `${FOLDER}/${id}.md`, evidencePage(ctx, made, { today, head }));
     return { ctx, made, todo: made.todo };

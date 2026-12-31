@@ -190,8 +190,9 @@ test("a version or a day in a plan's name is no chunk it is shared with", () => 
 test("a wrong line is said under suggest too, a follow-up is asked nothing, and words from a note cannot move the terminal", () => {
   assert.match(track(repo({ files: { [NOTES]: note("CH-02", "Plan: docs/gone.md") } }), "suggest", "ready").join("\n"), /^OK .*tracks\.plan is suggest: .*names "docs\/gone\.md"/);
   assert.deepEqual(track(repo({ files: { "docs/ch-01-x.md": plan("X", "Done") } }), "suggest", "done", ["chunk", "CH-01", "--follow-up"]), ["SKIP the chunk's work beyond its stories is planned: a follow-up: the chunk is done"]);
+  // Windows lets no file name hold a control character, so there only the words are tried.
   const nasty = "\u001b]0;owned\u0007\u001b[2K\u202Eabc";
-  const project = repo({ files: { [NOTES]: note("CH-02", `Plan: none, small ${nasty}`), [`docs/ch-03-${nasty.replaceAll("/", "")}.md`]: plan(`T${nasty}`, "Done") } });
+  const project = repo({ files: { [NOTES]: note("CH-02", `Plan: none, small ${nasty}`), [`docs/ch-03-${process.platform === "win32" ? "x" : nasty}.md`]: plan(`T${nasty}`, "Done") } });
   assert.doesNotMatch([...track(project, "suggest", "ready"), ...track(project, "suggest", "ready", ["chunk", "CH-03"])].join("\n"), /[\u001b\u0007\u202E]/);
   const lines = [];
   for (const args of [["CH-02"], ["CH-03"], ["CH-03", "--paste"]]) runPlan(project.project(), args, { log: (line) => lines.push(line), warn: (line) => lines.push(line), on: new Set() });
