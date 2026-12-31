@@ -22,16 +22,29 @@ export const CLOSED_IT = "(closed it)";
 /** The line under the list when the pull requests from before the Track: line could not be read. */
 export const PULLS_PARTIAL = "Older pull requests are listed only by the one that closed each chunk.";
 
-/** The line above the acceptance criteria saying how many were checked, while board.proof is on; each says how under it. Those the team chose to leave without a check, `chosen`, are named, so they do not read as missed. */
-export const proofHeading = ({ checked, chosen, total }) => `How it was checked: ${checked} of ${total}${chosen ? ` checked, ${chosen} with no separate check` : ""}`;
+/** The line above how each acceptance line was checked, saying how many of them were; each says where it stands under it. */
+export const proofHeading = (checked, total) => `How it was checked: ${checked} of ${total}`;
 
-/** The mark before each acceptance line then: checked, coming later, disputed, left without a check by choice, or not checked. */
-export const PROOF_MARKS = { checked: "✓", coming: "…", disputed: "✗", chosen: "–", unchecked: "–" };
+/**
+ * The mark before each acceptance line, while board.proof is on, by board.proofMarks: checked, coming later, disputed,
+ * left without a check by choice, or not checked. "color" has PROOF_COLORS too.
+ */
+export const PROOF_MARKS = {
+  color: { checked: "✓", coming: "…", disputed: "↻", chosen: "–", unchecked: "○" },
+  plain: { checked: "✓", coming: "…", disputed: "↻", chosen: "–", unchecked: "○" },
+  none: { checked: "", coming: "", disputed: "", chosen: "", unchecked: "" },
+};
+/** The colour of a mark that has one, green, amber, and red; the others stay as the text is. monday keeps a span's colour (a test board, 2026-12-31). */
+export const PROOF_COLORS = { checked: "#00854d", coming: "#b35c00", disputed: "#c0314b" };
 
 /** "Sam, the owner", "Sam", "the owner", or "", from a walk's person, each part already checked. */
 const walker = ({ name, role }) => (name && role ? `${name}, the ${role}` : name || (role ? `the ${role}` : ""));
-const on = (by, date) => (date ? `${by.includes(",") ? "," : ""} on ${date}` : "");
-const withNote = (note) => (note ? `: "${note.replace(/[.\s]+$/, "")}"` : "");
+/** A sentence's end: the note in quotes, with one end mark inside them, its own or a full stop, or a full stop alone. */
+const withNote = (note) => {
+  const words = note ? note.replace(/[.,;:\s]+$/, "") : "";
+  const ended = /[?!…]["'”’)]*$|\.["'”’)]+$/.test(words);
+  return words ? `: "${words}${ended ? "" : "."}"` : ".";
+};
 const capitalised = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
@@ -43,12 +56,16 @@ export const PROOF_SAID = {
   test: (sentence) => (sentence ? `Automated test: ${sentence}` : "Checked by an automated test."),
   // A test proves the line, in a chunk whose full check was bypassed: the words do not say it passed, as a sentence would.
   covered: () => "Covered by an automated test.",
-  walked: (walk) => `Walked${walker(walk) ? ` by ${walker(walk)}` : ""}${on(walker(walk), walk.date)}${withNote(walk.note)}.`,
+  // A walk on the sign-off page: "walk" is the team's word, so the client reads that someone checked it by hand; "tried" is for a live check, which settles nothing.
+  walked: (walk) => {
+    const by = walker(walk);
+    return `${by ? `${capitalised(by)}${by.includes(",") ? "," : ""} checked this` : "Checked"} by hand${walk.date ? ` on ${walk.date}` : ""}${withNote(walk.note)}`;
+  },
   objected: (walk) => {
     const by = walker(walk);
-    return `${by ? `${capitalised(by)}${by.includes(",") ? "," : ""} objected` : "The walk-through found a problem"}${walk.date ? ` on ${walk.date}` : ""}, so it is being looked at again${withNote(walk.note)}.`;
+    return `${by ? `${capitalised(by)}${by.includes(",") ? "," : ""} objected` : "A check by hand found a problem"}${walk.date ? ` on ${walk.date}` : ""}, so it is being looked at again${withNote(walk.note)}`;
   },
-  toWalk: () => "Waiting for a walk-through.",
+  toWalk: () => "Waiting for someone to check it by hand.",
   // Its proof was left to a later chunk, whether or not the line is built, so it never says "not built".
   later: () => "Not checked yet: planned for a later part of the work.",
   disputed: () => "Being looked at again: a check and the line disagree.",
@@ -62,6 +79,7 @@ export const PROOF_SAID = {
 /** What the words that say a line was not checked become above a live check, which tried some of it and settles nothing. */
 export const PROOF_SAID_TRIED = new Map([
   [PROOF_SAID.later(), "Not fully checked yet: the rest is planned for a later part of the work."],
+  [PROOF_SAID.toWalk(), "Not fully checked yet: someone still has to check it by hand and sign it off."],
   [PROOF_SAID.chosen(), "No separate check for this one, but we have tried it."],
   [PROOF_SAID.unchecked(), "Not fully checked."],
   [PROOF_SAID.notYet(), "Not fully checked yet."],
@@ -70,15 +88,12 @@ export const PROOF_SAID_TRIED = new Map([
 const TRIED = { live: "on the live system", test: "on a test system", drill: "in a practice run" };
 /**
  * A live check, under how its line was checked: where it ran, and its day with the year, since nothing asks for it again
- * once the work moves on. It says "Tried", never "checked" or "walked": it is no sign-off, and it changes no mark.
+ * once the work moves on. It says where it ran, never "checked" or "by hand", as a walk on the sign-off page reads: it is no sign-off, and it changes no mark.
  */
 export const triedLine = ({ where, date, said }) => `Tried ${TRIED[where]} on ${date}: ${said}`;
 
-/** The delivery note's line saying how many of the story's lines were checked, and how many the team chose to leave without a check, while board.proof is on. */
-export const checkedLine = ({ checked, chosen, total }) => {
-  if (total === 1) return chosen ? "Its acceptance criterion has no separate check; the pinned comment says more." : `Its acceptance criterion was ${checked ? "" : "not yet "}checked; the pinned comment says how.`;
-  return `${checked} of its ${total} acceptance criteria ${checked === 1 ? "was" : "were"} checked${chosen ? `, and ${chosen} ${chosen === 1 ? "has" : "have"} no separate check` : ""}; the pinned comment says how.`;
-};
+/** The delivery note's line while board.proof is on and the pinned comment says how the story's lines were checked. It holds when nothing was checked too. */
+export const CHECKED_LINE = "The pinned comment says whether each point was checked, and how.";
 
 /** The heading before v0.34.0, when it led the comment; a comment with it is still found, and edited to the new shape. */
 const OLD_HEADING = `${MARK} ${HEADING}`;
@@ -167,11 +182,11 @@ const paragraphs = (parts) => parts.map((part) => `<p>${part}</p>`).join("");
 
 /**
  * The note on a story's item when it is built: its chunks' For the client
- * sentences, already escaped, how many of its lines were checked when `count`
- * gives it, then the marker. Full on the bot's first comment on the item, short after.
+ * sentences, already escaped, where to read how it was checked when `proven`,
+ * then the marker. Full on the bot's first comment on the item, short after.
  */
-export const deliveredNote = (name, lines, chunks, { short = false, count = null } = {}) => {
-  const checked = count?.total ? [checkedLine(count)] : [];
+export const deliveredNote = (name, lines, chunks, { short = false, proven = false } = {}) => {
+  const checked = proven ? [CHECKED_LINE] : [];
   return quote(
     short
       ? paragraphs([`${MARK} ${name}: built!`, ...lines, ...checked, "Set Client review when you're ready.", deliveredMarker(chunks)])

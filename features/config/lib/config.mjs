@@ -96,8 +96,18 @@ export const CHOICES = {
   },
   "board.proof": {
     off: "not shown",
-    summary: "each line marked checked by a test, walked and by whom, coming later, disputed, not checked, or with no separate check by choice, with the count, which the delivery note gives too",
+    summary: "each line marked checked by a test, walked and by whom, coming later, disputed, not checked, or with no separate check by choice, with the count",
     steps: "as summary, with a sentence on what each test tried, a dated try of the real thing, and a walk's note as well",
+  },
+  "board.proofLayout": {
+    after: "the acceptance criteria first, alone, so they copy clean, then each again with how it was checked",
+    list: "one list, each line in bold with how it was checked as its last point",
+    quoted: "each line in bold, with how it was checked under it in a quote block, which monday shows grey",
+  },
+  "board.proofMarks": {
+    color: "thin: a green ✓ checked, an amber … to come, a red ↻ being looked at again, – no separate check, and ○ not checked",
+    plain: "as color, with no colour",
+    none: "no mark; the words say it",
   },
   "screens.runs.review.show": SHOW,
   "screens.runs.build.show": SHOW,

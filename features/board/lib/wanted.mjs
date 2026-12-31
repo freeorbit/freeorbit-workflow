@@ -10,7 +10,7 @@ import { repoUrl } from "../../git/lib/remote.mjs";
 import { storyPr } from "./prs.mjs";
 import { chunkPrs } from "../../git/lib/prs.mjs";
 import { proofReader, storyProof } from "./proof.mjs";
-import { CLOSED_IT, HEADING, MARK, PROOF_MARKS, PULLS_HEADING, PULLS_PARTIAL, pinnedNote, proofHeading } from "./voice.mjs";
+import { CLOSED_IT, HEADING, MARK, PROOF_COLORS, PROOF_MARKS, PULLS_HEADING, PULLS_PARTIAL, pinnedNote, proofHeading } from "./voice.mjs";
 import { laneOf } from "../../docs/lib/lanes.mjs";
 import { CLIENT, questionRows } from "../../docs/lib/logs/questions.mjs";
 import { storyIds } from "../../docs/lib/shape.mjs";
@@ -24,10 +24,11 @@ export const areaName = (areaId) => capital(String(areaId ?? ""));
  * 2026-11-20), so a comment sent with <code> never matched what monday kept,
  * and was planned for an edit on every run.
  */
-const inline = (text) =>
-  escapeHtml(text)
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+const inline = (text) => coded(text).replace(BOLD, "<strong>$1</strong>");
+/** The same, all bold: one <strong> round it, since one inside another is markup monday may drop. */
+const bold = (text) => `<strong>${coded(text).replace(BOLD, "$1")}</strong>`;
+const BOLD = /\*\*([^*]+)\*\*/g;
+const coded = (text) => escapeHtml(text).replace(/`([^`]+)`/g, "$1");
 
 /** The pinned comment's part listing a story's pull requests, { lines: [{ chunk, prs: [{ number, url, closing }] }], partial }, or "". */
 function pullsHtml(pulls) {
@@ -39,20 +40,37 @@ function pullsHtml(pulls) {
 
 /**
  * The pinned comment's HTML for a story, with its pull requests when `pulls` lists any. With `proof`, storyProof's
- * { lines, checked, chosen, total }, each acceptance line has its mark, and how it was checked under it, after its own sub-points.
+ * { lines }, how each acceptance line was checked goes by `look`, { layout, marks }, which are board.proofLayout and
+ * board.proofMarks, each under a line that counts the checked ones:
+ * - after: the criteria a list of their own, as with no proof, so they copy clean, then a list of each again after its
+ *   mark, in bold, with how it was checked as its points;
+ * - list: one list, each line in bold after its mark, with its sub-points, then how;
+ * - quoted: as list, but a paragraph for each, with how in a quote block, which monday shows grey and italic.
  */
-export function commentHtml(story, botName = "Orbit", pulls = null, proof = null) {
+export function commentHtml(story, botName = "Orbit", pulls = null, proof = null, look = { layout: "after", marks: "color" }) {
   const how = new Map((proof?.lines ?? []).map((line) => [line.id, line]));
-  const item = (line) => {
-    const checked = how.get(line.id);
-    const under = [...line.sub.map(inline), ...(checked ? [checked.said, checked.tried].filter(Boolean).map(escapeHtml) : [])];
-    return `<li>${checked ? `${PROOF_MARKS[checked.mark]} ` : ""}${inline(line.text)}${under.length ? `<ul>${under.map((each) => `<li>${each}</li>`).join("")}</ul>` : ""}</li>`;
+  const listed = (points) => (points.length ? `<ul>${points.map((each) => `<li>${each}</li>`).join("")}</ul>` : "");
+  const subs = (line) => line.sub.map(inline);
+  const said = (line) => [how.get(line.id).said, how.get(line.id).tried].filter(Boolean).map(escapeHtml);
+  const marked = (line, text = line.text) => {
+    const { mark } = how.get(line.id);
+    const drawn = PROOF_MARKS[look.marks][mark];
+    const colour = look.marks === "color" && PROOF_COLORS[mark];
+    return `${drawn && `${colour ? `<span style="color:${colour}">${drawn}</span>` : drawn} `}${bold(text)}`;
   };
   // A line taken out keeps its place in the story so no ID moves; the client is shown only what is promised.
-  const items = story.acceptance.filter((line) => !line.removed).map(item).join("");
-  // The count has a line of its own: sync finds the comment by a line that is HEADING alone.
-  const count = how.size ? `<p><strong>${escapeHtml(proofHeading(proof))}</strong></p>` : "";
-  return `<blockquote><p>${MARK} ${escapeHtml(pinnedNote(botName))}</p></blockquote><p><strong>${HEADING}</strong></p><p>${inline(story.as)}</p>${count}${items ? `<ul>${items}</ul>` : ""}${pullsHtml(pulls)}`;
+  const live = story.acceptance.filter((line) => !line.removed);
+  const alone = () => listed(live.map((line) => `${inline(line.text)}${listed(subs(line))}`));
+  const count = () => `<p><strong>${proofHeading(proof.lines.filter((line) => line.mark === "checked").length, proof.lines.length)}</strong></p>`;
+  const layouts = {
+    // A line's own points are in the list above, so one that ends "shows:" goes without its colon here.
+    after: () => `${alone()}${count()}${listed(live.map((line) => `${marked(line, line.text.replace(/\s*:([*`]*)$/, "$1"))}${listed(said(line))}`))}`,
+    list: () => `${count()}${listed(live.map((line) => `${marked(line)}${listed([...subs(line), ...said(line)])}`))}`,
+    quoted: () => `${count()}${live.map((line) => `<p>${marked(line)}</p>${listed(subs(line))}<blockquote>${said(line).map((each) => `<p>${each}</p>`).join("")}</blockquote>`).join("")}`,
+  };
+  const criteria = how.size ? layouts[look.layout]() : alone();
+  // The heading has a line of its own: sync finds the comment by it.
+  return `<blockquote><p>${MARK} ${escapeHtml(pinnedNote(botName))}</p></blockquote><p><strong>${HEADING}</strong></p><p>${inline(story.as)}</p>${criteria}${pullsHtml(pulls)}`;
 }
 
 /** The open questions the client answers, each { id, question, stories, mailed }; a Story of none names no story, and `mailed` is one a client's email raised, which is never asked on the board. */
@@ -83,8 +101,8 @@ export function storyPulls(lanes, prs, pulls, repo) {
 }
 
 /**
- * What the board should hold for each live story: { id, name, group, values, comment, story, checked }; `pulls` lists
- * every pull request, while board.show.pullRequests is on, and `checked` counts the lines checked while board.proof is.
+ * What the board should hold for each live story: { id, name, group, values, comment, story, proven }; `pulls` lists
+ * every pull request, while board.show.pullRequests is on, and `proven` is whether the comment says how its lines were checked.
  */
 export function wanted(context, { git = () => "", env = {}, pulls = null } = {}) {
   const { config, tracked, files } = context;
@@ -117,13 +135,13 @@ export function wanted(context, { git = () => "", env = {}, pulls = null } = {})
       name: `${story.id} · ${story.title}`,
       group: story.group ? `${area} · ${story.group}` : area,
       values: { storyId: story.id, area: story.area?.id ?? "", status: config.board.statuses[status], chunk: lanes.map((lane) => lane.chunk).join(", "), story: story.as },
-      comment: commentHtml(story, config.board.bot.name, listed, proof),
+      comment: commentHtml(story, config.board.bot.name, listed, proof, { layout: config.board.proofLayout, marks: config.board.proofMarks }),
       // gh failed this once: a comment already on the board keeps its list, so the next run that reads it edits nothing.
       holdComment: Boolean(listed?.partial && pulls.problem && !pulls.lasting),
       // The pull request of the lane finished last, or null; sync never clears a link it cannot work out.
       pr: pr ? { url: `${repo}/pull/${pr.number}`, text: `#${pr.number}` } : null,
       delivery,
-      checked: proof ? { checked: proof.checked, chosen: proof.chosen, total: proof.total } : null,
+      proven: Boolean(proof),
       // Built, with lines to check, and no proof file says how one was proven: the comment leaves the part out, so the run says it.
       unproven: Boolean(proofs) && !proof && !story.removed && status === "done" && story.acceptance.some((line) => !line.removed),
       story,

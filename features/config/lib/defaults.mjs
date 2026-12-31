@@ -505,6 +505,10 @@ export const DEFAULTS = {
     show: { deliveryNotes: true, frames: true, screenshots: true, clientQuestions: true, pullRequests: false },
     // How each acceptance line was checked, from the proof files, in the pinned comment: "off", "summary", or "steps".
     proof: "off",
+    // Where that goes: "after", the criteria alone first, to copy; "list", one list; or "quoted", grey under each line.
+    proofLayout: "after",
+    // The mark by each line: "color", thin, in green, amber, and red; "plain", as the text is; or "none".
+    proofMarks: "color",
   },
   // Each feature's switch: "auto", "on", or "off" (docs/layout/feature-switches.md). auto follows the plugins enabled, or the feature's own setting.
   features: Object.fromEntries(FEATURE_IDS.map((id) => [id, "auto"])),
@@ -517,6 +521,8 @@ export const REASONS = {
   "hooks.blindness": "A blind agent's finding counts only if it did not see what it judges, so the guard holds each to its prompt's reads (audit W-08); off is for mending the guard itself.",
   "board.screenshots.rows": "Every screen-list row naming a story is a screen the client may ask about; the owner can drop the rows with no frame if a story's count gets too long (the owner's call, 2026-11-11).",
   "board.proof": "A client reads how the work was checked only when the owner wants them to, so it starts off; and a test's name is the team's words, so the client never sees one: steps shows a sentence written for them (story-proof.md, 2026-12-31).",
+  "board.proofLayout": "In one list, a promise and how it was checked read as one text, so the client gets the criteria alone first, which copy out clean, and how each was checked in a part of its own (the owner's call, board-sync.md, 2027-01-01).",
+  "board.proofMarks": "A thin tick in green says what is done at a glance; emoji looked blocky beside the text, and grey marks were hard to see (the owner's call, board-sync.md, 2027-01-01).",
   "board.show.screenshots": "A screenshot shows what was built, so it waits for Built: a story still being built would show the client a half-done screen (the owner's call, 2026-11-11).",
   "board.frameMaxBytes": "A frame picture is a screenshot of one screen, well under a megabyte; 5 MB leaves room and stops a stray large file reaching the client, far under monday's own 500 MB.",
   "board.statuses.done": "The repo knows when a story is built, not when the client accepts it, so the last build label says Built and the client's own Client review column says when it is done (the owner's call, 2026-11-11).",

@@ -4,16 +4,17 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { merge } from "../../config/lib/config.mjs";
+import { CHOICES, merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { liveStamp, stampOf, withBypass, withLive, withPart, withSentences, withWalks } from "../../docs/lib/logs/proof.mjs";
 import { lineWords } from "../../docs/lib/logs/live.mjs";
 import { readStories } from "../../docs/lib/stories.mjs";
 import { boardProblems } from "../lib/settings.mjs";
-import { plainOfHtml } from "../lib/items.mjs";
-import { wanted } from "../lib/wanted.mjs";
+import { commentDiff, plainOfHtml } from "../lib/items.mjs";
+import { asMondayKeeps } from "./fixtures/monday-keeps.mjs";
+import { commentHtml, wanted } from "../lib/wanted.mjs";
 import { unprovenLine } from "../lib/proof.mjs";
-import { checkedLine, deliveredNote } from "../lib/voice.mjs";
+import { PROOF_SAID, deliveredNote } from "../lib/voice.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (name) => readFileSync(join(here, "fixtures", name), "utf8");
@@ -41,18 +42,20 @@ function app01(proof, files = { "docs/log/proof/CH-01-fe.md": FE, "docs/log/proo
   return { ...story, text: plainOfHtml(story.comment) };
 }
 
-test("board.proof summary marks each line, the later lane's row winning, with the count and who walked it", () => {
+/** The default marks of a story's lines, in order, from its pinned comment. */
+const marks = (story) => [...story.comment.matchAll(/<li>(?:<span style="color:#\w+">)?([✓…↻–○])(?:<\/span>)? <strong>/g)].map((match) => match[1]).join("");
+
+test("board.proof summary marks each line, the later lane's row winning, and who walked it", () => {
   const story = app01("summary");
-  assert.deepEqual(story.checked, { checked: 4, chosen: 0, total: 5 });
-  assert.match(story.text, /How it was checked: 4 of 5/);
+  assert.equal(marks(story), "✓✓✓✓↻");
   assert.match(story.text, /✓ Given I am not signed in, when I open any page, then I see the sign-in page instead\.\s*Checked by an automated test\./);
-  assert.match(story.text, /✓ Given a wrong password, .*\s*Walked by Sam, the owner, on 20 Dec\./, "the walk the sign-off page kept, by name and role");
+  assert.match(story.text, /✓ Given a wrong password, .*\s*Sam, the owner, checked this by hand on 20 Dec\./, "the walk the sign-off page kept, by name and role");
   assert.match(story.text, /✓ Given 5 failed tries .*\s*Checked by an automated test\./, "CH-01-be's test replaces CH-01-fe's later");
-  assert.match(story.text, /✗ My password is never shown .*\s*Being looked at again: a check and the line disagree\./);
+  assert.match(story.text, /↻ My password is never shown .*\s*Being looked at again: a check and the line disagree\./);
   assert.doesNotMatch(story.text, /tried a wrong password|redirects|G-APP|app\/test/, "summary gives no test name, note, or ID");
-  assert.equal(story.text.match(/Given I am not signed in/g).length, 1, "each line once, with how it was checked under it");
+  assert.equal(story.text.match(/Given I am not signed in/g).length, 2, "among the criteria, and with how it was checked");
   assert.match(story.comment, /<p><strong>Acceptance criteria<\/strong><\/p>/, "the heading sync finds the comment by stays alone on its line");
-  assert.match(story.comment, /<li>✓ Given I am not signed in[^<]*<ul><li>Checked by an automated test\.<\/li><\/ul><\/li>/);
+  assert.match(story.comment, /<\/span> <strong>Given I am not signed in[^<]*<\/strong><ul><li>Checked by an automated test\.<\/li><\/ul>/, "the line in bold, how as its point");
 });
 
 test("board.proof steps gives the sentence written for a line's tests and a walk's note, never a test's name", () => {
@@ -64,7 +67,7 @@ test("board.proof steps gives the sentence written for a line's tests and a walk
   assert.match(text, /✓ Given 5 failed tries .*\s*Checked by an automated test\./, "CH-01-be's row won, so CH-01-fe's sentence is not its");
   const reworded = { "docs/app/user-stories.md": fixture("user-stories.md").replace("when I open any page", "when I open the home page"), ...files };
   assert.match(app01("steps", reworded).text, /when I open the home page, .*\s*Checked by an automated test\./, "a sentence written for the line as it was never stands under other words");
-  assert.match(text, /Walked by Sam, the owner, on 20 Dec: "tried a wrong password twice"\./);
+  assert.match(text, /Sam, the owner, checked this by hand on 20 Dec: "tried a wrong password twice\."/);
   assert.doesNotMatch(text, /old lane|redirects|matches the email|refuses the sixth|app\/test|APP-01\.1/);
   assert.doesNotMatch(app01("summary", files).text, /We opened two pages/, "summary gives the mark and plain words alone");
 });
@@ -77,25 +80,24 @@ test("a sentence with code, an ID, a path, or contact details, or one to read ag
   const text = app01("steps", { "docs/log/proof/CH-01-fe.md": file }).text;
   assert.doesNotMatch(text, /LoginForm|useAuth|REREAD|R-APP|agency/);
   assert.equal(text.match(/Checked by an automated test\./g).length, 5, "each left out, the plain words kept");
-  assert.match(app01("steps", { "docs/log/proof/CH-01-fe.md": walked }).text, /Walked by Sam, the owner, on 20 Dec\./, "a note with a phone number is left out");
+  assert.match(app01("steps", { "docs/log/proof/CH-01-fe.md": walked }).text, /Sam, the owner, checked this by hand on 20 Dec\./, "a note with a phone number is left out");
 });
 
 test("a line left to a later chunk is planned while that chunk is open, and only not checked yet once it is done", () => {
   const later = (by) => app01("summary", { "docs/log/proof/CH-01-fe.md": withPart("", "CH-01-fe", table([["APP-01.1", "later", by]])) }).text;
   assert.match(later("CH-02"), /… Given I am not signed in, .*\s*Not checked yet: planned for a later part of the work\./);
-  assert.match(later("CH-01-fe"), /– Given I am not signed in, .*\s*Not checked yet\.(?!:)/, "CH-01-fe is in the done list");
-  assert.match(later("CH-09"), /– Given I am not signed in, .*\s*Not checked yet\.(?!:)/, "CH-09 was dropped, so nothing is planned");
+  assert.match(later("CH-01-fe"), /○ Given I am not signed in, .*\s*Not checked yet\.(?!:)/, "CH-01-fe is in the done list");
+  assert.match(later("CH-09"), /○ Given I am not signed in, .*\s*Not checked yet\.(?!:)/, "CH-09 was dropped, so nothing is planned");
 });
 
 test("a walker not in people shows by role, an objection is disputed, and a later chunk is coming", () => {
   const fe = withWalks(withPart("", "CH-01-fe", table([["APP-01.3", "walked", "walked CH-01-fe"], ["APP-01.4", "later", "CH-03"], ["APP-01.5", "walk", "on the sign-off page"]])), "CH-01-fe", new Map([["APP-01.3", { chunk: "CH-01-fe", verdict: "done", who: "Kim, designer", date: "2026-12-19", note: "see docs/app/notes.md" }]]));
   const be = withWalks("", "CH-01-be", new Map([["APP-01.5", { chunk: "CH-01-be", verdict: "object", who: "Sam, owner", date: "2026-12-21", note: "the button stays on" }]]));
   const text = app01("steps", { "docs/log/proof/CH-01-fe.md": fe, "docs/log/proof/CH-01-be.md": be }).text;
-  assert.match(text, /Walked by the designer on 19 Dec\./, "Kim is not in people, and the note names a path");
+  assert.match(text, /The designer checked this by hand on 19 Dec\./, "Kim is not in people, and the note names a path");
   assert.match(text, /… Given 5 failed tries .*\s*Not checked yet: planned for a later part of the work\./);
-  assert.match(text, /✗ My password .*\s*Sam, the owner, objected on 21 Dec, so it is being looked at again: "the button stays on"\./, "the walk in the other lane's file counts");
-  assert.match(text, /– Given I am not signed in, .*\s*Not checked on its own\./, "a line no file names");
-  assert.match(text, /How it was checked: 1 of 5/);
+  assert.match(text, /↻ My password .*\s*Sam, the owner, objected on 21 Dec, so it is being looked at again: "the button stays on\."/, "the walk in the other lane's file counts");
+  assert.match(text, /○ Given I am not signed in, .*\s*Not checked on its own\./, "a line no file names");
 });
 
 test("an objection as late as the row stands over a test, an older one does not, and nothing proved reads as not yet", () => {
@@ -105,12 +107,11 @@ test("an objection as late as the row stands over a test, an older one does not,
   ]));
   const be = withPart("", "CH-01-be", table([["APP-01.2", "test", "a test cites it"]]));
   const text = app01("steps", { "docs/log/proof/CH-01-fe.md": fe, "docs/log/proof/CH-01-be.md": be }).text;
-  assert.match(text, /✗ Given I am not signed in, .*\s*Sam, the owner, objected on 20 Dec, so it is being looked at again: "it flickers"\./, "the note's own full stop is dropped");
+  assert.match(text, /↻ Given I am not signed in, .*\s*Sam, the owner, objected on 20 Dec, so it is being looked at again: "it flickers\."/, "the note ends with one full stop, inside its quotes");
   assert.match(text, /✓ The email is matched .*\s*Checked by an automated test\./, "CH-01-be's test is later than CH-01-fe's objection");
-  assert.match(text, /✗ Given a wrong password, .*\s*The walk-through found a problem, so it is being looked at again\./, "an objected row with no walk kept");
+  assert.match(text, /↻ Given a wrong password, .*\s*A check by hand found a problem, so it is being looked at again\./, "an objected row with no walk kept");
   assert.match(text, /✓ Given 5 failed tries .*\s*Checked by an automated test\./, "a rule's test");
-  assert.match(text, /– My password .*\s*Not checked yet\./);
-  assert.match(text, /How it was checked: 2 of 5/);
+  assert.match(text, /○ My password .*\s*Not checked yet\./);
 });
 
 test("an open lane's file is read after the done ones, a walker in people with no role goes by name, and a date that is no date is left out", () => {
@@ -119,8 +120,7 @@ test("an open lane's file is read after the done ones, a walker in people with n
   const be = withWalks(withPart("", "CH-02-be", "### Story APP-04\n\n| Line | How it was proven | By |\n| --- | --- | --- |\n| APP-04.1 | walk | on the sign-off page |"), "CH-02-be", new Map([["APP-04.1", { chunk: "CH-02-be", verdict: "done", who: "Sam", date: "2026-02-30x", note: "" }]]));
   const all = { "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md"), "docs/log/proof/CH-02-contract.md": contract, "docs/log/proof/CH-02-be.md": be };
   const story = wanted({ root: "/project", config: config("summary", { people }), tracked: Object.keys(all), files: (path) => all[path] }).find((each) => each.id === "APP-04");
-  assert.match(plainOfHtml(story.comment), /✓ The list shows each open job .*\s*Walked by Sam\./);
-  assert.equal(checkedLine(story.checked), "Its acceptance criterion was checked; the pinned comment says how.");
+  assert.match(plainOfHtml(story.comment), /✓ The list shows each open job .*\s*Sam checked this by hand\./);
 });
 
 /** A proof file with live checks for the client, each stamped for its line as it reads unless it says else. */
@@ -140,12 +140,12 @@ test("steps gives a line's newest live check under how it was checked, by where 
   ]);
   const files = { "docs/log/proof/CH-01-fe.md": fe, "docs/log/proof/CH-01-be.md": be };
   const story = app01("steps", files);
-  assert.match(story.comment, /<li>✓ Given I am not signed in[^<]*<ul><li>Checked by an automated test\.<\/li><li>Tried on the live system on 31 Dec 2026: We opened a page\. The sign-in page came up\.<\/li><\/ul><\/li>/);
+  assert.match(story.comment, /<\/span> <strong>Given I am not signed in[^<]*<\/strong><ul><li>Checked by an automated test\.<\/li><li>Tried on the live system on 31 Dec 2026: We opened a page\. The sign-in page came up\.<\/li><\/ul>/);
   assert.match(story.text, /… The email is matched .*\s*Not fully checked yet: the rest is planned for a later part of the work\.\s*Tried in a practice run on 30 Dec 2026: We typed it in capitals\./);
-  assert.match(story.text, /Walked by Sam, .*\s*Tried on a test system on 30 Dec 2026: We tried a wrong password\./, "on the same day, the later lane's");
+  assert.match(story.text, /Sam, the owner, checked this by hand on 20 Dec.*\s*Tried on a test system on 30 Dec 2026: We tried a wrong password\./, "on the same day, the later lane's");
   assert.match(story.text, /– Given 5 failed tries .*\s*No separate check for this one, but we have tried it\.\s*Tried on a test system/);
   assert.doesNotMatch(story.text, /older|It passed|docs\/run|APP-01\./, "one a line, none under a dispute, and never its source");
-  assert.deepEqual(story.checked, { checked: 2, chosen: 1, total: 5 }, "a try counts as no check");
+  assert.equal(marks(story), "✓…✓–↻", "a try changes no mark");
   assert.doesNotMatch(app01("summary", files).text, /Tried|Not fully/, "summary has no words to say how much was tried");
 });
 
@@ -166,50 +166,48 @@ test("a live check not held to its source, edited since, on a reworded line, or 
   assert.match(app01("steps", { "docs/log/proof/CH-01-fe.md": withBypass(edited["docs/log/proof/CH-01-fe.md"], "CH-01-fe", { who: "@sam", date: "2026-12-22", reason: "CI" }) }).text, /Covered by an automated test\.\s*Tried on a test system/, "a try does not rest on the full check");
 });
 
-test("a line the team left without a check reads as a choice, counted apart; one no file names, or marked high-risk since, does not", () => {
+test("a line the team left without a check reads as a choice; one no file names, or marked high-risk since, does not", () => {
   const rows = [["APP-01.1", "test", "x"], ["APP-01.2", "not checked", "low risk, below testdata.chunkScope"], ["APP-01.3", "not checked", "low risk, below testdata.chunkScope"], ["APP-01.4", "not checked", "low risk, below testdata.chunkScope"]];
   const files = { "docs/log/proof/CH-01-fe.md": tried(withPart("", "CH-01-fe", table(rows)), "CH-01-fe", [{ id: "APP-01.5", said: "We looked for the password in the log." }]) };
   const story = app01("steps", files);
-  assert.deepEqual(story.checked, { checked: 1, chosen: 3, total: 5 });
-  assert.match(story.text, /How it was checked: 1 of 5 checked, 3 with no separate check/);
+  assert.equal(marks(story), "✓–––○");
   assert.match(story.text, /– The email is matched .*\s*No separate check for this one\. We focus our checks on the points with the most risk\./);
-  assert.match(story.text, /– My password .*\s*Not fully checked\.\s*Tried on a test system/, "no row, so no choice is claimed");
+  assert.match(story.text, /○ My password .*\s*Not fully checked\.\s*Tried on a test system/, "no row, so no choice is claimed");
   assert.doesNotMatch(story.text, /low risk|chunkScope/i);
   const line = "surrounding spaces.";
   const since = app01("summary", { ...files, "docs/app/user-stories.md": fixture("user-stories.md").replace(line, `${line} Risk: high (privacy)`) });
-  assert.match(since.text, /– The email is matched .*\s*Not checked yet\./, "the client is not told a high-risk line was left out for its risk");
-  assert.deepEqual(since.checked, { checked: 1, chosen: 2, total: 5 });
+  assert.match(since.text, /○ The email is matched .*\s*Not checked yet\./, "the client is not told a high-risk line was left out for its risk");
+  assert.equal(marks(since), "✓○––○");
   const whole = app01("summary", { ...files, "docs/app/user-stories.md": fixture("user-stories.md").replace("Acceptance:", "Risk: high (privacy)\n\nAcceptance:") });
-  assert.deepEqual(whole.checked, { checked: 1, chosen: 0, total: 5 }, "a story marked high marks each line");
-  assert.match(whole.text, /How it was checked: 1 of 5(?! checked)/);
+  assert.equal(marks(whole), "✓○○○○", "a story marked high marks each line");
 });
 
 test("a line not checked so far claims no choice while a chunk of its story is open, and one walked all the same is checked", () => {
   const file = withPart("", "CH-02-contract", "### Story APP-04\n\n| Line | How it was proven | By |\n| --- | --- | --- |\n| APP-04.1 | not checked | low risk, below testdata.chunkScope |");
   const all = { "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md"), "docs/log/proof/CH-02-contract.md": file };
   const open = wanted({ root: "/project", config: config("summary"), tracked: Object.keys(all), files: (path) => all[path] }).find((each) => each.id === "APP-04");
-  assert.match(plainOfHtml(open.comment), /– The list shows each open job .*\s*Not checked yet\./, "CH-02-be and CH-02-fe are open");
-  assert.equal(open.checked.chosen, 0);
+  assert.match(plainOfHtml(open.comment), /○ The list shows each open job .*\s*Not checked yet\./, "CH-02-be and CH-02-fe are open");
+  assert.equal(marks(open), "○");
   const walk = (at) => new Map([["APP-01.3", { chunk: at, verdict: "done", who: "Sam, owner", date: "2026-12-20", note: "" }]]);
   const row = (chunk) => withPart("", chunk, table([["APP-01.3", "not checked", "low risk, below testdata.chunkScope"]]));
   const walked = app01("summary", { "docs/log/proof/CH-01-fe.md": withWalks(row("CH-01-fe"), "CH-01-fe", walk("CH-01-fe")) });
-  assert.match(walked.text, /✓ Given a wrong password, .*\s*Walked by Sam, the owner, on 20 Dec\./);
-  assert.deepEqual(walked.checked, { checked: 1, chosen: 0, total: 5 });
+  assert.match(walked.text, /✓ Given a wrong password, .*\s*Sam, the owner, checked this by hand on 20 Dec\./);
+  assert.equal(marks(walked), "○○✓○○");
   const older = app01("summary", { "docs/log/proof/CH-01-fe.md": withWalks("", "CH-01-fe", walk("CH-01-fe")), "docs/log/proof/CH-01-be.md": row("CH-01-be") });
-  assert.deepEqual(older.checked, { checked: 0, chosen: 1, total: 5 }, "a walk from before the row's chunk does not speak for it");
+  assert.equal(marks(older), "○○–○○", "a walk from before the row's chunk does not speak for it");
 });
 
-test("board.proof off, or no proof file naming the story, leaves the pinned comment and the count as before", () => {
+test("board.proof off, or no proof file naming the story, leaves the pinned comment and the delivery note as before", () => {
   for (const story of [app01("off"), app01("summary", {}), app01("summary", { "docs/log/proof/CH-01-fe.md": withPart("", "CH-01-fe", table([["APP-09.1", "test", "x"]])) })]) {
     assert.doesNotMatch(story.text, /How it was checked/);
-    assert.equal(story.checked, null);
+    assert.equal(story.proven, false);
   }
 });
 
 test("a proof file git does not track is not read", () => {
   const all = { "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md") };
   const story = wanted({ root: "/project", config: config("summary"), tracked: Object.keys(all), files: (path) => all[path] ?? FE }).find((each) => each.id === "APP-01");
-  assert.equal(story.checked, null);
+  assert.equal(story.proven, false);
 });
 
 test("board.proof is off, summary, or steps", () => {
@@ -217,15 +215,88 @@ test("board.proof is off, summary, or steps", () => {
   assert.deepEqual(boardProblems(config("all")), ['board.proof "all" is "off", "summary", or "steps"']);
 });
 
-test("the delivery note says how many lines were checked, when it is given", () => {
-  assert.equal(checkedLine({ checked: 1, total: 5 }), "1 of its 5 acceptance criteria was checked; the pinned comment says how.");
-  assert.equal(checkedLine({ checked: 2, chosen: 3, total: 5 }), "2 of its 5 acceptance criteria were checked, and 3 have no separate check; the pinned comment says how.");
-  assert.equal(checkedLine({ checked: 1, chosen: 1, total: 3 }), "1 of its 3 acceptance criteria was checked, and 1 has no separate check; the pinned comment says how.");
-  assert.equal(checkedLine({ checked: 0, chosen: 1, total: 1 }), "Its acceptance criterion has no separate check; the pinned comment says more.");
-  assert.equal(checkedLine({ checked: 0, chosen: 0, total: 1 }), "Its acceptance criterion was not yet checked; the pinned comment says how.");
-  assert.match(deliveredNote("Orbit", ["You can sign in."], ["CH-01"], { count: { checked: 3, total: 5 } }), /<p>You can sign in\.<\/p><p>3 of its 5 acceptance criteria were checked; the pinned comment says how\.<\/p><p>Have a look/);
-  assert.match(deliveredNote("Orbit", ["x"], ["CH-01"], { short: true, count: { checked: 3, total: 5 } }), /<p>3 of its 5 .*<\/p><p>Set Client review/);
-  assert.equal(deliveredNote("Orbit", ["x"], ["CH-01"], { count: null }), deliveredNote("Orbit", ["x"], ["CH-01"]));
+test("a line's own bold is not put inside the bold of how it was checked", () => {
+  const files = { "docs/log/proof/CH-01-fe.md": FE, "docs/log/proof/CH-01-be.md": BE, "docs/app/user-stories.md": fixture("user-stories.md").replace("when I open any page", "when I open **any** `page`") };
+  const { comment } = app01("summary", files);
+  assert.match(comment, /<\/span> <strong>Given I am not signed in, when I open any page, [^<]*<\/strong>/);
+  assert.match(comment, /<ul><li>Given I am not signed in, when I open <strong>any<\/strong> page, /, "the criteria above keep it");
+});
+
+test("board.proofLayout and board.proofMarks: the criteria alone first, one list, or grey, with coloured, plain, or no marks, in any pairing", () => {
+  const files = { "docs/log/proof/CH-01-fe.md": FE, "docs/log/proof/CH-01-be.md": BE };
+  const shown = (proofLayout, proofMarks) => app01("summary", files, { board: { boardId: "42", proof: "summary", proofLayout, proofMarks } }).comment;
+  assert.equal(shown("after", "color"), app01("summary", files).comment, "the defaults");
+  const after = shown("after", "color");
+  const alone = app01("off", files).comment;
+  assert.ok(after.startsWith(alone), "the criteria are as with no proof, so they copy clean");
+  const rest = after.slice(alone.length);
+  assert.match(rest, /^<p><strong>How it was checked: 4 of 5<\/strong><\/p><ul><li><span style="color:#00854d">✓<\/span> <strong>Given I am not signed in[^<]*<\/strong><ul><li>Checked by an automated test\.<\/li><\/ul><\/li>/);
+  assert.match(rest, /<li><span style="color:#c0314b">↻<\/span> <strong>My password /);
+  assert.doesNotMatch(rest, /While that email is slowed down/, "a sub-point is said once");
+  assert.match(shown("list", "plain"), /jobs I work on\.<\/p><p><strong>How it was checked: 4 of 5<\/strong><\/p><ul><li>✓ <strong>Given I am not signed in[^<]*<\/strong><ul><li>Checked by an automated test\.<\/li><\/ul><\/li>/);
+  assert.match(shown("list", "plain"), /<li>✓ <strong>Given 5 failed tries [^<]*<\/strong><ul><li>While that email is slowed down[^<]*<\/li><li>Checked by an automated test\.<\/li><\/ul><\/li>/);
+  assert.match(shown("quoted", "plain"), /How it was checked: 4 of 5<\/strong><\/p><p>✓ [^]*<p>✓ <strong>Given 5 failed tries [^<]*<\/strong><\/p><ul><li>While that email is slowed down[^<]*<\/li><\/ul><blockquote><p>Checked by an automated test\.<\/p><\/blockquote>/);
+  for (const layout of Object.keys(CHOICES["board.proofLayout"])) {
+    assert.doesNotMatch(shown(layout, "none"), /[✓↻○]|<(?:p|li)> |<span/u, layout);
+    assert.doesNotMatch(shown(layout, "plain"), /<span/, layout);
+    for (const marks of Object.keys(CHOICES["board.proofMarks"])) {
+      const html = shown(layout, marks);
+      assert.equal(commentDiff(asMondayKeeps(html), html), null, `${layout}, ${marks}`);
+    }
+  }
+  assert.match(commentDiff(asMondayKeeps(shown("list", "plain")), shown("quoted", "plain")), /^(words|layout) /, "a changed setting edits the comment");
+});
+
+test("each of the five marks is drawn in each layout and each kind of marks, with a live check under its line", () => {
+  const kinds = ["checked", "coming", "disputed", "chosen", "unchecked"];
+  const drawn = { color: "✓…↻–○", plain: "✓…↻–○" };
+  const colours = ["#00854d", "#b35c00", "#c0314b"];
+  const story = { as: "As a user", acceptance: kinds.map((kind, i) => ({ id: `APP-01.${i + 1}`, text: `Line ${kind}`, sub: [] })) };
+  const proof = { lines: kinds.map((mark, i) => ({ id: `APP-01.${i + 1}`, mark, said: `Said ${mark}.`, tried: mark === "chosen" ? "Tried on a test system." : "" })) };
+  for (const layout of Object.keys(CHOICES["board.proofLayout"])) for (const marks of Object.keys(CHOICES["board.proofMarks"])) {
+    const html = commentHtml(story, "Orbit", null, proof, { layout, marks });
+    assert.doesNotMatch(html, /undefined|false/);
+    assert.match(html, /<p><strong>How it was checked: 1 of 5<\/strong><\/p>/);
+    kinds.forEach((kind, i) => {
+      const colour = marks === "color" ? colours[i] : null;
+      const mark = drawn[marks] ? [...drawn[marks]][i] : "";
+      const before = mark ? `${colour ? `<span style="color:${colour}">${mark}</span>` : mark} ` : "";
+      const tag = layout === "quoted" ? "p" : "li";
+      assert.ok(html.includes(`<${tag}>${before}<strong>Line ${kind}</strong>`), `${layout}, ${marks}, ${kind}`);
+      assert.ok(html.includes(`<${tag}>Said ${kind}.</${tag}>${kind === "chosen" ? `<${tag}>Tried on a test system.</${tag}>` : ""}</${layout === "quoted" ? "blockquote" : "ul"}>`), `${layout}, ${marks}, ${kind}: how`);
+    });
+  }
+});
+
+test("after the criteria, a line goes again in its own words, without the colon its sub-points followed", () => {
+  const story = { as: "As a user", acceptance: [{ id: "APP-01.1", text: "The **invoice** shows:", sub: ["the total"] }] };
+  const proof = { lines: [{ id: "APP-01.1", mark: "checked", said: "Checked by an automated test.", tried: "" }] };
+  const html = commentHtml(story, "Orbit", null, proof, { layout: "after", marks: "none" });
+  assert.match(html, /<ul><li>The <strong>invoice<\/strong> shows:<ul><li>the total<\/li><\/ul><\/li><\/ul><p><strong>How it was checked: 1 of 1<\/strong><\/p><ul><li><strong>The invoice shows<\/strong><ul><li>Checked by an automated test\.<\/li><\/ul><\/li><\/ul>$/);
+  story.acceptance[0].text = "**The list has:**";
+  assert.match(commentHtml(story, "Orbit", null, proof), /<strong>The list has<\/strong><ul>/, "inside its bold too");
+});
+
+test("a line waiting for a walk is to come, and says so in a way a live check under it does not argue with", () => {
+  const fe = withPart("", "CH-01-fe", table([["APP-01.1", "walk", "on the sign-off page"]]));
+  const waiting = app01("steps", { "docs/log/proof/CH-01-fe.md": fe }).text;
+  assert.match(waiting, /… Given I am not signed in, .*\s*Waiting for someone to check it by hand\./);
+  const live = app01("steps", { "docs/log/proof/CH-01-fe.md": tried(fe, "CH-01-fe", [{ id: "APP-01.1", said: "We opened a page." }]) }).text;
+  assert.match(live, /… Given I am not signed in, .*\s*Not fully checked yet: someone still has to check it by hand and sign it off\.\s*Tried on a test system/);
+});
+
+test("a walk's note keeps the end it has, and gets one full stop when it has none", () => {
+  assert.equal(PROOF_SAID.walked({ date: "22 Dec", note: "Did it work? Yes!" }), 'Checked by hand on 22 Dec: "Did it work? Yes!"');
+  for (const [note, said] of [["Works…", "Works…"], ["done;", "done."], ['He asked "why?"', 'He asked "why?"'], ["It says 'done.'", "It says 'done.'"], ["Fine", "Fine."]]) assert.equal(PROOF_SAID.walked({ note }), `Checked by hand: "${said}"`);
+  assert.equal(PROOF_SAID.walked({}), "Checked by hand.");
+  assert.equal(PROOF_SAID.objected({ name: "Sam", note: "..." }), "Sam objected, so it is being looked at again.");
+});
+
+test("the delivery note points to the pinned comment when that says how the lines were checked", () => {
+  assert.match(deliveredNote("Orbit", ["You can sign in."], ["CH-01"], { proven: true }), /<p>You can sign in\.<\/p><p>The pinned comment says whether each point was checked, and how\.<\/p><p>Have a look/);
+  assert.match(deliveredNote("Orbit", ["x"], ["CH-01"], { short: true, proven: true }), /<p>The pinned comment says .*<\/p><p>Set Client review/);
+  assert.doesNotMatch(deliveredNote("Orbit", ["x"], ["CH-01"]), /pinned comment/);
+  assert.equal(app01("summary").proven, true);
 });
 
 test("a built story no proof file names is said in the run, while board.proof is on; its comment only leaves the part out", () => {
@@ -244,5 +315,5 @@ test("in a chunk whose full check was bypassed, a line a test proves is covered,
   assert.match(story.text, /✓ The email is matched .*\s*Covered by an automated test\./);
   assert.match(story.text, /✓ Given 5 failed tries .*\s*Checked by an automated test\./, "the other lane's full check passed");
   assert.doesNotMatch(story.text, /gitleaks|bypass|in capitals/i, "the client reads none of it, nor a sentence that says it passed");
-  assert.deepEqual(story.checked, { checked: 4, chosen: 0, total: 5 });
+  assert.equal(marks(story), "✓✓✓✓↻");
 });
