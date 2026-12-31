@@ -1,11 +1,13 @@
 // A chunk's proof file, `<logs.proof>/<chunk>.md`: how each acceptance line of its stories was proven, which `wf done
 // chunk` writes once every gate passed, and the walks the owner signed off on the sign-off page, which `wf ask record`
 // keeps in their own part so a rewrite of the rest never loses them; and, in a part of its own too, the full check's
-// bypass, when an admin gave one; and the sentence the client reads for each line a test proved, written by hand. A lane
+// bypass, when an admin gave one; the sentence the client reads for each line a test proved, written by hand; and the
+// live checks, each a dated try of the real thing with the doc that records it, written by hand too. A lane
 // has a file of its own, so lanes built in parallel never write the same file. This file owns the shape; testdata writes
-// the proof and the sentences' rows, the tracks the bypass, and the ask pages the walks.
+// the proof, the sentences' rows, and the live checks' stamps, the tracks the bypass, and the ask pages the walks.
 
 import { createHash } from "node:crypto";
+import { posix } from "node:path";
 
 import { ACCEPTANCE_ID } from "../ids/ids.mjs";
 import { CHUNK_ID } from "../lanes.mjs";
@@ -14,6 +16,8 @@ const WALKS = "Walks";
 const BYPASSED = "Bypassed";
 const SENTENCES = "Client sentences";
 const SENTENCE_HEAD = "| Line | Sentence | Stamp |";
+const LIVE = "Live checks";
+export const LIVE_HEAD = "| Line | What happened | Where | Date | Source | Stamp |\n| --- | --- | --- | --- | --- | --- |";
 const WALK_HEAD = "| Line | Chunk | Verdict | Who | Date | Note |";
 
 /** The proof file of a chunk or a lane, under logs.proof; a name that is no chunk's id is refused, so no path can leave the folder. */
@@ -59,11 +63,11 @@ How each acceptance line of the chunk's stories was proven. \`wf done chunk\` wr
 `;
 
 /**
- * The file put back together: its title, the proof, the client's sentences, the full check's bypass, the walks, then any
- * part this version does not know, so a newer kit's part is never lost to a rewrite.
+ * The file put back together: its title, the proof, the client's sentences, the full check's bypass, the walks, the live
+ * checks, then any part this version does not know, so a newer kit's part is never lost to a rewrite.
  */
 function joined(chunk, list) {
-  const known = [chunk, SENTENCES, BYPASSED, WALKS];
+  const known = [chunk, SENTENCES, BYPASSED, WALKS, LIVE];
   // A part there twice, as a merge that kept both sides leaves it, keeps both its texts under one heading.
   const whole = (name) => list.filter(([heading]) => heading === name).map(([, text]) => text.trim());
   const body = [...known.filter((name) => whole(name).length).map((name) => [name, whole(name).join("\n\n")]), ...list.filter(([heading]) => heading && !known.includes(heading))];
@@ -146,10 +150,55 @@ export function withSentences(text, chunk, sentences) {
   return joined(chunk, [...rest, [SENTENCES, `${SENTENCE_HEAD}\n| --- | --- | --- |\n${rows.join("\n")}`]]);
 }
 
-/** All at once, the file split once, with whether the full check was bypassed: { rows, walks, sentences, bypassed }. */
+/**
+ * The live checks part's rows, from parts(), in order: [{ id, said, where, date, source, stamp, typed }], `source` a path
+ * from the project's root with its heading's anchor. Typed by hand, so any line there but the table's head is a row,
+ * `typed` as it stands: one with too few cells has `said` null, for the caller to name. A line may have several.
+ */
+function liveRows(list) {
+  const lines = list.filter(([heading]) => heading === LIVE).flatMap(([, text]) => text.split("\n").map((line) => line.trim()));
+  return lines.filter((line) => line && !/^[\s|:-]*$/.test(line) && !/^\|\s*Line\s*\|/.test(line)).map((typed) => {
+    const [id, ...rest] = cellsOf(typed.startsWith("|") ? typed : `|${typed}`);
+    // A stamp left out, or a dash for none, leaves the source last; a pipe in the words is part of them.
+    const stamp = STAMP.test(rest.at(-1)) ? rest.pop() : "";
+    if (!stamp && /^[-–—]*$/.test(rest.at(-1) ?? "x")) rest.pop();
+    if (rest.length < 4) return { id, said: null, where: "", date: "", source: "", stamp, typed };
+    const [where, date, source] = rest.splice(rest.length - 3);
+    return { id, said: rest.join(" | "), where, date, source: source.replace(/^\[([^\]]*)\]\(.*\)$/, "$1").replace(/^`(.*)`$/, "$1"), stamp, typed };
+  });
+}
+
+/** The live checks the file holds, in order. */
+export const readLive = (text) => liveRows(parts(text));
+
+/**
+ * A live check's stamp: its line's words, then the row's own, so either changed is seen. Not its source: a doc may move,
+ * and doc:check's links hold it then, so a Source typed over is the reviewer's to see. */
+export const liveStamp = (words, { said, where, date }) => stampOf(words, [cell(said, 2000), where, date].join("\n"));
+
+/**
+ * The text with `live`, rows as readLive gives them, as its live checks part: each by its line and then its day, its
+ * source a link, then those with `typed` still set, which are not right yet, word for word. None takes the part out.
+ */
+export function withLive(text, chunk, live, folder) {
+  const rest = parts(text).filter(([heading]) => heading !== LIVE);
+  if (!live.length) return joined(chunk, rest);
+  const link = (source) => {
+    const [path, at] = source.split("#");
+    // Built here from a path alone, so nothing typed in the cell renders as a link of its own.
+    const target = encodeURI(`${posix.relative(folder, path)}${at ? `#${at}` : ""}`).replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"));
+    return `[${cell(source, 300)}](${target})`;
+  };
+  const order = (a, b) => a.id.localeCompare(b.id, "en", { numeric: true }) || a.date.localeCompare(b.date);
+  const right = live.filter((each) => !each.typed).sort(order).map((each) => `| ${cell(each.id, 40)} | ${cell(each.said, 2000)} | ${cell(each.where, 20)} | ${cell(each.date, 20)} | ${link(each.source)} | ${cell(each.stamp, 20)} |`);
+  const rows = [...right, ...live.filter((each) => each.typed).map((each) => each.typed)];
+  return joined(chunk, [...rest, [LIVE, `${LIVE_HEAD}\n${rows.join("\n")}`]]);
+}
+
+/** All at once, the file split once, with whether the full check was bypassed: { rows, walks, sentences, live, bypassed }. */
 export function readProofFile(text, chunk) {
   const list = parts(text);
-  return { rows: proofRows(list, chunk), walks: walkRows(list), sentences: sentenceRows(list), bypassed: bypassRows(list).length > 0 };
+  return { rows: proofRows(list, chunk), walks: walkRows(list), sentences: sentenceRows(list), live: liveRows(list), bypassed: bypassRows(list).length > 0 };
 }
 
 /** The bypassed part's rows, from parts(), in order: [{ who, date, reason }]. */

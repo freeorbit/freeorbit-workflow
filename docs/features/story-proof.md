@@ -1,6 +1,6 @@
 # A story's proof and pull requests on the board
 
-How a story's item on the board shows how the story was proven, and every pull request that built it. Design, 2026-12-20, from issue #272 and a research pass on how a story's close is proven. Every step is built: step 1 in v2.8.0, step 2 in v2.9.0, step 3 in v2.10.0, step 4 in v2.11.0, and step 5 in v2.39.0.
+How a story's item on the board shows how the story was proven, and every pull request that built it. Design, 2026-12-20, from issue #272 and a research pass on how a story's close is proven. Every step is built: step 1 in v2.8.0, step 2 in v2.9.0, step 3 in v2.10.0, step 4 in v2.11.0, step 5 in v2.39.0, and step 6 in v2.40.0.
 
 The owner's calls on 2026-12-20:
 
@@ -177,6 +177,23 @@ From v2.11.0, `"steps"` gave the client a test's name. On a consumer project's f
 - **Never a test's name on the board,** and "Automated test:" before each sentence, since a walk's note, a person's own words, may say "We" too.
 - **A stand-in is said** in the sentence. No check can tell, so the command and [four-steps.md](../../sync/workflow/four-steps.md) ask for it.
 
+### 7. A live check
+
+The first sign-in chunk's tests ran on stand-ins, while its runbook recorded a real emailed code signing someone in. The client read only of the stand-ins. The owner's call on 2026-12-31: what a runbook, plan, or log records of someone trying the real thing goes to the client too, beside the test.
+
+- **In the proof file,** a part of its own, `## Live checks`: `| Line | What happened | Where | Date | Source | Stamp |`. Not a walk, which is a person's sign-off and one a line, nor a column of the sentences, which only a tested line has.
+- **Found by the command.** `wf testdata sentences` lists the docs with a dated line that names the chunk or its stories, or that opens with its day in a doc that does, by heading and line number. One named after the chunk comes first. Of the 38 docs that named one chunk or its story, it lists 8, the run's own first.
+  - It leaves out the kit's own logs, by their settings, and never by `docs.notHeld`, where a project may list its runbooks.
+- **Typed by the agent,** since only reading says whether a run shows a line. The command prints the row's shape and writes no blank ones: most lines have none.
+- **Held to its source once.** The doc must be the project's, have the heading named, and name the day under it. The stamp then says so, and holds the line's words and the row's own. A doc that moves later fails `wf doc:check` as any link does, never a follow-up's `wf done chunk`.
+  - A row whose words, place, or day are edited after is held to its source again. A changed Source is not, since docs move: `wf doc:check` holds its link, and the reviewer reads it.
+  - A line reworded after, its sub-points too, keeps its old stamp until a person clears it, and the board leaves it out.
+  - A row that is not right stays word for word as it was typed, so no run of the command loses it.
+- **It says where it ran.** The promised words were "Tried live", but the first run was on a test site with real services, which a client would read as their own system.
+- **It marks nothing.** A run often tries part of a line: a reload that keeps someone signed in says nothing of 24 hours. So it is no tick and no count, and it is not shown in `"summary"`, which has no words to say how much was tried.
+- **Never waited on.** With none, nothing is held. A row that is there is held to be right, by the chunk's end, and by a doc:check warning in a chunk already done.
+- **What no check sees:** that the record is true, or tells of a run and not a plan, and a customer's or a tester's name. The pull request's review holds these.
+
 ## Steps
 
 1. **The `Track:` line**, built in v2.8.0. The template's forms, `wf github track`, the skill's merge with `--body-file`, `wf doctor`'s squash setting, `track.yml` and the ruleset, `wf signoffs`' line, and `--follow-up`.
@@ -184,5 +201,6 @@ From v2.11.0, `"steps"` gave the client a test's name. On a consumer project's f
 3. **The proof file**, built in v2.10.0. `logs.proof`, written by `wf done chunk` on a passing run through testdata's `afterDone`; the trace names its tests; `wf ask record` keeps each walk of a chunk's sign-off page, by the line's ID, in the file's Walks part. The E2E run that covered a story waits: `logs.e2eRuns` names journeys, not stories.
 4. **The proof on the board**, built in v2.11.0. `board.proof`, the pinned comment's part with each line checked, read from the committed proof files, and the count in the delivery note. Like step 2's list, the part's try on a test board is the owner's.
 5. **A sentence for the client**, built in v2.39.0. `wf testdata sentences`, the chunk end that waits on them, doc:check's warnings, each result under its line in the pinned comment, and Python and `it.each` tests by name.
+6. **A live check**, built in v2.40.0. The `## Live checks` part, the docs `wf testdata sentences` lists, the source held to its day, and the point under the line in the pinned comment.
 
 Each step is a release of its own. Step 1 helps from the day it ships, and step 2 needs it for exact lists.

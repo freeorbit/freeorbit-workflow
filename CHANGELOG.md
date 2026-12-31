@@ -4,6 +4,27 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.40.0: the client reads when someone tried it for real
+
+A sentence for the client came only from a line's tests, which may run on stand-ins. What a runbook or a plan recorded of someone trying the real thing never reached them. Now it can, beside the test: "Tried on a test system on 31 Dec 2026: We asked for a code with a real email. It arrived, and signed us in."
+
+### Upgrading
+
+1. Pin `v2.40.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Everyone upgrades before the first live check is added: a board sync on v2.39.0 takes it off the client's comment again, and v2.38.0 or older drops it from the file.
+3. Nothing to set. It shows while `board.proof` is `"steps"`. To add one to a chunk already done, run `npx wf testdata sentences --chunk <id>` and follow what it prints.
+
+### Added
+
+- **`npx wf testdata sentences --chunk <id>` lists where a try may be written up:** the runbooks, plans, and notes with a dated line on the chunk or its stories, by heading and line number, the one named after the chunk first.
+- **A `## Live checks` part in the proof file,** which an agent fills from those: what happened, where it ran (`live`, `test`, or `drill`), its day, and the doc and heading that record it. The command refuses a day the source does not name, a name in `people`, a commit, and what a sentence is refused for. It then links the source and stamps the row.
+- **The board shows a line's newest live check under how it was checked.** It ticks no line and counts as no check. Above one, "Not checked yet." reads "Not fully checked yet."
+
+### Changed
+
+- **A sentence is read again when its line's sub-points change,** not only its first words. A line with none keeps its stamp.
+- **`wf done chunk` waits on a live check that is there and not right,** as on a sentence, and never on there being none. `wf doc:check` warns of one in a chunk already done.
+
 ## v2.39.1: a too-large send to an ask page is told so, not cut off
 
 The ask pages' server, and the team server, closed the connection as soon as a request's body passed its limit.

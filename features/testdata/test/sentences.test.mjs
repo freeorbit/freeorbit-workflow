@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
 import { project } from "../../config/lib/config.mjs";
-import { readProofFile, readSentences, withBypass, withPart, withSentences, withWalks } from "../../docs/lib/logs/proof.mjs";
+import { liveStamp, readLive, readProofFile, readSentences, withBypass, withLive, withPart, withSentences, withWalks } from "../../docs/lib/logs/proof.mjs";
 import { clientChecker } from "../../docs/lib/plan.mjs";
 import { gates } from "../gates.mjs";
 import { runTestdataCommand } from "../lib/cli.mjs";
 import { proofGaps } from "../lib/proofcheck.mjs";
+import { namesDay, recordLines, recordsFor } from "../lib/livechecks.mjs";
 import { sentenceProblem, stampFor } from "../lib/sentences.mjs";
 
 // CI runs these tests on a pull request too, where the kit reads the base from the merge commit; each repository here is a computer's.
@@ -28,7 +29,7 @@ const FIRST = "We used a code twice. The second time, it was refused.";
 const SECOND = "We restarted the app, and it was still signed in.";
 
 /** A project with CH-02 open, two lines a test proves, one by a rule's, one walked, and one left to CH-03; the client is shown sentences unless `board` says not. */
-function repo({ board = { boardId: "42", proof: "steps" }, features = {}, testdata = {} } = {}) {
+function repo({ board = { boardId: "42", proof: "steps" }, features = {}, testdata = {}, docs = {}, people = [] } = {}) {
   const root = mkdtempSync(join(tmpdir(), "wf-sentences-"));
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
   const read = (path) => readFileSync(join(root, path), "utf8");
@@ -44,7 +45,7 @@ function repo({ board = { boardId: "42", proof: "steps" }, features = {}, testda
   };
   git("init", "-q", "-b", "main");
   write({
-    ".workflow/config.json": JSON.stringify({ docs: { synced: [] }, features: { board: "on", testdata: "on", ...features }, areas: [{ id: "uplink", prefix: "GM", docs: "docs/uplink" }], stories: { files: ["docs/uplink/user-stories.md"] }, testdata, board }),
+    ".workflow/config.json": JSON.stringify({ docs: { synced: [], ...docs }, people, features: { board: "on", testdata: "on", ...features }, areas: [{ id: "uplink", prefix: "GM", docs: "docs/uplink" }], stories: { files: ["docs/uplink/user-stories.md"] }, testdata, board }),
     "docs/uplink/user-stories.md": STORY("A code works once"),
     "docs/uplink/test-data/README.md": "# Test data\n",
     "docs/uplink/test-data/flow.md": "| Line | By |\n| --- | --- |\n| GM-01.2 | R-GM-01 |\n| GM-01.3 | walk |\n| GM-01.4 | CH-03 |\n\n| ID | Category | Rule | Stories | Accepted | By |\n| --- | --- | --- | --- | --- | --- |\n| R-GM-01 | State | Kept | GM-01 | 2026-11-14 | |\n",
@@ -151,11 +152,162 @@ test("the chunk end's gate says which is wanting, what nothing proves or a sente
   const unproven = "held by the chunk end and proven by nothing: 1";
   const alone = said(sentence);
   assert.equal(alone.status, "FAIL");
-  assert.equal(alone.note, "`wf testdata sentences --chunk CH-02` lists sentences for the client still to write or read again");
+  assert.equal(alone.note, "`wf testdata sentences --chunk CH-02` lists sentences for the client still to write or read again, or live checks to put right");
   assert.match(said(unproven).note, /^`wf testdata trace --chunk CH-02` lists acceptance lines or rules proven by nothing: a test/);
   assert.match(said(`${unproven}\n${sentence}`).note, /proven by nothing; `wf testdata sentences/);
   assert.equal(said(sentence, { mode: "warn" }).status, "OK");
   assert.deepEqual(said(sentence, { flags: ["--follow-up"] }).ran, ["testdata trace --chunk CH-02 --follow-up"]);
+});
+
+const RUNBOOK = "docs/runbooks/ch-02-sign-in.md";
+// It says what should happen in one part, and what did in another, and never names its chunk but in its file's name.
+const RUN = "# Sign-in\n\n## Check it\n\nA code should come within a minute.\n\n## Runs\n\n**31 December 2026, on dev.** A real code came, and signed in.\n\n### The log\n\nIt held no code.\n\n## After\n\nWritten 1 Jan 2025.\n";
+const TRIED = "We asked for a code with a real email. It arrived, and signed us in.";
+const liveRow = (more = {}) => ({ id: "GM-01.1", said: TRIED, where: "test", date: "2026-12-31", source: `${RUNBOOK}#runs`, stamp: "", ...more });
+/** Live check rows typed at the end of the proof file, as an agent does. */
+const typed = (rows) => `\n## Live checks\n\n| Line | What happened | Where | Date | Source | Stamp |\n| --- | --- | --- | --- | --- | --- |\n${rows.map((each) => `| ${each.id} | ${each.said} | ${each.where} | ${each.date} | ${each.source} | ${each.stamp} |`).join("\n")}\n`;
+
+test("wf testdata sentences lists where a try may be written up: the runbook named after the chunk first, by heading and line, though the project holds no runbook to its rules", () => {
+  const { run, write } = repo({ docs: { notHeld: ["docs/runbooks/**"] } });
+  assert.match(run("sentences", "--chunk", "CH-02").stdout, /Live checks: no dated line names CH-02 or its stories \(GM-01\) in \d+ Markdown files?, leaving out the kit's own logs/);
+  write({
+    [RUNBOOK]: RUN,
+    "docs/plan.md": "# Plan\n\n| Step | Status |\n| --- | --- |\n| Build GM-01 | Done 30 Dec |\n\n```\nGM-01 on 2026-12-01\n```\n",
+    "docs/zz-build.md": "# Build\n\nIt touches GM-01.\n\n**2026-12-29.** We signed in on dev.\n\nNothing else, since 2026-12-20.\n\n**2026-12-28.** Again.\n\n**2026-12-27.** And again.\n",
+    "docs/two.md": "# Two\n\nSee GM-01 by 2026-12-20.\n\nAnd GM-01 by 2026-12-21.\n",
+    "docs/log/e2e-runs.md": "# Runs\n\n2026-12-20 GM-01\n",
+    "docs/none.md": "# None\n\nGM-010 and W-GM-01 on 2026-12-20.\n",
+    "docs/log/troubleshooting.md": "# Faults\n\nGM-01 broke on 2026-12-20.\n",
+  });
+  const { stdout } = run("sentences", "--chunk", "CH-02");
+  const listed = stdout.split("\n").filter((line) => /^ {2}docs\//.test(line));
+  assert.deepEqual(listed, [`  ${RUNBOOK}: Runs (9); After (17)`, "  docs/zz-build.md: Build (5, 9, 11)", "  docs/two.md: Two (3, 5)", "  docs/plan.md: Plan (5)"], "a run's own entry before a plan's row; no code block, no longer ID, none of the kit's logs");
+  assert.match(stdout, /A step marked Done, or how it should work, is not one/);
+});
+
+test("a live check is stamped once its doc records its day under the heading it names, and refused by name else", () => {
+  const { run, read, write, fill } = repo({ people: [{ name: "Sam Lee", handle: "sam", roles: ["owner"] }] });
+  run("sentences", "--chunk", "CH-02");
+  fill({ "GM-01.1": FIRST, "GM-01.2": SECOND });
+  write({ [RUNBOOK]: RUN });
+  const base = read(FILE);
+  const ask = (more) => {
+    write({ [FILE]: base + typed([liveRow(more)]) });
+    const held = run("trace", "--chunk", "CH-02");
+    const found = run("sentences", "--chunk", "CH-02");
+    return { held, ...found, row: readLive(read(FILE))[0] };
+  };
+  const good = ask({});
+  assert.equal(good.held.status, 1, "not held to its source yet");
+  assert.match(good.held.stdout, /held by the chunk end for its sentence for the client: 1 live check \(GM-01\.1\)/);
+  assert.equal(good.status, 0, good.stdout);
+  assert.match(read(FILE), /\| \[docs\/runbooks\/ch-02-sign-in\.md#runs\]\(\.\.\/\.\.\/runbooks\/ch-02-sign-in\.md#runs\) \| [0-9a-f]{8}-[0-9a-f]{8} \|/, "its source a link, for the reviewer");
+  const settled = read(FILE);
+  run("sentences", "--chunk", "CH-02");
+  assert.equal(read(FILE), settled, "a rerun changes nothing");
+  assert.equal(run("trace", "--chunk", "CH-02").status, 0);
+  for (const [more, why] of [
+    [{ said: "Sam signed in." }, /holds "Sam"; name no person and no version/],
+    [{ said: "It ran at 27ee3922." }, /holds "27ee3922"/],
+    [{ said: "We called useAuth." }, /holds "useAuth"/],
+    [{ said: "" }, /says nothing of what happened/],
+    [{ said: "x".repeat(301) }, /has 301 characters, over 300/],
+    [{ where: "dev" }, /has Where "dev", not live, test, or drill/],
+    [{ date: "31 Dec" }, /has Date "31 Dec", not a day/],
+    [{ date: "2999-01-01" }, /a day to come/],
+    [{ date: "2026-12-30" }, /is dated 2026-12-30, a day .*#runs does not name/],
+    [{ source: `${RUNBOOK}#check-it` }, /a day .*#check-it does not name/],
+    [{ source: `${RUNBOOK}#nope` }, /a heading that doc does not have/],
+    [{ source: RUNBOOK }, /and not the heading the run is under/],
+    [{ source: "docs/gone.md#runs" }, /which is no doc of this project/],
+    [{ source: "../outside.md" }, /which is no doc of this project/],
+    [{ source: FILE }, /which is no doc of this project that could record it/],
+    [{ source: "" }, /has no Source/],
+    [{ id: "GM-09.1" }, /is on no line still promised/],
+  ]) {
+    const bad = ask(more);
+    assert.equal(bad.status, 1, JSON.stringify(more));
+    assert.match(bad.stdout, why);
+    assert.equal(bad.row.stamp, "", JSON.stringify(more));
+    assert.equal(run("sentences", "--chunk", "CH-02").status, 1, "refused again as it stands, never let through by being written back");
+  }
+  assert.equal(ask({ said: "We typed `login` and it came." }).status, 1);
+  assert.equal(run("sentences", "--chunk", "CH-02").status, 1, "a backtick is refused as often as it is asked");
+});
+
+test("a row typed wrong is named and stays word for word, and a line beside the table is never dropped unsaid", () => {
+  const { run, read, write, fill } = repo();
+  run("sentences", "--chunk", "CH-02");
+  fill({ "GM-01.1": FIRST, "GM-01.2": SECOND });
+  const long = "We asked for a code with a real email, and after a short wait it arrived and signed us in.";
+  const wrong = [`| GM-01.1 | ${long} | 2026-12-31 | ${RUNBOOK}#runs | |`, `GM-01.3 | ${long} | dev | 2026-12-31 | ${RUNBOOK}#runs |`, "A note of ours."];
+  write({ [RUNBOOK]: RUN, [FILE]: `${read(FILE)}${typed([liveRow()])}${wrong.join("\n")}\n` });
+  const { status, stdout } = run("sentences", "--chunk", "CH-02");
+  assert.equal(status, 1);
+  assert.match(stdout, /1 of 4 live checks held to their source; put right:/);
+  assert.match(stdout, /GM-01\.1 {2}is not a row of 6 cells/);
+  assert.match(stdout, /GM-01\.3 {2}has Where "dev"/);
+  assert.match(stdout, /"A note of ours\." {2}is not a row of 6 cells/);
+  for (const line of wrong) assert.ok(read(FILE).includes(`\n${line}\n`), line);
+  assert.equal(run("trace", "--chunk", "CH-02").status, 1);
+});
+
+test("what a live check's row holds cannot move the terminal, nor link anywhere but its source", () => {
+  const { run, read, write, gaps } = closed();
+  write({ [RUNBOOK]: RUN, [FILE]: `${read(FILE)}${typed([liveRow({ id: "\u001b[2JDocs are in step." })])}` });
+  const said = [run("trace", "--chunk", "CH-02").stdout, run("sentences", "--chunk", "CH-02").stdout, ...gaps().warnings].join("\n");
+  assert.doesNotMatch(said, /\u001b/);
+  assert.match(said, /\uFFFD/);
+  const text = withLive("", "CH-02", [{ ...liveRow({ source: "docs/a (b).md#x)(https://evil.test/p", stamp: "0a1b2c3d-00000000" }), typed: null }], "docs/log/proof");
+  assert.match(text, /\]\(\.\.\/\.\.\/a%20%28b%29\.md#x%29%28https:\/\/evil\.test\/p\) \|/);
+});
+
+test("a live check in a done chunk with no table of its proof says the board shows none yet", () => {
+  const { run, read, write } = closed();
+  write({ [RUNBOOK]: RUN, [FILE]: read(FILE) + typed([liveRow()]) });
+  assert.doesNotMatch(run("sentences", "--chunk", "CH-02").stdout, /The board shows none/);
+  write({ [FILE]: read(FILE).replace(/## CH-02\n[^]*?(?=## Client sentences)/, "") });
+  assert.match(run("sentences", "--chunk", "CH-02").stdout, /The board shows none of docs\/log\/proof\/CH-02\.md until it says how each line was proven: run npx wf testdata proof --chunk CH-02\./);
+});
+
+test("a long doc is read in one pass, and a heading of white space holds nothing up", () => {
+  const all = { "docs/ch-02.md": `${"2026-12-31 tried\n".repeat(60000)}#${" ".repeat(100000)}\u2028\n` };
+  const started = performance.now();
+  assert.equal(recordsFor({ ...project(repo().root), tracked: Object.keys(all), files: (path) => all[path] }, "CH-02", []).files[0].spots[0].lines.length, 60000);
+  assert.ok(performance.now() - started < 3000, "it took 15 s when each line copied the list");
+});
+
+test("a stamped live check outlives its doc, is held again when it is edited, and never stands for a reworded line", () => {
+  const { root, run, read, write, fill } = repo();
+  run("sentences", "--chunk", "CH-02");
+  fill({ "GM-01.1": FIRST, "GM-01.2": SECOND });
+  write({ [RUNBOOK]: RUN, [FILE]: read(FILE) + typed([liveRow()]) });
+  run("sentences", "--chunk", "CH-02");
+  rmSync(join(root, RUNBOOK));
+  assert.equal(run("trace", "--chunk", "CH-02", "--follow-up").status, 0, "doc:check's links say the doc is gone, not the chunk's end");
+  const kept = read(FILE);
+  for (const [from, to] of [["| test |", "| live |"], ["| 2026-12-31 |", "| 2026-12-30 |"], ["It arrived,", "It came at once,"]]) {
+    write({ [FILE]: kept.replace(from, to) });
+    assert.notEqual(read(FILE), kept);
+    assert.equal(run("trace", "--chunk", "CH-02").status, 1, `${from} changed since`);
+  }
+  write({ [RUNBOOK]: RUN });
+  assert.equal(run("sentences", "--chunk", "CH-02").status, 0, "held to its source again, and stamped");
+  write({ "docs/uplink/user-stories.md": STORY("A code works once, for ten minutes") });
+  const reworded = run("sentences", "--chunk", "CH-02");
+  assert.match(reworded.stdout, /GM-01\.1 {2}was written for its line as it read before/);
+  assert.notEqual(readLive(read(FILE))[0].stamp, "", "never stamped again unread");
+});
+
+test("a chunk no test proves a line of still lists its records and holds its live checks, and a line may have several", () => {
+  const { run, read, write } = repo();
+  write({ [TEST]: "", [RUNBOOK]: RUN, [FILE]: typed([liveRow({ id: "GM-01.3" }), liveRow({ id: "GM-01.3", said: "We looked at it again." })]) });
+  const found = run("sentences", "--chunk", "CH-02");
+  assert.match(found.stdout, /no test proves an acceptance line/);
+  assert.match(found.stdout, /2 of 2 live checks held to their source\./);
+  assert.match(found.stdout, /ch-02-sign-in\.md: Runs \(9\)/);
+  assert.equal(found.status, 0);
+  assert.equal(readLive(read(FILE)).length, 2);
 });
 
 /** CH-02 closed on main with both sentences, and a branch off it, named `later`. */
@@ -212,6 +364,26 @@ test("doc:check warns of a done chunk's sentence whose test or line this branch 
   stale.branch("later", "other");
   stale.write({ "docs/other.md": "# Other\n" });
   assert.deepEqual(stale.gaps().warnings, [], "a branch that has nothing to do with it is not asked");
+});
+
+test("doc:check warns of a live check added to a done chunk and not held to its source, on the branch that adds it", () => {
+  const { run, read, write, commit, branch, gaps } = closed();
+  write({ [RUNBOOK]: RUN, [FILE]: read(FILE) + typed([liveRow()]) });
+  assert.deepEqual(gaps(), { problems: [], warnings: [`${FILE}: the client reads no live check of GM-01.1 until it is put right; npx wf testdata sentences --chunk CH-02 says what each needs`] });
+  commit("typed and left");
+  run("sentences", "--chunk", "CH-02");
+  assert.deepEqual(gaps(), { problems: [], warnings: [] });
+  write({ [FILE]: read(FILE).replace("It arrived,", "It came,") });
+  commit("edited");
+  run("sentences", "--chunk", "CH-02");
+  commit("held again");
+  branch("later", "words");
+  write({ "docs/uplink/user-stories.md": STORY("A code works once, for ten minutes") });
+  assert.ok(gaps().warnings.some((line) => line.includes("no live check of GM-01.1")), "its line reworded on this branch");
+  commit("reworded");
+  branch("words", "other");
+  write({ "docs/other.md": "# Other\n" });
+  assert.deepEqual(gaps().warnings, [], "another branch is not asked");
 });
 
 test("a test taken out, or its citation, leaves its sentence to be read again, kept but marked", () => {
@@ -279,11 +451,13 @@ test("a row typed with no stamp is taken as written for the tests as they are, a
 
 test("the sentences, and a part this version does not know, survive every rewrite of the file", () => {
   const sentences = new Map([["GM-01.2", { sentence: SECOND, stamp: "0a1b2c3d-00000000" }], ["GM-01.1", { sentence: "Under 5 < 6 | said", stamp: "1a1b2c3d-00000000" }]]);
-  const file = `${withSentences(withPart("", "CH-02", "front"), "CH-02", sentences)}\n## A newer part\n\nkept\n`;
+  const live = [liveRow({ stamp: liveStamp("x", liveRow()) })];
+  const file = `${withLive(withSentences(withPart("", "CH-02", "front"), "CH-02", sentences), "CH-02", live, "docs/log/proof")}\n## A newer part\n\nkept\n`;
   const walks = new Map([["GM-01.3", { chunk: "CH-02", verdict: "done", who: "Bo", date: "2026-12-20", note: "" }]]);
   for (const text of [withPart(file, "CH-02", "again"), withWalks(file, "CH-02", walks), withBypass(file, "CH-02", { who: "@bo", date: "2026-12-20", reason: "CI" })]) {
     assert.deepEqual([...readSentences(text)], [["GM-01.1", { sentence: "Under 5 &lt; 6 | said", stamp: "1a1b2c3d-00000000" }], ["GM-01.2", { sentence: SECOND, stamp: "0a1b2c3d-00000000" }]]);
     assert.match(text, /\n## A newer part\n\nkept\n$/);
+    assert.deepEqual(readLive(text).map(({ typed: _, ...each }) => each), live);
   }
   assert.equal(readProofFile(file, "CH-02").sentences.size, 2);
   assert.equal(withSentences(file, "CH-02", readSentences(file)), withSentences(withSentences(file, "CH-02", readSentences(file)), "CH-02", readSentences(file)), "the same again changes nothing");
@@ -309,4 +483,33 @@ test("a sentence is refused by name for what the client must not read, and a sta
   const [a, b] = [{ text: "one" }, { text: "two" }];
   assert.equal(stampFor("A line", [a, b]), stampFor("A  line ", [b, a]));
   assert.notEqual(stampFor("A line", [a, b]), stampFor("A line", [a]));
+});
+
+test("a live check's row is read with a pipe in its words, its source as a path, a link, or code, and its stamp left out", () => {
+  const row = (cells) => readLive(`## Live checks\n\n| Line | What happened | Where | Date | Source | Stamp |\n| --- | --- | --- | --- | --- | --- |\n  | ${cells} |\n`).map(({ typed: _, ...each }) => each)[0];
+  const whole = { id: "GM-01.1", said: "one | two", where: "test", date: "2026-12-31", source: "docs/a.md#runs", stamp: "" };
+  assert.deepEqual(row("GM-01.1 | one | two | test | 2026-12-31 | docs/a.md#runs |"), whole);
+  assert.deepEqual(row("GM-01.1 | one | two | test | 2026-12-31 | docs/a.md#runs"), whole);
+  assert.deepEqual(row("GM-01.1 | one | two | test | 2026-12-31 | `docs/a.md#runs` | "), whole);
+  assert.deepEqual(row("GM-01.1 | one | two | test | 2026-12-31 | [docs/a.md#runs](../../a.md#runs) | 0a1b2c3d-00000000"), { ...whole, stamp: "0a1b2c3d-00000000" });
+  assert.deepEqual(row("GM-01.1 | one | two | test | 2026-12-31 | docs/a.md#runs | -"), whole, "a dash for no stamp");
+  assert.deepEqual(row("nonsense"), { id: "nonsense", said: null, where: "", date: "", source: "", stamp: "" }, "kept, for the command to name");
+});
+
+test("a day is found as a record writes it, and never inside another or in another year", () => {
+  for (const text of ["on 2026-12-31.", "31 Dec", "31st December, 2026", "Dec 31: ran", "2026-12-31T10:20Z", "**31 December 2026, by us**"]) assert.ok(namesDay(text, "2026-12-31"), text);
+  for (const text of ["31 Dec 2025", "2026-12-30", "2026-12-31-a", "131 Dec", "31 Decades", "December 3"]) assert.ok(!namesDay(text, "2026-12-31"), text);
+  assert.ok(!namesDay("31 Dec", "2026-12-01"));
+  assert.ok(namesDay("1 Sept", "2026-09-01"));
+});
+
+test("a lane's records are its chunk's, a bare number is looked for as a chunk, and a long list says what it leaves out", () => {
+  const files = { "docs/ch-07-run.md": "**2026-12-01.** Tried.\n", "docs/seven.md": "Chunk 7 on 2026-12-01.\n", "docs/size.md": "7 rows on 2026-12-01.\n" };
+  const ctx = (all) => ({ ...project(repo().root), tracked: Object.keys(all), files: (path) => all[path] });
+  assert.deepEqual(recordsFor(ctx(files), "CH-07-fe", []).files.map((each) => each.path), ["docs/ch-07-run.md"]);
+  assert.deepEqual(recordsFor(ctx(files), "7", []).files.map((each) => each.path), ["docs/seven.md"]);
+  const many = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`docs/n${i + 10}.md`, "GM-01 on 2026-12-01.\n"]));
+  const lines = recordLines(recordsFor(ctx(many), "CH-02", ["GM-01"]), "CH-02", ["GM-01"]);
+  assert.equal(lines.filter((line) => /^ {2}docs\//.test(line)).length, 10);
+  assert.ok(lines.includes("  and, with fewer: docs/n20.md, docs/n21.md"));
 });

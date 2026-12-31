@@ -44,7 +44,7 @@ export function commentHtml(story, botName = "Orbit", pulls = null, proof = null
   const how = new Map((proof?.lines ?? []).map((line) => [line.id, line]));
   const item = (line) => {
     const checked = how.get(line.id);
-    const under = [...line.sub.map(inline), ...(checked ? [escapeHtml(checked.said)] : [])];
+    const under = [...line.sub.map(inline), ...(checked ? [checked.said, checked.tried].filter(Boolean).map(escapeHtml) : [])];
     return `<li>${checked ? `${PROOF_MARKS[checked.mark]} ` : ""}${inline(line.text)}${under.length ? `<ul>${under.map((each) => `<li>${each}</li>`).join("")}</ul>` : ""}</li>`;
   };
   // A line taken out keeps its place in the story so no ID moves; the client is shown only what is promised.
