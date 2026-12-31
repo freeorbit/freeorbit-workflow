@@ -10,6 +10,7 @@ import { REREAD, asWritten, proofPath, readProofFile, wordsStamp } from "../../d
 import { clientChecker, leakChecker } from "../../docs/lib/plan.mjs";
 import { lineWords, liveChecker, liveState } from "../../docs/lib/logs/live.mjs";
 import { openChunks } from "../../docs/lib/shape.mjs";
+import { riskLines } from "../../docs/lib/stories.mjs";
 import { PROOF_SAID, PROOF_SAID_TRIED, triedLine } from "./voice.mjs";
 
 /** board.proof's values, off, summary, and steps, as the config says what each shows. */
@@ -44,9 +45,10 @@ function clientSentence(row, words, clean) {
 /**
  * A line's mark and words, from the row the latest lane's file gives it and the line's latest walk, each with `at`,
  * its lane's place in reading order, and the row with whether its chunk's full check was bypassed. A walk counts for a row only when it is as late: a walk kept in an earlier
- * lane's file never marks a later lane's row, save for a row that says the line was walked, which names it.
+ * lane's file never marks a later lane's row, save for a row that says the line was walked, which names it. `high` is
+ * whether the story marks the line high-risk as it reads now, and `building` whether a chunk of the story is still open.
  */
-function sayLine({ config, clean, cleanName, isOpen }, words, found, kept, steps) {
+function sayLine({ config, clean, cleanName, isOpen }, { words, high, building }, found, kept, steps) {
   const row = found?.row;
   const walk = kept && found && (kept.at >= found.at || /^(walked|objected)$/i.test(row.how)) ? kept.walk : null;
   const person = () => ({ ...walkerOf(config, walk?.who, cleanName), date: shortDate(walk?.date), note: steps && walk?.note && clean(asWritten(walk.note)) ? asWritten(walk.note) : "" });
@@ -62,8 +64,11 @@ function sayLine({ config, clean, cleanName, isOpen }, words, found, kept, steps
   // Once that chunk is done, or dropped, nothing is planned any more; doc:check asks for this row to be written again.
   if (how === "later" && isOpen(row.by)) return { mark: "coming", said: PROOF_SAID.later() };
   if (how === "disputed") return { mark: "disputed", said: PROOF_SAID.disputed() };
-  // Low risk, or a craft rule: the team chose not to check it alone. Anything else nothing proved yet.
-  if (how === "not checked") return { mark: "unchecked", said: PROOF_SAID.unchecked() };
+  // Walked with no `walk` row in the proof table, so the trace did not count it; someone checked it all the same.
+  if (how === "not checked" && walk?.verdict === "done") return { mark: "checked", said: PROOF_SAID.walked(person()) };
+  // Not marked high-risk, so the team chose not to check it alone. Nobody has chosen while a chunk of the story, which may
+  // test it, is open, nor for one marked high since: like anything else, nothing proved those yet.
+  if (how === "not checked" && !high && !building) return { mark: "chosen", said: PROOF_SAID.chosen() };
   return { mark: "unchecked", said: PROOF_SAID.notYet() };
 }
 
@@ -105,8 +110,8 @@ export function proofReader(config, read) {
 }
 
 /**
- * How each acceptance line a story still promises was checked: { lines: [{ id, mark, said, tried }], checked, total },
- * from the proof files of its `lanes`' chunks, through proofReader's `reader`, or null while none names one of
+ * How each acceptance line a story still promises was checked: { lines: [{ id, mark, said, tried }], checked, chosen,
+ * total }, `chosen` counting those left without a check by choice, from the proof files of its `lanes`' chunks, through proofReader's `reader`, or null while none names one of
  * its lines. A later lane's row for a line replaces an earlier one's, with its own file's sentence, done lanes first, and a line's latest walk is
  * kept. `said` is plain text, and `tried` its newest live check, in any of the files, "" with none or while the line is
  * disputed, since a try that passed would argue with it.
@@ -129,11 +134,14 @@ export function storyProof(reader, story, lanes, mode) {
   });
   const live = story.acceptance.filter((line) => !line.removed);
   if (!live.some((line) => rows.has(line.id))) return null;
+  const high = new Set(riskLines(story).high.map((line) => line.id));
+  const building = lanes.some((lane) => lane.state !== "done");
   const lines = live.map((line) => {
     const words = lineWords(line);
-    const { mark, said } = sayLine(reader, words, rows.get(line.id), walks.get(line.id), mode === "steps");
+    const { mark, said } = sayLine(reader, { words, high: high.has(line.id), building }, rows.get(line.id), walks.get(line.id), mode === "steps");
     const tried = mode === "steps" && mark !== "disputed" ? liveSaid(reader, words, tries.get(line.id) ?? []) : "";
     return { id: line.id, mark, said: (tried && PROOF_SAID_TRIED.get(said)) || said, tried };
   });
-  return { lines, checked: lines.filter((line) => line.mark === "checked").length, total: lines.length };
+  const count = (mark) => lines.filter((line) => line.mark === mark).length;
+  return { lines, checked: count("checked"), chosen: count("chosen"), total: lines.length };
 }

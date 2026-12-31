@@ -129,13 +129,13 @@ Below the acceptance lines, and since v2.39.0 how each was checked under the lin
 
 - **`board.show.pullRequests`**, off by default: a "Pull requests" part, one line per chunk, each number a link, the closing one marked.
 - **`board.proof`**, `"off"` by default, a key of its own since `board.show` holds switches:
-  - `"summary"` marks each line as checked by a test, walked, coming in a later chunk, not checked, or disputed, with a count such as "5 of 7 checked".
+  - `"summary"` marks each line as checked by a test, walked, coming in a later chunk, not checked, with no separate check by choice, or disputed, with a count such as "5 of 7 checked".
   - `"steps"` adds how each was checked, in plain words: a sentence on what its tests tried, as in [part 6](#6-a-sentence-for-the-client), or the walk's note.
 
 The delivery note gains the count in `"summary"` and `"steps"`. Its words, as every bot word, are in `features/board/lib/voice.mjs`.
 
 ```
-How it was checked: 5 of 7
+How it was checked: 5 of 7 checked, 1 with no separate check
 ✓ You can sign in with your work email.
     Automated test: We signed in with a listed email and the code sent to it. It opened the home page.
 ✓ A wrong password says so.
@@ -143,7 +143,7 @@ How it was checked: 5 of 7
 … The account page lists your brands.
     Not checked yet: planned for a later part of the work.
 – The sign-in page remembers your email.
-    Not checked on its own.
+    No separate check for this one. We focus our checks on the points with the most risk.
 
 Pull requests
 CH-12: #101, #104, #107 (closed it)

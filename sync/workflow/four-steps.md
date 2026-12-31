@@ -161,6 +161,7 @@ The `code-review-ledger` skill runs in diff mode.
 
 - **High-risk lines are held.** A line tagged `Risk: high`, or any line of a story tagged high as a whole, needs one of the proofs below.
 - **Low-risk lines are counted.** One no test cites is not guaranteed a test: the trace gives their count, and `--all` lists them. `testdata.chunkScope: "all"` holds every line instead.
+  - While `board.proof` is on, the client reads "No separate check for this one" under such a line. Where a client would worry at that, such as at backups, tag the line `Risk: high` before the chunk starts, or give it a `walk` row in the area's proof table, so it goes on the sign-off page. <!-- wf:feature board -->
 - **Craft rules** are the team's and not gated.
 
 Each line or rule is:

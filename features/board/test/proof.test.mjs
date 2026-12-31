@@ -43,7 +43,7 @@ function app01(proof, files = { "docs/log/proof/CH-01-fe.md": FE, "docs/log/proo
 
 test("board.proof summary marks each line, the later lane's row winning, with the count and who walked it", () => {
   const story = app01("summary");
-  assert.deepEqual(story.checked, { checked: 4, total: 5 });
+  assert.deepEqual(story.checked, { checked: 4, chosen: 0, total: 5 });
   assert.match(story.text, /How it was checked: 4 of 5/);
   assert.match(story.text, /✓ Given I am not signed in, when I open any page, then I see the sign-in page instead\.\s*Checked by an automated test\./);
   assert.match(story.text, /✓ Given a wrong password, .*\s*Walked by Sam, the owner, on 20 Dec\./, "the walk the sign-off page kept, by name and role");
@@ -143,9 +143,9 @@ test("steps gives a line's newest live check under how it was checked, by where 
   assert.match(story.comment, /<li>✓ Given I am not signed in[^<]*<ul><li>Checked by an automated test\.<\/li><li>Tried on the live system on 31 Dec 2026: We opened a page\. The sign-in page came up\.<\/li><\/ul><\/li>/);
   assert.match(story.text, /… The email is matched .*\s*Not fully checked yet: the rest is planned for a later part of the work\.\s*Tried in a practice run on 30 Dec 2026: We typed it in capitals\./);
   assert.match(story.text, /Walked by Sam, .*\s*Tried on a test system on 30 Dec 2026: We tried a wrong password\./, "on the same day, the later lane's");
-  assert.match(story.text, /– Given 5 failed tries .*\s*Not fully checked\.\s*Tried on a test system/);
+  assert.match(story.text, /– Given 5 failed tries .*\s*No separate check for this one, but we have tried it\.\s*Tried on a test system/);
   assert.doesNotMatch(story.text, /older|It passed|docs\/run|APP-01\./, "one a line, none under a dispute, and never its source");
-  assert.deepEqual(story.checked, { checked: 2, total: 5 }, "a try counts as no check");
+  assert.deepEqual(story.checked, { checked: 2, chosen: 1, total: 5 }, "a try counts as no check");
   assert.doesNotMatch(app01("summary", files).text, /Tried|Not fully/, "summary has no words to say how much was tried");
 });
 
@@ -164,6 +164,39 @@ test("a live check not held to its source, edited since, on a reworded line, or 
   assert.match(app01("steps", four).text, /Sign in was turned off/);
   assert.doesNotMatch(app01("steps", { ...four, "docs/app/user-stories.md": point }).text, /Sign in was turned off/, "a sub-point is part of what the line promises");
   assert.match(app01("steps", { "docs/log/proof/CH-01-fe.md": withBypass(edited["docs/log/proof/CH-01-fe.md"], "CH-01-fe", { who: "@sam", date: "2026-12-22", reason: "CI" }) }).text, /Covered by an automated test\.\s*Tried on a test system/, "a try does not rest on the full check");
+});
+
+test("a line the team left without a check reads as a choice, counted apart; one no file names, or marked high-risk since, does not", () => {
+  const rows = [["APP-01.1", "test", "x"], ["APP-01.2", "not checked", "low risk, below testdata.chunkScope"], ["APP-01.3", "not checked", "low risk, below testdata.chunkScope"], ["APP-01.4", "not checked", "low risk, below testdata.chunkScope"]];
+  const files = { "docs/log/proof/CH-01-fe.md": tried(withPart("", "CH-01-fe", table(rows)), "CH-01-fe", [{ id: "APP-01.5", said: "We looked for the password in the log." }]) };
+  const story = app01("steps", files);
+  assert.deepEqual(story.checked, { checked: 1, chosen: 3, total: 5 });
+  assert.match(story.text, /How it was checked: 1 of 5 checked, 3 with no separate check/);
+  assert.match(story.text, /– The email is matched .*\s*No separate check for this one\. We focus our checks on the points with the most risk\./);
+  assert.match(story.text, /– My password .*\s*Not fully checked\.\s*Tried on a test system/, "no row, so no choice is claimed");
+  assert.doesNotMatch(story.text, /low risk|chunkScope/i);
+  const line = "surrounding spaces.";
+  const since = app01("summary", { ...files, "docs/app/user-stories.md": fixture("user-stories.md").replace(line, `${line} Risk: high (privacy)`) });
+  assert.match(since.text, /– The email is matched .*\s*Not checked yet\./, "the client is not told a high-risk line was left out for its risk");
+  assert.deepEqual(since.checked, { checked: 1, chosen: 2, total: 5 });
+  const whole = app01("summary", { ...files, "docs/app/user-stories.md": fixture("user-stories.md").replace("Acceptance:", "Risk: high (privacy)\n\nAcceptance:") });
+  assert.deepEqual(whole.checked, { checked: 1, chosen: 0, total: 5 }, "a story marked high marks each line");
+  assert.match(whole.text, /How it was checked: 1 of 5(?! checked)/);
+});
+
+test("a line not checked so far claims no choice while a chunk of its story is open, and one walked all the same is checked", () => {
+  const file = withPart("", "CH-02-contract", "### Story APP-04\n\n| Line | How it was proven | By |\n| --- | --- | --- |\n| APP-04.1 | not checked | low risk, below testdata.chunkScope |");
+  const all = { "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md"), "docs/log/proof/CH-02-contract.md": file };
+  const open = wanted({ root: "/project", config: config("summary"), tracked: Object.keys(all), files: (path) => all[path] }).find((each) => each.id === "APP-04");
+  assert.match(plainOfHtml(open.comment), /– The list shows each open job .*\s*Not checked yet\./, "CH-02-be and CH-02-fe are open");
+  assert.equal(open.checked.chosen, 0);
+  const walk = (at) => new Map([["APP-01.3", { chunk: at, verdict: "done", who: "Sam, owner", date: "2026-12-20", note: "" }]]);
+  const row = (chunk) => withPart("", chunk, table([["APP-01.3", "not checked", "low risk, below testdata.chunkScope"]]));
+  const walked = app01("summary", { "docs/log/proof/CH-01-fe.md": withWalks(row("CH-01-fe"), "CH-01-fe", walk("CH-01-fe")) });
+  assert.match(walked.text, /✓ Given a wrong password, .*\s*Walked by Sam, the owner, on 20 Dec\./);
+  assert.deepEqual(walked.checked, { checked: 1, chosen: 0, total: 5 });
+  const older = app01("summary", { "docs/log/proof/CH-01-fe.md": withWalks("", "CH-01-fe", walk("CH-01-fe")), "docs/log/proof/CH-01-be.md": row("CH-01-be") });
+  assert.deepEqual(older.checked, { checked: 0, chosen: 1, total: 5 }, "a walk from before the row's chunk does not speak for it");
 });
 
 test("board.proof off, or no proof file naming the story, leaves the pinned comment and the count as before", () => {
@@ -186,6 +219,10 @@ test("board.proof is off, summary, or steps", () => {
 
 test("the delivery note says how many lines were checked, when it is given", () => {
   assert.equal(checkedLine({ checked: 1, total: 5 }), "1 of its 5 acceptance criteria was checked; the pinned comment says how.");
+  assert.equal(checkedLine({ checked: 2, chosen: 3, total: 5 }), "2 of its 5 acceptance criteria were checked, and 3 have no separate check; the pinned comment says how.");
+  assert.equal(checkedLine({ checked: 1, chosen: 1, total: 3 }), "1 of its 3 acceptance criteria was checked, and 1 has no separate check; the pinned comment says how.");
+  assert.equal(checkedLine({ checked: 0, chosen: 1, total: 1 }), "Its acceptance criterion has no separate check; the pinned comment says more.");
+  assert.equal(checkedLine({ checked: 0, chosen: 0, total: 1 }), "Its acceptance criterion was not yet checked; the pinned comment says how.");
   assert.match(deliveredNote("Orbit", ["You can sign in."], ["CH-01"], { count: { checked: 3, total: 5 } }), /<p>You can sign in\.<\/p><p>3 of its 5 acceptance criteria were checked; the pinned comment says how\.<\/p><p>Have a look/);
   assert.match(deliveredNote("Orbit", ["x"], ["CH-01"], { short: true, count: { checked: 3, total: 5 } }), /<p>3 of its 5 .*<\/p><p>Set Client review/);
   assert.equal(deliveredNote("Orbit", ["x"], ["CH-01"], { count: null }), deliveredNote("Orbit", ["x"], ["CH-01"]));
@@ -207,5 +244,5 @@ test("in a chunk whose full check was bypassed, a line a test proves is covered,
   assert.match(story.text, /✓ The email is matched .*\s*Covered by an automated test\./);
   assert.match(story.text, /✓ Given 5 failed tries .*\s*Checked by an automated test\./, "the other lane's full check passed");
   assert.doesNotMatch(story.text, /gitleaks|bypass|in capitals/i, "the client reads none of it, nor a sentence that says it passed");
-  assert.deepEqual(story.checked, { checked: 4, total: 5 });
+  assert.deepEqual(story.checked, { checked: 4, chosen: 0, total: 5 });
 });
