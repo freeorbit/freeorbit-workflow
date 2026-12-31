@@ -64,7 +64,7 @@ test("the schema a project has says how far behind it is, and one that is none o
   assert.deepEqual(["", "{}", "[1", "null"].map(versionBehind), ["", "", "", ""]);
   const line = syncLine(without("ids", "logs.feedback", "board.clients"), new Set());
   assert.match(line, /^This upgrade brought 2 settings the project did not have: Plan risky work before it starts; Reserve ID numbers on GitHub\. Each is at its default, so nothing needs doing\. To read what each does: npx wf config new 2\.20\.0$/, "the board's log is not named while the board is off");
-  assert.equal(syncLine(without("board.clients", "logs.feedback"), new Set(["board"])).startsWith("This upgrade brought 3 settings"), true);
+  assert.equal(syncLine(without("board.clients", "logs.feedback"), new Set(["board"])).startsWith("This upgrade brought 5 settings"), true);
   assert.equal(syncLine(without("e2e.evals"), new Set(["review"])).includes("JavaScript"), false, "one of a feature that is off is not named");
   assert.equal(syncLine(null, new Set()), "", "a first sync has nothing new to say");
   assert.deepEqual(arrivedAfter("2.21.0", new Set()).map(({ path, on }) => [path, on]).filter(([path]) => ["board.clients", "logs.feedback"].includes(path)).toSorted(), [["board.clients", false], ["logs.feedback", false]]);
@@ -78,7 +78,7 @@ test("an upgrade is told of once by sync, explained until it is committed, and b
   assert.equal(said.status, 0, said.stderr);
   assert.match(said.stdout, /4 settings are new after v2\.20\.0/);
   assert.match(said.stdout, /Reserve ID numbers on GitHub\n {2}ids\.shared, new in v2\.21\.0\n[^\n]*\n {2}- true: On\.[^\n]*\n {2}- false: Off\.[^\n]*\n {2}Default: true\./);
-  assert.match(said.stdout, /2 more belong to a feature that is off: [^\n]*Who your clients are/);
+  assert.match(said.stdout, /4 more belong to a feature that is off: [^\n]*Who your clients are/);
   git("add", "-A");
   git("commit", "-q", "-m", "upgraded");
   assert.match(wf("config", "new").stdout, /No setting is new since the last commit/);

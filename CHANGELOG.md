@@ -4,6 +4,28 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.43.0: the client sees each promise apart from how it was checked
+
+In the pinned comment, an acceptance line and how it was checked were two points of one list, in the same black text, and hard to tell apart. Now the criteria come first, alone, and how each was checked has a part of its own.
+
+### Upgrading
+
+1. Pin `v2.43.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Nothing has to be set. For another look, set `board.proofLayout` or `board.proofMarks` before the first sync. While `board.proof` is on, the next `npx wf board sync` edits the pinned comment of every story that shows its proof, whatever the look, which may notify the people following it. `npx wf board plan` lists them first. A project on v2.41.0 or older can go straight to this version, so that they are edited once.
+3. Everyone upgrades together, the board's CI job too: a sync on an older version puts the old look back.
+
+### Added
+
+- **`board.proofLayout`:** where the client reads how each line was checked. `"after"`, the default, gives the acceptance criteria first, alone, so they copy out clean, then each again with how it was checked. `"list"` is one list, each line once. `"quoted"` puts how it was checked in grey under each line.
+- **`board.proofMarks`:** `"color"`, the default, thin marks: a green ✓ checked, an amber … to come, a red ↻ being looked at again, – no separate check, and ○ not checked. Or `"plain"`, with no colour, or `"none"`. Each goes with each layout.
+
+### Changed
+
+- **The line is in bold where how it was checked is under it,** so the two do not blend.
+- **The count is only "How it was checked: 5 of 6".** Each line says where it stands, so v2.42.0's "3 with no separate check" is gone from it. The delivery note gives no count, and says "The pinned comment says whether each point was checked, and how."
+- **"Walked" is gone from what the client reads,** as it is the team's word. It now says "Sam, the owner, checked this by hand on 20 Dec", or "Waiting for someone to check it by hand."
+- **A walk's note** ends inside its quotes, and keeps its "?" or "!".
+
 ## v2.42.0: a line with no check of its own reads as a choice
 
 With `testdata.chunkScope` at `"high"`, a line nobody marked high-risk may have no test, by choice. The client read "Not checked on its own." under it, as if it had been missed.

@@ -110,8 +110,7 @@ export function proofReader(config, read) {
 }
 
 /**
- * How each acceptance line a story still promises was checked: { lines: [{ id, mark, said, tried }], checked, chosen,
- * total }, `chosen` counting those left without a check by choice, from the proof files of its `lanes`' chunks, through proofReader's `reader`, or null while none names one of
+ * How each acceptance line a story still promises was checked: { lines: [{ id, mark, said, tried }] }, from the proof files of its `lanes`' chunks, through proofReader's `reader`, or null while none names one of
  * its lines. A later lane's row for a line replaces an earlier one's, with its own file's sentence, done lanes first, and a line's latest walk is
  * kept. `said` is plain text, and `tried` its newest live check, in any of the files, "" with none or while the line is
  * disputed, since a try that passed would argue with it.
@@ -142,6 +141,5 @@ export function storyProof(reader, story, lanes, mode) {
     const tried = mode === "steps" && mark !== "disputed" ? liveSaid(reader, words, tries.get(line.id) ?? []) : "";
     return { id: line.id, mark, said: (tried && PROOF_SAID_TRIED.get(said)) || said, tried };
   });
-  const count = (mark) => lines.filter((line) => line.mark === mark).length;
-  return { lines, checked: count("checked"), chosen: count("chosen"), total: lines.length };
+  return { lines };
 }

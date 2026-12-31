@@ -125,21 +125,22 @@ Above the tables, the line that every gate passed. The E2E run that covered the 
 
 The board sync already owns the pinned story comment and edits it when it differs, so a pull request merged later, or a line proven in a later chunk, shows up there. The delivery note is posted once per chunk, so it cannot.
 
-Below the acceptance lines, and since v2.39.0 how each was checked under the line itself:
+Below the acceptance lines, and how each was checked, in a part of its own since v2.43.0 ([board-sync.md](board-sync.md#how-each-line-was-checked)):
 
 - **`board.show.pullRequests`**, off by default: a "Pull requests" part, one line per chunk, each number a link, the closing one marked.
 - **`board.proof`**, `"off"` by default, a key of its own since `board.show` holds switches:
-  - `"summary"` marks each line as checked by a test, walked, coming in a later chunk, not checked, with no separate check by choice, or disputed, with a count such as "5 of 7 checked".
+  - `"summary"` marks each line as checked by a test, walked, coming in a later chunk, not checked, with no separate check by choice, or disputed, with a count such as "5 of 7".
   - `"steps"` adds how each was checked, in plain words: a sentence on what its tests tried, as in [part 6](#6-a-sentence-for-the-client), or the walk's note.
+- **`board.proofLayout`** and **`board.proofMarks`**, since v2.43.0: where in the comment that goes, and the marks by each line.
 
-The delivery note gains the count in `"summary"` and `"steps"`. Its words, as every bot word, are in `features/board/lib/voice.mjs`.
+The delivery note says where to read it in `"summary"` and `"steps"`. Its words, as every bot word, are in `features/board/lib/voice.mjs`.
 
 ```
-How it was checked: 5 of 7 checked, 1 with no separate check
+How it was checked: 5 of 7
 ✓ You can sign in with your work email.
     Automated test: We signed in with a listed email and the code sent to it. It opened the home page.
 ✓ A wrong password says so.
-    Walked by Sam, the owner, on 20 Dec.
+    Sam, the owner, checked this by hand on 20 Dec.
 … The account page lists your brands.
     Not checked yet: planned for a later part of the work.
 – The sign-in page remembers your email.
@@ -156,7 +157,7 @@ CH-15: #112
 
 - **Off by default.** Both parts stay off until the owner turns them on.
 - **Each line checked.** A sentence and a walk's note pass the same check as a work item's text, no ID, link, or path, so a spec ID, a SEC rule, or a fixture's name never reaches the client.
-  - A line that fails reads "Checked by an automated test" or "Walked".
+  - A line that fails reads "Checked by an automated test" or "Checked by hand".
 - **Who walked it.** A walk shows the person's name from `people` and their role, such as "Sam, the owner". A name not in `people`, or one that fails the line check, shows the role alone.
 - **The "Never" list** in [board-sync.md](board-sync.md#what-never-goes-on-the-board) stays as it is.
 - **SECURITY.md** adds both parts to what `wf board` sends to monday, and, with the list on, the board sync's call to `api.github.com` with `pull-requests: read` in the job that holds the monday token.
@@ -199,7 +200,7 @@ The first sign-in chunk's tests ran on stand-ins, while its runbook recorded a r
 1. **The `Track:` line**, built in v2.8.0. The template's forms, `wf github track`, the skill's merge with `--body-file`, `wf doctor`'s squash setting, `track.yml` and the ruleset, `wf signoffs`' line, and `--follow-up`.
 2. **The pull request list**, built in v2.9.0. `prs.mjs` reading every chunk's pull requests from history in one pass, keeping `chunkPrs` as the fallback; `board.show.pullRequests`, the pinned comment's part, and the bounded branch-name lookup with its permission. The try on a test board is the owner's, with the switch on.
 3. **The proof file**, built in v2.10.0. `logs.proof`, written by `wf done chunk` on a passing run through testdata's `afterDone`; the trace names its tests; `wf ask record` keeps each walk of a chunk's sign-off page, by the line's ID, in the file's Walks part. The E2E run that covered a story waits: `logs.e2eRuns` names journeys, not stories.
-4. **The proof on the board**, built in v2.11.0. `board.proof`, the pinned comment's part with each line checked, read from the committed proof files, and the count in the delivery note. Like step 2's list, the part's try on a test board is the owner's.
+4. **The proof on the board**, built in v2.11.0. `board.proof`, the pinned comment's part with each line checked, read from the committed proof files, and a count in the delivery note, until v2.43.0. Like step 2's list, the part's try on a test board is the owner's.
 5. **A sentence for the client**, built in v2.39.0. `wf testdata sentences`, the chunk end that waits on them, doc:check's warnings, each result under its line in the pinned comment, and Python and `it.each` tests by name.
 6. **A live check**, built in v2.40.0. The `## Live checks` part, the docs `wf testdata sentences` lists, the source held to its day, and the point under the line in the pinned comment.
 

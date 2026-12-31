@@ -32,7 +32,7 @@ const CARE = [
   [["ask.keep", "logs.ledgerKeep", "logs.ledgerKeepFor"], "This decides which old pages or records a clean-up deletes."],
   [["teamServer.url"], "Your question pages are sent to this address."],
   [["features.team"], "Your question pages are sent to the team server."],
-  [["features.board", "board.boardId", "board.show", "board.proof", "board.workItems"], "This decides what your client is sent on their board."],
+  [["features.board", "board.boardId", "board.show", "board.proof", "board.proofLayout", "board.proofMarks", "board.workItems"], "This decides what your client is sent on their board."],
   [["teamServer.tokenEnv", "board.tokenEnv"], "The secret in this environment variable is sent to the service as your access key."],
 ];
 /** The checks work goes through, each value from the least to the most: going down is read first, going up is not. */
