@@ -1,0 +1,365 @@
+// `wf evidence --chunk <id>`: one page of everything that shows a chunk works, with what is missing first: its plan, its
+// runs of the real thing, how each acceptance line was checked, its code review, screens, pull requests, and questions. It is
+// built from the repository each time, into .cache, so it cannot go out of date, and it is no gate: nothing reads it back.
+//
+// Each part is { title, said, todo, body }: `said` one plain sentence for a person who is no developer, `todo` what is still
+// missing, and `body` the team's Markdown. Words from the project's docs are made plain as the page is written, and a link is
+// built from a path the project holds, or a pull request's number and the repository's own address. Review, screens, and testdata give theirs through the hook evidence.mjs while on.
+
+import { posix } from "node:path";
+
+import { featuresOn } from "../../config/lib/switches.mjs";
+import { cellPieces, chunkPlan, isShared, readPlanDoc } from "../../docs/lib/chunkplan.mjs";
+import { escapeRe } from "../../docs/lib/ids/ids.mjs";
+import { CHUNK_ID, chunkId, laneOf } from "../../docs/lib/lanes.mjs";
+import { TABLE_HEADING, textAt } from "../../docs/lib/logs/chunkQuestions.mjs";
+import { REREAD, asWritten, proofPath, readProofFile } from "../../docs/lib/logs/proof.mjs";
+import { questionRows } from "../../docs/lib/logs/questions.mjs";
+import { namedAfter, recordDocs } from "../../docs/lib/logs/records.mjs";
+import { readRuns } from "../../docs/lib/logs/runs.mjs";
+import { chunkRows, findChunk, lanesIn, openChunks, section, storiesIn } from "../../docs/lib/shape.mjs";
+import { projectStories } from "../../docs/lib/stories.mjs";
+import { cellsOf, isSeparator } from "../../docs/lib/table.mjs";
+import { branchNames, runGit, trackedPrs } from "../../git/lib/prs.mjs";
+import { repoUrl } from "../../git/lib/remote.mjs";
+import { hooks } from "../../index.mjs";
+import { latestToday, localToday } from "../../../shared/dates.mjs";
+import { writeInside } from "../../../shared/files.mjs";
+import { mergeBase } from "../../../shared/process.mjs";
+import { fileLink, listed, plain as flat, table } from "../../../shared/markdown.mjs";
+import { cleanLine, plural } from "../../../shared/words.mjs";
+
+const FOLDER = ".cache/evidence";
+const USAGE = "Usage: wf evidence --chunk <id>   one page of what shows a chunk works, with what is missing first, written to .cache/evidence/<id>.md";
+
+/** A doc's words made plain, a cell's bullets kept apart by a dot. */
+const plain = (text, max) => flat(String(text ?? "").replace(/<br\s*\/?>\s*(?:•\s*)?/gi, " • "), max);
+
+/** The chunk's plan, its steps, and what a done chunk left in one. */
+function planPart(ctx) {
+  const { plans, reason, wrong: wrongPlans, wrongRunbooks } = chunkPlan(ctx, ctx.chunk);
+  const wrong = [...wrongPlans, ...wrongRunbooks];
+  const mandatory = ctx.config.tracks.plan === "mandatory";
+  const title = "Plan";
+  if (!plans.length) {
+    const said = reason ? `None was needed: ${reason}` : "None is written down.";
+    return { title, said, none: !reason, todo: [...wrong, ...(mandatory && !reason ? [`Write its plan, or why it needs none: npx wf plan ${ctx.chunk} says where`] : [])], body: [plain(said, 400)] };
+  }
+  const read = plans.map((path) => ({ path, ...readPlanDoc(ctx, path) }));
+  // A plan two chunks share, or a step put off to later, is not this chunk's to finish, nor a lane's while another is open.
+  const owed = ctx.whole || ctx.waiting ? read.filter((plan) => !isShared(ctx, plan.path, ctx.chunk)).flatMap((plan) => plan.steps).filter((step) => !["done", "later"].includes(step.key)) : [];
+  // Each plan's own count, since a chunk may have several.
+  const each = read.map((plan) => `${plan.title || posix.basename(plan.path)}${plan.steps.length ? `, ${plan.steps.filter((step) => step.key === "done").length} of ${plural(plan.steps.length, "step")} done` : ""}`);
+  return {
+    title,
+    said: `${read.length > 1 ? `${read.length} plans: ` : ""}${each.join("; ")}.`,
+    todo: [...wrong, ...(owed.length ? [ctx.whole ? `Put right the Status of ${listed(owed.map((step) => step.id))} in the plan: the chunk is done, and they say otherwise` : `Finish what is left in the plan: ${listed(owed.map((step) => step.id))}`] : [])],
+    body: read.flatMap((plan) => [ctx.link(plan.path), "", ...(plan.steps.length ? [...table(["ID", "Step", "Who", "Status", "Leaves behind"], plan.steps.map((step) => [step.id, step.name, step.who, step.status, step.leaves].map((each) => plain(each, 300)))), ""] : [])]),
+  };
+}
+
+/** Whether a text names one of these chunks, or a lane of one, by its ID: `any` text, what a run `tried`, and that in the chunk's own doc, `leads`. */
+const naming = (chunks) => {
+  const words = chunks.map((chunk) => `${/^\d/.test(chunk) ? "[Cc]hunk " : ""}${escapeRe(chunk)}`);
+  const id = new RegExp(words.length ? `(?<![\\w-])(?:${words.join("|")})(?:-[a-z]+)?(?![\\w-])` : "(?!)");
+  // What a run Tried may name a bare ID with a letter, 37d, anywhere; one of digits alone only at its start, since elsewhere it is a number.
+  const lettered = chunks.filter((chunk) => /^\d+[a-z]/.test(chunk)).map(escapeRe);
+  const bare = new RegExp(lettered.length ? `(?<![\\w-])(?:${lettered.join("|")})(?:-[a-z]+)?(?![\\w-])` : "(?!)");
+  const first = new RegExp(chunks.length ? `^(?:${chunks.map(escapeRe).join("|")})(?:-[a-z]+)?\\s*(?:[:,.]|$)` : "(?!)");
+  return { any: (text) => id.test(text), tried: (text) => id.test(text) || bare.test(text), leads: (text) => id.test(text) || bare.test(text) || first.test(text) };
+};
+
+/** The runs of the real thing: a row in a doc that is the chunk's, or one elsewhere that names it, or a story only it builds. */
+function runsOf(ctx) {
+  const { config, tracked, files, chunk } = ctx;
+  const today = latestToday();
+  const { plans, runbooks } = chunkPlan(ctx, chunk);
+  const mine = new Set([...runbooks, ...plans, ...recordDocs(ctx).filter(namedAfter(chunk, config.lanes.names))]);
+  const rows = [config.buildOrder.file, config.buildOrder.done].filter((path) => tracked.includes(path)).flatMap((path) => chunkRows(files(path)));
+  const base = (id) => laneOf(id)?.base ?? id;
+  const alone = ctx.stories.filter((id) => rows.filter((row) => storiesIn(row.stories).includes(id)).every((row) => base(chunkId(row.chunk)) === base(chunk)));
+  const names = naming([base(chunk)]);
+  // A runbook several chunks follow has all their runs: a row whose Tried names only another is that one's. What Differed
+  // may name another chunk in passing.
+  const others = naming([...new Set(rows.map((row) => base(chunkId(row.chunk))))].filter((id) => CHUNK_ID.test(id) && id !== base(chunk)));
+  const cellsOfRun = (run) => [run.tried, run.happened, run.differed].join("\n");
+  const story = alone.length ? new RegExp(`(?<![\\w-])(?:${alone.join("|")})(?![\\w-])`) : null;
+  const found = { runs: [], own: [], none: [], runbooks: [] };
+  for (const path of new Set([...mine, ...recordDocs(ctx)])) {
+    const text = files(path);
+    if (!mine.has(path) && !/What happened\s*\|\s*Differed/i.test(text)) continue;
+    const { runs, own, unused } = readRuns(text, today);
+    const kept = runs.filter((run) => (mine.has(path) ? names.leads(run.tried) || !others.leads(run.tried) : names.any(cellsOfRun(run)) || names.tried(run.tried) || story?.test(cellsOfRun(run))));
+    found.runs.push(...kept.map((run) => ({ ...run, path })));
+    if (!mine.has(path)) continue;
+    found.own.push(...own.map((each) => ({ ...each, path })));
+    if (!runbooks.includes(path)) continue;
+    found.runbooks.push({ path, runs: kept.filter((run) => !run.problem).length, own: own.length, unused });
+    if (!kept.length && !own.length && !unused) found.none.push(path);
+  }
+  return found;
+}
+
+/** How often and where something was tried, in words: on a system in use or a test one, then practices, which are no such try. */
+function tallyOf(rows) {
+  const count = (place) => rows.filter((row) => row.where.toLowerCase() === place).length;
+  const [live, test, drill] = [count("live"), count("test"), count("drill")];
+  const often = (number) => (number === 1 ? "once" : `${number} times`);
+  const real = live && test ? `${often(live + test)}: ${live} on the live system, ${test} on a test system` : live + test ? `${often(live + test)}, on ${live ? "the live system" : "a test system"}` : "";
+  return [real ? `Tried for real ${real}.` : "", drill ? `Practised ${often(drill)}.` : ""].filter(Boolean).join(" ");
+}
+
+/** The runs written up, and the live checks the proof file holds. */
+function runsPart(ctx) {
+  const { runs, own, none, runbooks } = runsOf(ctx);
+  // A row typed wrong says nothing yet, and wf testdata sentences names it.
+  const live = ctx.proof.live.filter((row) => row.said !== null);
+  const right = runs.filter((run) => !run.problem).sort((a, b) => a.date.localeCompare(b.date));
+  const last = right.at(-1);
+  // Only a cell that says nothing else is a run as written; any other words are the owner's to judge.
+  const asPlanned = last && /^(?:nothing|none|no|no differences?|nothing differed)\.?$/i.test(last.differed);
+  const differed = !last ? "" : asPlanned ? ` The last was on ${last.date}, and went as written.` : ` What differed in the last, on ${last.date}: ${last.differed.replace(/[.\s]+$/, "")}.`;
+  const said = [
+    right.length ? `${tallyOf(right)}${differed}` : "",
+    live.length ? `${right.length ? "" : `${tallyOf(live)} `}${plural(live.length, "live check")} of its promises ${live.length === 1 ? "is" : "are"} written up for the client.` : "",
+    own.length ? `${plural(own.length, "older record")} ${own.length === 1 ? "is" : "are"} in a shape of ${own.length === 1 ? "its" : "their"} own, not read here.` : "",
+  ].filter(Boolean).join(" ") || (runbooks.length ? `${plural(runbooks.length, "runbook")}, and no run written up.` : "No try of the real thing is written up.");
+  const blank = runs.filter((run) => run.problem);
+  return {
+    title: "Runs of the real thing",
+    said,
+    todo: [...blank.map((run) => `Put right the run at ${run.path}:${run.line}: it ${run.problem}`), ...(ctx.whole ? none.map((path) => `Write up what happened when ${path} was followed, under ## Runs, or write "Not followed" there`) : [])],
+    body: [
+      ...(runbooks.length ? [...table(["Runbook", "Runs written up"], runbooks.map((each) => [ctx.link(each.path), each.runs ? String(each.runs) : each.own ? "in its own shape" : each.unused ? "not followed" : "none"])), ""] : []),
+      ...(right.length ? [...table(["Date", "Where", "Tried", "What happened", "Differed", "Record"], right.map((run) => [...[run.date, run.where, run.tried, run.happened, run.differed].map((each) => plain(asWritten(each), 400)), ctx.link(run.path)])), ""] : []),
+      ...(live.length ? ["Live checks, each beside the line it shows:", "", ...table(["Line", "What happened", "Where", "Date", "Record"], live.map((row) => [row.id, asWritten(row.said), row.where, row.date].map((each) => plain(each, 400)).concat(sourceLink(ctx, row.source)))), ""] : []),
+      ...own.map((each) => `- ${ctx.link(each.path)}, under "${plain(each.heading, 120)}", line ${each.line}`),
+      ...(right.length || live.length || own.length || runbooks.length ? [] : [said]),
+    ],
+  };
+}
+
+/** A live check's source as a link when it is a doc of the project, else its words. */
+const sourceLink = (ctx, source) => {
+  const [path, at = ""] = String(source).split("#");
+  return ctx.tracked.includes(path) ? ctx.link(path, at) : plain(source, 200);
+};
+
+/** How a proof row's words sort: checked by a test or a person, left to a later chunk, of low risk, or still wanting. */
+function sortOf({ how, by }, walk, isDone) {
+  const word = how.toLowerCase();
+  // An objection on the sign-off page stands over a test.
+  if (walk?.verdict === "object" || word === "objected") return "objected";
+  if (word === "test" || word.startsWith("test of ")) return "test";
+  if (word === "walked" || (word === "walk" && walk?.verdict === "done")) return "person";
+  if (word === "walk") return "walk";
+  if (word === "later") return isDone(by) ? "overdue" : "later";
+  if (word === "disputed") return "disputed";
+  return word === "not checked" ? "low" : "unproven";
+}
+
+const SORTED = {
+  objected: (ids) => `Settle ${ids}, which someone objected to on the sign-off page`,
+  walk: (ids) => `Ask the owner to try ${ids} by hand and sign off`,
+  unproven: (ids) => `Prove ${ids}, which nothing shows yet: a test that cites it, or a walk by hand`,
+  disputed: (ids) => `Settle ${ids}, whose words are in dispute`,
+  overdue: (ids) => `Say how ${ids} was checked: it was left to a chunk that is now done`,
+};
+
+/** How each acceptance line of the chunk's stories was checked, from its proof file, with what test data still holds. */
+function checksPart(ctx, held) {
+  const title = "Checks";
+  const { rows, walks, sentences, bypasses } = ctx.proof;
+  const lines = ctx.lines.map((line) => ({ ...line, row: rows.get(line.id), walk: walks.get(line.id) }));
+  const skipped = bypasses.map((each) => `The full check was bypassed by ${each.who} on ${each.date}: ${each.reason}`);
+  const note = skipped.length ? ` ${skipped.join(" ")}` : "";
+  const walked = [...walks].filter(([id]) => !ctx.lines.some((line) => line.id === id));
+  // A walk is kept as it is signed off, before the rest of the file is written.
+  const objected = [...walks].filter(([, walk]) => walk.verdict === "object").map(([id]) => id);
+  const none = (why, todo = []) => ({ title, said: `${why}${note}`, todo: [...(objected.length ? [SORTED.objected(listed(objected))] : []), ...todo, ...(held?.todo ?? [])], body: [plain(`${why}${note}`, 900), ...(walks.size ? ["", ...walkTable(walks)] : [])] });
+  if (!lines.length) return none(ctx.stories.length ? "Its stories have no acceptance lines to check." : "It builds no story, so there is no acceptance line to check.");
+  if (!rows.size) {
+    if (!ctx.on.has("testdata")) return none("How its lines were checked is not kept while test data is off.");
+    if (held?.none) return none("How its lines were checked is not kept, with no test-data spec in this project.");
+    return ctx.closed ? none("How its lines were checked was never written down.", [`Write down how its lines were checked: npx wf testdata proof --chunk ${ctx.chunk}`]) : none("How its lines were checked is written down once npx wf done chunk passes.");
+  }
+  const sorted = new Map();
+  for (const line of lines) {
+    const kind = line.row ? sortOf(line.row, line.walk, ctx.isDone) : "added";
+    if (!sorted.has(kind)) sorted.set(kind, []);
+    sorted.get(kind).push(line.id);
+  }
+  const count = (kind) => sorted.get(kind)?.length ?? 0;
+  const checked = count("test") + count("person");
+  const by = [count("test") && `${count("test")} by a test`, count("person") && `${count("person")} by a person`].filter(Boolean).join(" and ");
+  const rest = [count("later") && `${count("later")} left to a later chunk`, count("low") && `${count("low")} of low risk, which nothing checked`, count("added") && `${count("added")} not in the record, as one added since`].filter(Boolean);
+  return {
+    title,
+    said: `${checked} of ${plural(lines.length, "promise")} checked${by ? `: ${by}` : ""}.${rest.length ? ` ${rest.join(", ")}.` : ""}${note}`,
+    todo: [...Object.entries(SORTED).filter(([kind]) => count(kind)).map(([kind, words]) => words(listed(sorted.get(kind)))), ...(held?.todo ?? [])],
+    body: [
+      ctx.link(ctx.proofFile),
+      "",
+      ...table(["Line", "What it promises", "How", "By", "What the client reads"], lines.map(({ id, text, row, walk }) => {
+        const said = asWritten(sentences.get(id)?.sentence ?? "");
+        return [id, text, row?.how ?? "not in the record", walk ? [walk.verdict, walk.who, walk.date, asWritten(walk.note)].filter(Boolean).join(", ") : asWritten(row?.by ?? ""), said.startsWith(REREAD) ? "" : said].map((each) => plain(each, 400));
+      })),
+      ...(walked.length ? ["", ...walkTable(new Map(walked))] : []),
+      ...skipped.flatMap((each) => ["", `**${plain(each, 800)}**`]),
+    ],
+  };
+}
+
+const walkTable = (walks) => table(["Walked", "Verdict", "Who", "Date", "Note"], [...walks].map(([id, walk]) => [id, walk.verdict, walk.who, walk.date, asWritten(walk.note)].map((each) => plain(each, 300))));
+
+/** The chunk's pull requests, from the Track: lines of the merged ones, and this branch while it is the chunk's. */
+function pullsPart(ctx) {
+  const { commits, since, mine, branch, closed, chunk, config } = ctx;
+  const { base } = config.design;
+  // The remote is the clone's own word, so only a plain web address makes a link.
+  const remote = repoUrl(ctx.git, ctx.env) ?? "";
+  const address = /^https:\/\/[\w.:-]+(?:\/[\w.~-]+)+$/.test(remote) ? remote : "";
+  const last = commits[0]?.at.slice(0, 10);
+  const here = mine ? `This branch, ${branch}, is not merged yet.` : "";
+  const from = since ? `Pull requests say their chunk since ${since.slice(0, 10)}; an older one is not listed.` : `No pull request merged into ${base} says its chunk, as this branch has it: bring ${base} in for any newer one.`;
+  const said = [commits.length ? `${plural(commits.length, "pull request")} merged, the last on ${last}.` : "", here].filter(Boolean).join(" ") || (closed ? `Not known: ${since ? `none names ${chunk}, and they do so only since ${since.slice(0, 10)}` : `no pull request merged into ${base} says its chunk, as this branch has it`}.` : "None is merged yet.");
+  const shown = commits.map(({ number, at, subject, hash }) => [number ? (address ? `[#${number}](${address}/pull/${number})` : `#${number}`) : hash.slice(0, 7), at.slice(0, 10), plain(subject, 200)]);
+  const others = ctx.git(["for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes"]).split("\n").filter((name) => name && name !== branch && branchNames(name, chunk));
+  return { title: "Pull requests", said, todo: [], body: [...(others.length ? [`Other branches named after it, as this clone last saw them: ${plain(listed([...new Set(others)]), 600)}.`, ""] : []), ...(shown.length ? [...table(["Pull request", "Merged", "What"], shown), ""] : []), ...(here ? [plain(here), ""] : []), plain(from, 600)] };
+}
+
+/** The questions still open under the chunk's heading, and those its merged pull requests list as asked. */
+function questionsPart(ctx) {
+  const { config, tracked, files, chunk, commits } = ctx;
+  const log = config.logs.openQuestions;
+  const base = (id) => (laneOf(id)?.base ?? id).toLowerCase();
+  const heading = (row) => row.heading.split(":")[0].trim();
+  const open = (tracked.includes(log) ? questionRows(files(log)) : []).filter((row) => row.id && (heading(row) === chunk || (base(heading(row)) === base(chunk) && (!laneOf(chunk) || !laneOf(heading(row))))));
+  const settled = commits.flatMap(({ body }) => section(body.replace(/\r\n/g, "\n"), TABLE_HEADING).split("\n").filter((line) => line.startsWith("|") && !isSeparator(line)).map(cellsOf).filter((cells) => /^Q-\d+/.test(cells[0]) && !/^Open: /.test(cells[1] ?? "")));
+  const said = [open.length ? `${open.length} still open.` : "", settled.length ? `${settled.length} asked and answered.` : ""].filter(Boolean).join(" ") || "None is open.";
+  return {
+    title: "Questions",
+    said,
+    todo: open.map((row) => `${row.id} waits on ${row.needs || "an answer"}: ${row.question}`),
+    body: [...(open.length ? [ctx.link(log), ""] : []), ...(settled.length ? table(["Question", "Answer", "Decision"], settled.map((cells) => [cells[0], cells[1] ?? "", cells[2] ?? ""].map((each) => plain(each, 400)))) : [said])],
+  };
+}
+
+/** What the parts are made from: the chunk's row, stories, lines, proof file, and commits, and whether this branch is its own. */
+function gather(context, chunk, { git, on, env }) {
+  const { root, config, tracked, files } = context;
+  const read = (path) => (tracked.includes(path) ? files(path) : "");
+  const done = read(config.buildOrder.done);
+  const row = findChunk([read(config.buildOrder.file), done], chunk);
+  const closed = Boolean(findChunk([done], chunk));
+  const doneIds = new Set(chunkRows(done).map((each) => chunkId(each.chunk)));
+  const stories = storiesIn(row.stories);
+  const lines = projectStories(context).filter((story) => stories.includes(story.id) && !story.removed).flatMap((story) => story.acceptance.filter((line) => !line.removed));
+  const proofFile = proofPath(config, chunk);
+    const branch = git(["branch", "--show-current"]).trim();
+  const parted = branch && branch !== config.design.base ? mergeBase(root, config.design.base) : "";
+  // The base's own history as far as this branch holds it, which a merge of the base into the branch does not hide, and
+  // which agrees with the files read here.
+  const { commits, since } = trackedAt(git, chunk, parted || "HEAD");
+  const base = laneOf(chunk)?.base ?? chunk;
+  // Its own branch is named for it, or is the one that closes it.
+  const mine = Boolean(parted) && (branchNames(branch, chunk) || (closed && !findChunk([textAt(root, parted, config.buildOrder.done)], chunk)));
+  return {
+    ...context, on, git, env, chunk, row, closed, stories,
+    // A lane that is done may leave steps to one that is not.
+    whole: closed && !openChunks(read(config.buildOrder.file)).has(base),
+    waiting: !closed && /^waiting\b/i.test(row.status),
+    lines, proofFile, proof: readProofFile(read(proofFile), chunk), branch, mine, since, commits,
+    // Whether this branch has work of its own to review.
+    ahead: Boolean(parted) && Boolean(git(["log", "-1", "--format=%H", `${parted}..HEAD`]).trim()),
+    isDone: (id) => doneIds.has(id), read, link: (path, at = "") => fileLink(path, posix.relative(FOLDER, "."), path, at),
+  };
+}
+
+/** The merged commits in `ref` that name a chunk on their Track: line, and since when any says one. */
+function trackedAt(git, chunk, ref) {
+  const { commits, since } = trackedPrs(git, ref);
+  return { commits: commits.get(chunk) ?? [], since };
+}
+
+/** The page's parts, in the order a person reads them, and the features whose part is off. */
+export function evidenceParts(ctx) {
+  const extra = new Map(hooks("evidence", ctx.on).map(({ id, evidence }) => [id, evidence(ctx)]));
+  const plan = planPart(ctx);
+  // With the setting off, a chunk with no plan is no gap to show anyone.
+  const plans = ctx.config.tracks.plan === "off" && plan.none && !plan.todo.length ? [] : [plan];
+  // What keeps a chunk in Waiting is named in its row's Detail (build-order.md).
+  const left = ctx.waiting ? cellPieces(ctx.row.detail).map((piece) => piece.replace(/^\s*•\s*/, "").trim()).filter((piece) => piece && !/^\**(?:Plan|Runbook)s?\**:/.test(piece)) : [];
+  const parts = [checksPart(ctx, extra.get("testdata")), runsPart(ctx), ...["review", "screens"].map((id) => extra.get(id)).filter(Boolean), ...plans, pullsPart(ctx), questionsPart(ctx), ...["board"].map((id) => extra.get(id)).filter(Boolean)];
+  const off = ["testdata", "review", "screens"].filter((id) => !ctx.on.has(id));
+  return { parts, off, todo: [...left.map((piece) => `Its row says: ${piece}`), ...parts.flatMap((part) => part.todo)] };
+}
+
+/** Where the chunk stands, said wherever its evidence is, so an empty list of what is missing never reads as done. */
+const statusOf = ({ closed, row }) => (closed ? "Done." : `Not done yet: ${row.status || row.group}.`);
+const noneMissing = ({ closed }) => (closed ? "Nothing is missing that the repository can show." : "Nothing is missing so far that the repository can show.");
+
+/** The page as Markdown. */
+export function evidencePage(ctx, { parts, off, todo }, { today, head }) {
+  const { row, chunk } = ctx;
+  return `${[
+    `# Evidence for ${plain(`${chunk}${row.title ? `: ${row.title}` : ""}`, 200)}`,
+    ...(row.forClient ? [`> ${plain(row.forClient, 600)}`] : []),
+    `${plain(statusOf(ctx), 100)} Built on ${today}${ctx.branch ? ` from ${plain(ctx.branch, 100)}` : ""}${head ? ` at ${head}` : ""}, with what is not committed yet. Edit none of it here: run \`npx wf evidence --chunk ${chunk}\` again.`,
+    "## At a glance",
+    [...parts.map((part) => `- **${part.title}.** ${plain(part.said, 900)}`), ...(off.length ? [`- **Off in this project.** ${off.join(", ")}.`] : [])].join("\n"),
+    "## Still missing",
+    todo.length ? todo.map((each) => `- ${plain(each, 500)}`).join("\n") : noneMissing(ctx),
+    "## For the team",
+    ...parts.map((part) => `### ${part.title}\n\n${part.body.join("\n").trim() || plain(part.said, 900)}`),
+  ].join("\n\n")}\n`;
+}
+
+/** The page of a chunk built in lanes: each lane's glance and what it misses, with a link to its own page. */
+function lanesPage(chunk, pages, today) {
+  return `${[
+    `# Evidence for ${chunk}`,
+    `Built in ${plural(pages.length, "lane")}, each with a page of its own. Built on ${today}: run \`npx wf evidence --chunk ${chunk}\` again for a new one.`,
+    ...pages.map(({ ctx, made, todo }) => [
+      `## [${plain(`${ctx.chunk}${ctx.row.title ? `: ${ctx.row.title}` : ""}`, 200)}](${ctx.chunk}.md)`,
+      plain(statusOf(ctx), 100),
+      made.parts.map((part) => `- **${part.title}.** ${plain(part.said, 900)}`).join("\n"),
+      todo.length ? `Still missing:\n\n${todo.map((each) => `- ${plain(each, 500)}`).join("\n")}` : noneMissing(ctx),
+    ].join("\n\n")),
+  ].join("\n\n")}\n`;
+}
+
+/** `wf evidence --chunk <id>`: write the page, and print its top; 2 for words it does not take, or a chunk no row names. */
+export function runEvidence(context, args, { log = console.log, git = runGit(context.root), on = featuresOn(context.config, context.root), today = localToday(), env = process.env } = {}) {
+  const [flag, chunk, ...more] = args;
+  if (flag !== "--chunk" || !CHUNK_ID.test(chunk ?? "") || more.length) {
+    log(USAGE);
+    return 2;
+  }
+  const { root, config, tracked, files } = context;
+  const texts = [config.buildOrder.file, config.buildOrder.done].filter((path) => tracked.includes(path)).map((path) => files(path));
+  const lanes = lanesIn(texts, chunk);
+  if (!findChunk(texts, chunk) && !lanes.length) {
+    log(`No row for ${chunk} in the build order or the done list; name it as the row does, such as CH-12 or 37d.`);
+    return 2;
+  }
+  const say = (text) => log(cleanLine(text));
+  const head = git(["rev-parse", "--short", "HEAD"]).trim();
+  const pages = (lanes.length ? lanes : [chunk]).map((id) => {
+    const ctx = gather(context, id, { git, on, env });
+    const made = evidenceParts(ctx);
+    writeInside(root, `${FOLDER}/${id}.md`, evidencePage(ctx, made, { today, head }));
+    return { ctx, made, todo: made.todo };
+  });
+  for (const { ctx, made, todo } of pages) {
+    say(`${ctx.chunk}${ctx.row.title ? `: ${ctx.row.title}` : ""}`);
+    if (ctx.row.forClient) say(ctx.row.forClient);
+    say(statusOf(ctx));
+    for (const part of made.parts) say(`${part.title}: ${part.said}`);
+    log(todo.length ? `Still missing, ${todo.length}:` : noneMissing(ctx));
+    for (const each of todo) say(`- ${each}`);
+  }
+  if (lanes.length) writeInside(root, `${FOLDER}/${chunk}.md`, lanesPage(chunk, pages, today));
+  log(`The page: ${FOLDER}/${chunk}.md`);
+  return 0;
+}

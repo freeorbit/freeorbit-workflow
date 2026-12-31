@@ -75,5 +75,6 @@
   "2.20.0": ["board.readFrom"],
   "2.21.0": ["ids.shared"],
   "2.26.0": ["board.clients","logs.feedback"],
-  "2.36.0": ["logs.ledgerReviews","review.summaryPage"]
+  "2.36.0": ["logs.ledgerReviews","review.summaryPage"],
+  "2.41.0": ["tracks.plan"]
 }

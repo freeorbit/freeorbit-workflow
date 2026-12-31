@@ -117,7 +117,7 @@ export function phaseStatus(keys) {
 /**
  * The phases of one plan doc and every problem in its shape, as
  * { phases, problems }. Each phase is { id, number, title, lead, line, steps },
- * and each step { id, name, who, status, note, key, waitsOn, unblocks, line }. `prefix` is the area's story prefix, `prefixes` every area's, and
+ * and each step { id, name, who, status, note, key, waitsOn, leaves, unblocks, line }. `prefix` is the area's story prefix, `prefixes` every area's, and
  * `stories` the live stories' IDs, the ones Unblocks may name.
  */
 export function readPlan(text, { path = "", prefix, key = null, prefixes = [], stories = new Set() } = {}) {
@@ -209,7 +209,7 @@ function readTable(lines, i, phase, { at, prefix, storyId, leak, stories, ids })
       if (!storyId.test(each) || each.match(storyId)[0] !== each) at(line, `${id}'s Unblocks "${each}" is not a story ID; list them comma-separated, or none`);
       else if (!stories.has(each)) at(line, `${id}'s Unblocks names ${each}, which is not a live story in the story files`);
     }
-    phase.steps.push({ id, name: get("Step"), who, status: get("Status"), note: status.note ?? "", key: status.key ?? null, waitsOn: status.waitsOn ?? null, unblocks: named, line });
+    phase.steps.push({ id, name: get("Step"), who, status: get("Status"), note: status.note ?? "", key: status.key ?? null, waitsOn: status.waitsOn ?? null, leaves: get("Leaves behind"), unblocks: named, line });
   }
   if (!phase.steps.length) at(tableLine, "the phase's table has no steps");
   return i;
@@ -221,7 +221,7 @@ function readTable(lines, i, phase, { at, prefix, storyId, leak, stories, ids })
  * one entry for each. A value of neither shape is the config's problem
  * (board/settings.mjs), and is left out here.
  */
-function listedPlans(config) {
+export function listedPlans(config) {
   const listed = [];
   for (const [areaId, value] of Object.entries(config.board?.workItems?.plans ?? {})) {
     if (typeof value === "string") listed.push({ areaId, key: null, path: value });
@@ -236,7 +236,7 @@ function listedPlans(config) {
  * first line is not that heading. Only that line counts, so a "# " line in a
  * comment or a code block never names a group.
  */
-function planTitle(text) {
+export function planTitle(text) {
   const first = String(text ?? "").replace(/^(?:\s*<!--[\s\S]*?-->)*\s*/, "").split("\n")[0];
   return first.match(/^# (\S.*?):\s*plan\s*$/i)?.[1].trim() ?? "";
 }

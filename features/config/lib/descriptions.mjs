@@ -350,6 +350,7 @@ export const DESCRIPTIONS = {
   "tracks.check": "The project's quick check, for the quick track.",
   "tracks.fullCheck": "The project's whole check, for the chunk track, run before its pull request. npx wf check --all runs every step; npx wf check --slow runs a step with paths only when the branch changed one.",
   "tracks.quickPaths": "A quick change stays within these paths; one that reaches further is a chunk.",
+  "tracks.plan": "Whether a chunk's work beyond its stories, such as moving data or changing a live system, is planned before it starts. The chunk's note says `Plan:` and the plan's path, or `Plan: none, <why>`; a doc named after the chunk and titled as a plan is found too. A reason always passes, and a small change or a follow-up is never asked.",
   "tracks.notQuick": "Paths inside the quick ones that still make a change a chunk, as do the story files.",
   check: "The project's checks for wf check.",
   "check.steps": "The checks, in order: { name, command, slow?, paths?, group? }. A step's group puts it in one parallel job of the check workflow; a step with none is in rest. A slow step runs only with --all or --slow. A step with paths, globs such as [\"infra/**\"], runs only when the branch changes a matching file since its merge-base with design.base, or prints SKIP. --all runs it, as does a clone with no base, and --slow in CI outside a pull request, saying why. Outside CI, one that passed before with the same inputs is not run again, unless --fresh is given.",

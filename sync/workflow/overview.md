@@ -149,8 +149,8 @@ flowchart LR
 | --- | --- |
 | Setting up | `wf init`, `wf doctor`, `wf tools`, `wf hooks install`, `wf docs sync`, `wf ai:sync`, `wf github sync`, `wf features` |
 | Finding things | `wf doc:find`, `wf doc:facts`, `wf config`, `wf roles`, `wf choose` |
-| Starting work | `wf ready <track>`, `wf screens --gate`, `wf question add`, `wf decision add` |
+| Starting work | `wf ready <track>`, `wf plan`, `wf screens --gate`, `wf question add`, `wf decision add` |
 | Building | `wf app`, `wf try`, `wf testdata`, `wf design render`, `wf check` |
-| Ending a chunk | `wf scan`, `wf ledger`, `wf screens`, `wf done <track>`, `wf signoffs` |
+| Ending a chunk | `wf scan`, `wf ledger`, `wf screens`, `wf done <track>`, `wf evidence`, `wf signoffs` |
 | Releasing | `wf release` <!-- wf:feature release --> |
 | The client board | `wf board setup`, `wf board plan`, `wf board sync`, `wf board read`, `wf board log`, `wf board reply`, `wf board post` <!-- wf:feature board --> |

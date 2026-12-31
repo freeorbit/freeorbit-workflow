@@ -49,6 +49,7 @@ A chunk's body also has two parts, under their headings, after the topics:
 - The branch, and the base it would merge into
 - The commits, by subject
 - The title and the body
+- For a chunk that closes, the top of its evidence, from `npx wf evidence --chunk <id>`: what each part says, and what is still missing
 - That this yes also pushes the branch
 
 Then ask once, and wait.

@@ -4,6 +4,31 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.41.0: plan risky work, and see all of a chunk's evidence on one page
+
+A plan for risky work was made only when someone thought of it, runs of the real thing went unwritten, and what shows a chunk works was spread over a dozen files. Now the agent offers a plan where one helps, a run has one table to go in, and one page gathers it all, with what is missing first.
+
+### Upgrading
+
+1. Pin `v2.41.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. `tracks.plan` starts at `"suggest"`: `npx wf ready chunk` asks for a plan to be offered where one may help, and skipping it holds nothing up. Set `"off"` to hear nothing of it, or `"mandatory"` to need a plan or a reason for none.
+3. With `"mandatory"`, a chunk already in progress needs its `Plan:` line before `npx wf done chunk` passes. The FAIL says what to write, and where.
+4. If the project's own local parts say a done chunk's note keeps one line only, let it keep its `Plan:` and `Runbook:` lines too.
+
+### Added
+
+- **`tracks.plan`,** `off`, `suggest`, or `mandatory`: whether a chunk's work beyond its stories is planned before it starts. `Plan: none, <why>` always answers it. A small change and a follow-up are never asked.
+- **A chunk's plans and runbooks, as many as it has,** from `Plan:` and `Runbook:` lines in its note or its row, and from docs named after it, such as `ch-12-move.md`.
+- **`npx wf plan <chunk or path>`** prints a plan's steps, their IDs, and where each stands, with or without a board. `--paste` prints rows to paste into monday or a sheet.
+- **`npx wf evidence --chunk <id>`** puts a chunk's checks, runs, code review, screens, plans, pull requests, questions, and client feedback on one page under `.cache/evidence/`. A blind agent is kept from it, as from the stories. It works for chunks done before this version, and says "Not known" where no record was kept. A chunk in lanes gets a page for each, and one over them all.
+- **A table for runs,** `| Date | Where | Tried | What happened | Differed |`, and a runbook template that has it. `npx wf doc:check` warns of a row with a cell left blank. Older records in their own shape are left alone.
+
+### Changed
+
+- **The plan template starts with the riskiest thing,** tried for real and small.
+- **`npx wf testdata sentences --chunk` finds a doc named after two chunks,** such as `ch-12-13-move.md`, for both.
+- **Characters that do not show are taken out of the review comment and the ledger's summary page on GitHub,** where one could turn the text around or hide a word.
+
 ## v2.40.0: the client reads when someone tried it for real
 
 A sentence for the client came only from a line's tests, which may run on stand-ins. What a runbook or a plan recorded of someone trying the real thing never reached them. Now it can, beside the test: "Tried on a test system on 31 Dec 2026: We asked for a code with a real email. It arrived, and signed us in."

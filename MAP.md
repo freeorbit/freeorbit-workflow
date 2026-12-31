@@ -82,6 +82,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `board-feedback.md`: How the client's feedback on the monday.com board could be fetched by story or area, kept as more than questions, answered in full sentences, and told apart by client.
 - `board-sync.md`: How the kit shows a project's stories on a monday.com board for its client: the design `wf board` was built from, from v0.32.0, kept current with it.
 - `check-groups.md`: Why the check workflow splits into groups, what it does by default, and what was weighed and left out.
+- `chunk-evidence.md`: How a chunk gets a plan when it needs one, how a run of the real thing is recorded, and how everything that shows the chunk works is gathered on one page.
 - `later-questions.md`: A question marked "Later" on an ask page keeps the options, reasons, and recommendation it was asked with, and the people who answer it see where it came from.
 - `personal-settings.md`: Each person on an ask page or the team server keeps their own settings: how pages look and read, what their inbox shows, and what they are told.
 - `review-gates.md`: How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done.
@@ -351,6 +352,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `commands.mjs`: The wf commands the board feature adds: `wf board <setup | plan | sync | read | feedback | drafts | log | mail | reply | post>`, the client's board on monday.com.
 - `docchecks.mjs`: What the board adds to doc:check: the feedback log's shape, and its settings, while a board is set, as the board-sync workflow and its shell step would carry them.
+- `evidence.mjs`: The board's part of a chunk's evidence page: what the client and the team asked for on the chunk's stories, and what came of each, from the feedback log.
 - `feature.json`
 - `files.mjs`: The files the board writes into a project: the board-sync workflow, which `wf github sync` writes while a board is set and the board is on.
 - `guard.json`
@@ -374,7 +376,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `monday.mjs`: A small monday.com GraphQL client for `wf board`.
 - `points.mjs`: The feedback reader's drafts: each comment's gist and its points, one for each thing it asks or says, checked against their shape before anything is logged or posted (SB-3).
 - `proof.mjs`: How each acceptance line of a story was checked, for its pinned comment while board.proof is on: read from the proof file `wf done chunk` commits for each of its chunks (docs/lib/logs/proof.mjs), eac…
-- `prs.mjs`: Each finished chunk's pull request, from git history: the squash commit that added the chunk's row to the done list ends its subject with "(#N)", as GitHub writes it, and a merge commit says "Merge p…
+- `prs.mjs`: The pull requests of a story's chunks as the board shows them: the one that closed each, from git history (git/lib/prs.mjs), so `wf board plan` shows the same links locally as sync does in CI, every…
 - `read.mjs`: `wf board read`: the comments in a scope drafted by the blind reader, run here with no tools, and checked.
 - `reply.mjs`: `wf board reply` and `wf board post`: what the bot says to the client's comments, in its set words (voice.mjs) or in words a person approved (words.mjs), a reply it gave before put in other words, an…
 - `scope.mjs`: Which of the board's comments one `wf board feedback` or `read` shows: the stories, areas, clients, and days its flags name, and with `--again` those already handled there.
@@ -482,6 +484,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## features/docs/lib/
 
 - `check.mjs`: Facts about the docs that nobody checks by hand: links that lead nowhere, a doc missing from the index, story IDs no story file defines, a chunk whose status does not match its place, an area's step…
+- `chunkplan.mjs`: A chunk's plans and runbooks: the docs for its work that is not a story, or the reason it needs no plan.
 - `extensions.mjs`: A project's own checks and facts, loaded from the modules its config lists under `extensions`, as paths from the project root.
 - `facts.mjs`: Where the work stands, and how the docs are growing, as facts for a person or a model to judge.
 - `lanes.mjs`: Lanes: one chunk split so a front-end and a back-end developer build at once, each in a worktree of their own.
@@ -509,6 +512,8 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `live.mjs`: What a live check in a chunk's proof file (proof.mjs) must be to go to the client: a dated try of the real thing, saying where it ran, in words that hold nothing of the team's.
 - `proof.mjs`: A chunk's proof file, `<logs.proof>/<chunk>.md`: how each acceptance line of its stories was proven, which `wf done chunk` writes once every gate passed, and the walks the owner signed off on the sig…
 - `questions.mjs`: The open questions log and the resolved questions beside it.
+- `records.mjs`: The docs where a try of the real thing may be written up, for `wf testdata sentences` to list and `wf evidence` to read: which files they are, whether one is named after a chunk, and a doc's lines wi…
+- `runs.mjs`: The record of a run: someone doing the real thing by a runbook or a plan, such as a restore, a deploy, or a trial.
 - `union.mjs`: The append-only logs merge by union, so rows two branches add both land (audit W-13).
 
 ## features/docs/lib/sync/
@@ -524,11 +529,12 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 ## features/docs/templates/
 
 - `data-model.md`: What this area keeps, how it is shaped, and what removes it.
-- `plan.md`: The work for this area that is not a story, in order, with where each step stands.
+- `plan.md`: The work for this area, or this chunk, that is not a story, in order, with where each step stands.
+- `runbook.md`: When to follow this, and what is true once it is done.
 
 ## features/docs/test/
 
-- Tests: `cells.test.mjs`, `check.test.mjs`, `chunk-questions.test.mjs`, `cli.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `docs-screens.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `questions.test.mjs`, `renumber.test.mjs`, `reserve.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `stories.test.mjs`, `sync.test.mjs`, `union.test.mjs`
+- Tests: `cells.test.mjs`, `check.test.mjs`, `chunk-questions.test.mjs`, `cli.test.mjs`, `data-model.test.mjs`, `decisions.test.mjs`, `docs-screens.test.mjs`, `extensions.test.mjs`, `featuredocs.test.mjs`, `idclash.test.mjs`, `ids.test.mjs`, `lanes.test.mjs`, `languages.test.mjs`, `questions.test.mjs`, `renumber.test.mjs`, `reserve.test.mjs`, `runs.test.mjs`, `shape-check.test.mjs`, `shape-facts.test.mjs`, `shape-find.test.mjs`, `stories.test.mjs`, `sync.test.mjs`, `union.test.mjs`
 
 ## features/docs/test/fixtures/questions/
 
@@ -564,6 +570,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `github-workflows.mjs`: What the generated workflows share, git's and each feature's: the pinned actions, the checkout and run steps, the kit a workflow installs at the lockfile's commit, and how a generated file stands aga…
 - `github.mjs`: `wf github sync | check | track | ruleset | labels`: the project's GitHub files, from the `github` key in its config (audit W-12).
 - `hooks.mjs`: The git hooks that hold branches.md: nothing is committed or pushed to a protected branch (the base, or a release line), and a pushed branch is named <scope>/<slug>, with its scope from `scopes` or a…
+- `prs.mjs`: Each chunk's pull requests, from git history: the squash commit that added a chunk's row to the done list, whose subject ends with "(#N)", as GitHub writes it, or a merge commit's "Merge pull request…
 - `remote.mjs`: The repository's web address, for a link to its pull requests and commits: from CI's own variables, else the origin remote, with any token in its URL left out.
 - `track.mjs`: A pull request's track, from the `Track:` line of its body: `quick`, `area <id>`, or `chunk <id>`, several chunks with commas, and `(follow-up)` after each chunk already done.
 
@@ -629,6 +636,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `commands.mjs`: The wf commands the review feature adds: `wf scan`, the scans a code review reads, `wf ledger`, its findings ledger, and `wf review`, the pull request's review gate and comment and the ledger's summa…
 - `docchecks.mjs`: What review adds to doc:check and doc:facts: its threat model and hot-paths doc, drafted once an area is past Step 3, and where the review ledger stands.
 - `doctor.mjs`: What review adds to wf doctor: whether the review ledger is in its folder, which the doctor asks through the registry's hook() while review is on, and how many findings it holds open, which it asks t…
+- `evidence.mjs`: Review's part of a chunk's evidence page: the code reviews of its pull requests, and what became of each finding.
 - `feature.json`
 - `files.mjs`: The files the review writes into a project: the review workflow, which `wf github sync` writes while review.gates.pr or review.prComment is on, the review summary's, while review.summaryPage is, and…
 - `gates.mjs`: The track gates review adds, and the one question the screen review asks of it: whether the code review covers HEAD.
@@ -693,6 +701,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `choose.mjs`: The chunk-end screen review's choice page: light, targeted, deep, or defer, from the project's screens.scope lists and the record's state, with where the apps show, the areas, and the pictures a proj…
 - `commands.mjs`: The wf commands the screens feature adds: `wf screens <step> ...`, the screen check against the design frames.
+- `evidence.mjs`: The screens' part of a chunk's evidence page: each design frame that shows a story of the chunk, whether a check reaches it, and its built picture when the project keeps one.
 - `feature.json`
 - `gates.mjs`: The track gate the screens add: the chunk's frames pass the screen gate for this end of the chunk.
 - `guard.json`
@@ -820,6 +829,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `commands.mjs`: The wf commands the testdata feature adds: `wf testdata <step> <area> ...`, the project's test-data steps.
 - `docchecks.mjs`: What test data adds to doc:check: each area's test-data folder's problems, which fail it, and its warnings, which it prints; and a chunk the branch finished with no proof of its acceptance lines.
+- `evidence.mjs`: Test data's word on a chunk's evidence page, beside what its proof file says: the lines and rules the chunk end still holds as the code is now, and the sentences for the client still to write.
 - `feature.json`
 - `gates.mjs`: The track gate test data adds: every acceptance line the chunk end holds is proven, with the sentence the client reads of it while the board shows one; and once every gate of `wf done chunk` passed,…
 - `guard.json`
@@ -856,17 +866,19 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/tracks/
 
-- `commands.mjs`: The wf commands of the tracks, always on: `wf ready <track> [chunk]` and `wf done <track> [chunk]`, the facts a track's start and end need, and `wf signoffs`, the questions a branch still waits on.
+- `commands.mjs`: The wf commands of the tracks, always on: `wf ready <track> [chunk]` and `wf done <track> [chunk]`, the facts a track's start and end need; `wf plan`, a chunk's plan, and `wf evidence`, the page of w…
 
 ## features/tracks/lib/
 
 - `bypass.mjs`: Who may bypass a gate, and why: a repository admin among the project's people, as gh says now, with a reason.
+- `evidence.mjs`: `wf evidence --chunk <id>`: one page of everything that shows a chunk works, with what is missing first: its plan, its runs of the real thing, how each acceptance line was checked, its code review, s…
+- `planprint.mjs`: `wf plan <chunk or path> [--paste]`: a plan's steps with where each stands, and what is wrong in its shape, whether or not a board shows it.
 - `signoffs.mjs`: `wf signoffs`: the questions this branch still waits on, so no merge is proposed past one (W-12).
 - `tracks.mjs`: `wf ready <track> [chunk]` and `wf done <track> [chunk]`: the facts a track needs before work starts and before its pull request, each OK, FAIL, SKIP, or BYPASS, then the judgement items for the agen…
 
 ## features/tracks/test/
 
-- Tests: `bypass.test.mjs`, `lanes.test.mjs`, `signoffs-cli.test.mjs`, `signoffs.test.mjs`, `tracks.test.mjs`
+- Tests: `bypass.test.mjs`, `evidence.test.mjs`, `fixture.mjs`, `lanes.test.mjs`, `plan.test.mjs`, `signoffs-cli.test.mjs`, `signoffs.test.mjs`, `tracks.test.mjs`
 
 ## shared/
 
@@ -882,6 +894,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `kit.mjs`: The kit's own folder: the package a project installs, and the plugin Claude Code copies, whatever part of the kit asks.
 - `linediff.mjs`: What changed between two texts, line by line, as a person reads a diff: the lines taken out with -, the lines put in with +, and a few unchanged lines around them.
 - `lock.mjs`: A lock that processes share, each taker with its own stale age, wait, and message.
+- `markdown.mjs`: The Markdown pages the kit builds from a project's own docs, such as the review comment, the ledger's summary, and the evidence page: a text made plain so it says only what it says, a link to a proje…
 - `platform.mjs`: Where the kit finds programs and files that sit in different places on Linux, macOS, and Windows: the browser the design tools and the web driver run, ImageMagick, and the font an annotated sheet's l…
 - `process.mjs`: Running things from the kit: the project's own commands, quoted for sh, a program's output, and waiting for a server or a page to come up.
 - `reader.mjs`: A blind reader run by a script: Claude with every tool off, given text from outside on its stdin, its reply back to the script alone.
@@ -897,7 +910,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## shared/test/
 
-- Tests: `cdp.test.mjs`, `envfile.test.mjs`, `headless.test.mjs`, `json.test.mjs`, `jsonedit.test.mjs`, `kinds.test.mjs`, `linediff.test.mjs`, `lock.test.mjs`, `platform.test.mjs`, `reachable.test.mjs`, `reader.test.mjs`, `within.test.mjs`
+- Tests: `cdp.test.mjs`, `envfile.test.mjs`, `headless.test.mjs`, `json.test.mjs`, `jsonedit.test.mjs`, `kinds.test.mjs`, `linediff.test.mjs`, `lock.test.mjs`, `markdown.test.mjs`, `platform.test.mjs`, `reachable.test.mjs`, `reader.test.mjs`, `within.test.mjs`
 
 ## shared/test/fixtures/
 

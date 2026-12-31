@@ -195,10 +195,10 @@ export function withLive(text, chunk, live, folder) {
   return joined(chunk, [...rest, [LIVE, `${LIVE_HEAD}\n${rows.join("\n")}`]]);
 }
 
-/** All at once, the file split once, with whether the full check was bypassed: { rows, walks, sentences, live, bypassed }. */
+/** All at once, the file split once, with whether the full check was bypassed, and by whom: { rows, walks, sentences, live, bypassed, bypasses }. */
 export function readProofFile(text, chunk) {
   const list = parts(text);
-  return { rows: proofRows(list, chunk), walks: walkRows(list), sentences: sentenceRows(list), live: liveRows(list), bypassed: bypassRows(list).length > 0 };
+  return { rows: proofRows(list, chunk), walks: walkRows(list), sentences: sentenceRows(list), live: liveRows(list), bypassed: bypassRows(list).length > 0, bypasses: bypassRows(list) };
 }
 
 /** The bypassed part's rows, from parts(), in order: [{ who, date, reason }]. */

@@ -46,6 +46,8 @@
 //   wf release <next | check | set | verify | <step>> ...   the project's release commands
 //   wf ready <quick | chunk | area> [chunk]   what a track needs before work starts
 //   wf done <quick | chunk | area> [chunk or ref] [--agreed]    what a track needs before its pull request
+//   wf plan <chunk | path.md> [--paste]   a plan's steps and where each stands, or rows to paste into monday or a sheet
+//   wf evidence --chunk <id>   one page of what shows a chunk works, with what is missing first, in .cache/evidence
 //   wf tools          what this computer has of tools.md, and whether the branch hooks are on
 //   wf check [--all | --slow] [--fresh] [--group <name>] [--list-groups] [--stream]  the project's checks from check.steps, one line each
 //   wf hooks <install | pre-commit | pre-push>   the git hooks that hold branches.md

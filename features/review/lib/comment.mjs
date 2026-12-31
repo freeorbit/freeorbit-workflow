@@ -8,6 +8,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 
 import { gitRun, zPaths } from "../../../shared/process.mjs";
+import { plain } from "../../../shared/markdown.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
 import { baseSettings, runReviewCheck } from "./gate.mjs";
 import { allDetails, findingsOf, OPEN_STATUSES, stateLine, wholeState } from "./ledger.mjs";
@@ -33,34 +34,6 @@ const WHERE = /^`?([\w./@+-]{1,300}?)(?::(\d{1,7})(?:-(\d{1,7}))?)?`?$/;
 const OPEN_COLUMNS = ["ID", "Severity", "Status", "Title", "Where", "Decision"];
 // A git call the comment makes ends in a minute, as a failure, never a job that waits on it.
 const GIT_TIMEOUT = 60000;
-
-/**
- * A cell as GitHub shows it, saying only what the ledger says: one line, cut to `max`, no tag, link, image,
- * mention, issue reference, or code span, no bare address GitHub would link, and every pipe inside its cell.
- * A commit's hash still links to the commit, in this repository.
- */
-export const plain = (text, max = 160) => {
-  const flat = String(text ?? "")
-    .replace(/\s+/g, " ")
-    .trim()
-    // The ledger's escaped pipes read as pipes, then every backslash is a backslash, so none can undo an escape below.
-    .replace(/\\\|/g, "|")
-    .replace(/\\/g, "\\\\")
-    .replace(/&/g, "&amp;")
-    // Before any entity below, whose own # it would split.
-    .replace(/#(?=\d)/g, "#&#8203;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/[[\]]/g, (char) => `\\${char}`)
-    .replace(/@/g, "@&#8203;")
-    .replace(/\bGH-(?=\d)/gi, (gh) => `${gh.slice(0, 2)}&#8203;-`)
-    // A code span would show the entities above as written, so a backtick is a quote.
-    .replace(/`/g, "'")
-    .replace(/:\/\//g, ":&#8203;//")
-    .replace(/www\./gi, (www) => `${www.slice(0, 3)}&#8203;.`)
-    .replace(/\|/g, "\\|");
-  return flat.length > max ? `${flat.slice(0, max - 1).replace(/\\+$/, (tail) => (tail.length % 2 ? tail.slice(1) : tail))}…` : flat;
-};
 
 /** A Markdown table of `rows`, each a list of cells or null for one not shown, cut at SHOWN rows. */
 function rowsTable(columns, rows) {

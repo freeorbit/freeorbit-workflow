@@ -106,7 +106,7 @@ export function chunkRows(text) {
     if (!line.startsWith("|")) column = -1;
     else if (cells[1] === "Chunk") {
       column = cells.indexOf("Status");
-      at = Object.fromEntries(["Stories", "Waits on", "Title", "Who", "For the client"].map((name) => [name, cells.indexOf(name)]));
+      at = Object.fromEntries(["Stories", "Waits on", "Title", "Who", "Detail", "For the client"].map((name) => [name, cells.indexOf(name)]));
     } else if (column > 0 && !/^-+$/.test(cells[1]))
       rows.push({
         chunk: cells[1],
@@ -116,6 +116,7 @@ export function chunkRows(text) {
         waitsOn: cell(cells, "Waits on"),
         title: cell(cells, "Title"),
         who: cell(cells, "Who"),
+        detail: cell(cells, "Detail"),
         forClient: cell(cells, "For the client"),
       });
   }
@@ -124,6 +125,12 @@ export function chunkRows(text) {
 
 /** The chunks the build order's text still has, each lane and its chunk too: one split into lanes is open while one of them is. */
 export const openChunks = (text) => new Set(chunkRows(text).map((row) => chunkId(row.chunk)).flatMap((id) => [id, laneOf(id)?.base ?? id]));
+
+/** The lanes a chunk is built in, by their rows in the texts, or [] when it has a row of its own, or none at all. */
+export function lanesIn(texts, chunk) {
+  const ids = texts.flatMap((text) => chunkRows(text).map((row) => chunkId(row.chunk)));
+  return ids.includes(chunk) ? [] : [...new Set(ids.filter((id) => laneOf(id)?.base === chunk))];
+}
 
 /** The header cells of the first chunk table in a text, or [] when it has none. */
 export function chunkHeader(text) {

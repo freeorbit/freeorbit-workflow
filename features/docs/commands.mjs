@@ -37,9 +37,10 @@ export const commands = {
     const { problems, warnings } = await import("./lib/check.mjs");
     const context = project();
     const found = await problems(context);
-    for (const problem of found) console.log(problem);
+    const { cleanLine } = await import("../../shared/words.mjs");
+    for (const problem of found) console.log(cleanLine(problem));
     const noted = warnings(context);
-    for (const warning of noted) console.log(`WARN ${warning}`);
+    for (const warning of noted) console.log(`WARN ${cleanLine(warning)}`);
     const also = noted.length ? `, and ${noted.length} ${noted.length === 1 ? "warning" : "warnings"} to judge` : "";
     console.log(found.length === 0 ? `Docs are in step${also}.` : `${found.length} to look at${also}.`);
     return found.length === 0 ? 0 : 1;

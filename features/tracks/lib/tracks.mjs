@@ -19,7 +19,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { lf, matcher, readText } from "../../config/lib/config.mjs";
+import { lf, matcher, projectWith, readText } from "../../config/lib/config.mjs";
+import { chunkPlan } from "../../docs/lib/chunkplan.mjs";
 import { chunkRows, findChunk } from "../../docs/lib/shape.mjs";
 import { CHUNK_ID, chunkId, laneOf, waitsOn } from "../../docs/lib/lanes.mjs";
 import { proofPath, readProofFile, withBypass } from "../../docs/lib/logs/proof.mjs";
@@ -29,6 +30,7 @@ import { gitProgram, shell } from "../../../shared/shell.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
 import { localToday } from "../../../shared/dates.mjs";
 import { fail, ok, passes, skip } from "../../../shared/checkresult.mjs";
+import { cleanLine } from "../../../shared/words.mjs";
 import { everyHook, hooks } from "../../index.mjs";
 import { fullCheckBypass } from "./bypass.mjs";
 
@@ -62,6 +64,9 @@ function context(root, config, track, phase, chunk, io, flags = [], bypass = nul
   // The chunk wf done is closing, so a doc:check among the checks it runs asks for no proof yet: it is written once they all pass.
   const { WF_CLOSING: _, ...outer } = process.env;
   const env = phase === "done" && track === "chunk" && chunk ? { ...outer, WF_CLOSING: chunk } : outer;
+  // The project's files are listed only once something asks for the plan, and the plan is looked for once.
+  let plan = null;
+  const files = () => (git(root, "rev-parse", "--git-dir").status === 0 ? projectWith(root, config) : { root, config, tracked: [], files: () => "" });
   return {
     config,
     track,
@@ -76,6 +81,7 @@ function context(root, config, track, phase, chunk, io, flags = [], bypass = nul
     read: io.read ?? ((path) => (existsSync(join(root, path)) ? lf(readFileSync(join(root, path), "utf8")) : "")),
     branch: io.branch ?? (() => git(root, "branch", "--show-current").stdout.trim()),
     head: io.head ?? (() => git(root, "rev-parse", "--short", "HEAD").stdout.trim()),
+    plan: () => (plan ??= chunkPlan(files(), chunk)),
     files: io.files ?? (() => branchChanges(root, config.design.base)),
     root,
     // A test's stand-ins, for a feature's gate to read, such as which commits only edit the ledger for review's.
@@ -152,6 +158,20 @@ const OWN = {
     const unmet = waits.filter((wait) => !doneIds.includes(wait));
     return unmet.length ? fail(`${unmet.join(" and ")} must be merged first`) : ok(waits.join(", "));
   }],
+  planned: ["the chunk's work beyond its stories is planned", (ctx) => {
+    const mode = ctx.config.tracks.plan;
+    if (mode === "off") return skip("tracks.plan is off");
+    if (!ctx.chunk) return skip("no chunk named");
+    if (followUp(ctx)) return skip("a follow-up: the chunk is done");
+    const { plans, reason, wrong, wrongRunbooks, place } = ctx.plan();
+    // A runbook the chunk is still to write holds nothing up.
+    const also = wrongRunbooks.map((why) => `; ${why}`).join("");
+    if (plans.length && !wrong.length) return ok(`${plans.join(", ")}${also}`);
+    if (reason && !wrong.length) return ok(`none needed: ${reason}${also}`);
+    // Under suggest the question below says what to do; what is written wrong is said at either.
+    if (mode !== "mandatory") return wrong.length ? ok(`tracks.plan is ${mode}: ${wrong.join("; ")}`) : skip("no plan written down");
+    return fail(`${wrong.length ? wrong.join("; ") : "it has neither a plan nor a reason for none"}; write "Plan: <path>", or "Plan: none, <why>", ${place}`);
+  }],
   contractCheck: ["the contract passes its check", (ctx) => {
     if (!laneOf(ctx.chunk ?? "")) return skip("not a lane");
     return command(ctx, "lanes.contract.check", ctx.config.lanes.contract.check);
@@ -197,9 +217,29 @@ export const CHECKS = { ...OWN, ...Object.fromEntries(FEATURE_GATES.map(([name, 
 /** The feature each feature gate is, by the gate's name; a gate of a feature that is off is skipped where it is asked for. */
 export const GATE_OWNERS = Object.fromEntries(FEATURE_GATES.map(([name, , id]) => [name, id]));
 
+/** Whether tracks.plan has anything to ask of this run: a chunk named, whose work is still open. */
+const asksPlan = (ctx) => ctx.config.tracks.plan !== "off" && Boolean(ctx.chunk) && !followUp(ctx);
+
+/** The questions about the chunk's plan, each a function of the run: the words to ask, or null when there is nothing to. */
+const PLAN_ASKS = {
+  offer: (ctx) => {
+    if (!asksPlan(ctx) || ctx.config.tracks.plan !== "suggest") return null;
+    const { plans, reason, wrong, near, place } = ctx.plan();
+    if (plans.length || reason || wrong.length) return null;
+    const held = near.length ? ` If ${near.join(" or ")} is its plan, write "Plan: <path>" there instead.` : "";
+    return `Does this chunk change a live system, move data, need someone else's hands, or take several pull requests? Then offer the owner a short plan, as in writing-docs.md, Plan docs; they may skip it. If not, or once they skip it, write "Plan: none, <why>" ${place}, so it is not asked again.${held}`;
+  },
+  kept: (ctx) => {
+    if (!asksPlan(ctx)) return null;
+    const { plans, runbooks } = ctx.plan();
+    const asks = [plans.length ? `does each step in ${plans.join(" and ")} have the Status it has now` : "", runbooks.length || plans.length ? `is each run written up once, under Runs in ${[...runbooks, ...(runbooks.length ? ["the plan for a try of a step no runbook has"] : plans)].join(" and ")}, as in writing-docs.md` : ""].filter(Boolean).join(", and ");
+    return asks ? `${asks[0].toUpperCase()}${asks.slice(1)}?` : null;
+  },
+};
+
 const ROW_MOVED = "Is the chunk's row moved to Waiting or to the done list, and any wasted effort logged?";
 
-/** Each track's lists: a check's name, or a question for the agent to answer. */
+/** Each track's lists: a check's name, a question for the agent to answer, or a function of the run that gives one or null. */
 const LISTS = {
   quick: {
     ready: ["onBranch", "Is this a fix to docs, tools, or the workflow, with no story, screen, or app code? If not, use the chunk track."],
@@ -211,7 +251,9 @@ const LISTS = {
       "chunkNamed",
       "rowFound",
       "waitsDone",
+      "planned",
       "screenGate",
+      PLAN_ASKS.offer,
       "Has `wf testdata stale <area> --chunks <this>,<next>` run, and each story it lists been refreshed?",
       "Have the stories been checked against the frames, both ways, and each drift raised?",
       "Is each question this chunk raises asked, once, of the role that owns it?",
@@ -221,6 +263,8 @@ const LISTS = {
       "onBranch",
       "chunkNamed",
       "followUpDone",
+      // Before the full check, which can take long.
+      "planned",
       "fullCheck",
       "modelMatches",
       "contractCheck",
@@ -231,6 +275,7 @@ const LISTS = {
       "checksProven",
       "signoffs",
       "idClashes",
+      PLAN_ASKS.kept,
       "Are the chunk's walk checks, which `wf testdata trace --chunk` lists, on the owner's sign-off page, each done or objected?",
       "If UI files or frames changed, has the screen review run after the code review's fixes?",
       ROW_MOVED,
@@ -268,8 +313,8 @@ export function steps(root, config, track, phase, chunk, io = {}, flags = [], by
   const base = LISTS[track]?.[phase];
   if (!base) throw new Error(`no ${phase} list for track ${track}; one of ${TRACKS.join(", ")}`);
   const asks = lane && Object.hasOwn(LANE_ASKS[phase], lane.lane) ? LANE_ASKS[phase][lane.lane] : [];
-  const list = [...base, ...asks];
   const ctx = context(root, config, track, phase, chunk, io, flags, bypass);
+  const list = [...base, ...asks].map((item) => (typeof item === "function" ? item(ctx) : item)).filter((item) => item !== null);
   const on = io.featuresOn ?? featuresOn(config, root);
   // A question about a feature that is off is not asked: the test-data refresh with testdata off, say.
   // A follow-up's chunk is done, so its row has nowhere to move.
@@ -346,7 +391,7 @@ export function runTrack(root, config, phase, [track, ...args], io = {}, log = c
     const { status, note } = check();
     if (status === "FAIL") failed += 1;
     if (label === CHECKS.fullCheck[0]) full = status;
-    log(`${status.padEnd(4)} ${label}${note ? `: ${note}` : ""}`);
+    log(`${status.padEnd(4)} ${label}${note ? `: ${cleanLine(note)}` : ""}`);
   }
   // Once every check passed, each feature that keeps a record of the chunk end writes it, such as testdata's proof file.
   if (!failed && phase === "done") {
@@ -364,7 +409,7 @@ export function runTrack(root, config, phase, [track, ...args], io = {}, log = c
     const wrote = keepBypass(root, config, chunk, full === "BYPASS" ? bypass : null, flags.includes("--follow-up"));
     if (wrote) log(full === "BYPASS" ? `WROTE ${wrote}: the full check's bypass; commit it with the chunk, and say it in the pull request` : `WROTE ${wrote}: the full check passed, so its earlier bypass is taken out; commit it`);
   }
-  for (const question of judgement) log(`ASK  ${question}`);
+  for (const question of judgement) log(`ASK  ${cleanLine(question)}`);
   log(failed ? `${failed} to fix before ${phase === "ready" ? "starting" : "the pull request"}.` : `Ready for ${phase === "ready" ? "work" : "the pull request"}; answer each ASK yourself.`);
   return failed ? 1 : 0;
 }

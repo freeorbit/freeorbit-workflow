@@ -2,7 +2,7 @@
 // rename; whether a path is inside a folder, as written or where its links
 // lead; and a project's paths as the kit shows them, with /.
 
-import { lstatSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { rename, rm, writeFile } from "node:fs/promises";
 import nodePath, { relative, sep } from "node:path";
 
@@ -160,4 +160,16 @@ export function writeWhole(file, text, mode = 0o600) {
   const part = `${file}.${process.pid}.part`;
   writeFileSync(part, text, { mode });
   replaceFile(part, file);
+}
+
+/**
+ * Write a page the kit builds, such as one under .cache, at `path` from the project's root, its folders made. A branch can
+ * commit .cache, or the page itself, as a link: a folder that leads out is refused, and a linked page is replaced.
+ */
+export function writeInside(root, path, text) {
+  const file = nodePath.join(root, path);
+  const dir = nodePath.dirname(file);
+  if (realWithin(root, dir, { below: true, missing: true }) === null) throw new Error(`${projectPath(root, dir)} leads out of the project, so ${nodePath.basename(file)} is not written there`);
+  mkdirSync(dir, { recursive: true });
+  writeWhole(file, text);
 }

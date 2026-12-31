@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { githubFiles } from "../../git/lib/github.mjs";
-import { branchNames, branchPrs, pullsOf, runGit, trackedPrs } from "../lib/prs.mjs";
+import { branchPrs, pullsOf } from "../lib/prs.mjs";
+import { branchNames, runGit, trackedPrs } from "../../git/lib/prs.mjs";
 import { commentHtml, wanted } from "../lib/wanted.mjs";
 import { pinnedChange } from "../lib/items.mjs";
 
@@ -63,7 +64,7 @@ test("each first-parent squash commit's Track: line gives its chunks' pull reque
   assert.deepEqual(Object.fromEntries([...byChunk].map(([chunk, numbers]) => [chunk, [...numbers].sort()])), { "CH-01-fe": [11], "CH-01-be": [10, 12] }, "#57, a merged branch's own commit, is not read");
   assert.equal(since, "2027-01-18T08:00:00.000Z", "the follow-up's date, the oldest Track: commit, in UTC");
   // A lowercase or tabbed line counts, as the track check reads it.
-  const lowered = trackedPrs(() => "\x1e2027-02-01T00:00:00Z\x1fapp: x (#20)\x1f\ttrack: chunk CH-09\n\x1e2027-03-01T00:00:00Z\x1fapp: y (#21)\x1fTrack: chunk ##\n");
+  const lowered = trackedPrs(() => `${"1".repeat(40)}\n2027-02-01T00:00:00Z\napp: x (#20)\n\ttrack: chunk CH-09\n\0${"2".repeat(40)}\n2027-03-01T00:00:00Z\napp: y (#21)\nTrack: chunk ##\n\0`);
   assert.deepEqual([...lowered.byChunk.get("CH-09")], [20]);
   assert.equal(lowered.since, "2027-02-01T00:00:00.000Z", "a malformed line moves no date");
 });

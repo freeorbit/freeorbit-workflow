@@ -6,7 +6,8 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { COMMENT_MARK, fileOf, heldAtHead, plain, postComment, reviewComment, runReviewComment, whereOf } from "../lib/comment.mjs";
+import { COMMENT_MARK, fileOf, heldAtHead, postComment, reviewComment, runReviewComment, whereOf } from "../lib/comment.mjs";
+import { plain } from "../../../shared/markdown.mjs";
 
 const config = merge(DEFAULTS, {});
 const L = "docs/log/review/findings.md";

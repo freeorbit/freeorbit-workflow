@@ -2,14 +2,14 @@
 // commits it, so no two branches conflict over it. `wf ledger` and `wf scan` write it to .cache for this checkout, and
 // with review.summaryPage a workflow puts the base branch's on a branch of its own, where GitHub shows it.
 
-import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { localToday } from "../../../shared/dates.mjs";
-import { realWithin, writeWhole } from "../../../shared/files.mjs";
+import { writeInside } from "../../../shared/files.mjs";
 import { git, gitRun } from "../../../shared/process.mjs";
+import { plain } from "../../../shared/markdown.mjs";
 import { spawnProgram } from "../../../shared/shell.mjs";
-import { bySeverity, fileOf, heldAtHead, plain, whereCell } from "./comment.mjs";
+import { bySeverity, fileOf, heldAtHead, whereCell } from "./comment.mjs";
 import { allDetails, findingsOf, OPEN_STATUSES, stateLine, wholeState } from "./ledger.mjs";
 import { daysBefore, foldPlan, stillOwn } from "./ledgerfold.mjs";
 import { closedFile, ledgerFiles, ownFiles, SUMMARY_BRANCH, summaryAddress } from "./ledgerfiles.mjs";
@@ -106,11 +106,7 @@ export function writeSummary(root, config) {
   const show = { id: (row) => `[${row.id}](${up}/${row.at})`, cell: (text) => text, where: (row) => row.where };
   const closed = closedFile(root, config);
   const page = summaryPage(files, closed, { built: `This checkout's, with what is not committed yet${head ? `, at \`${head}\`` : ""}.`, own, show, fold: toFold(files, config, stillOwn(root, config)) });
-  const file = path.join(root, SUMMARY_FILE);
-  // A branch can commit .cache, or the page itself, as a link: a folder that leads out is refused, and a linked page replaced.
-  if (realWithin(root, path.dirname(file), { below: true, missing: true }) === null) throw new Error(`${path.posix.dirname(SUMMARY_FILE)} leads out of the project, so the summary is not written there`);
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeWhole(file, page);
+  writeInside(root, SUMMARY_FILE, page);
   return page;
 }
 

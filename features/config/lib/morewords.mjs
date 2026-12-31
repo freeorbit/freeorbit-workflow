@@ -46,6 +46,13 @@ export const MORE = [
     line: "The one command that must pass before a chunk is finished, such as one that runs every test. If empty, nothing has to pass." },
   { row: "checks", path: "check.logs", label: "Folder for the checks' output",
     line: "What each check printed last, and when it passed, so one that need not run again is skipped." },
+  { row: "checks", path: "tracks.plan", label: "Plan risky work before it starts", top: true,
+    line: "For work beyond the stories, such as moving data or changing a live system. A small change is never asked for a plan.",
+    options: {
+      off: { label: "Off", line: "Plans are never mentioned" },
+      suggest: { label: "Suggest", line: "The agent offers a short plan where one may help, and you can skip it" },
+      mandatory: { label: "Mandatory", line: "Work waits for a plan or a written reason, even if it only builds stories" },
+    } },
   { row: "checks", path: "tracks.quickPaths", label: "Files a small change may touch",
     line: "A change to only these needs no planned work, and gets no code review unless your review settings ask for one. Others need planned work." },
   { row: "checks", path: "tracks.notQuick", label: "Files that always need planned work",

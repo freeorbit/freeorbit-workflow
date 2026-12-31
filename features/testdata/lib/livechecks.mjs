@@ -2,12 +2,12 @@
 // where one may be written up, for `wf testdata sentences` to list, and whether each row an agent typed names a doc that
 // records it. The doc is asked once, when the command stamps the row, since docs move: after that doc:check's links hold it.
 
-import { matcher } from "../../config/lib/config.mjs";
 import { anchor } from "../../docs/lib/shape.mjs";
 import { ACCEPTANCE_ID } from "../../docs/lib/ids/ids.mjs";
 import { laneOf } from "../../docs/lib/lanes.mjs";
 import { liveState } from "../../docs/lib/logs/live.mjs";
 import { liveStamp } from "../../docs/lib/logs/proof.mjs";
+import { namedAfter, plainLines, recordDocs } from "../../docs/lib/logs/records.mjs";
 import { latestToday } from "../../../shared/dates.mjs";
 import { printable } from "../../../shared/words.mjs";
 
@@ -28,38 +28,6 @@ const OPENS = new RegExp(`^(?:#{1,6} .*(?<![\\w-])|[\\s|>*_-]*)${DAY}`);
 
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** A doc's lines outside its code blocks, each { number, text, heading }, `heading` the one it sits under, or its own. */
-function plainLines(text) {
-  const out = [];
-  let fenced = false;
-  let heading = "";
-  text.split(/\r?\n/).forEach((line, i) => {
-    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-    else if (!fenced) {
-      heading = line.match(/^#{1,6}\s+(\S.*)$/)?.[1].trim() ?? heading;
-      out.push({ number: i + 1, text: line, heading });
-    }
-  });
-  return out;
-}
-
-/** The project's docs a run may be written up in: every Markdown file but the kit's own logs, the stories, the test data, the design, and history. */
-function recordDocs({ config, tracked }) {
-  const { docs, logs, buildOrder, stories, design } = config;
-  const under = (folders) => folders.filter(Boolean).map((folder) => `${folder}/**`);
-  // Named here and never taken from docs.notHeld, where a project may list its runbooks. The notes beside the build order stay in.
-  const left = matcher(
-    [
-      ...docs.history, ...stories.files, docs.index, buildOrder.file, buildOrder.done, design.doc,
-      logs.openQuestions, logs.questionsResolved, logs.feedback, logs.efficiencyLog, logs.troubleshooting, logs.e2eRuns, logs.ledger, logs.ledgerClosed,
-      ...under([docs.workflow, logs.ledgerReviews, logs.ledgerClosedDetails, logs.decisions, logs.decisionsClosed, logs.proof, design.frames, design.review]),
-      ...config.areas.filter((area) => area.docs).flatMap((area) => [`${area.docs}/test-data/**`, `${area.docs}/story-changes.md`, ...(design.screens ? [`${area.docs}/${design.screens}`] : [])]),
-      ".*/**",
-    ].filter(Boolean),
-  );
-  return tracked.filter((path) => path.endsWith(".md") && !left(path));
-}
-
 /**
  * Where someone may have written up trying a chunk's stories, as { looked, files }: `looked` counts the docs read, and each
  * file is { path, named, opens, spots: [{ heading, lines }] }, with the dated lines that name the chunk or a story, or that
@@ -70,12 +38,12 @@ export function recordsFor(ctx, chunk, stories) {
   const bare = /^\d/.test(base);
   const names = [bare ? `[Cc]hunk ${escaped(base)}` : `${escaped(base)}(?:-[a-z]+)?`, ...stories.map(escaped)];
   const naming = new RegExp(`(?<![\\w-])(?:${names.join("|")})(?![\\w-])`);
-  // A runbook named after its chunk may never say so in its text; a bare number in a file's name says nothing.
-  const inName = bare ? null : new RegExp(`(?:^|[_-])${escaped(base)}(?![a-z0-9])`, "i");
+  // A runbook named after its chunk may never say so in its text.
+  const inName = namedAfter(chunk, ctx.config.lanes.names);
   const docs = recordDocs(ctx);
   const files = docs.flatMap((path) => {
     const text = ctx.files(path);
-    const named = Boolean(inName?.test(path.split("/").pop()));
+    const named = inName(path);
     if (!named && !naming.test(text)) return [];
     const kept = plainLines(text).filter((line) => HAS_DAY.test(line.text) && (named || OPENS.test(line.text) || naming.test(line.text) || naming.test(line.heading)));
     if (!kept.length) return [];

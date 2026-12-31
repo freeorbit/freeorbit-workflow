@@ -30,6 +30,8 @@ function planFiles(config, docs) {
     `${design.frames ?? "docs/design/frames"}/**`,
     `${design.review ?? "docs/design/review"}/**`,
     "docs/research/**",
+    // The evidence page has the stories' lines in it; .cache itself, so no search of it reaches the page.
+    ".cache", ".cache/evidence", ".cache/evidence/**",
   ];
 }
 
