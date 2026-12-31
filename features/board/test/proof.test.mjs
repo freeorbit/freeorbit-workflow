@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { withBypass, stampOf, withPart, withSentences, withWalks } from "../../docs/lib/logs/proof.mjs";
+import { liveStamp, stampOf, withBypass, withLive, withPart, withSentences, withWalks } from "../../docs/lib/logs/proof.mjs";
+import { lineWords } from "../../docs/lib/logs/live.mjs";
 import { readStories } from "../../docs/lib/stories.mjs";
 import { boardProblems } from "../lib/settings.mjs";
 import { plainOfHtml } from "../lib/items.mjs";
@@ -29,7 +30,7 @@ const FE = withWalks(
 );
 const BE = withPart("", "CH-01-be", table([["APP-01.4", "test", '"refuses the sixth try" in api/test/slow.test.ts:3'], ["APP-01.5", "disputed", "G-APP-004"]]));
 
-const LINES = new Map(readStories(fixture("user-stories.md"), ["APP"]).flatMap((story) => story.acceptance.map((line) => [line.id, line.text])));
+const LINES = new Map(readStories(fixture("user-stories.md"), ["APP"]).flatMap((story) => story.acceptance.map((line) => [line.id, lineWords(line)])));
 /** A proof file with a sentence for the client on each line given, { "APP-01.1": "..." }, stamped for the line as it reads. */
 const say = (file, chunk, sentences) => withSentences(file, chunk, new Map(Object.entries(sentences).map(([id, sentence]) => [id, { sentence, stamp: stampOf(LINES.get(id), "its tests") }])));
 
@@ -120,6 +121,49 @@ test("an open lane's file is read after the done ones, a walker in people with n
   const story = wanted({ root: "/project", config: config("summary", { people }), tracked: Object.keys(all), files: (path) => all[path] }).find((each) => each.id === "APP-04");
   assert.match(plainOfHtml(story.comment), /✓ The list shows each open job .*\s*Walked by Sam\./);
   assert.equal(checkedLine(story.checked), "Its acceptance criterion was checked; the pinned comment says how.");
+});
+
+/** A proof file with live checks for the client, each stamped for its line as it reads unless it says else. */
+const tried = (file, chunk, rows) => withLive(file, chunk, rows.map((row) => { const whole = { where: "test", date: "2026-12-30", source: "docs/run.md#runs", ...row }; return { stamp: liveStamp(LINES.get(whole.id), whole), ...whole }; }), "docs/log/proof");
+
+test("steps gives a line's newest live check under how it was checked, by where it ran and with its year, and it marks nothing", () => {
+  const fe = tried(FE, "CH-01-fe", [
+    { id: "APP-01.1", said: "We opened a page. The sign-in page came up.", where: "live", date: "2026-12-31" },
+    { id: "APP-01.3", said: "An older try." },
+    { id: "APP-01.5", said: "It passed." },
+  ]);
+  const be = tried(withPart("", "CH-01-be", table([["APP-01.2", "later", "CH-03"], ["APP-01.4", "not checked", "low risk"], ["APP-01.5", "disputed", "G-APP-004"]])), "CH-01-be", [
+    { id: "APP-01.1", said: "An older page." },
+    { id: "APP-01.2", said: "We typed it in capitals.", where: "drill" },
+    { id: "APP-01.3", said: "We tried a wrong password." },
+    { id: "APP-01.4", said: "We failed five times." },
+  ]);
+  const files = { "docs/log/proof/CH-01-fe.md": fe, "docs/log/proof/CH-01-be.md": be };
+  const story = app01("steps", files);
+  assert.match(story.comment, /<li>✓ Given I am not signed in[^<]*<ul><li>Checked by an automated test\.<\/li><li>Tried on the live system on 31 Dec 2026: We opened a page\. The sign-in page came up\.<\/li><\/ul><\/li>/);
+  assert.match(story.text, /… The email is matched .*\s*Not fully checked yet: the rest is planned for a later part of the work\.\s*Tried in a practice run on 30 Dec 2026: We typed it in capitals\./);
+  assert.match(story.text, /Walked by Sam, .*\s*Tried on a test system on 30 Dec 2026: We tried a wrong password\./, "on the same day, the later lane's");
+  assert.match(story.text, /– Given 5 failed tries .*\s*Not fully checked\.\s*Tried on a test system/);
+  assert.doesNotMatch(story.text, /older|It passed|docs\/run|APP-01\./, "one a line, none under a dispute, and never its source");
+  assert.deepEqual(story.checked, { checked: 2, total: 5 }, "a try counts as no check");
+  assert.doesNotMatch(app01("summary", files).text, /Tried|Not fully/, "summary has no words to say how much was tried");
+});
+
+test("a live check not held to its source, edited since, on a reworded line, or in words the client must not read stays off the board", () => {
+  const good = { id: "APP-01.1", said: "We opened a page." };
+  const fe = (row) => ({ "docs/log/proof/CH-01-fe.md": tried(FE, "CH-01-fe", [row]) });
+  const text = (row, more = {}) => app01("steps", { ...fe(row), ...more }).text;
+  assert.match(text(good), /Tried on a test system/);
+  const edited = fe(good);
+  for (const files of [fe({ ...good, stamp: "" }), fe({ ...good, said: "Sam opened a page." }), fe({ ...good, where: "dev" }), { "docs/log/proof/CH-01-fe.md": edited["docs/log/proof/CH-01-fe.md"].replace("We opened a page", "We opened two pages") }]) assert.doesNotMatch(app01("steps", files).text, /Tried/);
+  assert.doesNotMatch(text(good, { "docs/app/user-stories.md": fixture("user-stories.md").replace("when I open any page", "when I open the home page") }), /Tried/);
+  const under = { id: "APP-01.4", said: "Sign in was turned off." };
+  const point = fixture("user-stories.md").replace("Sign in is turned off until the wait ends", "Sign in stays on");
+  assert.notEqual(point, fixture("user-stories.md"));
+  const four = { "docs/log/proof/CH-01-fe.md": tried(withPart("", "CH-01-fe", table([["APP-01.4", "test", "x"]])), "CH-01-fe", [under]) };
+  assert.match(app01("steps", four).text, /Sign in was turned off/);
+  assert.doesNotMatch(app01("steps", { ...four, "docs/app/user-stories.md": point }).text, /Sign in was turned off/, "a sub-point is part of what the line promises");
+  assert.match(app01("steps", { "docs/log/proof/CH-01-fe.md": withBypass(edited["docs/log/proof/CH-01-fe.md"], "CH-01-fe", { who: "@sam", date: "2026-12-22", reason: "CI" }) }).text, /Covered by an automated test\.\s*Tried on a test system/, "a try does not rest on the full check");
 });
 
 test("board.proof off, or no proof file naming the story, leaves the pinned comment and the count as before", () => {

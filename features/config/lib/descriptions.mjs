@@ -65,7 +65,7 @@ export const DESCRIPTIONS = {
   "logs.decisions": "The folder of decisions files, one per area and topic.",
   "logs.decisionsClosed": "The folder of superseded decisions, beside the active ones.",
   "logs.e2eRuns": "One row per end-to-end test run, to judge whether the tester earns its cost.",
-  "logs.proof": "The folder of the chunks' proof files, one per chunk: how each acceptance line was proven, written by wf done chunk, the walks signed off, kept by wf ask record, a bypass of the full check, with who, when, and why, and the client's sentences, whose rows wf testdata sentences keeps.",
+  "logs.proof": "The folder of the chunks' proof files, one per chunk: how each acceptance line was proven, written by wf done chunk, the walks signed off, kept by wf ask record, a bypass of the full check, with who, when, and why, and the client's sentences and live checks, whose rows wf testdata sentences keeps.",
 
   efficiency: "The efficiency check.",
   "efficiency.checkEvery": "The efficiency log is read whole at its check, every this many finished chunks.",
@@ -306,7 +306,7 @@ export const DESCRIPTIONS = {
   "board.show.screenshots": "The built screens on the item, in the Built screens column, once the story is Built.",
   "board.show.clientQuestions": "Open questions the client answers, as updates on their stories.",
   "board.show.pullRequests": "Every pull request of a story's chunks, in its pinned comment, read from each squash commit's Track: line, and through gh by branch name for those merged before it.",
-  "board.proof": "How each acceptance line of a story was checked, in its pinned comment, from the proof files `wf done chunk` commits. With steps, wf done chunk waits on a sentence for each line a test proves, saying what the test tried and what happened. Only words that pass the work item check go, and a walker's name only when `people` lists them.",
+  "board.proof": "How each acceptance line of a story was checked, in its pinned comment, from the proof files `wf done chunk` commits. With steps, wf done chunk waits on a sentence for each line a test proves, saying what the test tried and what happened, and the board also shows a live check, a dated record of someone trying it for real, when one was added. Only words that pass the work item check go, and a walker's name only when `people` lists them.",
   "board.workItems": "Work items: work that is not a story, such as research, rounds of questions, or a trial, shown from each listed area's plan doc. Off while no plan is listed.",
   "board.workItems.plans": 'Each area with a plan doc, by its id, and the doc\'s path, such as { "document-analysis": "docs/areas/document-analysis/playbook.md" }, or its plans by key, such as { "safe": { "aws": "docs/areas/safe/plans/aws-move.md" } }, whose phases are then W-SAFE-AWS-P1. Empty turns work items off.',
   "board.workItems.group": "The group title of an area's work items; {area} is the area's name as its stories' groups show it, and {plan} the plan's title. A plan listed by key uses \"{area} · {plan}\" while this names no {plan}. On a flat board each phase gets its own group, this title and the phase's.",

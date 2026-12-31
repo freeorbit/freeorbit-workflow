@@ -37,7 +37,7 @@ export const gates = {
     const unproven = !sentences || said.includes(UNPROVEN_NOTE);
     const waits = [
       ...(unproven ? [`\`wf testdata trace --chunk ${ctx.chunk}\` lists acceptance lines or rules proven by nothing`] : []),
-      ...(sentences ? [`\`wf testdata sentences --chunk ${ctx.chunk}\` lists sentences for the client still to write or read again`] : []),
+      ...(sentences ? [`\`wf testdata sentences --chunk ${ctx.chunk}\` lists sentences for the client still to write or read again, or live checks to put right`] : []),
     ].join("; ");
     if (mode === "warn") return ok(`testdata.chunkChecks is warn: ${waits}${lowNote ? `; ${lowNote}` : ""}`);
     return fail(`${waits}${unproven ? ": a test that cites each, a proof-table row with walk or a later chunk, or a dispute row" : ""}`);

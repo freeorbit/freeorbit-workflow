@@ -56,6 +56,20 @@ export const PROOF_SAID = {
   notYet: () => "Not checked yet.",
 };
 
+/** What the three words that say a line was not checked become above a live check, which tried some of it and settles nothing. */
+export const PROOF_SAID_TRIED = new Map([
+  [PROOF_SAID.later(), "Not fully checked yet: the rest is planned for a later part of the work."],
+  [PROOF_SAID.unchecked(), "Not fully checked."],
+  [PROOF_SAID.notYet(), "Not fully checked yet."],
+]);
+
+const TRIED = { live: "on the live system", test: "on a test system", drill: "in a practice run" };
+/**
+ * A live check, under how its line was checked: where it ran, and its day with the year, since nothing asks for it again
+ * once the work moves on. It says "Tried", never "checked" or "walked": it is no sign-off, and it changes no mark.
+ */
+export const triedLine = ({ where, date, said }) => `Tried ${TRIED[where]} on ${date}: ${said}`;
+
 /** The delivery note's line saying how many of the story's lines were checked, while board.proof is on. */
 export const checkedLine = ({ checked, total }) =>
   total === 1 ? `Its acceptance criterion was ${checked ? "" : "not yet "}checked; the pinned comment says how.` : `${checked} of its ${total} acceptance criteria ${checked === 1 ? "was" : "were"} checked; the pinned comment says how.`;

@@ -11,6 +11,8 @@ import { textAt } from "../../docs/lib/logs/chunkQuestions.mjs";
 import { REREAD, proofPath, readProof, readProofFile } from "../../docs/lib/logs/proof.mjs";
 import { readStories } from "../../docs/lib/stories.mjs";
 import { branchBase, branchChanges } from "../../git/lib/changes.mjs";
+import { lineWords, liveChecker } from "../../docs/lib/logs/live.mjs";
+import { checkLive, rowName } from "./livechecks.mjs";
 import { checkerFor, sentenceProblem, sentencesShown, stampFor } from "./sentences.mjs";
 import { provingTests, testsCiting } from "./trace.mjs";
 
@@ -77,6 +79,7 @@ function namedBefore(root, base, ids, changes) {
  * What doc:check warns of the client's sentences, while the board shows them, as one line per chunk and reason:
  *   - a chunk not on the base's done list, `already`, that has one still to write;
  *   - a done chunk's sentence marked to be read again, or whose tests or line changed, where this branch changed any of them;
+ *   - a live check that is not yet held to its source, or cannot go to the client, in a file or on a line this branch changed;
  *   - a line another chunk's file left to a chunk this branch closes, which that file still calls planned.
  * A line's latest done chunk alone is asked of its sentence, since the board shows that one's. Only what the branch
  * changed is asked about, so an older chunk is never named on a branch that has nothing to do with it.
@@ -109,9 +112,18 @@ function sentenceWarnings(context, base, already, env) {
   // A sentence goes stale by its tests, its line, or its own file, so a branch with other docs alone has none to look for.
   const isStory = matcher(config.stories.files);
   const changes = new Set((branchChanges(root, config.design.base, env) ?? []).filter((path) => !path.startsWith("docs/") || isStory(path) || path.startsWith(`${config.logs.proof}/`)));
+  if (!changes.size) return out;
+  const lines = new Map(promisedStories(context).flatMap((story) => story.lines.map((line) => [line.id, { words: lineWords(line), path: story.path }])));
+  // A live check may be added long after its chunk closed, with no wf done to hold it, so it is held here.
+  const words = new Map([...lines].map(([id, line]) => [id, line.words]));
+  const liveCheck = liveChecker(config);
+  for (const { chunk, path, live } of chunks) {
+    const near = live.filter((row) => changes.has(path) || changes.has(lines.get(row.id)?.path));
+    const wrong = [...new Set(checkLive(context, words, near, liveCheck).filter((each) => each.problem).map(({ row }) => rowName(row)))];
+    if (wrong.length) out.push(`${path}: the client reads no live check of ${listed(wrong)} until ${one(wrong, "it is", "each is")} put right; npx wf testdata sentences --chunk ${chunk} says what each needs`);
+  }
   const written = [...latest].filter(([, { chunk, row, written }]) => byTest(row) && written?.sentence && (already.has(chunk) || !sentenceProblem(written.sentence, check)));
-  if (!written.length || !changes.size) return out;
-  const lines = new Map(promisedStories(context).flatMap((story) => story.lines.map((line) => [line.id, { text: line.text, path: story.path }])));
+  if (!written.length) return out;
   const named = [...new Set(written.flatMap(([id, { row }]) => [id, ruleOf(row)]).filter(Boolean))];
   const cites = testsCiting(context, named);
   const before = namedBefore(root, base, named, changes);
@@ -121,7 +133,7 @@ function sentenceWarnings(context, base, already, env) {
     if (!line) continue;
     const { tests } = provingTests(cites, id, ruleOf(row));
     const behind = [path, line.path, ...tests.map((test) => test.path)].some((each) => changes.has(each)) || [id, ruleOf(row)].some((each) => before.get(each)?.length);
-    if (behind && (sentence.startsWith(REREAD) || !tests.length || stampFor(line.text, tests) !== stamp)) stale.set(chunk, { path, ids: [...(stale.get(chunk)?.ids ?? []), id] });
+    if (behind && (sentence.startsWith(REREAD) || !tests.length || stampFor(line.words, tests) !== stamp)) stale.set(chunk, { path, ids: [...(stale.get(chunk)?.ids ?? []), id] });
   }
   for (const [chunk, { path, ids: each }] of stale) out.push(`${path}: the tests or the words of ${listed(each)} changed since the client's sentence was written; run npx wf testdata sentences --chunk ${chunk}, and read ${one(each, "it", "each")} again`);
   return out;

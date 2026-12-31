@@ -289,7 +289,7 @@ export function chunkChecks({ config, tracked, files }, chunk, stories, { open =
       const high = new Set(riskLines(story).high.map((each) => each.id));
       for (const line of story.acceptance.filter((each) => !each.removed)) {
         const by = proof.get(line.id) ?? "";
-        sort({ id: line.id, kind: "line", path, line: story.line, by, text: line.text }, by, disputes, everyLine || high.has(line.id));
+        sort({ id: line.id, kind: "line", path, line: story.line, by, text: line.text, sub: line.sub }, by, disputes, everyLine || high.has(line.id));
       }
     }
     // Accepted rules: a proposed rule is the reviewer's to accept first.

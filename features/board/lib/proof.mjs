@@ -2,14 +2,15 @@
 // proof file `wf done chunk` commits for each of its chunks (docs/lib/logs/proof.mjs), each line's latest word kept,
 // and said in the client's words (voice.mjs). The sentence written for a line's tests (testdata's sentences.mjs), a walk's
 // note, and a walker's name go only when they pass clientChecker, and a name only when `people` lists the person; else
-// the plain words stand. A test's name never goes.
+// the plain words stand. A test's name never goes. A live check goes under its line, beside that, and marks nothing.
 
 import { CHOICES } from "../../config/lib/config.mjs";
 import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
 import { REREAD, asWritten, proofPath, readProofFile, wordsStamp } from "../../docs/lib/logs/proof.mjs";
 import { clientChecker, leakChecker } from "../../docs/lib/plan.mjs";
+import { lineWords, liveChecker, liveState } from "../../docs/lib/logs/live.mjs";
 import { openChunks } from "../../docs/lib/shape.mjs";
-import { PROOF_SAID } from "./voice.mjs";
+import { PROOF_SAID, PROOF_SAID_TRIED, triedLine } from "./voice.mjs";
 
 /** board.proof's values, off, summary, and steps, as the config says what each shows. */
 export const PROOF_MODES = Object.keys(CHOICES["board.proof"]);
@@ -66,6 +67,13 @@ function sayLine({ config, clean, cleanName, isOpen }, words, found, kept, steps
   return { mark: "unchecked", said: PROOF_SAID.notYet() };
 }
 
+/** The newest of a line's live checks the client may read, as triedLine says it, or "": one stamped, for the line as it reads now, in words that pass. `rows` are its lanes', the latest lane's last. */
+function liveSaid(reader, words, rows) {
+  const shown = rows.filter((row) => !liveState(words, row) && !reader.live(row));
+  const newest = shown.reduce((best, row) => (best && best.date > row.date ? best : row), null);
+  return newest ? triedLine({ where: newest.where, date: `${shortDate(newest.date)} ${newest.date.slice(0, 4)}`, said: asWritten(newest.said) }) : "";
+}
+
 /** The line `wf board plan` and `sync` print for the built stories no proof file says anything of, from what `wanted` gives, or null with none; `writes` while testdata, whose command writes one, is on. */
 export function unprovenLine(want, { writes = true } = {}) {
   const ids = want.filter((story) => story.unproven).map((story) => story.id);
@@ -93,18 +101,20 @@ export function proofReader(config, read) {
   const open = openChunks(read(config.buildOrder.file));
   // A name is one `people` lists, so only what cannot be a name is refused: DeShawn is no component.
   const cleanName = (text) => leak(text) === null && !/[<>{}@_\d]/.test(text);
-  return { config, file, clean: (text) => refused(text) === null, cleanName, isOpen: (chunk) => open.has(chunk) };
+  return { config, file, live: liveChecker(config), clean: (text) => refused(text) === null, cleanName, isOpen: (chunk) => open.has(chunk) };
 }
 
 /**
- * How each of a story's live acceptance lines was checked: { lines: [{ id, mark, said }], checked, total },
+ * How each acceptance line a story still promises was checked: { lines: [{ id, mark, said, tried }], checked, total },
  * from the proof files of its `lanes`' chunks, through proofReader's `reader`, or null while none names one of
  * its lines. A later lane's row for a line replaces an earlier one's, with its own file's sentence, done lanes first, and a line's latest walk is
- * kept. `said` is plain text.
+ * kept. `said` is plain text, and `tried` its newest live check, in any of the files, "" with none or while the line is
+ * disputed, since a try that passed would argue with it.
  */
 export function storyProof(reader, story, lanes, mode) {
   const rows = new Map();
   const walks = new Map();
+  const tries = new Map();
   // Done lanes in the done list's order, then open ones: a lane still open is the newest, if it has a file at all.
   const ordered = [...lanes.filter((lane) => lane.state === "done"), ...lanes.filter((lane) => lane.state !== "done")];
   [...new Set(ordered.map((lane) => lane.chunk))].forEach((chunk, at) => {
@@ -112,9 +122,18 @@ export function storyProof(reader, story, lanes, mode) {
     if (!found) return;
     for (const [id, row] of found.rows) rows.set(id, { row, at, bypassed: found.bypassed, sentence: found.sentences.get(id) });
     for (const [id, walk] of found.walks) if (!walks.has(id) || walk.date >= walks.get(id).walk.date) walks.set(id, { walk, at });
+    for (const row of found.live) {
+      if (!tries.has(row.id)) tries.set(row.id, []);
+      tries.get(row.id).push(row);
+    }
   });
   const live = story.acceptance.filter((line) => !line.removed);
   if (!live.some((line) => rows.has(line.id))) return null;
-  const lines = live.map((line) => ({ id: line.id, ...sayLine(reader, line.text, rows.get(line.id), walks.get(line.id), mode === "steps") }));
+  const lines = live.map((line) => {
+    const words = lineWords(line);
+    const { mark, said } = sayLine(reader, words, rows.get(line.id), walks.get(line.id), mode === "steps");
+    const tried = mode === "steps" && mark !== "disputed" ? liveSaid(reader, words, tries.get(line.id) ?? []) : "";
+    return { id: line.id, mark, said: (tried && PROOF_SAID_TRIED.get(said)) || said, tried };
+  });
   return { lines, checked: lines.filter((line) => line.mark === "checked").length, total: lines.length };
 }

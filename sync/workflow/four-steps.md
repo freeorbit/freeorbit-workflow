@@ -130,6 +130,7 @@ Before the commit proposal, in this order. The parts below say how.
 4. When UI files or frames changed: run the `screen-review` skill, after any accepted review findings are fixed and never beside the review. <!-- wf:feature screens -->
 5. `npx wf testdata trace --chunk <chunk>` lists no held line or rule proven by nothing. <!-- wf:feature testdata -->
    - While `board.proof` is `"steps"`, `npx wf testdata sentences --chunk <chunk>` also lists no sentence to write, as in [Sentences for the client](#sentences-for-the-client). Write them here: `npx wf done chunk` fails without them, after a whole full check. <!-- wf:feature testdata --> <!-- wf:feature board -->
+   - The same command ends with the runbooks, plans, and notes where someone may have written up trying the chunk's lines for real. Read them, and add what counts, as in [Live checks](#live-checks). None is fine. <!-- wf:feature testdata --> <!-- wf:feature board -->
 6. Move the chunk's row, and give the owner each `walk` line to sign off, as below.
 7. Run `npx wf done chunk <chunk>`. Fix each FAIL and answer each ASK. It runs the full check again as the gate, but not a step with `paths` that passed above with the same inputs. It also checks that the migrations build each data model the chunk's datamodel pages approved (`npx wf ask model-check --chunk <chunk>`).
    - When the full check fails only for tests that can run nowhere but CI, and they passed there, a repository admin may bypass it: `npx wf done chunk <chunk> --bypass-full-check "<reason>"`. In a solo project, the one person may.
@@ -184,6 +185,22 @@ While `board.proof` is `"steps"`, the client's board says under each acceptance 
 - **A story in several chunks** starts from the sentences its last chunk wrote.
 
 `wf done chunk` waits on them as `testdata.chunkChecks` says. Whoever reviews the pull request reads each beside its tests, which the proof file names above it; the code review does not read it.
+
+### Live checks
+
+A test may run on stand-ins. When someone tried the real thing and wrote it up, the client reads that too, under the test's sentence:
+
+> Tried on a test system on 31 Dec 2026: We asked for a code with a real email. It arrived, and signed us in 25 seconds later.
+
+- **What counts.** A dated record of what was tried and what happened. Not a step marked Done, a list of what a good answer looks like, or how it should work.
+- **Read the run itself,** and match it to the line's words, not to an ID beside it. When it shows only part of the line, say only that part. When it tried something near the line, such as another limit, it is not that line's.
+- **Where** is `live` only for the system customers use. A dev or staging site is `test`, even with real services, and a restore or failover practice is `drill`.
+- **Name no person,** customer, company, address, supplier, server, or version, and leave out limits, server timings, and faults. The command refuses a name in `people` and a commit, and no check knows the rest.
+- **It is no sign-off.** It ticks no line and counts as no check, so a line only a person can prove still goes on the sign-off page.
+- **A run that shows the line failing** is no live check: take the line's older ones out, and raise it.
+- **Written up later,** even once the chunk is done: in the pull request that writes the run up, add the row to that chunk's proof file and run `npx wf testdata sentences --chunk <chunk>`. The board shows a line's newest, whichever of its story's chunks has it.
+
+The command holds a row to its Source once, a doc and the heading the run is under, which must name its day, then stamps it. It cannot tell a true record from a plan, so whoever reviews the pull request reads each beside its source.
 <!-- /wf:feature board -->
 <!-- /wf:feature testdata -->
 
