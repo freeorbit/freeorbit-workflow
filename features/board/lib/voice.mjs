@@ -22,10 +22,10 @@ export const CLOSED_IT = "(closed it)";
 /** The line under the list when the pull requests from before the Track: line could not be read. */
 export const PULLS_PARTIAL = "Older pull requests are listed only by the one that closed each chunk.";
 
-/** The heading of the pinned comment's part saying how each acceptance line was checked, while board.proof is on, with its count. */
+/** The line above the acceptance criteria saying how many were checked, while board.proof is on; each says how under it. */
 export const proofHeading = (checked, total) => `How it was checked: ${checked} of ${total}`;
 
-/** The mark before each line in that part: checked, coming later, disputed, or not checked. */
+/** The mark before each acceptance line then: checked, coming later, disputed, or not checked. */
 export const PROOF_MARKS = { checked: "✓", coming: "…", disputed: "✗", unchecked: "–" };
 
 /** "Sam, the owner", "Sam", "the owner", or "", from a walk's person, each part already checked. */
@@ -35,20 +35,22 @@ const withNote = (note) => (note ? `: "${note.replace(/[.\s]+$/, "")}"` : "");
 const capitalised = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * What each line's mark says, in plain words: `name` a test's, `walk` { name, role, date, note }, `chunk` a later
- * chunk's id, each checked by the caller, and empty when it failed the check or is not shown.
+ * What each line's mark says, in plain words: `sentence` what a test tried and what happened, `walk` { name, role, date,
+ * note }, each checked by the caller, and empty when it failed the check or is not shown. "Automated test:" leads the
+ * sentence, since a walk's note, a person's own words, may say "We" too. No test's name is ever sent: it is the team's.
  */
 export const PROOF_SAID = {
-  test: (name) => (name ? `Checked by a test: ${name}.` : "Checked by a test."),
-  // A test proves the line, in a chunk whose full check was bypassed: the words do not say it passed.
-  covered: (name) => (name ? `Covered by a test: ${name}.` : "Covered by a test."),
+  test: (sentence) => (sentence ? `Automated test: ${sentence}` : "Checked by an automated test."),
+  // A test proves the line, in a chunk whose full check was bypassed: the words do not say it passed, as a sentence would.
+  covered: () => "Covered by an automated test.",
   walked: (walk) => `Walked${walker(walk) ? ` by ${walker(walk)}` : ""}${on(walker(walk), walk.date)}${withNote(walk.note)}.`,
   objected: (walk) => {
     const by = walker(walk);
     return `${by ? `${capitalised(by)}${by.includes(",") ? "," : ""} objected` : "The walk-through found a problem"}${walk.date ? ` on ${walk.date}` : ""}, so it is being looked at again${withNote(walk.note)}.`;
   },
   toWalk: () => "Waiting for a walk-through.",
-  later: (chunk) => (chunk ? `Coming in ${chunk}.` : "Coming in a later chunk."),
+  // Its proof was left to a later chunk, whether or not the line is built, so it never says "not built".
+  later: () => "Not checked yet: planned for a later part of the work.",
   disputed: () => "Being looked at again: a check and the line disagree.",
   unchecked: () => "Not checked on its own.",
   notYet: () => "Not checked yet.",

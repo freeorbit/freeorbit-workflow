@@ -820,7 +820,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `commands.mjs`: The wf commands the testdata feature adds: `wf testdata <step> <area> ...`, the project's test-data steps.
 - `docchecks.mjs`: What test data adds to doc:check: each area's test-data folder's problems, which fail it, and its warnings, which it prints; and a chunk the branch finished with no proof of its acceptance lines.
 - `feature.json`
-- `gates.mjs`: The track gate test data adds: every acceptance line the chunk end holds is proven; and once every gate of `wf done chunk` passed, the chunk's proof file is written.
+- `gates.mjs`: The track gate test data adds: every acceptance line the chunk end holds is proven, with the sentence the client reads of it while the board shows one; and once every gate of `wf done chunk` passed,…
 - `guard.json`
 
 ## features/testdata/agents/
@@ -841,6 +841,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `prune.mjs`: `wf testdata prune <area> [--all] [--write]`: take out the check rows nothing uses.
 - `rename.mjs`: `wf testdata rename-ids [area] [--write]`: qualify each area's old IDs with its prefix, so every ID is unique across the app: R-12 becomes R-GM-12, C-41 C-GM-41, G-03 G-GM-03, and a dataset D27 DS-GM…
 - `review.mjs`: `wf testdata review <area> [--chunk <id> | --stories <ids>] [--team]`: an ask page's spec, built from the area's rules, so the owner reviews only what is theirs and the team the rest.
+- `sentences.mjs`: `wf testdata sentences --chunk <id>`: the sentence the client reads on the board for each acceptance line a test proves, saying what the test tried and what happened.
 - `trace.mjs`: `wf testdata trace [area] [--all]`: how an area's test-data spec and the project's code point at each other, both ways.
 
 ## features/testdata/skills/design-test-data/
@@ -849,7 +850,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/testdata/test/
 
-- Tests: `budget.test.mjs`, `checks.test.mjs`, `drop.test.mjs`, `idblocks.test.mjs`, `ids.test.mjs`, `merge.test.mjs`, `owner.test.mjs`, `proof-check.test.mjs`, `proof.test.mjs`, `testdata.test.mjs`, `trace.test.mjs`
+- Tests: `budget.test.mjs`, `checks.test.mjs`, `drop.test.mjs`, `idblocks.test.mjs`, `ids.test.mjs`, `merge.test.mjs`, `owner.test.mjs`, `proof-check.test.mjs`, `proof.test.mjs`, `sentences.test.mjs`, `testdata.test.mjs`, `trace.test.mjs`
 
 ## features/tracks/
 

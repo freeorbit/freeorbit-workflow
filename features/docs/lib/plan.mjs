@@ -43,6 +43,44 @@ export const leakChecker = (prefixes = []) => {
   return (text) => leakWith(text, storyId);
 };
 
+// What leakOf does not see, since a plan's Status may say it. A proof file's cell turned each backtick into a quote, so
+// code there no longer shows by one.
+const CODE_OR_CONTACT = new RegExp(
+  [
+    /[<>{}]|\w_\w/, // a tag, a brace, or snake_case
+    /(?<!\w)\w+\((?!s\))/, // a call, but not "file(s)"
+    /\b[a-z]+[A-Z]\w*/, // camelCase
+    /\b(?!Ma?c[A-Z])[A-Z][a-z0-9]+[A-Z]\w*/, // PascalCase, as a component's name, but not a surname such as McKay
+    /\b[A-Za-z]\w+\.[A-Za-z]\w+|\b\w+\.[A-Za-z]{2,}\/\w/, // auth.login, users.csv, or a web address, x.com/a too
+    /\b[A-Z]+-\d+[a-z0-9]*-[a-z]+\b/, // a lane, such as CH-12-fe, which leakOf's ID pattern passes
+    /(?<!\S)\S*@\S*/, // an email address or a handle
+    /\d[\d ().+-]{6,}\d/, // a phone number
+  ].map((each) => each.source).join("|"),
+);
+// Names a client knows that are spelled as code is, and a date, whose digits read as a phone number; not at the start of
+// an address, such as PayPal.me/sam.
+const KNOWN = /\b(?:iPhone|iPad|iOS|macOS|eBay|PayPal|LinkedIn|YouTube|WhatsApp|TikTok|PowerPoint|OneDrive|SharePoint|GitHub|\d{4}-\d{2}-\d{2})s?\b(?!\.?[\w@/])/g;
+
+// A character that does not show, which could hide a word or turn the text around.
+const HIDDEN = /[\p{C}\p{Default_Ignorable_Code_Point}]/u;
+// The most a proof file's cell holds as the kit writes it. Past it nothing is read, so one typed by hand cannot stall a sync.
+const MOST = 2000;
+
+/**
+ * leakChecker, and code or contact details as well, for the words of a proof file the client may read: a function that
+ * says why a text is refused, naming what it found, or null.
+ */
+export function clientChecker(prefixes = []) {
+  const leak = leakChecker(prefixes);
+  return (text) => {
+    const said = String(text ?? "");
+    if (said.length > MOST) return `holds over ${MOST} characters`;
+    if (HIDDEN.test(said)) return "holds a character that does not show";
+    const found = said.replace(KNOWN, "").match(CODE_OR_CONTACT)?.[0];
+    return leak(said) ?? (found ? `holds "${found}", which reads as code or contact details` : null);
+  };
+}
+
 /** leakOf with the story ID pattern built once by the caller. */
 function leakWith(text, storyId) {
   const s = String(text ?? "");

@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { storyPattern } from "./ids/ids.mjs";
-import { chunkId } from "./lanes.mjs";
+import { chunkId, laneOf } from "./lanes.mjs";
 import { cellsOf } from "./table.mjs";
 import { git } from "../../../shared/process.mjs";
 import { readText } from "../../config/lib/config.mjs";
@@ -121,6 +121,9 @@ export function chunkRows(text) {
   }
   return rows;
 }
+
+/** The chunks the build order's text still has, each lane and its chunk too: one split into lanes is open while one of them is. */
+export const openChunks = (text) => new Set(chunkRows(text).map((row) => chunkId(row.chunk)).flatMap((id) => [id, laneOf(id)?.base ?? id]));
 
 /** The header cells of the first chunk table in a text, or [] when it has none. */
 export function chunkHeader(text) {

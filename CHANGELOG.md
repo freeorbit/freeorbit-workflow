@@ -4,6 +4,38 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.39.0: the client reads a plain sentence on how each line was checked
+
+With `board.proof` at `"steps"`, the client's board said "Checked by a test." under most lines, or gave a developer's test name. Now it says what was tried and what happened: "We used a code twice. The second time, it was refused."
+
+### Upgrading
+
+1. Pin `v2.39.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Everyone upgrades before the first sentences are written: an older kit that rewrites a chunk's proof file drops them.
+3. With `board.proof` on, the next `npx wf board sync` edits the pinned comment of every story that shows how it was checked, once, and monday may tell the people following those items. Run `npx wf board plan` first to see how many.
+4. Chunks closed before this version read "Checked by an automated test." To give one its sentences, run `npx wf testdata sentences --chunk <id>`, write them, and commit the file. For a story built in several chunks, use the last one done, whose sentences the board shows; the command says so when there is a later one. `npx wf testdata proof --chunk <id>` names its Python tests in the team's table.
+
+### Added
+
+- **`npx wf testdata sentences --chunk <id>`** keeps a row for each acceptance line a test proves, under `## Client sentences` in the chunk's proof file, and lists the tests to write it from. It refuses an ID, a path, code, or contact details, by name. A later chunk of the same story starts from the sentences already written.
+- **`wf done chunk` waits on them,** through `wf testdata trace --chunk`, while the board is on and `board.proof` is `"steps"`, as `testdata.chunkChecks` says. A follow-up to a chunk closed with none is not held.
+- **A sentence is read again after a change.** Once a line's words or its tests change, the command marks its sentence `REREAD:`, and the board leaves it out until the mark is taken off. A line reworded has its old sentence left out at once. `wf doc:check` warns of a done chunk's sentence whose tests or words the branch changed, of a chunk the branch closes with one missing, and of a line another chunk left to one the branch closes.
+- **Python tests, and JavaScript tests over a list of cases (`it.each`), are read by name.** The proof file said only "the test file" for them.
+
+### Changed
+
+- **The pinned comment lists each acceptance line once,** with its mark before it and how it was checked under it. It listed them all twice.
+- **No test's name goes to the board.** With no sentence, a line says "Checked by an automated test.", and in a chunk whose full check was bypassed, "Covered by an automated test."
+- **"Coming in a later chunk." is now "Not checked yet: planned for a later part of the work.",** and "Not checked yet." once that chunk is no longer open.
+- **A citation in or just above a test in a `test_*.py` file proves its line wherever the file is.** It had to be under a `tests`, `e2e`, or `scenarios` folder. `wf testdata trace` counts Python tests too, so its count of tests that name no row rises in a Python project.
+
+### Fixed
+
+- **A note, or a sentence, with more shapes of code or contact details stays off the board:** a component's name, `auth.login`, `users.csv`, a lane such as `CH-12-fe`, and a phone number with dots. An iPhone, a date, and "file(s)" no longer read as code.
+- `wf doc:check` holds no cell of a proof file to `docs.cellWords`, in a project that holds `docs/log`: a command writes its tables.
+- A JavaScript test written on one line, or closing on a deeper line, was read as citing what the next test cites.
+- A rewrite of a proof file keeps a part a newer kit added.
+
 ## v2.38.0: wf ledger prune folds old pull request files into one a week
 
 Since v2.36.0 each reviewed pull request adds a file to `logs.ledgerReviews`, and nothing took one out: a project of five would gain about 50 in a busy week.

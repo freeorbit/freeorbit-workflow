@@ -514,7 +514,7 @@ export const REASONS = {
   features: "A project turns off what it does not use, and nothing left on still asks for it; auto keeps what the plugins already chose, so an upgrade changes nothing until a switch is set.",
   "hooks.blindness": "A blind agent's finding counts only if it did not see what it judges, so the guard holds each to its prompt's reads (audit W-08); off is for mending the guard itself.",
   "board.screenshots.rows": "Every screen-list row naming a story is a screen the client may ask about; the owner can drop the rows with no frame if a story's count gets too long (the owner's call, 2026-11-11).",
-  "board.proof": "A client reads how the work was checked only when the owner wants them to, so it starts off; and a test's name is the team's words, so the client sees it only with steps (story-proof.md, 2026-12-20).",
+  "board.proof": "A client reads how the work was checked only when the owner wants them to, so it starts off; and a test's name is the team's words, so the client never sees one: steps shows a sentence written for them (story-proof.md, 2026-12-31).",
   "board.show.screenshots": "A screenshot shows what was built, so it waits for Built: a story still being built would show the client a half-done screen (the owner's call, 2026-11-11).",
   "board.frameMaxBytes": "A frame picture is a screenshot of one screen, well under a megabyte; 5 MB leaves room and stops a stray large file reaching the client, far under monday's own 500 MB.",
   "board.statuses.done": "The repo knows when a story is built, not when the client accepts it, so the last build label says Built and the client's own Client review column says when it is done (the owner's call, 2026-11-11).",

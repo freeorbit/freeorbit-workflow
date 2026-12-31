@@ -1,14 +1,19 @@
 // A chunk's proof file, `<logs.proof>/<chunk>.md`: how each acceptance line of its stories was proven, which `wf done
 // chunk` writes once every gate passed, and the walks the owner signed off on the sign-off page, which `wf ask record`
 // keeps in their own part so a rewrite of the rest never loses them; and, in a part of its own too, the full check's
-// bypass, when an admin gave one. A lane has a file of its own, so lanes built in
-// parallel never write the same file. This file owns the shape; testdata writes the proof, the tracks the bypass, and the ask pages the walks.
+// bypass, when an admin gave one; and the sentence the client reads for each line a test proved, written by hand. A lane
+// has a file of its own, so lanes built in parallel never write the same file. This file owns the shape; testdata writes
+// the proof and the sentences' rows, the tracks the bypass, and the ask pages the walks.
+
+import { createHash } from "node:crypto";
 
 import { ACCEPTANCE_ID } from "../ids/ids.mjs";
 import { CHUNK_ID } from "../lanes.mjs";
 
 const WALKS = "Walks";
 const BYPASSED = "Bypassed";
+const SENTENCES = "Client sentences";
+const SENTENCE_HEAD = "| Line | Sentence | Stamp |";
 const WALK_HEAD = "| Line | Chunk | Verdict | Who | Date | Note |";
 
 /** The proof file of a chunk or a lane, under logs.proof; a name that is no chunk's id is refused, so no path can leave the folder. */
@@ -47,22 +52,26 @@ function parts(text) {
   return out;
 }
 
-/** The file's opening words; `bypassed` when the full check was, so they never say every gate passed over a bypass. */
-const intro = (chunk, bypassed) => `# Proof of ${chunk}
+/** The file's opening words; `bypassed` when the full check was, so they never say every gate passed over a bypass, and `sentences` when it holds the client's. */
+const intro = (chunk, { bypassed, sentences }) => `# Proof of ${chunk}
 
-How each acceptance line of the chunk's stories was proven. \`wf done chunk\` writes it once every gate ${bypassed ? "but the project's full check passed, which was bypassed as below" : "passed"}; the squash that adds it is its commit. The walks are the owner's, from the sign-off page, kept by \`wf ask record\`.
+How each acceptance line of the chunk's stories was proven. \`wf done chunk\` writes it once every gate ${bypassed ? "but the project's full check passed, which was bypassed as below" : "passed"}; the squash that adds it is its commit. The walks are the owner's, from the sign-off page, kept by \`wf ask record\`.${sentences ? "\n\nThe client's sentences are written by hand from the tests named here, for the board: read each beside its tests before the merge." : ""}
 `;
 
-/** The file put back together: its title, the proof, the full check's bypass, then the walks. */
+/**
+ * The file put back together: its title, the proof, the client's sentences, the full check's bypass, the walks, then any
+ * part this version does not know, so a newer kit's part is never lost to a rewrite.
+ */
 function joined(chunk, list) {
-  const proof = list.find(([heading]) => heading === chunk);
-  const bypassed = list.find(([heading]) => heading === BYPASSED);
-  const walks = list.find(([heading]) => heading === WALKS);
-  const body = [proof, bypassed, walks].filter(Boolean).map(([heading, text]) => `## ${heading}\n\n${text.trim()}\n`);
-  return [intro(chunk, Boolean(bypassed)), ...body].join("\n");
+  const known = [chunk, SENTENCES, BYPASSED, WALKS];
+  // A part there twice, as a merge that kept both sides leaves it, keeps both its texts under one heading.
+  const whole = (name) => list.filter(([heading]) => heading === name).map(([, text]) => text.trim());
+  const body = [...known.filter((name) => whole(name).length).map((name) => [name, whole(name).join("\n\n")]), ...list.filter(([heading]) => heading && !known.includes(heading))];
+  const has = (name) => body.some(([heading]) => heading === name);
+  return [intro(chunk, { bypassed: has(BYPASSED), sentences: has(SENTENCES) }), ...body.map(([heading, text]) => `## ${heading}\n\n${text.trim()}\n`)].join("\n");
 }
 
-/** The text with `chunk`'s proof as `markdown`, its bypass and walks kept. */
+/** The text with `chunk`'s proof as `markdown`, its other parts kept. */
 export const withPart = (text, chunk, markdown) => joined(chunk, [...parts(text).filter(([heading]) => heading !== chunk), [chunk, markdown]]);
 
 /** A table row's cells, its escaped pipes put back. */
@@ -94,10 +103,53 @@ export const readProof = (text, chunk) => proofRows(parts(text), chunk);
 /** The walks the file holds: Map of line ID to { chunk, verdict, who, date, note }. */
 export const readWalks = (text) => walkRows(parts(text));
 
-/** Both at once, the file split once, with whether the full check was bypassed: { rows, walks, bypassed }. */
+/** The sentences part's rows, from parts(): Map of line ID to { sentence, stamp }, `sentence` as its cell holds it. */
+function sentenceRows(list) {
+  const sentences = new Map();
+  // The part is typed in by hand, so it is read with care: every part of that name, an indented row, a pipe in the
+  // sentence, a stamp left out, and a line's row twice, where a blank one never hides one with its words.
+  const lines = list.filter(([heading]) => heading === SENTENCES).flatMap(([, text]) => text.split("\n").map((line) => line.trim()));
+  for (const line of lines.filter((each) => each.startsWith("|"))) {
+    const [id, ...rest] = cellsOf(line);
+    if (!ACCEPTANCE_ID.test(id)) continue;
+    const stamp = STAMP.test(rest.at(-1)) ? rest.pop() : "";
+    if (!stamp && rest.length > 1 && !rest.at(-1)) rest.pop();
+    const sentence = rest.join(" | ").trim();
+    if (sentence || !sentences.has(id)) sentences.set(id, { sentence, stamp });
+  }
+  return sentences;
+}
+
+/** The client's sentences the file holds, one blank while it is still to write: Map of line ID to { sentence, stamp }. */
+export const readSentences = (text) => sentenceRows(parts(text));
+
+const hash = (text) => createHash("sha256").update(text).digest("hex").slice(0, 8);
+const STAMP = /^[0-9a-f]{8}-[0-9a-f]{8}$/;
+
+/** A sentence's stamp: a hash of its line's words, then one of `tests`, the text of what proves it (testdata's sentences.mjs). */
+export const stampOf = (words, tests) => `${wordsStamp(words)}-${hash(tests)}`;
+
+/** The first half of the stamp, which says whether a line still reads as it did when its sentence was written. */
+export const wordsStamp = (words) => hash(String(words).replace(/\s+/g, " ").trim());
+
+/** What a sentence starts with once its tests or its line changed, until a person or an agent reads it again. */
+export const REREAD = "REREAD:";
+
+/** A cell's text as it was written: the file keeps < and > as entities. */
+export const asWritten = (text) => String(text ?? "").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+
+/** The text with `sentences`, Map of line ID to { sentence, stamp }, as its sentences part, in order of the line's ID; none takes the part out. */
+export function withSentences(text, chunk, sentences) {
+  const rest = parts(text).filter(([heading]) => heading !== SENTENCES);
+  if (!sentences.size) return joined(chunk, rest);
+  const rows = [...sentences].sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true })).map(([id, each]) => `| ${cell(id, 40)} | ${cell(each.sentence, 2000)} | ${cell(each.stamp, 20)} |`);
+  return joined(chunk, [...rest, [SENTENCES, `${SENTENCE_HEAD}\n| --- | --- | --- |\n${rows.join("\n")}`]]);
+}
+
+/** All at once, the file split once, with whether the full check was bypassed: { rows, walks, sentences, bypassed }. */
 export function readProofFile(text, chunk) {
   const list = parts(text);
-  return { rows: proofRows(list, chunk), walks: walkRows(list), bypassed: bypassRows(list).length > 0 };
+  return { rows: proofRows(list, chunk), walks: walkRows(list), sentences: sentenceRows(list), bypassed: bypassRows(list).length > 0 };
 }
 
 /** The bypassed part's rows, from parts(), in order: [{ who, date, reason }]. */

@@ -1,20 +1,18 @@
 // How each acceptance line of a story was checked, for its pinned comment while board.proof is on: read from the
 // proof file `wf done chunk` commits for each of its chunks (docs/lib/logs/proof.mjs), each line's latest word kept,
-// and said in the client's words (voice.mjs). A test's name, a walk's note, and a walker's name go only when they pass
-// the same check as a work item's text, and a name only when `people` lists the person; else the plain words stand.
+// and said in the client's words (voice.mjs). The sentence written for a line's tests (testdata's sentences.mjs), a walk's
+// note, and a walker's name go only when they pass clientChecker, and a name only when `people` lists the person; else
+// the plain words stand. A test's name never goes.
 
 import { CHOICES } from "../../config/lib/config.mjs";
 import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
-import { proofPath, readProofFile } from "../../docs/lib/logs/proof.mjs";
-import { leakChecker } from "../../docs/lib/plan.mjs";
+import { REREAD, asWritten, proofPath, readProofFile, wordsStamp } from "../../docs/lib/logs/proof.mjs";
+import { clientChecker, leakChecker } from "../../docs/lib/plan.mjs";
+import { openChunks } from "../../docs/lib/shape.mjs";
 import { PROOF_SAID } from "./voice.mjs";
 
 /** board.proof's values, off, summary, and steps, as the config says what each shows. */
 export const PROOF_MODES = Object.keys(CHOICES["board.proof"]);
-
-// What the work item check cannot see in a proof file's cell, which turned each backtick into a quote: code, as a tag,
-// a call, a brace, camelCase, or snake_case; and a way to reach someone, as an email address or a phone number.
-const CODE_OR_CONTACT = /[<>{}]|\w\(|\b[a-z]+[A-Z]\w*|\w_\w|@|\d[\d ()+-]{6,}\d/;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -24,9 +22,6 @@ const shortDate = (date) => {
   const month = match ? MONTHS[Number(match[1]) - 1] : null;
   return month && Number(match[2]) >= 1 && Number(match[2]) <= 31 ? `${Number(match[2])} ${month}` : "";
 };
-
-/** A cell's text as written: the proof file keeps < and > as entities. */
-const asWritten = (text) => String(text ?? "").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 
 /**
  * Who walked a line, as { name, role }: the walk keeps "Sam, owner"; the name only when `people` lists
@@ -38,10 +33,11 @@ function walkerOf(config, who, clean) {
   return { name: listed && clean(name) ? name : "", role: /^[a-z][a-z -]{0,30}$/i.test(role) && clean(role) ? role.toLowerCase() : "" };
 }
 
-/** The first test name the proof's By gives that passes the check: `"name" in path:line; ...`. */
-function testName(by, clean) {
-  for (const match of String(by ?? "").matchAll(/"([^"]{1,160})" in /g)) if (clean(asWritten(match[1]))) return asWritten(match[1]);
-  return "";
+/** The sentence for the client as it goes to the board, or "" while it is unwritten, waits to be read again, was written for other `words` of its line, or fails the check. */
+function clientSentence(row, words, clean) {
+  const text = asWritten(row?.sentence).trim();
+  // Written for the line as it was: once the line is reworded, the two could contradict each other under one tick.
+  return text && !text.startsWith(REREAD) && row.stamp.startsWith(`${wordsStamp(words)}-`) && clean(text) ? text : "";
 }
 
 /**
@@ -49,21 +45,21 @@ function testName(by, clean) {
  * its lane's place in reading order, and the row with whether its chunk's full check was bypassed. A walk counts for a row only when it is as late: a walk kept in an earlier
  * lane's file never marks a later lane's row, save for a row that says the line was walked, which names it.
  */
-function sayLine(config, found, kept, steps, clean, own) {
+function sayLine({ config, clean, cleanName, isOpen }, words, found, kept, steps) {
   const row = found?.row;
   const walk = kept && found && (kept.at >= found.at || /^(walked|objected)$/i.test(row.how)) ? kept.walk : null;
-  const person = () => ({ ...walkerOf(config, walk?.who, clean), date: shortDate(walk?.date), note: steps && walk?.note && clean(asWritten(walk.note)) ? asWritten(walk.note) : "" });
+  const person = () => ({ ...walkerOf(config, walk?.who, cleanName), date: shortDate(walk?.date), note: steps && walk?.note && clean(asWritten(walk.note)) ? asWritten(walk.note) : "" });
   const how = String(row?.how ?? "").toLowerCase();
   const objected = () => ({ mark: "disputed", said: PROOF_SAID.objected(person()) });
   if (!row) return { mark: "unchecked", said: PROOF_SAID.unchecked() };
   // An objection on the sign-off page as late as the row stands over a test, as over a walk.
   if (walk?.verdict === "object") return objected();
-  if (how === "test" || how.startsWith("test of ")) return { mark: "checked", said: PROOF_SAID[found.bypassed ? "covered" : "test"](steps ? testName(row.by, clean) : "") };
+  if (how === "test" || how.startsWith("test of ")) return { mark: "checked", said: found.bypassed ? PROOF_SAID.covered() : PROOF_SAID.test(steps ? clientSentence(found.sentence, words, clean) : "") };
   if (how === "objected") return objected();
   if (how === "walked") return { mark: "checked", said: PROOF_SAID.walked(walk ? person() : {}) };
   if (how === "walk") return walk?.verdict === "done" ? { mark: "checked", said: PROOF_SAID.walked(person()) } : { mark: "coming", said: PROOF_SAID.toWalk() };
-  // A chunk the client already sees, one of the story's own; any other is "a later chunk".
-  if (how === "later") return { mark: "coming", said: PROOF_SAID.later(own.has(row.by) ? row.by : "") };
+  // Once that chunk is done, or dropped, nothing is planned any more; doc:check asks for this row to be written again.
+  if (how === "later" && isOpen(row.by)) return { mark: "coming", said: PROOF_SAID.later() };
   if (how === "disputed") return { mark: "disputed", said: PROOF_SAID.disputed() };
   // Low risk, or a craft rule: the team chose not to check it alone. Anything else nothing proved yet.
   if (how === "not checked") return { mark: "unchecked", said: PROOF_SAID.unchecked() };
@@ -80,10 +76,12 @@ export function unprovenLine(want, { writes = true } = {}) {
 
 /**
  * A reader of the proof files for every story of one run: each file read and split once, whatever number
- * of stories its chunk has, and the work item check built once. `read` gives a tracked file's text, or "".
+ * of stories its chunk has, and clientChecker built once, with the build order's open chunks. `read` gives a tracked file's text, or "".
  */
 export function proofReader(config, read) {
-  const leak = leakChecker(config.areas.map((area) => area.prefix).filter(Boolean));
+  const prefixes = config.areas.map((area) => area.prefix).filter(Boolean);
+  const refused = clientChecker(prefixes);
+  const leak = leakChecker(prefixes);
   const files = new Map();
   const file = (chunk) => {
     if (!files.has(chunk)) {
@@ -92,17 +90,19 @@ export function proofReader(config, read) {
     }
     return files.get(chunk);
   };
-  return { config, file, clean: (text) => leak(text) === null && !CODE_OR_CONTACT.test(text) };
+  const open = openChunks(read(config.buildOrder.file));
+  // A name is one `people` lists, so only what cannot be a name is refused: DeShawn is no component.
+  const cleanName = (text) => leak(text) === null && !/[<>{}@_\d]/.test(text);
+  return { config, file, clean: (text) => refused(text) === null, cleanName, isOpen: (chunk) => open.has(chunk) };
 }
 
 /**
- * How each of a story's live acceptance lines was checked: { lines: [{ text, mark, said }], checked, total },
+ * How each of a story's live acceptance lines was checked: { lines: [{ id, mark, said }], checked, total },
  * from the proof files of its `lanes`' chunks, through proofReader's `reader`, or null while none names one of
- * its lines. A later lane's row for a line replaces an earlier one's, done lanes first, and a line's latest walk is
+ * its lines. A later lane's row for a line replaces an earlier one's, with its own file's sentence, done lanes first, and a line's latest walk is
  * kept. `said` is plain text.
  */
 export function storyProof(reader, story, lanes, mode) {
-  const { config, clean } = reader;
   const rows = new Map();
   const walks = new Map();
   // Done lanes in the done list's order, then open ones: a lane still open is the newest, if it has a file at all.
@@ -110,12 +110,11 @@ export function storyProof(reader, story, lanes, mode) {
   [...new Set(ordered.map((lane) => lane.chunk))].forEach((chunk, at) => {
     const found = CHUNK_ID.test(chunk) ? reader.file(chunk) : null;
     if (!found) return;
-    for (const [id, row] of found.rows) rows.set(id, { row, at, bypassed: found.bypassed });
+    for (const [id, row] of found.rows) rows.set(id, { row, at, bypassed: found.bypassed, sentence: found.sentences.get(id) });
     for (const [id, walk] of found.walks) if (!walks.has(id) || walk.date >= walks.get(id).walk.date) walks.set(id, { walk, at });
   });
-  const own = new Set(lanes.map((lane) => lane.chunk));
   const live = story.acceptance.filter((line) => !line.removed);
   if (!live.some((line) => rows.has(line.id))) return null;
-  const lines = live.map((line) => ({ text: line.text, ...sayLine(config, rows.get(line.id), walks.get(line.id), mode === "steps", clean, own) }));
+  const lines = live.map((line) => ({ id: line.id, ...sayLine(reader, line.text, rows.get(line.id), walks.get(line.id), mode === "steps") }));
   return { lines, checked: lines.filter((line) => line.mark === "checked").length, total: lines.length };
 }

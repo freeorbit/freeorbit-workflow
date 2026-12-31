@@ -36,18 +36,22 @@ function pullsHtml(pulls) {
   return `<p><strong>${PULLS_HEADING}</strong></p><ul>${items}</ul>${pulls.partial ? `<p>${escapeHtml(PULLS_PARTIAL)}</p>` : ""}`;
 }
 
-/** The pinned comment's part saying how each line was checked, from storyProof's { lines, checked, total }, or "". */
-function proofHtml(proof) {
-  if (!proof?.lines.length) return "";
-  const items = proof.lines.map((line) => `<li>${PROOF_MARKS[line.mark]} ${inline(/[.!?)"]$/.test(line.text) ? line.text : `${line.text}.`)} ${escapeHtml(line.said)}</li>`).join("");
-  return `<p><strong>${escapeHtml(proofHeading(proof.checked, proof.total))}</strong></p><ul>${items}</ul>`;
-}
-
-/** The pinned comment's HTML for a story, with its pull requests when `pulls` lists any, and how each line was checked when `proof` says. */
+/**
+ * The pinned comment's HTML for a story, with its pull requests when `pulls` lists any. With `proof`, storyProof's
+ * { lines, checked, total }, each acceptance line has its mark, and how it was checked under it, after its own sub-points.
+ */
 export function commentHtml(story, botName = "Orbit", pulls = null, proof = null) {
+  const how = new Map((proof?.lines ?? []).map((line) => [line.id, line]));
+  const item = (line) => {
+    const checked = how.get(line.id);
+    const under = [...line.sub.map(inline), ...(checked ? [escapeHtml(checked.said)] : [])];
+    return `<li>${checked ? `${PROOF_MARKS[checked.mark]} ` : ""}${inline(line.text)}${under.length ? `<ul>${under.map((each) => `<li>${each}</li>`).join("")}</ul>` : ""}</li>`;
+  };
   // A line taken out keeps its place in the story so no ID moves; the client is shown only what is promised.
-  const items = story.acceptance.filter((line) => !line.removed).map((line) => `<li>${inline(line.text)}${line.sub.length ? `<ul>${line.sub.map((sub) => `<li>${inline(sub)}</li>`).join("")}</ul>` : ""}</li>`).join("");
-  return `<blockquote><p>${MARK} ${escapeHtml(pinnedNote(botName))}</p></blockquote><p><strong>${HEADING}</strong></p><p>${inline(story.as)}</p>${items ? `<ul>${items}</ul>` : ""}${pullsHtml(pulls)}${proofHtml(proof)}`;
+  const items = story.acceptance.filter((line) => !line.removed).map(item).join("");
+  // The count has a line of its own: sync finds the comment by a line that is HEADING alone.
+  const count = how.size ? `<p><strong>${escapeHtml(proofHeading(proof.checked, proof.total))}</strong></p>` : "";
+  return `<blockquote><p>${MARK} ${escapeHtml(pinnedNote(botName))}</p></blockquote><p><strong>${HEADING}</strong></p><p>${inline(story.as)}</p>${count}${items ? `<ul>${items}</ul>` : ""}${pullsHtml(pulls)}`;
 }
 
 /** The open questions the client answers, each { id, question, stories, mailed }; a Story of none names no story, and `mailed` is one a client's email raised, which is never asked on the board. */

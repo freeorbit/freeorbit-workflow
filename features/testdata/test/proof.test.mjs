@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { cell, proofPath, readProof, readWalks, withPart, withWalks } from "../../docs/lib/logs/proof.mjs";
+import { cell, proofPath, readProof, readWalks, withBypass, withPart, withSentences, withWalks } from "../../docs/lib/logs/proof.mjs";
 import { proofPart } from "../lib/proof.mjs";
 import { testsCiting } from "../lib/trace.mjs";
 
@@ -34,7 +34,7 @@ const ctxOf = (all) => ({ config, tracked: Object.keys(all), files: (p) => all[p
 test("tests that cite an ID are named, Rust's snake_case and all, and a whole test file is named by its path", () => {
   const all = texts();
   const cites = testsCiting(ctxOf(all), ["GM-06.1", "R-GM-01"]);
-  assert.deepEqual(cites.get("GM-06.1"), [{ path: "crates/a/src/lib.rs", line: 3, name: "the_list_is_shown" }, { path: "tests/e2e/flow.spec.ts", line: null, name: null }]);
+  assert.deepEqual(cites.get("GM-06.1").map(({ text: _, ...each }) => each), [{ path: "crates/a/src/lib.rs", line: 3, name: "the_list_is_shown" }, { path: "tests/e2e/flow.spec.ts", line: null, name: null }]);
   assert.deepEqual(cites.get("R-GM-01").map((each) => each.name), ["state_survives_a_restart"]);
 });
 
@@ -90,12 +90,12 @@ test("a cell shows a note as written: no link, image, tag, or code renders, and 
   assert.equal(cell(back), once, "read back and written again, nothing changes");
 });
 
-test("doc:check asks no index row for a proof file", async () => {
+test("doc:check asks no index row for a proof file, and holds none of its cells to a length; its opening words are within a block's", async () => {
   const { problems } = await import("../../docs/lib/check.mjs");
   const { project } = await import("../../config/lib/config.mjs");
   const { execFileSync } = await import("node:child_process");
   const root = mkdtempSync(join(tmpdir(), "wf-proof-index-"));
-  const files = { ".workflow/config.json": '{"docs":{"synced":[]}}', "docs/README.md": "# Docs\n", "docs/log/proof/37d.md": withPart("", "37d", "Stories: none."), "docs/other.md": "# Other\n" };
+  const files = { ".workflow/config.json": '{"docs":{"synced":[],"notHeld":[]}}', "docs/README.md": "# Docs\n", "docs/log/proof/37d.md": withBypass(withSentences(withPart("", "37d", `| Line | By |\n| --- | --- |\n| GM-01.1 | ${"word ".repeat(60)}|`), "37d", new Map([["GM-01.1", { sentence: "x", stamp: "" }]])), "37d", { who: "@sam", date: "2026-12-20", reason: "CI" }), "docs/log/table.md": `# Table\n\n| Line | By |\n| --- | --- |\n| x | ${"word ".repeat(60)}|\n`, "docs/other.md": "# Other\n" };
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
@@ -104,5 +104,6 @@ test("doc:check asks no index row for a proof file", async () => {
   execFileSync("git", ["add", "-A"], { cwd: root });
   const found = await problems(project(root), "2026-12-20");
   assert.ok(found.includes("docs/README.md: no row for docs/other.md"), "the index check runs");
+  assert.ok(found.some((line) => line.startsWith("docs/log/table.md:5: column 2 has 60 words")), "the cell check runs");
   assert.ok(!found.some((line) => line.includes("proof/37d.md")), found.join("\n"));
 });

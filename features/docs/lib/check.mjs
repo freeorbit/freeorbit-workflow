@@ -295,6 +295,8 @@ function checkBuildStories({ config, files }, has) {
 /** Paragraphs and bullets over the limit in each held doc. */
 function checkBlocks({ config, tracked, files }, history) {
   const { blockWords, cellWords, bulletWords, loose } = config.docs;
+  // A proof file's tables are written by a command, a test's name and all, and its sentences are held to a length of their own.
+  const proofs = `${config.logs.proof}/`;
   const held = matcher(config.docs.held);
   const notHeld = matcher(config.docs.notHeld);
   const looseCells = matcher(config.docs.looseCells);
@@ -302,7 +304,7 @@ function checkBlocks({ config, tracked, files }, history) {
     .filter((path) => path.endsWith(".md") && held(path) && !notHeld(path) && !loose.includes(path) && !history(path))
     .flatMap((path) => [
       ...longBlocks(files(path), blockWords).map((block) => `${path}:${block.line}: ${block.words} words in one block, over ${blockWords}`),
-      ...(looseCells(path) ? [] : longCells(files(path), cellWords, bulletWords)).map((cell) =>
+      ...(looseCells(path) || path.startsWith(proofs) ? [] : longCells(files(path), cellWords, bulletWords)).map((cell) =>
         cell.split
           ? `${path}:${cell.line}: column ${cell.column} has a ${cell.words}-word line, over ${bulletWords}`
           : `${path}:${cell.line}: column ${cell.column} has ${cell.words} words in one piece, over ${cellWords}; split it into a lead and <br>• bullets`,
