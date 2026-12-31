@@ -4,6 +4,20 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.39.1: a too-large send to an ask page is told so, not cut off
+
+The ask pages' server, and the team server, closed the connection as soon as a request's body passed its limit.
+
+### Upgrading
+
+Pin `v2.39.1` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`. A team server takes the fix when it is deployed again.
+
+### Fixed
+
+- **Answers over 1 MB are refused with that reason.** The server hung up while the page was still sending, so the reason was often lost, and the page said "Can't reach the server" and kept trying. In a check with 2 MB sends, 65 of 100 lost the reply; now none do. The server reads such a send to its end, keeps none of it, and then answers. The same holds for every other size limit there.
+- **The request after a refused one no longer fails.** The server said it kept the connection open, then closed it, so a later request sent on it could fail with a connection reset.
+- **A publish cut off midway no longer blocks the team server.** It takes one publish at a time, and kept waiting for the rest of a send whose client had left, so every later one was told "another page is being published" until the server restarted.
+
 ## v2.39.0: the client reads a plain sentence on how each line was checked
 
 With `board.proof` at `"steps"`, the client's board said "Checked by a test." under most lines, or gave a developer's test name. Now it says what was tried and what happened: "We used a code twice. The second time, it was refused."

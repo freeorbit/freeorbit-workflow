@@ -104,23 +104,26 @@ export function serve({ resolve: find, list, check, stateOf, liveOf = () => null
 
   /**
    * A request's JSON body, at most `max` bytes. Resolves to it, or to
-   * undefined once an error reply is sent: `big` when it is too long,
-   * `notJson` when it does not parse.
+   * undefined when there is nothing for the caller to do: the body is too
+   * long, answered `big`; does not parse, answered `notJson`; or the client
+   * left before its end. One too long is read to its end, not kept, and then
+   * answered: a connection closed while the client still sends loses the
+   * reply, and one closed after it breaks the next request sent on it.
    */
   const jsonBody = (req, res, max, big, notJson) =>
     new Promise((resolve) => {
-      const chunks = [];
+      let chunks = [];
       let size = 0;
       req.on("data", (chunk) => {
         size += chunk.length;
-        if (size > max) {
-          if (!res.headersSent) json(res, 413, { error: big });
-          req.destroy();
+        if (size <= max) chunks.push(chunk);
+        else {
+          chunks = [];
           resolve(undefined);
-        } else chunks.push(chunk);
+        }
       });
       req.on("end", () => {
-        if (size > max) return;
+        if (size > max) return json(res, 413, { error: big });
         try {
           resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
         } catch {
@@ -128,6 +131,8 @@ export function serve({ resolve: find, list, check, stateOf, liveOf = () => null
           resolve(undefined);
         }
       });
+      // A client that leaves midway sends no end, and a caller may hold a lock while it waits, as a publish does.
+      req.on("close", () => resolve(undefined));
     });
   const query = (req) => new URLSearchParams((req.url ?? "").split("?")[1] ?? "");
 

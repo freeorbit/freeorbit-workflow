@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createServer, request } from "node:http";
+import { Agent, createServer, request } from "node:http";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
@@ -238,6 +238,41 @@ test("the server keeps the ask pages' settings in a file, puts them in each page
     writeFileSync(file, JSON.stringify({ "wf-ask:look": { theme: "x".repeat(20 * 1024) } }));
     assert.deepEqual(readSettings(file), {});
   } finally {
+    await close();
+  }
+});
+
+test("a body too large is refused once it is all sent, and the connection takes the next request", async () => {
+  const { port, pageToken, close } = await serve({ resolve: () => null, list: () => [], check: checkAnswers, stateOf: askState, port: 0, log: () => {} });
+  const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+  const headers = { "Content-Type": "application/json", "X-WF-Token": pageToken("__hub", "inbox") };
+  // Sends the parts one at a time, the server answering another request between them, so it has read each before the next.
+  const post = async (parts) => {
+    const req = request({ port, host: "127.0.0.1", path: "/__hub/settings", method: "POST", agent, headers: { ...headers, "Content-Length": parts.join("").length } });
+    const reply = new Promise((done, fail) => {
+      req.on("error", fail).once("response", (res) => {
+        const sent = req.writableEnded;
+        let text = "";
+        res.setEncoding("utf8").on("data", (d) => { text += d; }).once("error", fail).once("end", () => done({ status: res.statusCode, body: JSON.parse(text), sent, reused: req.reusedSocket }));
+      });
+    });
+    reply.catch(() => {});
+    for (const part of parts.slice(0, -1)) {
+      // A server that hangs up early leaves the write unanswered, so the reply ends the wait too.
+      await Promise.race([new Promise((done) => { req.write(part, done); }), reply]);
+      await (await fetch(`http://127.0.0.1:${port}/__hub`)).text();
+    }
+    req.end(parts.at(-1));
+    return reply;
+  };
+  try {
+    const part = "x".repeat(20 * 1024);
+    assert.deepEqual(await post([part, part, part]), { status: 413, body: { error: "settings are at most 16 KB" }, sent: true, reused: false });
+    const next = await post([JSON.stringify({ key: "__hub", id: "inbox", settings: {} })]);
+    assert.equal(next.status, 200);
+    assert.equal(next.reused, true, "on the same connection, which the server said it keeps");
+  } finally {
+    agent.destroy();
     await close();
   }
 });
