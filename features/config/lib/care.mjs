@@ -3,6 +3,8 @@
 // makes a check less. The settings page says it in its last look, and at what
 // the agent suggests.
 
+import { RULES } from "../../ask/lib/rules.mjs";
+
 /** The settings that hold a command, or name a program, a script, or a module, that the kit runs on the person's computer or in CI: features/config/test/suggest.test.mjs holds the list to every setting's description. */
 const RUNS = ["check.steps", "tracks.check", "tracks.fullCheck", "lanes.contract", "release.commands", "testdata.commands", "review.scans", "app.build", "app.binary", "app.vite", "app.hooks", "app.web.servers", "app.try", "release.workflows", "github.check", "screens.build", "screens.scenarios", "screens.scope", "design.browser", "hooks.chain", "e2e.evals", "extensions"];
 /** What else is read before it is taken: what loosens a protection, deletes files, or sends the project's pages elsewhere. */
@@ -20,7 +22,6 @@ const CARE = [
 ];
 /** The checks work goes through, each value from the least to the most: going down is read first, going up is not. */
 const CHECKS = { "tracks.plan": ["off", "suggest", "mandatory"], "tracks.proof": ["off", "warn", "fail"], "tracks.sentences": ["off", "warn", "fail"], "review.gates.pr": ["off", "light", "deep"], "review.gates.commit": ["off", "light", "deep"], "review.gates.chunk": ["choose", "light", "deep"], "testdata.chunkChecks": ["off", "warn", "fail"], "testdata.chunkScope": ["high", "all"], "review.performance": ["off", "deep", "always"], "features.review": ["off", "on"], "features.testdata": ["off", "on"], "github.checkWorkflow": ["false", "true"], "github.prTemplate": ["false", "true"] };
-const loose = "This turns some checking off: mistakes that are caught today could get through.";
 
 /** What to read of a setting before it is changed, "" for most, and the order of a check's values, from the least to the most, for one that can be made less. */
 export const warningOf = (path) => ({ warn: CARE.find(([list]) => list.some((each) => path === each || path.startsWith(`${each}.`)))?.[1] ?? "", order: CHECKS[path] ?? null });
@@ -30,6 +31,6 @@ export const care = (path, value = null, now = null) => {
   const { warn, order } = warningOf(path);
   // A feature turned off sends nothing more.
   const off = value === "off" && path.startsWith("features.");
-  const said = (off ? "" : warn) || (order && order.indexOf(String(value)) < order.indexOf(String(now)) ? loose : "");
+  const said = (off ? "" : warn) || RULES.loosened(order, now, value);
   return said ? `${said} Read the change before you accept it.` : "";
 };

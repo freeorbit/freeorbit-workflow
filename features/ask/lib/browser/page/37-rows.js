@@ -4,12 +4,12 @@
 // in features/ask/lib/page.mjs.
   // --- a setting that is a list of entries, such as the people -----------------------
 
+  /** A cell of an entry in words. */
+  const cellWords = (c, value) => (c.kind === "flag" ? (value ? c.label : "") : c.kind === "one" ? c.options.find((o) => o.id === value)?.label ?? "" : c.options.length ? c.options.filter((o) => (value ?? []).includes(o.id)).map((o) => o.label).join(", ") : [value ?? []].flat().join(", "));
   /**
    * A list of rows, such as the people: a card each, with a field for each column, and a button for one more. A column
    * that follows from the first, such as an area's docs folder, fills in while the person has typed nothing else there.
    */
-  /** A cell of an entry in words. */
-  const cellWords = (c, value) => (c.kind === "flag" ? (value ? c.label : "") : c.kind === "one" ? c.options.find((o) => o.id === value)?.label ?? "" : c.options.length ? c.options.filter((o) => (value ?? []).includes(o.id)).map((o) => o.label).join(", ") : [value ?? []].flat().join(", "));
   function rowsControl(q, f) {
     const id = `s-${q.id}-${f.id}`;
     const [first] = f.columns;
@@ -81,13 +81,14 @@
         // A role nobody holds is no one row's problem: it is given in the first one's boxes.
         const bad = problems.find((p) => p.row != null) ?? problems.find((p) => p.column != null);
         const cell = bad ? cards[bad.row ?? 0]?.cells.find((each) => each.c.id === bad.column) : cards[0]?.cells[0];
-        (cell?.input ?? (bad.words?.length && cell?.boxes?.find((box) => box.value === bad.words[0])) ?? cell?.boxes?.[0] ?? addBtn).focus({ preventScroll: true });
+        (cell?.input ?? (bad?.words?.length && cell?.boxes?.find((box) => box.value === bad.words[0])) ?? cell?.boxes?.[0] ?? addBtn).focus({ preventScroll: true });
       },
       draw(_, said = "") {
         const now = rows();
         while (cards.length > now.length) cards.pop().el.remove();
         touched.length = Math.min(touched.length, now.length);
         while (cards.length < now.length) { const one = card(cards.length); cards.push(one); list.append(one.el); if (built) M.enter(one.el); }
+        addBtn.hidden = now.length >= S.MOST_ROWS;
         const problems = S.rowsProblems(f, now);
         cards.forEach(({ cells, gone, up, el }, i) => {
           const name = now[i][first.id] || `${i + 1}`;
@@ -100,7 +101,7 @@
             set?.(v);
             boxes?.forEach((box) => { box.checked = (v ?? []).includes(box.value); });
             // One person holds every role, so roles are asked only once there are two.
-            if (c.cover) cell.hidden = now.length === 1;
+            if (c.cover) cell.hidden = now.length === 1 && !(f.alone === false && v?.length);
             const problem = problems.find((p) => p.row === i && p.column === c.id)?.problem ?? "";
             const say = problem && (attempted || touched[i]?.has(c.id)) ? problem : "";
             said.textContent = say;

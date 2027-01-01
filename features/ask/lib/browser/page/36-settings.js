@@ -32,13 +32,15 @@
   /** One setting set, or put back, as one step to undo; typing makes a step per pause. */
   function setTo(q, f, value, typing = false) {
     snapshot(typing);
+    const had = S.settingValue(f, A, q.id);
     S.setSetting(A, q, f, value);
     // What cannot be otherwise is set with it, as one step: several people, and each question to whoever has the role.
     for (const rule of f.then ?? []) {
       const other = !rule.held && bySetting(rule.field);
       if (!other || !Array.isArray(value)) continue;
       if (value.length > rule.over) S.setSetting(A, other.q, other.f, rule.is);
-      else if (A[other.q.id]?.fields?.[other.f.id] === rule.is && other.f.value !== rule.is) S.setSetting(A, other.q, other.f, other.f.value);
+      // Back under it, it goes back too: to what it was, or where it was so from the start, to what fits the fewer.
+      else if (Array.isArray(had) && had.length > rule.over && S.settingValue(other.f, A, other.q.id) === rule.is) S.setSetting(A, other.q, other.f, other.f.value !== rule.is ? other.f.value : rule.under ?? rule.is);
     }
     changed(q.id);
   }
@@ -62,13 +64,16 @@
   function liveControl(q, f) {
     const el = h("div");
     let inner;
+    let now;
     let made;
     const make = () => {
-      const now = S.fieldNow(qs, A, f);
-      const choices = JSON.stringify([now, ...(now.columns ?? [])].map((c) => c.options));
-      if (choices === made) return;
+      // Only what follows from the other setting is laid over it: its value and what is recommended stay the setting's own, which may move on.
+      const { options, columns, alone } = S.fieldNow(qs, A, f);
+      const choices = JSON.stringify([options, ...(columns ?? []).map((c) => c.options)]);
+      if (choices === made) { now.alone = alone; return false; }
       made = choices;
       const inside = el.contains(document.activeElement);
+      now = Object.assign(Object.create(f), { options, columns, alone });
       inner = plainControl(q, now);
       el.replaceChildren(inner.el);
       return inside;
@@ -251,7 +256,11 @@
     return null;
   }
   /** Whether a branch is one of those a list of patterns protects, each matched whole. */
-  const heldBy = (patterns, value) => patterns.some((one) => { try { return new RegExp(`^(?:${one})$`).test(value); } catch { return one === value; } });
+  const heldBy = (patterns, value) => patterns.some((one) => {
+    // A repeated group can take ages to match, and would stop the page: it is taken to protect the branch, and nothing is said.
+    if (/\)[+*{]/.test(one) || one.length > 200) return true;
+    try { return new RegExp(`^(?:${one})$`).test(value); } catch { return one === value; }
+  });
   /** What is said under a setting as it stands, with what there is to do about it. */
   function noteOf(q, f, state, moved) {
     const idle = idleOf(q, f, state);
@@ -269,17 +278,16 @@
       if (!other || value.length <= rule.over || !has || S.settingValue(other.f, A, other.q.id) === rule.is) continue;
       return { text: rule.say, act: `Set “${other.f.label}” to ${S.settingWords(other.f, rule.is)}`, run: () => setTo(other.q, other.f, rule.is) };
     }
-    if (moved && f.lacks && !["off", "false", ""].includes(String(value))) return { text: f.lacks };
+    if (moved && lacking(f, value)) return { text: f.lacks };
     return moved && f.wanted && S.sameValue(value, "") ? { text: f.wanted } : null;
   }
+  /** What the project does not have yet, without which a setting would be on and do nothing; "" for one that is off. */
+  const lacking = (f, value) => (f.lacks && !["off", "false", ""].includes(String(value)) ? f.lacks : "");
   /** What a person should read of a change before it is applied, or "". */
   function warningOf(c) {
     const f = settingOf(c);
     if (!f) return c.now === "off" ? "The kit's files for it are deleted. Files you wrote stay." : "";
-    const less = f.order && f.order.indexOf(String(c.now)) < f.order.indexOf(String(c.was));
-    // What the project does not have yet, without which it would be set and do nothing.
-    const lacks = f.lacks && c.now !== "off" && !S.sameValue(c.now, false) && !S.sameValue(c.now, "false") ? f.lacks : "";
-    return lacks || f.warn || (less ? "This turns some checking off: mistakes that are caught today could get through." : "");
+    return [lacking(f, c.now), f.warn || S.loosened(f.order, c.was, c.now)].filter(Boolean).join(" ");
   }
 
   /** The one element of a setting, made when it is first shown: a page, a search, and the agent's answer all show the same one. */
@@ -395,7 +403,7 @@
     return qs.flatMap((q) => {
       const s = q.switch?.recommended;
       return [...(s && s.on !== state.on[q.id] ? [{ q, f: null, value: s.on ? "on" : "off", why: s.why, from: "", read: s.care ?? "" }] : []),
-        ...(state.on[q.id] ? q.fields.filter((f) => f.recommended && S.settingShown(q, f, A) && differs(f, S.settingValue(f, A, q.id), f.recommended.value)).map((f) => ({ q, f, value: f.recommended.value, why: f.recommended.why, from: f.recommended.by === "agent" ? "" : f.recommended.from, read: f.care ?? "" })) : [])];
+        ...(state.on[q.id] ? q.fields.filter((f) => f.recommended && S.settingShown(q, f, A) && differs(f, S.settingValue(f, A, q.id), f.recommended.value)).map((f) => ({ q, f, value: f.recommended.value, why: f.recommended.why, from: f.recommended.by === "agent" ? "" : f.recommended.from, read: f.care || f.warn || "" })) : [])];
     });
   }
 
@@ -443,10 +451,9 @@
   }
 
   /** What the person changed. */
-  const picksOf = (state) => state.changes;
   /** The changes drawn in place: a line that stays is the same element, a new one comes in, and one undone goes. */
   function drawChanges(all) {
-    const state = { ...all, changes: picksOf(all) };
+    const state = all;
     const at = (c) => `${c.row}\n${c.id}`;
     const now = new Set(state.changes.map(at));
     for (const [k, el] of changeEls) if (!now.has(k)) { el.remove(); changeEls.delete(k); }

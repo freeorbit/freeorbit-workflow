@@ -56,6 +56,7 @@ const SIGN_IN = "<!doctype html><meta charset=utf-8><meta name=viewport content=
  * `token` stops it and is the secret each page's token comes from.
  * - `resolve(key)` gives a project's `{ view, kinds, error }` or null, and `list()` every project as `{ key, name, view }`; the hub reads them from the registry on each request.
  * - `check(spec, raw, kinds)` checks answers, `stateOf(view, id, spec)` says how far a page is answered.
+ * - `refuses(project, spec, answers)` lists why the config would not take a settings page's answers, none when it would.
  * - `theme(id)` and `themes()` read Claude Desktop's.
  * - `liveOf(view, id)` gives a live page's status, `repliesOf(view, id)` the agent's replies,
  *   `historyOf(view, spec)` the rounds sent, and `onAnswers(view, spec, answers)` keeps each send.
@@ -72,7 +73,7 @@ const SIGN_IN = "<!doctype html><meta charset=utf-8><meta name=viewport content=
  *   `{ html, csp }` of the page shown in place of one asked for while signed out.
  * - `kit`, the folder of the kit the server runs from, which /__hub says, so a start can tell when it is gone.
  */
-export function serve({ resolve: find, list, check, stateOf, liveOf = () => null, repliesOf = () => ({}), moreOf = () => ({ asks: {}, replies: {}, told: {} }), askMore = null, specOf = (view, spec) => spec, historyOf = () => [], onAnswers = () => {}, port, log = console.log, token = randomBytes(24).toString("hex"), version = "", onStop = () => {}, idleMs = 0, theme = () => null, themes = () => null, desktop = null, settings = { read: () => ({}), write: (changed) => changed }, host = "127.0.0.1", origin = "", gate = null, may = () => true, extra = [], answersOf = (view, spec, answers) => answers, forYou = null, readPage = (project, id) => readSpec(project.view, id), inboxOf = null, limit = () => true, onChange = () => {}, mayArchive = () => true, onArchive = () => {}, signIn = null, kit = "" }) {
+export function serve({ resolve: find, list, check, refuses = () => [], stateOf, liveOf = () => null, repliesOf = () => ({}), moreOf = () => ({ asks: {}, replies: {}, told: {} }), askMore = null, specOf = (view, spec) => spec, historyOf = () => [], onAnswers = () => {}, port, log = console.log, token = randomBytes(24).toString("hex"), version = "", onStop = () => {}, idleMs = 0, theme = () => null, themes = () => null, desktop = null, settings = { read: () => ({}), write: (changed) => changed }, host = "127.0.0.1", origin = "", gate = null, may = () => true, extra = [], answersOf = (view, spec, answers) => answers, forYou = null, readPage = (project, id) => readSpec(project.view, id), inboxOf = null, limit = () => true, onChange = () => {}, mayArchive = () => true, onArchive = () => {}, signIn = null, kit = "" }) {
   const pageToken = (key, id) => signPage(token, key, id);
   const team = origin ? new URL(origin) : null;
   const hosts = (at) => (team ? new Set([team.host]) : new Set([`127.0.0.1:${at}`, `localhost:${at}`]));
@@ -137,7 +138,7 @@ export function serve({ resolve: find, list, check, stateOf, liveOf = () => null
   const query = (req) => new URLSearchParams((req.url ?? "").split("?")[1] ?? "");
 
   // The routes' parts, each given what it uses of the options and the helpers above.
-  const parts = { find, list, check, stateOf, specOf, askMore, answersOf, onAnswers, onChange, limit, desktop, settings, gate, may, mayArchive, onArchive, log, send, json, jsonBody, pageOf, pageToken };
+  const parts = { find, list, check, refuses, stateOf, specOf, askMore, answersOf, onAnswers, onChange, limit, desktop, settings, gate, may, mayArchive, onArchive, log, send, json, jsonBody, pageOf, pageToken };
   const { takeAnswers, takeAsk, takeNotify, takeSettings } = pageWrites(parts);
   const takeArchive = archiveRoute(parts);
   const serveStatic = staticFiles(parts);

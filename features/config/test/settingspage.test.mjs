@@ -18,6 +18,8 @@ import { DEFAULTS } from "../lib/defaults.mjs";
 import { MORE } from "../lib/morewords.mjs";
 import { checkConfig } from "../lib/write.mjs";
 import { ROWS } from "../lib/presentation.mjs";
+import { fromRows } from "../lib/entries.mjs";
+import { pageRefusals } from "../lib/pagerefusals.mjs";
 import { lacksIn, recommendations } from "../lib/recommend.mjs";
 import { kindOf, pageEdits, rowNamed, settingsSpec } from "../lib/settingspage.mjs";
 
@@ -148,13 +150,13 @@ test("a project's own scripts are offered as its checks, while it runs only the 
 
 test("what a project does not have yet is said at the setting that does nothing without it", () => {
   const bare = lacksIn(project({}, {}).root);
-  assert.match(bare["review.gates.pr"], /lockfile/);
+  assert.match(bare.settings["review.gates.pr"], /lockfile/);
   assert.equal(bare.cargo, true);
   const full = lacksIn(project({}, { "Cargo.toml": "", "package-lock.json": '"resolved": "git+ssh://git@github.com/acme/freeorbit-workflow.git#abc"' }).root);
-  assert.deepEqual(full, {});
+  assert.deepEqual(full, { settings: {}, cargo: false });
   const spec = normalize(specOf({ github: { check: { groups: {} } } }, null, { lacks: bare })).spec;
   const at = (id) => spec.questions.flatMap((q) => q.fields).find((f) => f.id === id);
-  assert.equal(at("review.gates.pr").lacks, bare["review.gates.pr"]);
+  assert.equal(at("review.gates.pr").lacks, bare.settings["review.gates.pr"]);
   assert.ok(!at("github.check.groups").columns.some(({ id }) => id === "cache"), "no Cargo cache to tick where there is no Cargo.toml");
 });
 
@@ -166,6 +168,48 @@ test("a value its control cannot hold is shown whole, for the agent to change, a
   }
   // A long command, a pattern with a comma, and a name of the project's own are values like any other.
   for (const [given, path] of [[{ app: { kind: "tauri", build: "x".repeat(400) } }, "app.build"], [{ review: { dataEngines: ["sql server"] } }, "review.dataEngines"], [{ e2e: { reads: ["docs/{a,b}/**"] } }, "e2e.reads"]]) assert.notEqual(field(specOf(given), path).kind, "whole", path);
+});
+
+test("a list longer than the page draws is shown whole, and the page still opens", () => {
+  const words = (many) => ({ docs: { words: Object.fromEntries(Array.from({ length: many }, (_, i) => [`Word${i}`, "What it means."])) } });
+  const people = (many) => ({ team: "team", people: Array.from({ length: many }, (_, i) => ({ name: `Ana ${i}`, roles: ["owner", "designer", "developer", "reviewer"] })) });
+  for (const [id, config] of [["docs.words", words], ["people", people]]) for (const [many, kind] of [[RULES.MOST_ROWS, "rows"], [RULES.MOST_ROWS + 1, "whole"]]) {
+    const spec = specOf(config(many));
+    assert.deepEqual(normalize(spec).problems, [], `${many} of ${id}`);
+    assert.equal(field(spec, id).kind, kind, `${many} of ${id}`);
+  }
+});
+
+test("what the config refuses is said before the page is sent, for a pair no rule of the page has", async () => {
+  const { root } = project({ project: "Acme", people: [{ name: "Ana" }] });
+  const spec = normalize(specOf({ project: "Acme", people: [{ name: "Ana" }] })).spec;
+  const row = (id) => spec.questions.find((q) => q.fields.some((f) => f.id === id)).id;
+  const refusals = (fields) => pageRefusals(root, spec, Object.entries(fields).reduce((A, [id, value]) => { ((A[row(id)] ??= { fields: {} }).fields)[id] = value; return A; }, {}));
+  assert.deepEqual(await refusals({ "branches.slugMax": 30 }), []);
+  assert.match((await refusals({ "logs.ledgerKeepFor": "90d" })).join(), /logs\.ledgerKeep is "drop"/);
+  assert.match((await refusals({ "github.labels": [{ name: "x".repeat(51), color: "0e8a16" }] })).join(), /github\.labels/);
+});
+
+test("two plans of one part, a variable set twice, and a person in two clients are each said, and none is lost", () => {
+  const spec = normalize(specOf({ areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], board: { boardId: "1" }, app: { kind: "web" } })).spec;
+  const all = spec.questions.flatMap((q) => q.fields);
+  const wrong = (id, value) => RULES.settingProblem(all.find((f) => f.id === id), value);
+  const plans = (...rows) => rows.map(([key, path]) => ({ area: "app", ...(key ? { key } : {}), path }));
+  assert.match(wrong("board.workItems.plans", plans(["move", "a.md"], ["move", "b.md"])), /Used above already/);
+  assert.equal(wrong("board.workItems.plans", [...plans(["move", "a.md"]), { area: "web", key: "move", path: "b.md" }]), "");
+  assert.deepEqual(fromRows("board.workItems.plans", plans(["plan2", "a.md"], ["", "b.md"], ["", "c.md"]), null, {}), { app: { plan2: "a.md", plan1: "b.md", plan3: "c.md" } });
+  const server = (env) => [{ name: "web", command: "npm start", env }];
+  assert.match(wrong("app.web.servers", server(["PORT=1", "PORT=2"])), /PORT is there twice/);
+  assert.equal(wrong("app.web.servers", [...server(["PORT=1"]), { name: "api", command: "npm run api", env: ["PORT=2"] }]), "");
+  assert.match(wrong("board.clients", [{ key: "acme", people: ["ana@acme.com"] }, { key: "other", people: ["Ana@acme.com"] }]), /in one above already/);
+  assert.deepEqual(fromRows("screens.stress", [{ key: "a", value: "NaN" }, { key: "b", value: "1.5" }, { key: "c", value: "Infinity" }], null, {}), { a: "NaN", b: 1.5, c: "Infinity" });
+});
+
+test("a config with a value of the wrong kind still has its page, which is where it can be put right", () => {
+  for (const given of [{ decisions: { merge: "" } }, { people: [{ name: "Ana", roles: [":backend"] }] }, { people: [{ name: "Ana", roles: "owner" }] }, { areas: {} }, { areas: [null] }, { decisionTopics: {} }, { roles: "owner" }]) {
+    const { problems } = normalize(specOf(given));
+    assert.deepEqual(problems, [], JSON.stringify(given));
+  }
 });
 
 test("a driver is one the manifest depends on, not a word in it", () => {

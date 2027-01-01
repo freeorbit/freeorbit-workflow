@@ -3,8 +3,10 @@
 window.wfAskFind = (() => {
   const SMALL = new Set("a an the to of for in on is are do does how i we my our can who what which when where change set setting settings add new use make with and or be it".split(" "));
   const split = (text) => String(text ?? "").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-  /** A word without its ending, so "reviews" finds a review. */
-  const stem = (word) => (word.length > 4 ? word.replace(/ies$/, "y").replace(/(?<=s|x|z|ch|sh)es$/, "").replace(/(?:(?<!s)s|ing|ed)$/, "") : word.length > 3 ? word.replace(/s$/, "") : word);
+  /** A word without its ending, so "reviews" finds a review. Kept, since every word of every setting is asked for at each key. */
+  const stems = new Map();
+  const stem = (word) => stems.get(word) ?? stems.set(word, unended(word)).get(word);
+  const unended = (word) => (word.length > 4 ? word.replace(/ies$/, "y").replace(/(?<=s|x|z|ch|sh)es$/, "").replace(/(?:(?<!s)s|ing|ed)$/, "") : word.length > 3 ? word.replace(/s$/, "") : word);
   /** How well a word is in a list of words: 1 whole, less where it starts one, 0 for none, and never for one inside another. */
   const inList = (words, word) => words.reduce((best, each) => (each === word || stem(each) === stem(word) ? 1 : word.length > 2 && each.startsWith(word) ? Math.max(best, 0.7) : best), 0);
   const WEIGHTS = { label: 12, key: 5, help: 3, options: 2, place: 2, value: 2 };

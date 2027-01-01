@@ -75,7 +75,7 @@ export function imageSize(buf) {
 export function pageScript() {
   const browser = join(HERE, "browser");
   const parts = readdirSync(join(browser, "page")).filter((f) => f.endsWith(".js")).sort();
-  return [...["shared.js", "state.js", "find.js", "markdown.js", "look.js", "motion.js"].map((f) => join(browser, f)), ...parts.map((f) => join(browser, "page", f))].map((f) => readFileSync(f, "utf8")).join("\n");
+  return [...["shared.js", "state.js", "settingsrules.js", "find.js", "markdown.js", "look.js", "motion.js"].map((f) => join(browser, f)), ...parts.map((f) => join(browser, "page", f))].map((f) => readFileSync(f, "utf8")).join("\n");
 }
 
 const script = jsonForScript;

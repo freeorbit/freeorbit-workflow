@@ -1,6 +1,6 @@
 // The settings that hold a list of entries, or a map of a project's own names,
 // as the settings page edits them: each entry a card with a field for every key
-// the kit reads (features/config/test/entries.test.mjs holds them to the code),
+// the kit reads (features/config/test/settingsmap.test.mjs holds them to the code),
 // read from the config and written back with what the page does not know kept.
 
 import { isDeepStrictEqual } from "node:util";
@@ -18,8 +18,18 @@ const scan = { add: "Add a scan", columns: [text("name", "Name", { must: true, u
 
 const { commandLine: asCommand } = RULES;
 const fromCommand = (line) => [...RULES.commandWords(line)];
+/** A part's plans by their short names, each left without one given the first of plan1, plan2, and so on that no other has. */
+function namedPlans(plans) {
+  const taken = new Set(plans.map(({ key }) => key));
+  return plans.map(({ key, path }) => {
+    let n = 1;
+    while (!key && taken.has(`plan${n}`)) n += 1;
+    taken.add(key ?? `plan${n}`);
+    return [key ?? `plan${n}`, path];
+  });
+}
 /** A typed word as a config would hold it: true, false, a number, or text. */
-const asTyped = (word) => (word === "true" ? true : word === "false" ? false : word.trim() !== "" && String(Number(word)) === word ? Number(word) : word);
+const asTyped = (word) => (word === "true" ? true : word === "false" ? false : word.trim() !== "" && Number.isFinite(Number(word)) && String(Number(word)) === word ? Number(word) : word);
 
 const listed = (add, columns, more = {}) => ({ add, columns, read: (value) => value.map((entry) => ({ ...entry })), write: (rows) => rows, ...more });
 const pairs = { read: (value) => value.map(([width, height]) => ({ width, height })), write: (rows) => rows.map(({ width, height }) => [width, height]) };
@@ -55,7 +65,7 @@ export const ENTRIES = {
     { id: "cache", label: "Build caches to keep", help: "Cargo needs a Cargo.toml at the top of the project.", options: [{ id: "cargo", label: "Cargo, for Rust" }] },
     lines("apt", "System packages to install", { placeholder: "libwebkit2gtk-4.1-dev" }),
     lines("setup", "Commands that prepare the machine", { placeholder: "rustup component add clippy" }),
-  ], null, { agrees: [{ column: "key", field: "check.steps", of: "group", blank: "rest", say: "No check is in this group. Give a check this group, or take it out." }] }),
+  ]),
   "github.labels": () => listed("Add a label", [text("name", "Name", { must: true, unique: true, placeholder: "data" }), text("color", "Color, six digits", { must: true, shape: "hex6", placeholder: "0e8a16" }), text("description", "What it is for", { placeholder: "Wrong or missing data" })]),
   ...Object.fromEntries(["every", "deps", "full", "structure", "perf"].map((when) => [`review.scans.${when}`, () => listed(scan.add, scan.columns)])),
   "review.languages": () => mapped("Add a language", [named("Language", { suggest: LANGUAGES, placeholder: "typescript", help: `The kit has rules for ${LANGUAGES.join(", ")}.` }), lines("globs", "Its files", { must: true, placeholder: "**/*.ts" })], "globs"),
@@ -79,14 +89,14 @@ export const ENTRIES = {
   "e2e.evals": () => listed("Add a script", [text("script", "JavaScript", { must: true, unique: true, long: true, placeholder: "document.title" })], { read: (value) => value.map((script) => ({ script })), write: (rows) => rows.map(({ script }) => script), nullable: { unset: "No limit: the tester's instructions decide", set: "Only these" } }),
   "screens.stress": () => mapped("Add one", [named("Attribute", { placeholder: "appearance" }), text("value", "Value", { must: true, placeholder: "dark" })], "value", { read: (value) => Object.entries(value).map(([key, held]) => ({ key, value: String(held) })), write: (rows) => Object.fromEntries(rows.map(({ key, value }) => [key, asTyped(value)])) }),
   "docs.words": () => mapped("Add a word", [named("Word", { placeholder: "Ledger" }), text("means", "What it means here", { must: true, long: true })], "means"),
-  "board.clients": () => mapped("Add a client", [named("Short name", { shape: "clientName", placeholder: "acme" }), lines("people", "Its people", { must: true, each: "client", placeholder: "12345678", help: "A monday.com user ID, an email, or a whole domain such as @acme.com. An ID keeps an email out of the repository." })], "people"),
+  "board.clients": () => mapped("Add a client", [named("Short name", { shape: "clientName", placeholder: "acme" }), lines("people", "Its people", { must: true, each: "client", unique: true, placeholder: "12345678", help: "A monday.com user ID, an email, or a whole domain such as @acme.com. An ID keeps an email out of the repository." })], "people"),
   "board.workItems.people": () => mapped("Add a person", [named("Name, as plans write it", { placeholder: "Ana" }), text("id", "monday.com user ID", { must: true, shape: "digits", placeholder: "12345678" })], "id", { read: (value) => Object.entries(value).map(([key, id]) => ({ key, id: String(id) })) }),
   "board.workItems.plans": (config) => listed("Add a plan", [
-    { id: "area", label: "Part of the product", must: true, kind: "one", placeholder: "Pick one", live: { field: "areas", column: "id" }, options: (config.areas ?? []).map(({ id }) => ({ id, label: id })) },
-    text("key", "Short name, for a part with several", { shape: "slug", placeholder: "move" }), text("path", "The plan", { must: true, unique: true, long: true, placeholder: "docs/app/plan.md" }),
+    { id: "area", label: "Part of the product", must: true, kind: "one", placeholder: "Pick one", live: { field: "areas", column: "id" }, options: (Array.isArray(config.areas) ? config.areas : []).filter((area) => area?.id).map(({ id }) => ({ id, label: id })) },
+    text("key", "Short name, for a part with several", { shape: "slug", unique: true, within: "area", placeholder: "move" }), text("path", "The plan", { must: true, unique: true, long: true, placeholder: "docs/app/plan.md" }),
   ], {
     read: (value) => Object.entries(value).flatMap(([area, held]) => (typeof held === "string" ? [{ area, path: held }] : Object.entries(held).map(([key, path]) => ({ area, key, path })))),
-    write: (rows) => Object.fromEntries([...new Set(rows.map(({ area }) => area))].map((area) => { const mine = rows.filter((row) => row.area === area); return [area, mine.length === 1 && !mine[0].key ? mine[0].path : Object.fromEntries(mine.map(({ key, path }, i) => [key ?? `plan${i + 1}`, path]))]; })),
+    write: (rows) => Object.fromEntries([...new Set(rows.map(({ area }) => area))].map((area) => { const mine = rows.filter((row) => row.area === area); return [area, mine.length === 1 && !mine[0].key ? mine[0].path : Object.fromEntries(namedPlans(mine))]; })),
   }),
 };
 

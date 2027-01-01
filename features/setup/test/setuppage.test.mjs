@@ -13,10 +13,10 @@ import { fileURLToPath } from "node:url";
 import { lengthProblems } from "../../ask/lib/advice.mjs";
 import { RULES } from "../../ask/lib/rules.mjs";
 import { normalize } from "../../ask/lib/spec.mjs";
-import { answerProblems } from "../lib/init.mjs";
+import { answerProblems, configFrom } from "../lib/init.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { settingsSpec, statesOf } from "../../config/lib/settingspage.mjs";
-import { initAnswers } from "../lib/setuppage.mjs";
+import { initAnswers, setupSpec } from "../lib/setuppage.mjs";
 
 const WF = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
 const VERSION = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")).version;
@@ -104,6 +104,37 @@ test("what the page starts from is a set-up init takes, and more people, a board
   assert.match(gaps([]), /people must be filled in/);
   assert.match(gaps([{ name: "Ana", roles: ["owner"] }, { name: "Fen", roles: ["developer"] }]), /Nobody has Designer, Reviewer/);
   assert.match(gaps([{ name: "Ana", email: "nope" }]), /1: Email: An email address/);
+});
+
+test("what is recommended builds on what the page shows, so taking it loses neither the docs check nor the project's own scopes", () => {
+  const { spec } = folder({ "package.json": JSON.stringify({ name: "acme", scripts: { test: "vitest run", lint: "eslint ." } }), "apps/web/a": "", "apps/api/a": "" });
+  const at = (id) => spec.questions.flatMap((q) => q.fields).find((f) => f.id === id);
+  assert.deepEqual(plain(at("check.steps").recommended.value).map(({ name }) => name), ["docs", "test", "lint"]);
+  assert.equal(at("scopes").recommended, null, "release is there already");
+  assert.ok(["api", "web", "release"].every((word) => at("scopes").value.includes(word)));
+});
+
+test("a README line of any length is read at once", () => {
+  const started = Date.now();
+  const { start } = folder({ "README.md": `# a${" ".repeat(20000)}b\n` });
+  assert.ok(Date.now() - started < 10000, "the command itself takes a fraction of a second");
+  assert.equal(start("project").value, "a");
+  assert.equal(folder({ "README.md": "# Acme *Notes* ##\n" }).start("project").value, "Acme Notes");
+});
+
+test("admins may merge past the rules only where the page shows it, with one reviewer among several people", () => {
+  const { root } = folder({ "README.md": "# Acme Notes\n" });
+  const { spec } = normalize(setupSpec(root));
+  const people = [{ name: "Ana", roles: ["owner", "designer", "reviewer"] }, { name: "Fen", roles: ["developer"] }];
+  const row = (id) => spec.questions.find((q) => q.fields.some((f) => f.id === id)).id;
+  const written = (bypass) => {
+    const A = { [row("people")]: { fields: { people, team: "team" } }, ...(bypass ? { [row("github.adminBypass")]: { fields: { "github.adminBypass": bypass } } } : {}) };
+    const { answers, gaps } = initAnswers(spec, A, "v1.0.0");
+    assert.deepEqual(gaps, []);
+    return configFrom(answers).github?.adminBypass;
+  };
+  assert.equal(written(), false, "left as the page shows it, off");
+  assert.equal(written("true"), true, "turned on there");
 });
 
 test("--from says what it would write and writes nothing, then --write sets the project up", () => {

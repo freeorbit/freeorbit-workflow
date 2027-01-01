@@ -32,12 +32,12 @@ export const DECISIONS = {
 };
 
 /**
- * The pages, in order. Each has the `row` of a feature that is the whole page, or a group its own, as `switch`; `intro`,
- * and `short` for one line; `word`, one its settings use that a new reader would not know; `groups`, each `open` from the
+ * The pages, in order. Each has the `row` of a feature that is the whole page, or a group its own, as `switch`; an `intro`;
+ * `word`, one its settings use that a new reader would not know; `groups`, each `open` from the
  * start or folded, with the settings in it, by path; and `links` to settings people look for here that stand elsewhere.
  */
 const PAGES = [
-  { id: "project", family: FAMILIES[0], name: "Project and people", short: "What this is, who is on it, who decides",
+  { id: "project", family: FAMILIES[0], name: "Project and people",
     intro: "Say what you are building and who works on it. The agent uses this to ask the right person, and to start from the right advice.",
     groups: [
       { id: "main", title: "About the project", open: true, ids: "project kind ai.tools areas" },
@@ -47,7 +47,7 @@ const PAGES = [
       { id: "see", title: "What agents may see and open", line: "Keeps reviewers and testers independent: the docs, websites, scripts, and databases they can reach.", ids: "hooks.blindness review.webDomains testdata.reads e2e.reads e2e.evals app.databases" },
     ],
     links: ["design.base", "ask.notify", "board.clients"] },
-  { id: "questions", family: FAMILIES[0], name: "Questions for you", short: "How the agent reaches you",
+  { id: "questions", family: FAMILIES[0], name: "Questions for you",
     intro: "When the agent needs a decision, it opens a page of questions. Choose where that page opens and how you hear about it. What you pick here applies to everyone on the project.",
     groups: [
       { id: "main", title: "How you are asked", open: true, ids: "ask.open ask.notify ask.remind" },
@@ -55,7 +55,7 @@ const PAGES = [
       { id: "pages", title: "What question pages hold, and for how long", line: "Parts to leave out of a page, and the days an answered page is kept.", ids: "ask.off ask.keep" },
     ],
     links: ["team", "decisions.merge"] },
-  { id: "checks", family: FAMILIES[1], name: "Planning and checks", short: "What must pass before work counts as done",
+  { id: "checks", family: FAMILIES[1], name: "Planning and checks",
     intro: "Decide what has to pass before the agent may call its work finished, and which work needs a plan first.", word: CHUNK,
     groups: [
       { id: "main", title: "What must pass", open: true, line: "Two commands decide it: the quick check for a small change, and the full check for planned work. The third is a list of checks, which a command runs for you: npx wf check --all runs every one.", ids: "tracks.check tracks.fullCheck check.steps tracks.plan" },
@@ -66,7 +66,7 @@ const PAGES = [
       { id: "split", title: "Work split between people", line: "For front end and back end built side by side: names, and the API they both build against.", ids: "lanes.names lanes.contract.file lanes.contract.check lanes.contract.mock lanes.contract.breaking" },
     ],
     links: ["github.check.command", "logs.proof", "review.gates.chunk"] },
-  { id: "review", family: FAMILIES[1], name: "Code review", short: "How often code is reviewed, and how deeply", switch: "review",
+  { id: "review", family: FAMILIES[1], name: "Code review", switch: "review",
     intro: "Another agent reads the code with fresh eyes and writes down each fault it finds. More and deeper reviews catch more, and use more of your AI plan.", word: CHUNK,
     groups: [
       { id: "main", title: "When a review happens", open: true, line: "And who sees the result.", ids: "review.gates.chunk review.gates.pr review.gates.commit review.prComment" },
@@ -77,7 +77,7 @@ const PAGES = [
       { id: "fixed", title: "What happens to faults afterwards", line: "Delete or keep a fault once it is fixed, for how long, and a page that lists them all.", ids: "logs.ledgerKeep logs.ledgerKeepFor logs.ledgerClosedPeriod review.summaryPage" },
     ],
     links: ["review.webDomains", "github.codeowners", "logs.ledgerReviews"] },
-  { id: "screens", family: FAMILIES[1], name: "Screens and designs", short: "Pictures to approve, and checks against them",
+  { id: "screens", family: FAMILIES[1], name: "Screens and designs",
     intro: "See each screen before it is built, then have the built screen compared with the picture you approved.", word: CHUNK,
     groups: [
       { id: "draw", title: "Designs to approve first", open: true, switch: "design", ids: "design.source design.size" },
@@ -87,7 +87,7 @@ const PAGES = [
       { id: "marks", title: "Marks and notes on pictures", line: "Your own kinds of marks, and the font they are written in.", ids: "design.kinds design.font" },
     ],
     links: ["board.show.frames", "design.samePicture.built.hardMax", "design.frames"] },
-  { id: "app", family: FAMILIES[1], name: "Testing the app", short: "How an agent starts and uses your app",
+  { id: "app", family: FAMILIES[1], name: "Testing the app",
     intro: "Tell the agent how to start your app, so that it can click through it and see its own work run.",
     groups: [
       { id: "start", title: "Start and open the app", open: true, switch: "app", ids: "app.kind app.name app.web.url app.web.servers" },
@@ -97,7 +97,7 @@ const PAGES = [
       { id: "desktop", title: "Desktop apps only", line: "Where the build is, the app's identifier, and the server for its pages.", ids: "app.binary app.bundleId app.build app.sources app.vite.cwd app.vite.command app.vite.url app.inspectorPort app.sizeEnv app.try.command" },
     ],
     links: ["e2e.reads", "app.databases", "testdata.commands"] },
-  { id: "testdata", family: FAMILIES[1], name: "Test data", short: "Made-up data that tries each requirement", switch: "testdata",
+  { id: "testdata", family: FAMILIES[1], name: "Test data", switch: "testdata",
     intro: "Made-up customers, orders, or notes let the agent try every story, unusual cases included, without touching real data.",
     groups: [
       { id: "main", title: "What test data covers", open: true, ids: "testdata.mustCover testdata.commands testdata.dir testdata.processDoc" },
@@ -107,7 +107,7 @@ const PAGES = [
       { id: "docs", title: "How long its docs may be", line: "When a test data doc is too long or too short, and docs that may stay long for now.", ids: "testdata.limits.lines testdata.limits.small testdata.limits.folder testdata.limits.areaKB testdata.limits.loose" },
     ],
     links: ["testdata.chunkChecks", "testdata.chunkScope", "testdata.reads"] },
-  { id: "git", family: FAMILIES[2], name: "Git and GitHub", short: "Branches, commits, pull requests, and checks",
+  { id: "git", family: FAMILIES[2], name: "Git and GitHub",
     intro: "How finished work gets into your code: which branches are protected, what GitHub checks, and how things are named.",
     groups: [
       { id: "main", title: "Branches, checks, and pull requests", open: true, ids: "design.base branches.protected github.checkWorkflow github.check.command github.prTemplate github.codeowners github.dependabot" },
@@ -117,7 +117,7 @@ const PAGES = [
       { id: "issues", title: "Issues and labels", line: "Forms for new issues, Discussions, and labels.", ids: "github.issueTemplates github.blankIssues github.discussions github.labels" },
     ],
     links: ["review.gates.pr", "review.prComment", "tracks.fullCheck"] },
-  { id: "release", family: FAMILIES[2], name: "Releases", short: "From a version number to published notes", switch: "release",
+  { id: "release", family: FAMILIES[2], name: "Releases", switch: "release",
     intro: "How a new version is prepared and made public. The agent asks you before it tags or publishes anything.",
     groups: [
       { id: "main", title: "How a release is made", open: true, ids: "release.prepare.stable release.prepare.preRelease release.notes release.commands" },
@@ -125,7 +125,7 @@ const PAGES = [
       { id: "names", title: "Version names and docs", line: "How a tag starts, what marks a test version, and where changes are written.", ids: "release.doc release.changelog release.tagPrefix release.preRelease" },
     ],
     links: ["decisions.release"] },
-  { id: "board", family: FAMILIES[2], name: "Client board", short: "What your client sees on monday.com", switch: "board",
+  { id: "board", family: FAMILIES[2], name: "Client board", switch: "board",
     intro: "Share progress with a client without giving them your code. Choose the board, then choose what appears on it.",
     groups: [
       { id: "main", title: "The board, and what is on it", open: true, line: "Which board, and what the client sees on it.", ids: "board.boardId board.show.screenshots board.show.frames board.show.clientQuestions board.show.deliveryNotes board.proof" },
@@ -139,7 +139,7 @@ const PAGES = [
       { id: "heads", title: "Approval words and headings", line: "The words for the client's approval, and the headings for other work and removed stories.", ids: "board.reviewLabels board.reviewDone board.workItems.group board.retiredGroup" },
     ],
     links: ["logs.feedback", "github.public"] },
-  { id: "docs", family: FAMILIES[3], name: "Docs", short: "Which docs are written, and how long they get",
+  { id: "docs", family: FAMILIES[3], name: "Docs",
     intro: "The agent reads and writes docs in your repository. These settings keep them short, listed, and up to date.",
     groups: [
       { id: "main", title: "Docs that are written and listed", open: true, ids: "docs.synced docs.words docs.notIndexed extensions" },
@@ -148,7 +148,7 @@ const PAGES = [
       { id: "size", title: "Size and cost of docs", line: "What the agent reads in every chat, and when a doc counts as large.", ids: "growth.always growth.prompts growth.docs growth.notDocs growth.largeDoc growth.largePrompt" },
     ],
     links: ["docs.index", "docs.workflow", "stories.files"] },
-  { id: "files", family: FAMILIES[3], name: "Files and disk space", short: "Where things are saved and cleaned up",
+  { id: "files", family: FAMILIES[3], name: "Files and disk space",
     intro: "Most projects never change this page. It says where the agent keeps its records, and when old build files are deleted.",
     groups: [
       { id: "main", title: "Free space on your disk", open: true, line: "How much space to keep free on your computer, and what is always emptied.", ids: "disk.minimumGb disk.leftovers disk.report" },
@@ -196,6 +196,23 @@ export const IDLE = {
   "disk.report": { field: "disk.minimumGb", not: [0] },
   ...paths("board.proofLayout board.proofMarks", { field: "board.proof", not: ["off"] }),
   ...Object.fromEntries(["decisions", ...Object.keys(DECISIONS).map((key) => `decisions.${key}`)].map((path) => [path, { field: "team", is: ["team"] }])),
+};
+
+/**
+ * The settings held to another one as the page stands. `agrees` is what the other must be for a value to hold, which the
+ * config refuses otherwise; `then` what is set with a list of entries, or with `held` only offered; and `alone` the
+ * other's value while one entry is asked for nothing.
+ */
+export const BESIDE = {
+  team: { agrees: [{ is: ["solo"], field: "people", most: 1, say: "More than one person is listed, so this cannot be one person." }] },
+  people: {
+    alone: { field: "team", is: "solo" },
+    then: [
+      { field: "team", is: "team", over: 1, under: "solo", say: "With more than one person, each question goes to whoever has the role." },
+      { field: "github.adminBypass", is: "true", over: 1, held: { column: "roles", word: "reviewer" }, say: "Only one person reviews, so nobody could approve that person's own pull requests." },
+    ],
+  },
+  "github.check.groups": { agrees: [{ column: "key", field: "check.steps", of: "group", blank: "rest", say: "No check is in this group. Give a check this group, or take it out." }] },
 };
 
 /** What a feature does not work without, though the config loads, and why. */

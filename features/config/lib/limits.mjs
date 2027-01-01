@@ -18,7 +18,7 @@ const NUMBERS = {
 };
 const UNITS = { "ask.keep": "days", "efficiency.checkEvery": "chunks", "disk.minimumGb": "GB", "disk.incrementalBelowGb": "GB", "disk.stale.days": "days", "app.runtimeMaxSec": "seconds", "github.check.timeout": "minutes", "testdata.limits.areaKB": "KB", "growth.largeDoc": "bytes", "growth.largePrompt": "bytes", "board.frameMaxBytes": "bytes" };
 
-/** The shape of a text, by its name in the page's rules (SHAPES in features/ask/lib/browser/state.js). */
+/** The shape of a text, by its name in the page's rules (SHAPES in features/ask/lib/browser/settingsrules.js). */
 const SHAPES = {
   ...many("teamServer.tokenEnv board.tokenEnv app.instanceEnv app.sizeEnv", "variable"),
   "teamServer.url": "server", "teamServer.project": "slug49", "app.web.url": "address", "github.repo": "repository", "board.boardId": "digits", "app.name": "word",
@@ -31,8 +31,6 @@ const EACH = { "branches.protected": "pattern", "board.readFrom": "email", "lane
 const NEVER_EMPTY = new Set(["ai.tools", "roles", "buildOrder.groups", "buildOrder.stepWords", "lanes.names", "design.check.sizes", "app.vite.command", "app.try.command", "stories.files"]);
 /** The texts that may be empty though their default is not, where empty means none and not the default. */
 const EMPTY_TEXT = new Set(["release.tagPrefix", "design.check.skip", "testdata.dir", "testdata.processDoc", "review.rubric", "review.performanceRubric", "review.dataRubric", "review.web"]);
-/** The settings a person may have their own of, which one set here is over. */
-export const PERSONAL_WORDS = { "ask.open": "Opens as each person chose", "ask.notify": "As each person chose", "ask.remind": "" };
 
 /** What the page holds a setting to, beside its kind, each only when it has one. `list` says it is a list, and `config` is the whole. */
 export function limitsOf(path, { list = false, config = {} } = {}) {
@@ -45,7 +43,7 @@ export function limitsOf(path, { list = false, config = {} } = {}) {
   if (list && NEVER_EMPTY.has(path)) out.must = true;
   if (["design.size", "app.web.size"].includes(path)) out.kind = "size";
   if (["app.vite.command", "app.try.command"].includes(path)) out.kind = "command";
-  const words = { "docs.synced": KIT_DOCS, "ask.off": PAGE_PARTS, "logs.looseQuestions": [config.logs?.openQuestions, config.logs?.questionsResolved].filter(Boolean).map((id) => ({ id, label: id })), "docs.longDecisions": [...(config.areas ?? []).filter((area) => area?.prefix), ...(config.decisionTopics ?? [])].map((each) => each?.id).filter(Boolean).map((id) => ({ id, label: id })) }[path];
+  const words = { "docs.synced": KIT_DOCS, "ask.off": PAGE_PARTS, "logs.looseQuestions": [config.logs?.openQuestions, config.logs?.questionsResolved].filter(Boolean).map((id) => ({ id, label: id })), "docs.longDecisions": [...[config.areas].flat().filter((area) => area?.prefix), ...[config.decisionTopics].flat()].map((each) => each?.id).filter(Boolean).map((id) => ({ id, label: id })) }[path];
   if (words) Object.assign(out, { kind: "many", options: words });
   if (path === "docs.synced") out.nullable = { unset: "All of them, and new ones as they come", set: "Only these" };
   if (path === "board.provider") out.fixed = "monday.com is the only board service so far, so there is nothing to choose.";

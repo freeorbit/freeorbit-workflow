@@ -52,13 +52,15 @@
     const ui = {
       group, isOpen: () => group.open || ui.el.open,
       open: () => { make(); ui.place(); if (!group.open) ui.el.open = true; },
+      /** One more setting, which the agent brought. */
+      add(id) { group.fields.push(id); if (made) { inside.append(slot(id)); ui.place(); } },
       /** Take back each setting that a search had. */
       place() { if (made) for (const [id, el] of slots) { const { q, f } = bySetting(id); const field = fieldUi(q, f).el; if (field.parentNode !== el) el.replaceChildren(field); } },
       draw(state) {
         const mine = settingsIn();
         const ids = new Set(group.fields);
         const gaps = [...state.missing, ...state.wrong].filter((each) => ids.has(each.id)).length;
-        const moved = picksOf(state).filter((c) => ids.has(c.id)).length;
+        const moved = state.changes.filter((c) => ids.has(c.id)).length;
         // One that another setting hides is not counted, as it is not there to see.
         const seen = mine.filter(({ q, f }) => S.settingShown(q, f, A)).length;
         const set = mine.filter(({ q, f }) => S.settingShown(q, f, A) && differs(f, S.settingValue(f, A, q.id), f.normal)).length;
@@ -109,9 +111,11 @@
       /** A group for what the agent brought that no page shows. */
       bring(f) {
         let g = groups.find((each) => each.group.id === "agent");
-        if (g) { g.group.fields.push(f.id); g.el.querySelector(".set-group-in").append(fieldUi(bySetting(f.id).q, f).el); } else {
+        if (g) g.add(f.id); else {
           const group = { id: "agent", title: "Suggested by the agent", line: "", note: "", open: true, switch: "", fields: [f.id] };
           homes.set(f.id, { topic, group });
+          // Among the topic's own, so the search and All settings have it too.
+          topic.groups.push(group);
           g = groupUi(topic, group);
           groups.push(g);
           agentAt.append(g.el);
@@ -124,11 +128,20 @@
     if (kept?.hash === spec.hash && Array.isArray(kept.groups)) for (const g of more) if (kept.groups.includes(`${topic.id}.${g.group.id}`)) g.open();
     return pane;
   }
-  /** Put a setting the agent brought on its row's page. */
+  /** The page of the settings nearest to one by its path: decisions.pricing stands with the other decisions. */
+  function pageNear(id) {
+    for (let at = id; at.includes(".");) {
+      at = at.slice(0, at.lastIndexOf("."));
+      const by = [...homes].find(([each]) => each === at || each.startsWith(`${at}.`));
+      if (by) return by[1].topic;
+    }
+    return null;
+  }
+  /** Put a setting the agent brought on the page of its own kind, or else its row's. */
   function placeBrought(q, f) {
     settingIndex.set(f.id, { q, f });
     searchable = null;
-    topicPane(rowHomes.get(q.id).topic).bring(f);
+    topicPane(pageNear(f.id) ?? rowHomes.get(q.id).topic).bring(f);
   }
   /** Open every folded group of the page shown, or close them. */
   function foldGroups(open) {
@@ -172,7 +185,7 @@
     title: isNew ? "Start here" : "Overview", el: h("div", { class: "set-pane" }), said: "",
     enter() {},
     draw(state) {
-      const said = JSON.stringify([A, qs.map((q) => [q.switch?.recommended, q.fields.map((f) => f.recommended?.value)]), attempted]);
+      const said = JSON.stringify([drawnFrom(), attempted]);
       if (said === overview.said) return;
       overview.said = said;
       const focused = overview.el.contains(document.activeElement) ? document.activeElement.getAttribute("data-key") : null;
@@ -183,7 +196,7 @@
       const left = settle.filter(({ f }) => !held.has(f.id));
       const recs = openRecommendations(state);
       const fresh = qs.flatMap((q) => [...(q.switch?.since ? [{ q, f: null, since: q.switch.since }] : []), ...q.fields.filter((f) => f.since).map((f) => ({ q, f, since: f.since }))]);
-      const moved = [...switchesSet(false), ...changedFromDefault()];
+      const moved = [...switchesSet(state, false), ...changedFromDefault()];
       const many = recommendedCount();
       overview.el.replaceChildren(...[
         h("h2", { tabindex: "-1" }, guide.title || spec.title), h("p", { class: "set-intro" }, guide.intro ? `${guide.intro} ` : "", h("b", null, isNew ? "Nothing is written until you have checked it all." : "Look around freely: nothing changes until you press Apply.")),
@@ -193,8 +206,8 @@
         featureCards(state),
         recs.length ? block("recommended", `Recommended for this project (${recs.length})`, "Take the ones you agree with. Each waits for Apply.", listOf(recs.map((rec) => listRow(rec.f ? rec.f.label : rec.q.text, [h("p", null, rec.f ? `${shortWords(rec.f, S.settingValue(rec.f, A, rec.q.id))} → ` : "", h("b", null, rec.f ? shortWords(rec.f, rec.value) : rec.value === "on" ? "Turn it on" : "Turn it off")), `${rec.why}${rec.from ? ` ${rec.from}.` : ""}`, rec.read ? h("p", { class: "set-care" }, rec.read) : null],
           rec.read || rec.f?.kind === "whole" ? goBtn(`rec-${rec.f?.id ?? rec.q.id}`, "Read it first", `Read the change to ${rec.f?.label ?? rec.q.text}`, () => seeSetting(rec.q, rec.f)) : goBtn(`rec-${rec.f?.id ?? rec.q.id}`, "Choose it", `Choose ${rec.f ? shortWords(rec.f, rec.value) : rec.value} for ${rec.f?.label ?? rec.q.text}`, () => (rec.f ? setTo(rec.q, rec.f, rec.value) : turn(rec.q, rec.value === "on")))))),
-        many > 1 ? h("button", { class: "btn", type: "button", "data-key": "rec-all", onclick: () => takeSettings() }, `Choose these ${many}`) : null) : null,
-        isNew ? null : block("changed", `Changed from the default (${moved.length})`, moved.length ? "Each is different from the value the kit starts with, set here or by the set-up." : "Everything is as the kit sets it for a new project.", moved.length ? settingsTable(moved.slice(0, 12)) : null, h("button", { class: "link", type: "button", "data-key": "all", onclick: () => show(ALL) }, moved.length > 12 ? `See all ${moved.length}, and every setting` : "See every setting in one list")),
+        many > 1 ? h("button", { class: "btn", type: "button", "data-key": "rec-all", onclick: () => takeSettings() }, many < recs.length ? `Choose the ${many} with nothing to read first` : `Choose these ${many}`) : null) : null,
+        isNew ? null : block("changed", `Changed from the default (${moved.length})`, moved.length ? "Each is different from the value the kit starts with, set here or by the set-up." : "Everything is as the kit sets it for a new project.", moved.length ? settingsTable(state, moved.slice(0, 12)) : null, h("button", { class: "link", type: "button", "data-key": "all", onclick: () => show(ALL) }, moved.length > 12 ? `See all ${moved.length}, and every setting` : "See every setting in one list")),
         guide.often?.length ? block("often", "Things people often change", "", h("ul", { class: "set-often" }, guide.often.map(({ text, id }) => h("li", null, h("button", { class: "link", type: "button", "data-key": `often-${id}`, onclick: () => { const at = bySetting(id); if (at) { seeSetting(at.q, at.f); if (at.f.kind === "rows") fieldUi(at.q, at.f).el.querySelector(".set-add")?.focus({ preventScroll: true }); } else showRow(qs.find((q) => q.switch?.id === id)); } }, text))))) : null,
       ].filter(Boolean));
       // A press that took its own button away leaves the focus at the part it was in, never at the top of the window.
@@ -205,12 +218,23 @@
     },
     toc: () => [...overview.el.querySelectorAll(".set-block")].map((el) => ({ text: el.querySelector("h3").textContent, go: () => { el.scrollIntoView({ block: "start" }); el.querySelector("h3").focus({ preventScroll: true }); } })),
   };
+  /** What a list of settings is drawn from: the picks, each setting as it is now, and what is recommended, which the agent may change while the page is open. */
+  const drawnFrom = () => [A, qs.map((q) => [q.switch?.recommended, q.fields.map((f) => [f.id, f.recommended?.value, f.value])])];
   /** Every setting that is not at its default, with its value as the page stands, each { q, f }. */
   const changedFromDefault = () => topics.flatMap((topic) => topic.groups.flatMap((group) => group.fields.map((id) => bySetting(id)))).filter(({ q, f }) => differs(f, S.settingValue(f, A, q.id), f.normal));
   /** The features set on or off by hand, which then follow nothing; and, with every setting, all of them. */
-  const switchesSet = (all) => qs.filter((q) => q.switch && (all || S.settingsState(qs, A).on[q.id] !== q.switch.on || (q.switch.pinned && A[q.id]?.fields?.[q.switch.id] !== "auto"))).map((q) => ({ q, f: null }));
-  /** Settings as a table: each with its page, what it is, and its default. */
-  const settingsTable = (list) => h("div", { class: "set-table-wrap" }, h("table", { class: "set-table listing" }, h("thead", null, h("tr", null, ["Setting", "Here", "Default"].map((text) => h("th", { scope: "col" }, text)))), h("tbody", null, list.map(({ q, f }) => (f ? h("tr", null, h("th", { scope: "row" }, h("button", { class: "link", type: "button", "data-key": `row-${f.id}`, onclick: () => seeSetting(q, f) }, f.label), h("span", null, homes.get(f.id).topic.name), h("code", { class: "set-key" }, f.id)), h("td", null, shortWords(f, S.settingValue(f, A, q.id))), h("td", { class: "muted" }, shortWords(f, f.normal))) : h("tr", null, h("th", { scope: "row" }, h("button", { class: "link", type: "button", "data-key": `row-${q.switch.id}`, onclick: () => showRow(q) }, q.text), h("span", null, rowHomes.get(q.id).topic.name), h("code", { class: "set-key" }, q.switch.id)), h("td", null, S.settingsState(qs, A).on[q.id] ? "On" : "Off"), h("td", { class: "muted" }, q.switch.follows ? `Automatic: ${q.switch.follows}` : "")))))));
+  const switchesSet = (state, all) => qs.filter((q) => q.switch && (all || state.on[q.id] !== q.switch.on || (q.switch.pinned && A[q.id]?.fields?.[q.switch.id] !== "auto"))).map((q) => ({ q, f: null }));
+  /** Settings as a table: each with its page, what it is, and its default; a feature's switch is a row too. */
+  const settingsTable = (state, list) => {
+    const row = ({ id, label, page, run }, now, normal) => h("tr", null,
+      h("th", { scope: "row" }, h("button", { class: "link", type: "button", "data-key": `row-${id}`, onclick: run }, label), h("span", null, page), h("code", { class: "set-key" }, id)),
+      h("td", null, now), h("td", { class: "muted" }, normal));
+    const ofSwitch = (q) => row({ id: q.switch.id, label: q.text, page: rowHomes.get(q.id).topic.name, run: () => showRow(q) }, state.on[q.id] ? "On" : "Off", q.switch.follows ? `Automatic: ${q.switch.follows}` : "");
+    const ofSetting = (q, f) => row({ id: f.id, label: f.label, page: homes.get(f.id).topic.name, run: () => seeSetting(q, f) }, shortWords(f, S.settingValue(f, A, q.id)), shortWords(f, f.normal));
+    return h("div", { class: "set-table-wrap" }, h("table", { class: "set-table listing" },
+      h("thead", null, h("tr", null, ["Setting", "Here", "Default"].map((words) => h("th", { scope: "col" }, words)))),
+      h("tbody", null, list.map(({ q, f }) => (f ? ofSetting(q, f) : ofSwitch(q))))));
+  };
 
   // --- every setting in one list ---
   let allOf = "changed";
@@ -218,15 +242,15 @@
     title: "All settings", el: h("div", { class: "set-pane" }), said: "", toc: () => [],
     enter() {},
     draw(state) {
-      const said = JSON.stringify([A, allOf]);
+      const said = JSON.stringify([drawnFrom(), allOf]);
       if (said === allPane.said) return;
       allPane.said = said;
       const every = topics.flatMap((topic) => topic.groups.flatMap((group) => group.fields.map((id) => bySetting(id))));
-      const lists = { changed: [...switchesSet(false), ...changedFromDefault()], recommended: openRecommendations(state), every: [...switchesSet(true), ...every] };
+      const lists = { changed: [...switchesSet(state, false), ...changedFromDefault()], recommended: openRecommendations(state), every: [...switchesSet(state, true), ...every] };
       const focused = allPane.el.contains(document.activeElement) ? document.activeElement.getAttribute("data-key") : null;
       allPane.el.replaceChildren(h("h2", { tabindex: "-1" }, "All settings"), h("p", { class: "set-intro" }, "Every setting, what it is here, and its default. Press one to change it."),
         h("div", { class: "seg", role: "group", "aria-label": "Which settings" }, [["changed", "Changed here"], ["recommended", "Recommended"], ["every", "Everything"]].map(([id, text]) => h("button", { type: "button", "data-key": `list-${id}`, "aria-pressed": String(allOf === id), onclick: () => { allOf = id; allPane.draw(S.settingsState(qs, A)); } }, `${text} (${lists[id].length})`))),
-        lists[allOf].length ? settingsTable(lists[allOf]) : h("p", { class: "muted" }, "None."));
+        lists[allOf].length ? settingsTable(state, lists[allOf]) : h("p", { class: "muted" }, "None."));
       if (focused) allPane.el.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
     },
   };
@@ -316,7 +340,7 @@
   }
   function sideDraw(state) {
     const settle = toSettle(state);
-    const picks = picksOf(state);
+    const picks = state.changes;
     const topicOf = (row, id) => (id === byId.get(row).switch?.id ? rowHomes.get(row) : homes.get(id))?.topic;
     for (const [address, { link, note, at }] of sideItems) {
       if (sameplace(at, place)) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
@@ -429,7 +453,7 @@
   const toChanges = h("button", { class: "link to-changes", type: "button", onclick: () => { changePanel.scrollIntoView({ block: "start" }); changeHead.focus({ preventScroll: true }); } });
   function settingsFooter() {
     const state = S.settingsState(qs, A);
-    const picks = picksOf(state);
+    const picks = state.changes;
     const gaps = state.missing.length + state.wrong.length;
     for (const el of [takeAllBtn, markOpenBtn, selbar]) el.hidden = true;
     toChanges.textContent = `${plural(picks.length, "change")}`;
@@ -454,14 +478,21 @@
     const note = f && noteOf(byId.get(c.row), f, state, true);
     return note && !note.idle && note.act ? h("span", { class: "change-words set-care" }, `${note.text} `, h("button", { class: "link", type: "button", onclick: () => { note.run(); lookDraw(); lookHead.focus(); } }, note.act)) : null;
   }
+  /** The config does not take what was sent: why, over everything that was to change, to put right and send again. */
+  function settingsRefused(why) {
+    lookDraw();
+    lookBody.prepend(h("p", { class: "field-err", role: "alert" }, `Nothing was sent. These settings do not go together: ${why}`));
+    if (!lookDialog.open) lookDialog.showModal();
+    lookHead.focus();
+  }
   function lookDraw() {
     const state = S.settingsState(qs, A);
-    const picks = picksOf(state);
+    const picks = state.changes;
     const first = new Set(spec.setup?.first ?? []);
     const facts = [...first].map((id) => bySetting(id)).filter(Boolean);
     const features = (on) => qs.filter((q) => q.switch && state.on[q.id] === on).map((q) => q.text).join(", ") || "None";
     const rest = picks.filter((c) => !first.has(c.id) && !(isNew && !settingOf(c)));
-    const beside = isNew ? facts.map(({ q, f }) => goesWith({ row: q.id, id: f.id }, state)).filter(Boolean) : [];
+    const beside = isNew ? facts.flatMap(({ q, f }) => [f.warn ? h("span", { class: "change-words set-care" }, f.warn) : null, goesWith({ row: q.id, id: f.id }, state)]).filter(Boolean) : [];
     const byPage = topics.map((topic) => [topic, rest.filter((c) => (settingOf(c) ? homes.get(c.id) : rowHomes.get(c.row))?.topic === topic)]).filter(([, list]) => list.length);
     lookHead.textContent = isNew ? `${sent ? "Send it again" : "Set up the project"}` : `${plural(picks.length, "change")} to apply`;
     lookSend.textContent = isNew ? (sent ? "Send it again" : "Set up the project") : `Apply ${plural(picks.length, "change")}`;
@@ -479,7 +510,7 @@
   function settingsSend() {
     if (lookDialog.open) { lookDialog.close(); send(); return; }
     if (settingsGap()) return;
-    if (!isNew && !picksOf(S.settingsState(qs, A)).length) { send(); return; }
+    if (!isNew && !S.settingsState(qs, A).changes.length) { send(); return; }
     lookDraw();
     lookDialog.showModal();
     lookHead.focus();
@@ -516,7 +547,8 @@
   let sentOnce = Boolean(data.previous);
   /** What was sent, as the changes themselves and the replies, with the way back to change more. */
   function settingsReceipt(next) {
-    const changes = picksOf(S.settingsState(qs, A));
+    if (lookDialog.open) lookDialog.close();
+    const changes = S.settingsState(qs, A).changes;
     const replied = repliesGiven();
     const again = sentOnce;
     sentOnce = true;

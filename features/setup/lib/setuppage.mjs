@@ -20,7 +20,11 @@ import { git } from "../../../shared/process.mjs";
 import { landingBranch, survey } from "./survey.mjs";
 
 /** The first heading of a README, without its marks; "" for none. A line in a block of code is no heading, though a shell's comment looks like one. */
-const heading = (text) => /^#[ \t]+(.+?)[ \t]*#*[ \t]*$/m.exec(text.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, ""))?.[1].replace(/[*`]|!?\[|\]\([^)]*\)/g, "").replace(/(^|\s)_+(\S(?:.*?\S)?)_+(?=\s|$)/g, "$1$2").trim() ?? "";
+const heading = (text) => {
+  // A file from anywhere: a line is cut short before any pattern is tried on it.
+  const line = text.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, "").split(/\r?\n/).find((each) => /^#[ \t]+\S/.test(each))?.slice(1, 200).trim() ?? "";
+  return line.replace(/#{1,20}$/, "").trim().replace(/[*`]|!?\[|\]\([^)]*\)/g, "").replace(/(^|\s)_+(\S(?:.*?\S)?)_+(?=\s|$)/g, "$1$2").trim();
+};
 const quietGit = (root) => (args) => git(root, args, { quiet: true });
 
 /** The project's name and where it was seen: its README's heading, package.json, or its folder. */
@@ -127,7 +131,9 @@ export function setupSpec(root, asked = "", open = "") {
   for (const [path, words] of Object.entries(FOLLOWS)) if (!from[path] && !isDeepStrictEqual(at(full, path), at(DEFAULTS, path))) from[path] = words;
   if (!app) for (const id of ["app", "e2e"]) from[`features.${id}`] = "No app was found at the project's root.";
   return settingsSpec(full, statesOf(full, [PLUGIN]), {
-    asked, open, found: from, recommended: Object.fromEntries(Object.entries(recommended).filter(([, each]) => !each.from)),
+    asked, open, found: from,
+    // What is offered builds on what the page shows, such as the checks there are, never on the kit's defaults.
+    recommended: Object.fromEntries(Object.entries(recommendations(root, full)).filter(([path]) => !seen.some(([had]) => had === path))),
     lacks: lacksIn(root), setup: { first: FIRST, notes: notesOf(root, found) },
   });
 }

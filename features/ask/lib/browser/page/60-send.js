@@ -64,6 +64,7 @@
       const res = await fetch(`/__ask/${encodeURIComponent(key)}/answers/${encodeURIComponent(spec.id)}`, { method: "POST", headers: { "Content-Type": "application/json", "X-WF-Token": token }, body: JSON.stringify(payload()) });
       const body = await res.json().catch(() => ({}));
       sendBtn.disabled = false;
+      if (settings && body.refused) { sendState("error", "Not sent"); settingsRefused(body.error); return; }
       if (!res.ok) { sendState("error", `Not sent: ${body.error ?? res.status}`); toast(`Not sent: ${body.error ?? res.status}`); return; }
       retry = 0;
       clearTimeout(retryTimer);
@@ -77,8 +78,12 @@
       const wait = Math.min(30, 2 ** retry);
       sendState("error", `Can't reach the server; your answers are kept here. Trying again in ${wait} s.`);
       clearTimeout(retryTimer);
+      // On a settings page a person agreed to what the last look listed, so what changed since is never sent with it.
+      const agreed = JSON.stringify(A);
       retryTimer = setTimeout(() => {
-        send();
+        retryTimer = null;
+        if (settings && JSON.stringify(A) !== agreed) sendState("error", "Not sent. You changed something since, so look it over and send it again.");
+        else send();
       }, wait * 1000);
     }
   }

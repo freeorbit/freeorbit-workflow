@@ -18,7 +18,7 @@ import { ENTRIES, fromRows, toRows } from "./entries.mjs";
 import { limitsOf } from "./limits.mjs";
 import { MORE } from "./morewords.mjs";
 import { ROWS } from "./presentation.mjs";
-import { DECISIONS, guideFor, IDLE, MODELS, placed, topicsFor, WANTED } from "./settingsmap.mjs";
+import { BESIDE, DECISIONS, guideFor, IDLE, MODELS, placed, topicsFor, WANTED } from "./settingsmap.mjs";
 import { MAPS, shapeOf } from "./types.mjs";
 import { at as own } from "./write.mjs";
 import { writeWhole } from "../../../shared/files.mjs";
@@ -54,10 +54,12 @@ export function stored(path, value, config = DEFAULTS) {
 const ROLES = { owner: ["Owner", "Decides what is built, and approves it"], designer: ["Designer", "Decides how it looks"], developer: ["Developer", "Builds it"], reviewer: ["Reviewer", "Reviews the code"] };
 /** A role as a choice: the kit's four in words, one of the project's own by its name, and one with a specialty, developer:backend, by both. */
 const roleOption = (id) => { const [role, own] = id.split(":"); const label = ROLES[role]?.[0] ?? capital(spaced(role)); return { id, label: own ? `${label}, ${spaced(own)}` : label, why: own ? "" : ROLES[role]?.[1] ?? "One of this project's own roles" }; };
+/** What an option of the page may be: a word it can name. */
+const PLAIN_WORD = /^[A-Za-z0-9@_.-][A-Za-z0-9@_./: -]{0,199}$/;
 /** The roles there are to pick in a project, with each specialty someone has or a decision names. */
 function rolesIn(config) {
   const held = [...(Array.isArray(config.people) ? config.people : []).flatMap((person) => person?.roles ?? []), ...Object.values(config.decisions ?? {}).flat()].filter((role) => typeof role === "string" && role.includes(":"));
-  return [...new Set([...(Array.isArray(config.roles) ? config.roles : DEFAULTS.roles), ...held])];
+  return [...new Set([...(Array.isArray(config.roles) ? config.roles : DEFAULTS.roles), ...held])].filter((role) => PLAIN_WORD.test(role));
 }
 /** What a list of people asks of each: the set-up's, and the settings page's. */
 export const peopleColumns = (roles = DEFAULTS.roles) => [
@@ -82,7 +84,7 @@ export const parted = (entry) => /[\r\n]/.test(entry) || entry !== entry.trim() 
 export const asHeld = (keys, value) => own(resolveConfig(withSetting({}, keys, value)), keys) ?? null;
 
 /** Why a setting cannot be on the page, or "": its value now is one its control cannot hold, such as a very long command. */
-const unshown = (field) => RULES.settingProblem(field, field.value) || (field.kind === "list" && field.value.some(parted) ? "an entry is empty, or holds a line break" : "") || (field.options.some(({ id }) => !/^[A-Za-z0-9@_.-][A-Za-z0-9@_./: -]{0,199}$/.test(id)) ? "its value is no plain word" : "");
+const unshown = (field) => RULES.settingProblem(field, field.value) || (field.kind === "list" && field.value.some(parted) ? "an entry is empty, or holds a line break" : "") || (field.options.some(({ id }) => !PLAIN_WORD.test(id)) ? "its value is no plain word" : "");
 
 /** The settings a person may have their own of: one the project leaves out is each person's, which is a choice of its own here. */
 const PERSON = "person";
@@ -168,12 +170,8 @@ function withRest(rows, config, fresh, recommended) {
 function peopleField(config) {
   const { label, line } = wordsOf("people");
   const value = at(config, "people");
-  const field = { id: "people", label, help: line, kind: "rows", add: "Add a person", columns: peopleColumns(rolesIn(config)), value, normal: [], options: [], extra: true, loose: true, warn: "Names and emails are saved in the repository. In a public one, anyone can read them.",
-    then: [
-      { field: "team", is: "team", over: 1, say: "With more than one person, each question goes to whoever has the role." },
-      { field: "github.adminBypass", is: "true", over: 1, held: { column: "roles", word: "reviewer" }, say: "Only one person reviews, so nobody could approve that person's own pull requests." },
-    ] };
-  return Array.isArray(value) && value.every((person) => person && typeof person === "object" && ["name", "handle", "email"].every((key) => person[key] == null || typeof person[key] === "string") && (person.roles ?? []).every((role) => typeof role === "string")) ? field : null;
+  const field = { id: "people", label, help: line, kind: "rows", add: "Add a person", columns: peopleColumns(rolesIn(config)), value, normal: [], options: [], extra: true, loose: true, warn: "Names and emails are saved in the repository. In a public one, anyone can read them." };
+  return Array.isArray(value) && value.length <= RULES.MOST_ROWS && value.every((person) => person && typeof person === "object" && ["name", "handle", "email"].every((key) => person[key] == null || typeof person[key] === "string") && (person.roles == null || Array.isArray(person.roles)) && (person.roles ?? []).every((role) => typeof role === "string")) ? field : null;
 }
 /** The project's own kinds of choice, each with the roles that answer it. */
 const ownDecisions = (decisions) => Object.entries(decisions ?? {}).filter(([key]) => !Object.hasOwn(DECISIONS, key)).map(([key, roles]) => ({ key, roles: [roles].flat() }));
@@ -181,7 +179,7 @@ const ownDecisions = (decisions) => Object.entries(decisions ?? {}).filter(([key
 function decisionFields(config) {
   const options = rolesIn(config).map(roleOption);
   // One the project no longer has among its roles, which a decision still names, is there to take out.
-  const gone = (key) => [...new Set([config.decisions?.[key] ?? [], DEFAULTS.decisions[key]].flat())].filter((role) => !options.some(({ id }) => id === role)).map((id) => ({ id, label: `${roleOption(id).label} (not a role here)` }));
+  const gone = (key) => [...new Set([config.decisions?.[key] ?? [], DEFAULTS.decisions[key]].flat())].filter((role) => PLAIN_WORD.test(role) && !options.some(({ id }) => id === role)).map((id) => ({ id, label: `${roleOption(id).label} (not a role here)` }));
   return [
     ...Object.entries(DECISIONS).map(([key, [name, when]]) => ({ id: `decisions.${key}`, label: name, help: when, kind: "many", live: { field: "roles" }, options: [...options, ...gone(key)], value: shown("many", config.decisions?.[key]), normal: shown("many", DEFAULTS.decisions[key]), must: true, extra: true })),
     { id: "decisions", label: "Your own kinds of choices", help: "Beside the kit's own, such as pricing. The agent asks whoever has the role you pick.", kind: "rows", add: "Add a kind of choice", none: true, extra: true, options: [], value: ownDecisions(config.decisions), normal: [], columns: [{ id: "key", label: "Kind of choice", must: true, unique: true, shape: "slug", placeholder: "pricing" }, { id: "roles", label: "Who the agent asks", must: true, live: { field: "roles" }, options }] },
@@ -191,12 +189,12 @@ function decisionFields(config) {
 function entriesField(path, config) {
   const how = ENTRIES[path]?.(config);
   const rows = how && toRows(path, at(config, path), config);
-  if (!how || rows === null) return null;
+  if (!how || rows === null || rows.length > RULES.MOST_ROWS) return null;
   const { label, line } = wordsOf(path);
-  const { add, columns, ordered, nullable, warn, agrees } = how;
+  const { add, columns, ordered, nullable, warn } = how;
   // A name the kit's own default has is laid under the project's, so it can be changed here and never taken out.
   const kept = Object.hasOwn(MAPS, path) ? Object.keys(at(DEFAULTS, path)) : [];
-  return { id: path, label, help: line, kind: "rows", add, columns, options: [], value: rows, normal: toRows(path, at(DEFAULTS, path), config) ?? [], extra: true, loose: true, ...(kept.length ? { keep: kept } : {}), ...(ordered ? { ordered } : {}), ...(nullable ? { nullable } : { none: true }), ...(warn ? { warn } : {}), ...(agrees ? { agrees } : {}) };
+  return { id: path, label, help: line, kind: "rows", add, columns, options: [], value: rows, normal: toRows(path, at(DEFAULTS, path), config) ?? [], extra: true, loose: true, ...(kept.length ? { keep: kept } : {}), ...(ordered ? { ordered } : {}), ...(nullable ? { nullable } : { none: true }), ...(warn ? { warn } : {}) };
 }
 
 /** What is said of a setting as it stands, beside its words: why it is wanted, what to read before it is applied, and what it has no effect without. */
@@ -205,7 +203,7 @@ function standing(path, held) {
   const idle = [IDLE[path] ?? []].flat().filter(({ field }) => held.has(field));
   return {
     ...(warn ? { warn } : {}), ...(order ? { order } : {}), ...(WANTED[path] ? { wanted: WANTED[path] } : {}),
-    ...(idle.length ? { idle } : {}),
+    ...(idle.length ? { idle } : {}), ...BESIDE[path],
     ...(/^review\.models\.|testerModel$|readerModel$/.test(path) ? { picks: MODELS, usual: true } : {}),
     ...(path === "design.base" ? { ...(held.has("branches.protected") ? { covered: "branches.protected" } : {}), ...(held.has("board.branch") ? { mirrors: "board.branch" } : {}) } : {}),
   };
@@ -218,7 +216,7 @@ export function withStanding(rows) {
 
 /** The start of a description, with no marks, for a line of the page. */
 const short = (text = "") => { const plainText = text.replace(/`/g, ""); return plainText.length <= 160 ? plainText : `${plainText.slice(0, 157).replace(/\s+\S*$/, "")}...`; };
-const capital = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
+const capital = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 const spaced = (text) => text.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._-]/g, " ").toLowerCase();
 const WORDS = new Map([...ROWS.flatMap((row) => row.settings), ...MORE].map((each) => [each.path, each]));
 /** A setting's words: its own in ROWS or MORE, or, for one that has none yet, made from its path, "Check steps" from check.steps, its description, and what each of its values means. */
@@ -231,7 +229,7 @@ export function wordsOf(path, top = path.split(".")[0]) {
 export const wholeField = (path, keys, config) => {
   const { label, line } = wordsOf(path, keys[0]);
   return {
-    id: path, keys, label, help: line, kind: "whole", extra: true, options: [], placeholder: "", unit: "", min: null, max: null, must: false, needs: null, start: null,
+    id: path, keys, label, help: line, kind: "whole", extra: true, options: [], placeholder: "", unit: "", min: null, max: null, must: false, needs: null,
     value: own(config, keys) ?? null, normal: own(DEFAULTS, keys) ?? null, offers: [],
   };
 };
@@ -259,12 +257,12 @@ const withoutCache = ({ columns, value }) => columns.filter(({ id }) => id !== "
  * project not set up yet, what to check first and what happens next. `open` is the page, row, or setting to open, `fresh` the settings to mark as new, and `asked` the time, which makes each page another, so answers given over an older
  * config are never taken for picks over this one.
  */
-export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = "", recommended = {}, fresh = [], given = {}, found = {}, lacks = {}, setup = null } = {}) {
+export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = "", recommended = {}, fresh = [], given = {}, found = {}, lacks = { settings: {}, cargo: false }, setup = null } = {}) {
   const made = withStanding(withRest(pageRows(config, states, recommended), config, fresh, recommended));
   const rows = made.map((row) => ({
     ...row,
     ...(row.switch && found[row.switch.id] ? { switch: { ...row.switch, found: found[row.switch.id] } } : {}),
-    fields: row.fields.map((field) => ({ ...(PERSONAL.includes(field.id) ? personal(field, at(given, field.id)) : field), ...(found[field.id] ? { found: found[field.id] } : {}), ...(setup?.first.includes(field.id) ? { must: "always" } : {}), ...(lacks[field.id] ? { lacks: lacks[field.id] } : {}), ...(lacks.cargo && field.id === "github.check.groups" && field.columns ? { columns: withoutCache(field) } : {}), ...(field.id === "team" ? { agrees: [{ is: ["solo"], field: "people", most: 1, say: "More than one person is listed, so this cannot be one person." }] } : {}) })),
+    fields: row.fields.map((field) => ({ ...(PERSONAL.includes(field.id) ? personal(field, at(given, field.id)) : field), ...(found[field.id] ? { found: found[field.id] } : {}), ...(setup?.first.includes(field.id) ? { must: "always" } : {}), ...(lacks.settings[field.id] ? { lacks: lacks.settings[field.id] } : {}), ...(lacks.cargo && field.id === "github.check.groups" && field.columns ? { columns: withoutCache(field) } : {}), ...(setup && field.id === "areas" ? { warn: undefined } : {}) })),
   }));
   const name = config.project || "this project";
   return {
@@ -384,7 +382,7 @@ export function pageEdits(spec, answers, config, plugins, applied = {}, given = 
 }
 
 /** The answers of this very page that were carried out before, {} for none, another page's, or a file that cannot be read. */
-function appliedTo(file, hash) {
+export function appliedTo(file, hash) {
   try {
     const kept = readJsonFile(file, "applied.json");
     return kept?.hash === hash ? kept.answers ?? {} : {};

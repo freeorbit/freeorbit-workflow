@@ -52,8 +52,9 @@ after(async () => {
  */
 export const FULL_MOTION = { read: () => ({ "wf-ask:look": { motion: "full" } }), write: () => ({ "wf-ask:look": { motion: "full" } }) };
 
+let errorsKept = null;
 /** Build `raw` in a project of its own, with a stand-in for each picture it names, serve it, and open it in a window of this size. */
-export async function openPage(raw, { before: prepare, width = 1280, height = 900, config = null, settings } = {}) {
+export async function openPage(raw, { before: prepare, width = 1280, height = 900, config = null, settings, refuses } = {}) {
   const root = mkdtempSync(join(scratch, "project-"));
   const walk = (v) => {
     if (Array.isArray(v)) v.forEach(walk);
@@ -73,10 +74,14 @@ export async function openPage(raw, { before: prepare, width = 1280, height = 90
   const key = projectKey(root);
   prepare?.({ view, spec });
   const project = { key, view, name: "demo", kinds: KIT_KINDS };
-  const server = await serve({ resolve: (k) => (k === key ? project : null), list: () => [project], check: checkAnswers, stateOf: askState, moreOf, askMore: addAsk, specOf: withMore, port: 0, log: () => {}, ...(settings ? { settings } : {}) });
+  const server = await serve({ resolve: (k) => (k === key ? project : null), list: () => [project], check: checkAnswers, stateOf: askState, moreOf, askMore: addAsk, specOf: withMore, port: 0, log: () => {}, ...(settings ? { settings } : {}), ...(refuses ? { refuses } : {}) });
   servers.push(server);
+  // An error as the page starts leaves it half made, with nothing on it to say so.
+  errorsKept ??= browser.command("Page.addScriptToEvaluateOnNewDocument", { source: 'window.pageErrors = []; addEventListener("error", (e) => pageErrors.push(e.error?.stack ?? e.message)); addEventListener("unhandledrejection", (e) => pageErrors.push(e.reason?.stack ?? String(e.reason)));' });
+  await errorsKept;
   await browser.open(`http://127.0.0.1:${server.port}/${key}/ask/${spec.id}/`, width, height);
   await until("document.querySelector('footer.commit') !== null", "the page to build");
+  assert.deepEqual(await js("window.pageErrors"), [], "the page starts with no error");
   return { spec, view, sent: () => JSON.parse(readFileSync(answersPath(view, spec.id), "utf8")) };
 }
 

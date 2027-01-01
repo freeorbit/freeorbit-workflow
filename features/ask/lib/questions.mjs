@@ -86,7 +86,7 @@ function column(c, at, problems) {
   const kind = str(c.kind);
   if (kind && !["one", "flag", "number", "lines"].includes(kind)) problems.push(`${at}: kind is one, flag, number, or lines, or left out for a line of text or a list of its options`);
   if (kind === "one" && !options.length && !c.live) problems.push(`${at}: a column of one choice has options`);
-  return { ...(kind ? { kind } : {}), ...(c.live ? { live: liveFrom(c.live) } : {}), ...(c.long === true ? { long: true } : {}), ...(c.rare === true ? { rare: true } : {}), ...(c.each && Object.hasOwn(RULES.SHAPES, c.each) ? { each: c.each } : {}), ...(c.min != null ? { min: c.min } : {}), ...(c.help ? { help: str(c.help) } : {}), id: c.id, label: str(c.label || c.id), placeholder: str(c.placeholder), options, must: c.must === true, unique: c.unique === true, ...(c.max != null ? { max: c.max } : {}), ...(list(c.suggest).length ? { suggest: list(c.suggest).map(str) } : {}), shape: Object.hasOwn(RULES.SHAPES, str(c.shape)) ? c.shape : "", derive: str(c.derive), cover: c.cover === true };
+  return { ...(kind ? { kind } : {}), ...(c.live ? { live: liveFrom(c.live) } : {}), ...(c.long === true ? { long: true } : {}), ...(c.rare === true ? { rare: true } : {}), ...(c.each && Object.hasOwn(RULES.SHAPES, c.each) ? { each: c.each } : {}), ...(c.min != null ? { min: c.min } : {}), ...(c.help ? { help: str(c.help) } : {}), id: c.id, label: str(c.label || c.id), placeholder: str(c.placeholder), options, must: c.must === true, unique: c.unique === true, ...(c.within ? { within: str(c.within) } : {}), ...(c.max != null ? { max: c.max } : {}), ...(list(c.suggest).length ? { suggest: list(c.suggest).map(str) } : {}), shape: Object.hasOwn(RULES.SHAPES, str(c.shape)) ? c.shape : "", derive: str(c.derive), cover: c.cover === true };
 }
 
 /**
@@ -105,10 +105,11 @@ function standing(f, at, problems) {
   // A check's values from the least to the most, so one made less is said.
   if (list(f.order).length) out.order = list(f.order).map(str);
   // What goes with a list of entries: another setting's value once it holds more than `over`, set with it, or once only one of them has `held`, offered.
-  if (list(f.then).length) out.then = list(f.then).map((each) => ({ field: str(each.field), is: str(each.is), over: Number(each.over) || 0, say: str(each.say), ...(each.held ? { held: { column: str(each.held.column), word: str(each.held.word) } } : {}) }));
+  if (list(f.then).length) out.then = list(f.then).map((each) => ({ field: str(each.field), is: str(each.is), over: Number(each.over) || 0, say: str(each.say), ...(each.under ? { under: str(each.under) } : {}), ...(each.held ? { held: { column: str(each.held.column), word: str(each.held.word) } } : {}) }));
   // What it is held to beside another setting: no more than `most` entries there while it is one of `is`, or each of its entries named there.
   if (list(f.agrees).length) out.agrees = list(f.agrees).map((each) => ({ field: str(each.field), say: str(each.say), ...(each.is ? { is: list(each.is).map(str), most: Number(each.most) || 0 } : { column: str(each.column), of: str(each.of), blank: str(each.blank) }) }));
   if (f.live) out.live = liveFrom(f.live);
+  if (f.alone) out.alone = { field: str(f.alone.field), is: str(f.alone.is) };
   if (list(f.idle).length) out.idle = list(f.idle).map((each) => ({ field: str(each.field), ...(each.not ? { not: list(each.not) } : each.is ? { is: list(each.is) } : {}) }));
   return out;
 }

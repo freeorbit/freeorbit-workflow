@@ -899,3 +899,104 @@ test("the less common settings are in a folded group, made only once it is opene
   assert.match(await summary(), /1 changed$/);
   assert.deepEqual(await send(page), { git: { fields: { "design.base": "trunk" } } });
 });
+
+// --- what was agreed to, and only that, is sent ----------------------------------------------
+
+/** Stand in for a server that cannot be reached, until it is let back. */
+const serverDown = () => js(`(() => { const real = window.fetch; window.back = () => { window.fetch = real; }; window.tried = 0; window.fetch = (url, init) => (init?.method === "POST" && String(url).includes("/answers/") ? (window.tried += 1, Promise.reject(new TypeError("down"))) : real(url, init)); return null; })()`);
+
+test("a send that failed is tried again by itself, but never with something changed since", async () => {
+  const page = await openPage(real({}, { open: "branches.slugMax" }));
+  await serverDown();
+  await type(`[id="s-git-branches.slugMax"]`, "33");
+  await footer();
+  await apply();
+  await until("window.tried === 1", "the first try");
+  await type(`[id="s-git-branches.slugMax"]`, "44");
+  await js("window.back(), null");
+  await until(`/You changed something since/.test(document.querySelector("header").textContent)`, "it to say so");
+  assert.throws(() => page.sent(), "what nobody looked over is not sent");
+  assert.deepEqual(await send(page), { git: { fields: { "branches.slugMax": 44 } } });
+});
+
+test("a send that failed and is as it was agreed goes once the server is back", async () => {
+  const page = await openPage(real({}, { open: "branches.slugMax" }));
+  await serverDown();
+  await type(`[id="s-git-branches.slugMax"]`, "33");
+  await footer();
+  await apply();
+  await until("window.tried === 1", "the first try");
+  await js("window.back(), null");
+  await until(`!document.querySelector(".receipt").hidden`, "the receipt");
+  assert.deepEqual(page.sent().answers, { git: { fields: { "branches.slugMax": 33 } } });
+});
+
+test("settings the config would refuse are said over what was to change, and nothing is sent", async () => {
+  let why = ["logs.ledgerKeepFor needs archive"];
+  const page = await openPage(real({}, { open: "branches.slugMax" }), { refuses: async () => why });
+  await type(`[id="s-git-branches.slugMax"]`, "33");
+  await footer();
+  await apply();
+  await until(`document.querySelector("dialog.set-look [role=alert]")`, "why");
+  assert.match(await text("dialog.set-look"), /Nothing was sent.*logs\.ledgerKeepFor needs archive/);
+  assert.equal(await looking(), true);
+  assert.throws(() => page.sent());
+  why = [];
+  await click("dialog.set-look .btn", "Keep editing");
+  assert.deepEqual(await send(page), { git: { fields: { "branches.slugMax": 33 } } });
+});
+
+test("a list whose choices another setting gives follows what the agent says of it, with its page open", async () => {
+  const { addMore } = await more();
+  const roles = ["owner", "designer", "developer", "reviewer"];
+  const page = await openPage(real({ people: [{ name: "Ana", roles }] }, { open: "decisions.merge" }));
+  const row = page.spec.questions.find((q) => q.fields.some((f) => f.id === "people")).id;
+  addMore(page.view, page.spec, row, { recommend: [
+    { row, id: "decisions.merge", value: ["reviewer"], why: "They read the code.", care: "" },
+    { row, id: "people", value: [{ name: "Ana", roles }, { name: "Bo", roles: ["developer"] }, { name: "Cy", roles: ["developer"] }], now: [{ name: "Ana", roles }, { name: "Bo", roles: ["developer"] }], why: "Cy joined.", care: "", diff: ['+ "Cy"'] },
+  ] });
+  await until(`document.querySelectorAll('${at("people")} .set-item').length === 2`, "the people as the config has them now", 15000);
+  assert.equal(await js(`[...document.querySelectorAll('${at("decisions.merge")} .set-opt')].find((el) => el.querySelector("input").value === "reviewer").querySelector(".set-tag-rec").hidden`), false, "the one recommended is marked");
+  await goTo("all");
+  assert.match(await text('.set-host .seg [data-key="list-recommended"]'), /\(2\)/, "and All settings has both");
+});
+
+test("a setting the agent brings is found by the search and is in All settings", async () => {
+  const { addMore } = await more();
+  const page = await openPage(real({}, { open: "people" }));
+  const there = (await here()).slice(1);
+  const field = { ...whole({ value: ["owner"], was: null, diff: ['+ "owner"'] }), id: "decisions.pricing", keys: ["decisions", "pricing"], label: "Who decides pricing" };
+  addMore(page.view, page.spec, "project", { recommend: [{ row: "project", id: "decisions.pricing", value: ["owner"], why: "Prices change.", field }] });
+  await goTo(there);
+  await until(`document.querySelector('${at("decisions.pricing")}')`, "the setting", 15000);
+  await goTo("all");
+  await click('.set-host [data-key="list-every"]');
+  assert.equal(await js(`document.querySelectorAll('[data-key="row-decisions.pricing"]').length`), 1);
+  await type(".set-find", "pricing");
+  assert.match(await text(".set-host"), /Who decides pricing/);
+  await type(".set-find", "");
+  await goTo(there);
+  assert.equal(await seen(at("decisions.pricing")), true, "and it is back on its page after a search had it");
+});
+
+test("taking people out down to one goes back to one person, whose roles are then not asked", async () => {
+  const page = await openPage(real({ team: "team", people: [{ name: "Ana", roles: ["owner", "developer"] }, { name: "Bo", roles: ["designer", "reviewer"] }] }, { open: "people" }));
+  await click(`${at("people")} .set-item:nth-child(1) .set-gone`);
+  assert.equal((await changes()).length, 2, "the people, and one person");
+  const isPicked = (value) => js(`document.querySelector('${at("team")} input[value="${value}"]').checked`);
+  assert.equal(await isPicked("solo"), true);
+  // Picked back to several, the one left is held to every role, as the config holds them.
+  await pick("team", "team");
+  assert.match(await text(at("people")), /Nobody has Owner, Developer/);
+  await footer();
+  assert.equal(await looking(), false);
+  await pick("team", "solo");
+  assert.equal((await send(page)).project.fields.team, "solo");
+});
+
+test("opened on any setting, filled in or empty, the page is whole and its setting in focus", async () => {
+  for (const open of ["people", "areas", "check.steps", "docs.words", "docs.synced", "roles", "team", "design.size", "branches.slugMax"]) {
+    await openPage(real({}, { open }));
+    assert.equal(await focused(), open);
+  }
+});

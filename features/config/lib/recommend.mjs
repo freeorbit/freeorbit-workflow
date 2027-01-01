@@ -47,9 +47,9 @@ function tomlPackages(text) {
       depth += opened(line);
       continue;
     }
-    const head = /^\s*\[+(.+?)\]+\s*$/.exec(line);
-    if (head) {
-      table = head[1];
+    const head = line.trim();
+    if (/^\[+[^[\]]/.test(head) && head.endsWith("]")) {
+      table = head.replaceAll(/^\[+/g, "").split("]")[0];
       const one = /dependencies\.["']?([\w-]+)["']?$/.exec(table);
       if (one) out.push(one[1]);
       continue;
@@ -106,11 +106,11 @@ function filesIn(folder) {
   }
 }
 
-/** What the project does not have yet, by the setting that does nothing without it, and `cargo` for no Cargo.toml at its root. */
+/** What the project does not have yet: `settings`, what to say of each that does nothing without it, and `cargo`, whether there is no Cargo.toml at its root. */
 export function lacksIn(root) {
   const locked = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock"].some((file) => existsSync(join(root, file)) && readFileSync(join(root, file), "utf8").includes("/freeorbit-workflow"));
   const words = "It is not on GitHub until the kit is in this project's lockfile, which it is not yet. Install the project's packages, then ask the agent to add it.";
-  return { ...(locked ? {} : Object.fromEntries(["review.gates.pr", "review.prComment", "review.summaryPage"].map((path) => [path, words]))), ...(existsSync(join(root, "Cargo.toml")) ? {} : { cargo: true }) };
+  return { settings: locked ? {} : Object.fromEntries(["review.gates.pr", "review.prComment", "review.summaryPage"].map((path) => [path, words])), cargo: !existsSync(join(root, "Cargo.toml")) };
 }
 
 /** What is recommended in the project at `root`, by setting: { value, why, from }. */

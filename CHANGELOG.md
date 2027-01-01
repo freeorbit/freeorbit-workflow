@@ -23,6 +23,7 @@ The settings page was a long list of sections that folded, most of its settings 
 - **A last look before anything is sent:** every change, old and new, with what it runs, deletes, or stops checking.
 - **What goes with a change is said.** A new main branch that nothing protects, or that the client's board does not follow yet, has a button that puts it right. A setting that does nothing as the project is says why.
 - **Settings that depend on each other agree before they are sent.** A role just added is there to give, and must be somebody's; a part just added can have a plan; a check group must have a check in it; and one person cannot be picked while two are listed. Adding the second person says so by itself. Each of these was refused only after the page was sent, with every other change in it.
+- **What the config would refuse is said before anything is sent,** over the list of changes, with everything kept on the page to put right.
 - **The project's own scripts are offered as its checks,** from `package.json`, while it runs only the one for docs; and `release` as a word a branch may start with, while releases are on.
 - **What a setting still lacks is said,** such as a lockfile with the kit in it, without which the review check does not reach GitHub.
 - **`areas[].code`,** the folders a part's code is in, which `wf testdata rename-ids` has always read, is described and on the page.
@@ -40,6 +41,8 @@ The settings page was a long list of sections that folded, most of its settings 
 ### Fixed
 
 - **Set-up let admins merge past the rules unseen.** With one reviewer among several people it turned `github.adminBypass` on, whatever the page showed. Set up from the page, it is now as the page shows it, and offered with the reason.
+- **A long README line could hang set-up** for many seconds, as could a long table name in a TOML file.
+- A config with a value of the wrong kind, such as a role that is no word, kept the page from opening, which is where it can be put right.
 - The arrow of a section did nothing when it was pressed.
 - A role with a specialty, a role of the project's own, or a kind of choice it added could keep the page from opening, or was not shown.
 
