@@ -8,8 +8,9 @@ import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 
 import { ownerOf } from "../../index.mjs";
+import { plainProof } from "../../proof/lib/rule.mjs";
 import { git } from "../../../shared/process.mjs";
-import { loadConfig, OPEN } from "./config.mjs";
+import { loadConfig, OPEN, projectReader } from "./config.mjs";
 import { DEFAULTS } from "./defaults.mjs";
 import { settingPaths } from "./descriptions.mjs";
 import { wordsOf } from "./settingspage.mjs";
@@ -43,8 +44,11 @@ const USED_BY = { "logs.feedback": "board", "logs.ledger": "review", "design.sam
 /** Whether a setting does something here: it is no feature's, its feature is on, or it is a feature's own switch. */
 const counts = (path, on) => { const owner = Object.entries(USED_BY).find(([start]) => path.startsWith(start))?.[1] ?? ownerOf("config", path.split(".")[0]); return !owner || on.has(owner); };
 
-/** The settings that arrived after a version, the newest first, each { path, version, on }: `on` is false for one of a feature that is off, `features` naming those on. */
-export const arrivedAfter = (version, features) => [...since].filter(([, each]) => after(each, version)).sort(([, a], [, b]) => newestFirst(a, b)).map(([path, each]) => ({ path, version: each, on: counts(path, features) }));
+/** The settings that do something only by the plain rules (features/proof/lib/rule.mjs): with a test-data spec they are left out, as they belong to no feature to turn on. */
+const PLAIN_ONLY = ["tracks.proof"];
+
+/** The settings that arrived after a version, the newest first, each { path, version, on }: `on` is false for one of a feature that is off, `features` naming those on. `plain` says whether the project goes by the plain rules: ask plainProof, never the switch alone, since a project may have testdata on and no spec. */
+export const arrivedAfter = (version, features, plain) => [...since].filter(([path, each]) => after(each, version) && (plain || !PLAIN_ONLY.includes(path))).sort(([, a], [, b]) => newestFirst(a, b)).map(([path, each]) => ({ path, version: each, on: counts(path, features) }));
 
 /** The settings a schema an older kit wrote lacks; none when it is no schema of the kit's. */
 function missingFrom(schema) {
@@ -78,10 +82,10 @@ export function versionBehind(schema) {
 const many = (count) => (count === 1 ? "1 setting is" : `${count} settings are`);
 const page = (version) => `npx wf config --ask --new ${version} | npx wf ask page -`;
 
-/** What `wf docs sync` says when the schema it replaces, `schema`, lacks settings that count here; "" when there are none. */
-export function syncLine(schema, features) {
+/** What `wf docs sync` says when the schema it replaces, `schema`, lacks settings that count here; "" when there are none. `plain` is as in arrivedAfter. */
+export function syncLine(schema, features, plain) {
   const version = schema ? versionBehind(schema) : "";
-  const found = version ? arrivedAfter(version, features).filter(({ on }) => on) : [];
+  const found = version ? arrivedAfter(version, features, plain).filter(({ on }) => on) : [];
   if (!found.length) return "";
   const named = found.slice(0, 4).map(({ path }) => wordsOf(path).label).join("; ");
   return `This upgrade brought ${found.length === 1 ? "1 setting" : `${found.length} settings`} the project did not have: ${named}${found.length > 4 ? `; and ${found.length - 4} more` : ""}. ${found.length === 1 ? "It is" : "Each is"} at its default, so nothing needs doing. To read what ${found.length === 1 ? "it does" : "each does"}: npx wf config new ${version}`;
@@ -101,7 +105,8 @@ export function runConfigNew(root, args, log = console.log) {
     log("No setting is new since the last commit. For an upgrade already committed, name the version you had: npx wf config new 2.21.0.");
     return 0;
   }
-  const all = arrivedAfter(version, featuresOn(config, root));
+  const features = featuresOn(config, root);
+  const all = arrivedAfter(version, features, plainProof(config, features, projectReader(root)));
   const found = all.filter(({ on }) => on);
   if (!found.length) log(`No setting this project uses is new after v${version}.`);
   else log(`${many(found.length)} new after v${version}. Each is at its default until you set it.`);

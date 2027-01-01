@@ -1,6 +1,6 @@
 // `wf ready <track> [chunk]` and `wf done <track> [chunk]`: the facts a track
-// needs before work starts and before its pull request, each OK, FAIL, SKIP,
-// or BYPASS, then the judgement items for the agent to answer itself. Three
+// needs before work starts and before its pull request, each OK, WARN, FAIL,
+// SKIP, or BYPASS, then the judgement items for the agent to answer itself. Three
 // tracks fit the ceremony to the change:
 //
 //   quick  a docs or tool fix: no chunk start or end, no review
@@ -12,14 +12,16 @@
 //
 // It runs the project's own commands, from `tracks` and the rest of the
 // config, and knows no project's stack; the review's and the test data's
-// gates come from their features, and skip while those are off.
+// gates come from their features, and skip while those are off. The acceptance
+// lines are test data's gate while an area has a test-data spec, and the
+// tracks' own, linesProven, while none has or test data is off.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { lf, matcher, projectWith, readText } from "../../config/lib/config.mjs";
+import { insideReader, lf, matcher, projectWith } from "../../config/lib/config.mjs";
 import { chunkPlan } from "../../docs/lib/chunkplan.mjs";
 import { chunkRows, findChunk } from "../../docs/lib/shape.mjs";
 import { CHUNK_ID, chunkId, laneOf, waitsOn } from "../../docs/lib/lanes.mjs";
@@ -28,8 +30,11 @@ import { nameForm } from "../../git/lib/hooks.mjs";
 import { branchChanges } from "../../git/lib/changes.mjs";
 import { gitProgram, shell } from "../../../shared/shell.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
+import * as proof from "../../proof/lib/plain.mjs";
+import { plainProof } from "../../proof/lib/rule.mjs";
 import { localToday } from "../../../shared/dates.mjs";
 import { fail, ok, passes, skip } from "../../../shared/checkresult.mjs";
+import { changeInside } from "../../../shared/files.mjs";
 import { cleanLine } from "../../../shared/words.mjs";
 import { everyHook, hooks } from "../../index.mjs";
 import { fullCheckBypass } from "./bypass.mjs";
@@ -66,7 +71,7 @@ function context(root, config, track, phase, chunk, io, flags = [], bypass = nul
   const env = phase === "done" && track === "chunk" && chunk ? { ...outer, WF_CLOSING: chunk } : outer;
   // The project's files are listed only once something asks for the plan, and the plan is looked for once.
   let plan = null;
-  const files = () => (git(root, "rev-parse", "--git-dir").status === 0 ? projectWith(root, config) : { root, config, tracked: [], files: () => "" });
+  const project = () => (git(root, "rev-parse", "--git-dir").status === 0 ? projectWith(root, config) : { root, config, tracked: [], files: () => "" });
   return {
     config,
     track,
@@ -79,15 +84,23 @@ function context(root, config, track, phase, chunk, io, flags = [], bypass = nul
     // This kit's own wf, run by this Node: no npx, which Windows has only as npx.cmd, and no second package lookup.
     wf: io.wf ?? ((args) => spawnSync(process.execPath, [WF, ...args], { cwd: root, encoding: "utf8", env })),
     read: io.read ?? ((path) => (existsSync(join(root, path)) ? lf(readFileSync(join(root, path), "utf8")) : "")),
+    // For the proof file, which the chunk end writes too: a link that leads out of the project is not followed.
+    inside: io.read ?? insideReader(root),
     branch: io.branch ?? (() => git(root, "branch", "--show-current").stdout.trim()),
     head: io.head ?? (() => git(root, "rev-parse", "--short", "HEAD").stdout.trim()),
-    plan: () => (plan ??= chunkPlan(files(), chunk)),
+    plan: () => (plan ??= chunkPlan(project(), chunk)),
+    on: io.featuresOn ?? featuresOn(config, root),
+    // The project as it is now, each time: a check that ran before may have written files. `files` are the changed ones.
+    project,
     files: io.files ?? (() => branchChanges(root, config.design.base)),
     root,
     // A test's stand-ins, for a feature's gate to read, such as which commits only edit the ledger for review's.
     io,
   };
 }
+
+/** Whether the chunk's acceptance lines are judged by the plain rules, with no test-data spec to say more. */
+const plain = (ctx) => plainProof(ctx.config, ctx.on, ctx.read);
 
 /** Whether the run is a follow-up to a chunk already done. */
 const followUp = (ctx) => ctx.flags.includes("--follow-up");
@@ -172,6 +185,7 @@ const OWN = {
     if (mode !== "mandatory") return wrong.length ? ok(`tracks.plan is ${mode}: ${wrong.join("; ")}`) : skip("no plan written down");
     return fail(`${wrong.length ? wrong.join("; ") : "it has neither a plan nor a reason for none"}; write "Plan: <path>", or "Plan: none, <why>", ${place}`);
   }],
+  linesProven: ["each acceptance line of its stories is shown by a test or a person, or left to a walk or a later chunk", (ctx) => proof.gate(ctx.project(), ctx.chunk, { read: ctx.inside, followUp: followUp(ctx) })],
   contractCheck: ["the contract passes its check", (ctx) => {
     if (!laneOf(ctx.chunk ?? "")) return skip("not a lane");
     return command(ctx, "lanes.contract.check", ctx.config.lanes.contract.check);
@@ -237,9 +251,15 @@ const PLAN_ASKS = {
   },
 };
 
+/** The question about the lines only a person can show, by where the chunk lists them: by the plain rules, only while one waits for a person. */
+function walksAsk(ctx) {
+  if (plain(ctx) && !proof.walksLeft(ctx.project(), ctx.chunk, { read: ctx.inside, followUp: followUp(ctx) })) return null;
+  return `Are the chunk's walk checks, which \`${plain(ctx) ? "wf evidence" : "wf testdata trace"} --chunk\` lists, on the owner's sign-off page, each done or objected?`;
+}
+
 const ROW_MOVED = "Is the chunk's row moved to Waiting or to the done list, and any wasted effort logged?";
 
-/** Each track's lists: a check's name, a question for the agent to answer, or a function of the run that gives one or null. */
+/** Each track's lists: a check's name, a question for the agent to answer, or a function of the run that gives either or null. */
 const LISTS = {
   quick: {
     ready: ["onBranch", "Is this a fix to docs, tools, or the workflow, with no story, screen, or app code? If not, use the chunk track."],
@@ -272,11 +292,11 @@ const LISTS = {
       "docCheck",
       "reviewed",
       "screenGate",
-      "checksProven",
+      (ctx) => (plain(ctx) ? "linesProven" : "checksProven"),
       "signoffs",
       "idClashes",
       PLAN_ASKS.kept,
-      "Are the chunk's walk checks, which `wf testdata trace --chunk` lists, on the owner's sign-off page, each done or objected?",
+      walksAsk,
       "If UI files or frames changed, has the screen review run after the code review's fixes?",
       ROW_MOVED,
     ],
@@ -305,7 +325,7 @@ export const LANE_ASKS = {
 
 /**
  * The steps for a track and phase: [label, run] pairs, where run returns
- * { status: "OK" | "FAIL" | "SKIP" | "BYPASS", note }, and plain strings, the
+ * { status: "OK" | "WARN" | "FAIL" | "SKIP" | "BYPASS", note }, and plain strings, the
  * questions for the agent to answer. Only the full check is ever bypassed.
  */
 export function steps(root, config, track, phase, chunk, io = {}, flags = [], bypass = null) {
@@ -315,7 +335,7 @@ export function steps(root, config, track, phase, chunk, io = {}, flags = [], by
   const asks = lane && Object.hasOwn(LANE_ASKS[phase], lane.lane) ? LANE_ASKS[phase][lane.lane] : [];
   const ctx = context(root, config, track, phase, chunk, io, flags, bypass);
   const list = [...base, ...asks].map((item) => (typeof item === "function" ? item(ctx) : item)).filter((item) => item !== null);
-  const on = io.featuresOn ?? featuresOn(config, root);
+  const { on } = ctx;
   // A question about a feature that is off is not asked: the test-data refresh with testdata off, say.
   // A follow-up's chunk is done, so its row has nowhere to move.
   const asked = list.filter((item) => CHECKS[item] || (!QUESTION_OWNERS.some(([words, owner]) => item.includes(words) && !on.has(owner)) && !(flags.includes("--follow-up") && item === ROW_MOVED)));
@@ -346,14 +366,14 @@ function takeBypass(args) {
  */
 function keepBypass(root, config, chunk, bypass, keep) {
   const path = proofPath(config, chunk);
-  const full = join(root, path);
-  const before = existsSync(full) ? readText(full) : "";
-  if (!bypass && (keep || !readProofFile(before, chunk).bypassed)) return null;
-  const after = withBypass(before, chunk, bypass, { keep });
-  if (after === before) return null;
-  mkdirSync(dirname(full), { recursive: true });
-  writeFileSync(full, after);
-  return path;
+  // With no bypass to keep, a file that holds none is left alone, and so is a link, which no bypass was written through.
+  if (!bypass && (keep || !readProofFile(insideReader(root)(path), chunk).bypassed)) return null;
+  const wrote = changeInside(root, path, (text) => {
+    const before = lf(text);
+    const after = withBypass(before, chunk, bypass, { keep });
+    return after === before ? null : after;
+  });
+  return wrote ? path : null;
 }
 
 /** Run a track's list and print it; resolves to 1 when any step failed. */
@@ -396,11 +416,16 @@ export function runTrack(root, config, phase, [track, ...args], io = {}, log = c
   // Once every check passed, each feature that keeps a record of the chunk end writes it, such as testdata's proof file.
   if (!failed && phase === "done") {
     const ctx = context(root, config, track, phase, chunk, io, flags);
-    const on = io.featuresOn ?? featuresOn(config, root);
-    for (const { id, afterDone } of hooks("gates", on).filter((each) => each.afterDone)) {
+    for (const { id, afterDone } of hooks("gates", ctx.on).filter((each) => each.afterDone)) {
       const { status, note, wrote } = afterDone(ctx);
       if (status === "FAIL") failed += 1;
       if (status !== "SKIP") log(`${wrote ? "WROTE" : status.padEnd(4)} ${id}'s record of the chunk end${note ? `: ${note}` : ""}`);
+    }
+    // With no spec to go by, the tracks keep how each acceptance line was shown, whatever tracks.proof says of a gap.
+    if (track === "chunk" && chunk && plain(ctx)) {
+      const { status, note, wrote } = proof.writeProof(ctx.project(), chunk, { read: ctx.inside, followUp: followUp(ctx) });
+      if (status === "FAIL") failed += 1;
+      if (status !== "SKIP") log(`${wrote ? "WROTE" : status.padEnd(4)} ${note}`);
     }
   }
   // The bypass is kept only once every other check passed; a full check that passed needs none, and takes an earlier one out.

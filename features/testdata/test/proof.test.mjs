@@ -8,7 +8,7 @@ import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { cell, proofPath, readProof, readWalks, withBypass, withPart, withSentences, withWalks } from "../../docs/lib/logs/proof.mjs";
 import { proofPart } from "../lib/proof.mjs";
-import { testsCiting } from "../lib/trace.mjs";
+import { testsCiting } from "../../proof/lib/cites.mjs";
 
 const DIR = "docs/plugins/uplink/test-data";
 const STORIES = "docs/plugins/uplink/user-stories.md";

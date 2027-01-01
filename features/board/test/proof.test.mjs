@@ -13,11 +13,14 @@ import { boardProblems } from "../lib/settings.mjs";
 import { commentDiff, plainOfHtml } from "../lib/items.mjs";
 import { asMondayKeeps } from "./fixtures/monday-keeps.mjs";
 import { commentHtml, wanted } from "../lib/wanted.mjs";
-import { unprovenLine } from "../lib/proof.mjs";
+import { proofReader, storyProof, unprovenLine } from "../lib/proof.mjs";
 import { PROOF_SAID, deliveredNote } from "../lib/voice.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (name) => readFileSync(join(here, "fixtures", name), "utf8");
+/** The area's test-data spec, which decides how its lines are judged; PLAIN takes it out, so the plain rules hold. */
+const SPEC = { "docs/app/test-data/README.md": "# Test data\n" };
+const PLAIN = { "docs/app/test-data/README.md": "" };
 const PEOPLE = [{ name: "Sam", handle: "sam", roles: ["owner"] }];
 const config = (proof, more = {}) => merge(DEFAULTS, { people: PEOPLE, areas: [{ id: "app", prefix: "APP", docs: "docs/app" }], stories: { files: ["docs/app/user-stories.md"] }, board: { boardId: "42", proof }, ...more });
 
@@ -37,7 +40,7 @@ const say = (file, chunk, sentences) => withSentences(file, chunk, new Map(Objec
 
 /** The board's wanted APP-01, with the proof files given, as the client reads its pinned comment. */
 function app01(proof, files = { "docs/log/proof/CH-01-fe.md": FE, "docs/log/proof/CH-01-be.md": BE }, more = {}) {
-  const all = { "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md"), ...files };
+  const all = { ...SPEC, "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md"), ...files };
   const story = wanted({ root: "/project", config: config(proof, more), tracked: Object.keys(all), files: (path) => all[path] }).find((each) => each.id === "APP-01");
   return { ...story, text: plainOfHtml(story.comment) };
 }
@@ -118,7 +121,7 @@ test("an open lane's file is read after the done ones, a walker in people with n
   const people = [{ name: "Sam", handle: "sam", roles: [] }];
   const contract = withPart("", "CH-02-contract", "### Story APP-04\n\n| Line | How it was proven | By |\n| --- | --- | --- |\n| APP-04.1 | later | CH-02-be |");
   const be = withWalks(withPart("", "CH-02-be", "### Story APP-04\n\n| Line | How it was proven | By |\n| --- | --- | --- |\n| APP-04.1 | walk | on the sign-off page |"), "CH-02-be", new Map([["APP-04.1", { chunk: "CH-02-be", verdict: "done", who: "Sam", date: "2026-02-30x", note: "" }]]));
-  const all = { "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md"), "docs/log/proof/CH-02-contract.md": contract, "docs/log/proof/CH-02-be.md": be };
+  const all = { ...SPEC, "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md"), "docs/log/proof/CH-02-contract.md": contract, "docs/log/proof/CH-02-be.md": be };
   const story = wanted({ root: "/project", config: config("summary", { people }), tracked: Object.keys(all), files: (path) => all[path] }).find((each) => each.id === "APP-04");
   assert.match(plainOfHtml(story.comment), /✓ The list shows each open job .*\s*Sam checked this by hand\./);
 });
@@ -184,7 +187,7 @@ test("a line the team left without a check reads as a choice; one no file names,
 
 test("a line not checked so far claims no choice while a chunk of its story is open, and one walked all the same is checked", () => {
   const file = withPart("", "CH-02-contract", "### Story APP-04\n\n| Line | How it was proven | By |\n| --- | --- | --- |\n| APP-04.1 | not checked | low risk, below testdata.chunkScope |");
-  const all = { "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md"), "docs/log/proof/CH-02-contract.md": file };
+  const all = { ...SPEC, "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md"), "docs/log/proof/CH-02-contract.md": file };
   const open = wanted({ root: "/project", config: config("summary"), tracked: Object.keys(all), files: (path) => all[path] }).find((each) => each.id === "APP-04");
   assert.match(plainOfHtml(open.comment), /○ The list shows each open job .*\s*Not checked yet\./, "CH-02-be and CH-02-fe are open");
   assert.equal(marks(open), "○");
@@ -205,9 +208,57 @@ test("board.proof off, or no proof file naming the story, leaves the pinned comm
 });
 
 test("a proof file git does not track is not read", () => {
-  const all = { "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md") };
+  const all = { ...SPEC, "docs/app/user-stories.md": fixture("user-stories.md"), "docs/log/build-order.md": fixture("build-order.md"), "docs/log/chunks-done.md": fixture("chunks-done.md") };
   const story = wanted({ root: "/project", config: config("summary"), tracked: Object.keys(all), files: (path) => all[path] ?? FE }).find((each) => each.id === "APP-01");
   assert.equal(story.proven, false);
+});
+
+/** APP-01 on the board where no test-data spec decides, in the steps mode, from CH-01-fe's file and then CH-01-be's. */
+const plainly = (fe, be, files = {}) => app01("steps", { ...PLAIN, ...(fe && { "docs/log/proof/CH-01-fe.md": fe }), ...(be && { "docs/log/proof/CH-01-be.md": be }), ...files });
+/** What the pinned comment says under each of APP-01's lines, in order. */
+const saidUnder = (story) => [...story.comment.matchAll(/<\/strong><ul><li>(.*?)<\/li>/g)].map(([, said]) => said);
+const signed = (text, chunk, ...list) => withWalks(text, chunk, new Map(list.map(([n, verdict, date, note = ""]) => [`APP-01.${n}`, { chunk, verdict, who: "Sam, owner", date, note }])));
+const NOTHING = [1, 2, 3, 4, 5].map((n) => [`APP-01.${n}`, "not proven", "nothing cites it"]);
+
+test("with no spec, a finished story's line nothing shows reads the neutral words, one marked high-risk or still being built is not checked yet", () => {
+  const stories = (words) => ({ "docs/app/user-stories.md": fixture("user-stories.md").replace("written to a log.", `written to a log.${words}`) });
+  const risky = stories(" Risk: high (security)");
+  assert.deepEqual(saidUnder(plainly(withPart("", "CH-01-fe", table(NOTHING)), null, risky)), [...Array(4).fill("Not checked on its own."), "Not checked yet."]);
+  const open = { "docs/log/chunks-done.md": fixture("chunks-done.md").replace(/\| CH-01-be .*\n/, ""), "docs/log/build-order.md": fixture("build-order.md").replace("| CH-03 |", "| CH-01-be | Sign-in service | developer:backend | APP-01 | app | | Not started |\n| CH-03 |") };
+  assert.deepEqual(saidUnder(plainly(withPart("", "CH-01-fe", table(NOTHING)), null, open)), Array(5).fill("Not checked yet."), "the other lane may still check it");
+  const rows = [["APP-01.1", "later", "CH-09"], ["APP-01.2", "later", "CH-03"], ["APP-01.3", "walk", "on the sign-off page"]];
+  assert.deepEqual(saidUnder(plainly(withPart("", "CH-01-fe", table(rows)), null, risky)), ["Not checked on its own.", "Not checked yet: planned for a later part of the work.", "Waiting for someone to check it by hand.", "Not checked on its own.", "Not checked yet."], "a chunk that is dropped plans nothing, and a line added since has no row");
+  assert.equal(marks(plainly(withPart("", "CH-01-fe", table(NOTHING)), null)), "○○○○○");
+  assert.deepEqual(saidUnder(app01("steps", { "docs/log/proof/CH-01-fe.md": withPart("", "CH-01-fe", table(NOTHING)) })), Array(5).fill("Not checked yet."), "by a spec, as before");
+});
+
+test("with no spec, a line's latest sign-off counts whichever chunk of the story has it, and whatever the row says", () => {
+  const rows = table([["APP-01.1", "not proven", "nothing cites it"], ["APP-01.2", "objected", "Sam, owner, 2026-12-20"], ["APP-01.3", "test", "a test cites it"], ["APP-01.4", "test", "a test cites it"]]);
+  const fe = signed("", "CH-01-fe", [1, "done", "2026-12-21", "kept"], [2, "done", "2026-12-22"], [3, "object", "2026-12-22", "it flickers"], [4, "done", "2026-12-22"], [5, "done", "2026-12-23"]);
+  const be = signed(withPart("", "CH-01-be", rows), "CH-01-be", [2, "object", "2026-12-20", "it flickers"]);
+  const story = plainly(fe, be);
+  assert.deepEqual(saidUnder(story), [
+    "Sam, the owner, checked this by hand on 21 Dec: \"kept.\"",
+    "Sam, the owner, checked this by hand on 22 Dec.",
+    "Sam, the owner, objected on 22 Dec, so it is being looked at again: \"it flickers.\"",
+    "Checked by an automated test.",
+    "Sam, the owner, checked this by hand on 23 Dec.",
+  ]);
+  assert.equal(marks(story), "✓✓↻✓✓");
+  const reopened = plainly(signed(fe, "CH-01-fe", [2, "object", "2026-12-24"]), be);
+  assert.match(saidUnder(reopened)[1], /^Sam, the owner, objected on 24 Dec/, "the last word is an objection again");
+});
+
+test("with no spec, a lane's row that shows nothing does not hide another lane's test the code still names", () => {
+  const fe = withPart("", "CH-01-fe", table([["APP-01.1", "test", "a test cites it"], ["APP-01.2", "test", "a test cites it"], ["APP-01.3", "test", "a test cites it"]]));
+  const be = withPart("", "CH-01-be", table([["APP-01.1", "not proven", "nothing cites it"], ["APP-01.2", "later", "CH-01-fe"], ["APP-01.3", "not proven", "nothing cites it"]]));
+  const code = { "e2e/sign-in.sh": "# APP-01.1 APP-01.2\n" };
+  assert.deepEqual(saidUnder(plainly(fe, be, code)).slice(0, 3), ["Checked by an automated test.", "Checked by an automated test.", "Not checked on its own."], "the third line's test is gone from the code");
+  assert.equal(saidUnder(app01("steps", { ...code, "docs/log/proof/CH-01-fe.md": fe, "docs/log/proof/CH-01-be.md": be }))[0], "Not checked yet.", "by a spec the later lane's row wins, as before");
+});
+
+test("with no spec, a walk kept with no proof in any file shows nothing on the board, as before", () => {
+  assert.equal(plainly(signed("", "CH-01-fe", [1, "done", "2026-12-21"]), null).proven, false);
 });
 
 test("board.proof is off, summary, or steps", () => {
@@ -316,4 +367,35 @@ test("in a chunk whose full check was bypassed, a line a test proves is covered,
   assert.match(story.text, /✓ Given 5 failed tries .*\s*Checked by an automated test\./, "the other lane's full check passed");
   assert.doesNotMatch(story.text, /gitleaks|bypass|in capitals/i, "the client reads none of it, nor a sentence that says it passed");
   assert.equal(marks(story), "✓✓✓✓↻");
+});
+
+/** A project with no spec and `count` chunks done, each with a story and a file of its own, and a live check in every file: its reader, its stories, and how often a file is asked whether it speaks for a line. */
+function chunks(count) {
+  const ids = Array.from({ length: count }, (_, i) => String(i + 10));
+  const all = {
+    "docs/app/user-stories.md": ids.map((n) => `### APP-${n}. A story\n\nAs a user, I want it.\n\nAcceptance:\n\n- It works\n`).join("\n"),
+    "docs/log/chunks-done.md": `| Chunk | Title | Who | Stories | Status |\n| --- | --- | --- | --- | --- |\n${ids.map((n) => `| CH-${n} | Built | developer | APP-${n} | Done |\n`).join("")}`,
+    ...Object.fromEntries(ids.map((n) => [`docs/log/proof/CH-${n}.md`, `${withPart("", `CH-${n}`, `| Line | How | By |\n| --- | --- | --- |\n| APP-${n}.1 | test | t |`)}\n## Live checks\n\n| Line | What happened | Where | Date | Source | Stamp |\n| --- | --- | --- | --- | --- | --- |\n| APP-${n}.1 | It ran | test | 2026-12-30 | docs/run.md | |\n`])),
+  };
+  const reader = proofReader(config("steps"), (path) => all[path] ?? "", { plain: true });
+  const told = reader.told();
+  const { speaks } = told;
+  let asked = 0;
+  told.speaks = (...args) => (asked++, speaks(...args));
+  const stories = readStories(all["docs/app/user-stories.md"], ["APP"]);
+  return { run: (mode) => { asked = 0; for (const story of stories) storyProof(reader, story, [], mode); return asked; } };
+}
+
+test("with no spec, a story looks up its own files, so a board costs no more a story as chunks are added, and summary looks for no live check", () => {
+  for (const count of [20, 80]) {
+    const { run } = chunks(count);
+    assert.deepEqual([run("steps"), run("summary")], [count, 0], "once for the one live check of each story's line");
+  }
+});
+
+test("with no spec, a file that speaks for one line of a story gives its live checks of the others too, and one that speaks for none gives none", () => {
+  const row = (chunk, id, on) => tried(withPart("", chunk, table([["APP-01.1", "test", "t"]])), chunk, [{ id, said: `We opened it on ${on}. It worked.`, where: "test" }]);
+  const said = plainly(row("CH-01-fe", "APP-01.2", "a phone"), null, { "docs/log/proof/CH-02-be.md": row("CH-02-be", "APP-01.3", "a laptop") });
+  assert.match(said.comment, /We opened it on a phone\. It worked\./);
+  assert.doesNotMatch(said.comment, /a laptop/);
 });

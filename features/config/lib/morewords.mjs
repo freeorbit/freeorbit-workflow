@@ -24,7 +24,7 @@ export const MORE = [
   { row: "project", path: "efficiency.checkEvery", label: "Finished chunks between waste reviews",
     line: "After this many planned pieces of work, the agent reads the log of wasted effort and says what to change." },
   { row: "project", path: "logs.proof", label: "Folder for proof of finished work",
-    line: "How each requirement was checked, and by whom, with their notes. Written only for a part with test data docs, or when someone signs off." },
+    line: "How each requirement was checked, and by whom, with their notes. Written when a chunk is finished, or when someone signs off." },
   { row: "project", path: "ids.shared", label: "Reserve ID numbers on GitHub",
     line: "Stories, decisions, and faults found in review get ID numbers. Reserving one stops a teammate from using the same number.",
     options: {
@@ -52,6 +52,13 @@ export const MORE = [
       off: { label: "Off", line: "Plans are never mentioned" },
       suggest: { label: "Suggest", line: "The agent offers a short plan where one may help, and you can skip it" },
       mandatory: { label: "Mandatory", line: "Work waits for a plan or a written reason, even if it only builds stories" },
+    } },
+  { row: "checks", path: "tracks.proof", label: "When nothing shows a requirement works",
+    line: "What happens at the end of a chunk and in the docs check. Used only while Test data is off, or no part of the product has test data docs.",
+    options: {
+      off: { label: "Do not check", line: "You are not told, and the chunk can be closed" },
+      warn: { label: "Warn only", line: "You are told which ones, and the chunk can be closed" },
+      fail: { label: "Keep the chunk open", line: "It stays open until each is shown, or left for a person or a later chunk" },
     } },
   { row: "checks", path: "tracks.quickPaths", label: "Files a small change may touch",
     line: "A change to only these needs no planned work, and gets no code review unless your review settings ask for one. Others need planned work." },

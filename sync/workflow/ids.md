@@ -66,6 +66,7 @@ A kind with an area in it carries the area's prefix from `areas` in `.workflow/c
 - **Telling them apart.** `D-GM-101` is a decision and `DS-GM-27` a dataset; `GM-07` is a story, `R-GM-07` a rule, and `W-GM-07` a work item. A finding's prefix is never an area's.
 - **Citing.** A test names what it proves, such as `// GM-07.3` or `// R-GM-119`, so what nothing proves can be found.
   - `npx wf testdata trace` finds it. <!-- wf:feature testdata -->
+  - `npx wf evidence --chunk <id>` names the acceptance lines nothing proves. <!-- wf:feature !testdata -->
 - **Acceptance lines.** A line's ID is its story and its place in the Acceptance list. A new line goes last, and a line taken out stays as `- Removed (<date>).`, so no other line's ID moves.
   - The decision behind a line is named in the area's `story-changes.md`, not in the line, so `wf id` on the decision still finds the line.
 - **Work items.** A step's ID is its own, kept when the step is renumbered, so its item on the board keeps the client's replies. A phase's comes from its number, so a new phase goes last. The plan doc's shape is in [writing-docs.md](writing-docs.md#plan-docs).

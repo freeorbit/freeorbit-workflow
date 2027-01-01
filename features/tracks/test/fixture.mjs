@@ -1,4 +1,5 @@
-// A project in a real git repository, for the plan's and the evidence page's tests: one area, a chunk open and one done.
+// A project in a real git repository, for the tests of the plan, the chunk end, and the evidence page: one area, a chunk open and
+// one done, and a test that shows each line of its story, so a test about another part finds none wanting.
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -38,6 +39,7 @@ export function repo({ files = {}, config = {} } = {}) {
     ".gitignore": ".cache/\n",
     ".workflow/config.json": JSON.stringify({ docs: { synced: [] }, features: { board: "off", testdata: "off", review: "off", screens: "off" }, areas: [{ id: "uplink", prefix: "GM", docs: "docs/uplink" }], stories: { files: ["docs/uplink/user-stories.md"] }, ...config }),
     "docs/uplink/user-stories.md": "### GM-01. Sign in\n\nAs a user, I want it.\n\nAcceptance:\n\n- A code works once\n- Kept on restart\n- Looks right\n",
+    "tests/sign-in.sh": "# GM-01.1 GM-01.2 GM-01.3\n",
     [ORDER]: order(row("CH-02"), row("CH-03", { stories: "None", status: "Not started" })),
     [DONE]: done(row("CH-01", { status: "Done" })),
     [NOTES]: "# uplink\n\n## Chunk notes\n",

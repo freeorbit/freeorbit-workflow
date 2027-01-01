@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { loadConfig, project } from "../../config/lib/config.mjs";
+import { insideReader, loadConfig, project } from "../../config/lib/config.mjs";
 import { foldFile, mergeFolder, mergeLines } from "./merge.mjs";
 import { renameIds, renameLines } from "./rename.mjs";
 import { chunkLines, chunkTrace, trace, traceLines } from "./trace.mjs";
@@ -18,14 +18,16 @@ import { reviewSpec } from "./review.mjs";
 import { runProof } from "./proof.mjs";
 import { runSentences, sentenceLines } from "./sentences.mjs";
 import { proofPath } from "../../docs/lib/logs/proof.mjs";
+import { citingFiles } from "../../proof/lib/cites.mjs";
+import { gate, plainLines } from "../../proof/lib/plain.mjs";
 import { dropRows, dropsFromAnswers } from "./drop.mjs";
-import { citingFiles } from "./trace.mjs";
 import { budget, budgetLines, checkDelta, grown } from "./budget.mjs";
 import { idBlocks } from "./idblocks.mjs";
 import { builtStories, pruneChecks, pruneLines } from "./prune.mjs";
 import { readJsonFile } from "../../../shared/json.mjs";
 import { flagValue, git } from "../../../shared/process.mjs";
 import { localToday } from "../../../shared/dates.mjs";
+import { cleanLaid } from "../../../shared/words.mjs";
 
 // The ask page's cap; past it, a review goes a few stories at a time.
 const PAGE_ROWS = 300;
@@ -218,18 +220,23 @@ export function runRenameIds(root, ctx, args, log = console.log) {
   return 0;
 }
 
-/** `wf testdata trace`: it reads the spec and the code, and runs no project command. A chunk's trace gives 1 while any check is proven by nothing or a sentence the client is shown is wanting, 2 when the chunk has no row. */
+/** `wf testdata trace`: it reads the spec and the code, and runs no project command. A chunk's trace gives 1 while any check is proven by nothing or a sentence the client is shown is wanting, 2 when the chunk has no row. While no area has a spec it goes by the plain rules, as `wf done chunk` does: 1 only when tracks.proof holds the chunk. */
 export function runTrace(root, ctx, args, log = console.log) {
   const chunk = flagValue(args, "--chunk");
   if (chunk !== null) {
-    const read = (path) => (path && existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : "");
-    const { found, noRow } = chunkTrace(ctx, chunk, read);
+    const read = insideReader(root);
+    const followUp = args.includes("--follow-up");
+    const { found, noRow } = chunkTrace(ctx, chunk, read, { followUp });
     if (noRow) {
       log(`No row for ${chunk} in the build order or the done list; name it as the row does, such as CH-12 or 37d.`);
       return 2;
     }
-    const sentences = sentenceLines(ctx, found, read(proofPath(ctx.config, chunk)), { followUp: args.includes("--follow-up") });
-    for (const line of [...chunkLines(found, { all: args.includes("--all") }), ...sentences.lines]) log(line);
+    if (found.plain) {
+      for (const line of plainLines(found, proofPath(ctx.config, found.chunk))) log(cleanLaid(line));
+      return gate(ctx, chunk, { read, followUp, traced: { found } }).status === "FAIL" ? 1 : 0;
+    }
+    const sentences = sentenceLines(ctx, found, read(proofPath(ctx.config, chunk)), { followUp });
+    for (const line of [...chunkLines(found, { all: args.includes("--all") }), ...sentences.lines]) log(cleanLaid(line));
     return found.unproven.length || sentences.held ? 1 : 0;
   }
   const area = args.find((a) => !a.startsWith("--")) ?? null;

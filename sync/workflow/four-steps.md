@@ -82,7 +82,7 @@ When a frame, story, or architecture note changes, update the matching doc in th
 
 Each change takes one of three tracks, so the ceremony fits its size.
 
-- `npx wf ready <track> [chunk]` runs the scripted checks before work starts, and `npx wf done <track> [chunk]` before the pull request. Each check prints OK, FAIL, or SKIP, and a bypassed full check BYPASS.
+- `npx wf ready <track> [chunk]` runs the scripted checks before work starts, and `npx wf done <track> [chunk]` before the pull request. Each check prints OK, WARN, FAIL, or SKIP, and a bypassed full check BYPASS. A WARN holds nothing up: read it, and put right what you can.
 - Each ASK line is a judgement the agent answers itself, and raises with the owner when the answer is no.
 
 | Track | For | Steps |
@@ -131,8 +131,10 @@ Before the commit proposal, in this order. The parts below say how.
 3. Run the `code-review-ledger` skill in diff mode, and fix the findings the reviewer accepts. With `review.gates.commit` on, commit the chunk's code with the `commit` skill instead: its review is this one. <!-- wf:feature review -->
 4. When UI files or frames changed: run the `screen-review` skill, after any accepted review findings are fixed and never beside the review. <!-- wf:feature screens -->
 5. `npx wf testdata trace --chunk <chunk>` lists no held line or rule proven by nothing. <!-- wf:feature testdata -->
-   - While `board.proof` is `"steps"`, `npx wf testdata sentences --chunk <chunk>` also lists no sentence to write, as in [Sentences for the client](#sentences-for-the-client). Write them here: `npx wf done chunk` fails without them, after a whole full check. <!-- wf:feature testdata --> <!-- wf:feature board -->
+   - While no area has a test-data spec, it lists each line nothing shows, whatever its risk. Put each right, as in [With no test-data spec](#with-no-test-data-spec). <!-- wf:feature testdata -->
+   - While `board.proof` is `"steps"`, `npx wf testdata sentences --chunk <chunk>` also lists no sentence to write, as in [Sentences for the client](#sentences-for-the-client). Write them here: with a test-data spec, `npx wf done chunk` fails without them, after a whole full check. <!-- wf:feature testdata --> <!-- wf:feature board -->
    - The same command ends with the runbooks, plans, and notes where someone may have written up trying the chunk's lines for real. Read them, and add what counts, as in [Live checks](#live-checks). None is fine. <!-- wf:feature testdata --> <!-- wf:feature board -->
+5. `npx wf evidence --chunk <chunk>` names each acceptance line nothing shows. Put each right, as in [Acceptance lines proven](#acceptance-lines-proven). <!-- wf:feature !testdata -->
 6. Move the chunk's row, and give the owner each `walk` line to sign off, as below.
 7. Run `npx wf done chunk <chunk>`. Fix each FAIL and answer each ASK. It runs the full check again as the gate, but not a step with `paths` that passed above with the same inputs. It also checks that the migrations build each data model the chunk's datamodel pages approved (`npx wf ask model-check --chunk <chunk>`).
    - When the full check fails only for tests that can run nowhere but CI, and they passed there, a repository admin may bypass it: `npx wf done chunk <chunk> --bypass-full-check "<reason>"`. In a solo project, the one person may.
@@ -154,8 +156,10 @@ The `code-review-ledger` skill runs in diff mode.
   - Commit the code before the run, so the run names it. After it, only the ledger and what the review leaves out, such as the done list, may change before the push; a lockfile or other file `review.depFiles` names needs a new run.
 <!-- /wf:feature review -->
 
-<!-- wf:feature testdata -->
 ### Acceptance lines proven
+
+<!-- wf:feature testdata -->
+This holds while an area has a test-data spec, a `test-data/README.md` in its docs folder. Tables with no such file, or an empty one, are no spec. Until an area has one, go by [With no test-data spec](#with-no-test-data-spec).
 
 `npx wf testdata trace --chunk <chunk>` sorts the acceptance lines of the chunk's stories, and their accepted rules. `wf done chunk` waits until no high-risk line, and no product or safety rule, is proven by nothing (`testdata.chunkChecks`).
 
@@ -174,6 +178,39 @@ Each line or rule is:
 
 A line's By is its row in the area's proof table, `| Line | By |`, as [test-data-formats.md](test-data-formats.md) says. For one proven by nothing, cite it in the test that already shows it first. A new test is only for what no test shows, as CS-TEST says.
 
+#### With no test-data spec
+
+<!-- /wf:feature testdata -->
+`npx wf evidence --chunk <chunk>` names each acceptance line of the chunk's stories that nothing shows, whatever its risk, and each line another chunk left to this one. `npx wf done chunk` names them too, then writes how each line was shown in the chunk's proof file, `<chunk>.md` under `npx wf config logs.proof`.
+
+`tracks.proof` says what such a line does there, and at `npx wf doc:check` for a chunk the branch moves to the done list:
+
+- `"warn"`, the default, names it and holds nothing up.
+- `"fail"` holds the chunk, and fails the check.
+- `"off"` says nothing. The proof file is still written, and the evidence page still names the line.
+
+A line is shown, or left open on purpose, by one of these:
+
+- **A test names its ID,** such as `GM-07.3`, in its name or a comment, in any language. Name it in the test that already shows it first. A new test is only for what no test shows.
+  - Write each ID whole. Of "GM-07.2 to 4", or "GM-07.2 and 3", only GM-07.2 is read.
+  - What counts is a file in a `test`, `tests`, `e2e`, or `scenarios` folder, or a program named as a test, such as `test.sh`, `test-sign-in.sh`, `tests.py`, `sign_in_test`, `sign_in_spec.rb`, or `SignInTest.kt`.
+  - Docs, images, fixtures, and files over 1 MB or that are no text do not count. A data file or a page, such as `openapi-spec.yaml`, counts only in one of those folders.
+- **The owner signs it off** on the sign-off page, by its ID. That counts for every chunk of the story, and needs no row. An objection stands over a test until the line is signed off again.
+  - When one chunk's page holds an objection and another's a sign-off of the same day, the objection stands, since which came last is not known. The message names the page that holds it. Signing off there settles it, and so does any chunk's page on a later day.
+  - A sign-off typed by hand, or merged badly, that says neither done nor object, or has no real date, leaves the line open until it is put right, since it may be an objection.
+- **A row leaves it open,** `| Line | By |`, under `## Lines no test shows` in the chunk's proof file. Make the file if it is not there yet.
+  - `walk`, for one only a walk by hand can show. It goes on the sign-off page.
+  - The ID of a later open chunk, or of another lane still open, when that one's code is what can show it. That chunk is asked about the line when it closes, whichever story it builds.
+  - A line left to a chunk built in lanes is asked about once every lane is closed, of each lane the branch closed, unless one of them showed it, or left it to a walk or to another open chunk.
+
+A follow-up to a chunk already done is held only for a line its proof file says was shown, and nothing shows any more.
+
+- `npx wf evidence --chunk <chunk>` names such a line too. The others still open are named, and hold nothing up.
+- From when an area had a spec, what the file says a person showed stands, and so does a rule's test while a test still names the rule.
+
+Once testdata is on and an area has a test-data spec, these rows are not read. Move those of an open chunk to the area's proof table.
+
+<!-- wf:feature testdata -->
 <!-- wf:feature board -->
 ### Sentences for the client
 
@@ -185,10 +222,10 @@ While `board.proof` is `"steps"`, the client's board says under each acceptance 
 - **From the test's code,** not only its name. Say only what it shows, never what the line promises beyond that.
 - **In the client's words,** at most 300 characters: no ID, file name, or code. The command says what it refuses, and why.
 - **A stand-in is said.** When the test ran against a stand-in for a real service, end with that: "This used a stand-in for the email service, not the live one."
-- **Read again after a change.** Once a line's words or its tests change, the command puts `REREAD:` before its sentence, and the board leaves it out. Put the sentence right, then take the mark off. `npx wf doc:check` warns until then.
+- **Read again after a change.** Once a line's words or its tests change, the command puts `REREAD:` before its sentence, and the board leaves it out. Put the sentence right, then take the mark off. With a test-data spec, `npx wf doc:check` warns until then.
 - **A story in several chunks** starts from the sentences its last chunk wrote.
 
-`wf done chunk` waits on them as `testdata.chunkChecks` says. Whoever reviews the pull request reads each beside its tests, which the proof file names above it; the code review does not read it.
+`wf done chunk` waits on them as `testdata.chunkChecks` says, and not at all while no area has a test-data spec. Whoever reviews the pull request reads each beside its tests, which the proof file names above it; the code review does not read it.
 
 ### Live checks
 
@@ -234,11 +271,14 @@ Move the chunk's row in [build-order.md]({{path:buildOrder.file}}#chunks): to Wa
 
 - A row moved to the done list gets a Detail of only the date it was built and its pull request, such as `Built 2026-11-26, #297`, and any `Plan:` and `Runbook:` pieces, each a `<br>•` bullet. Its note in the area's file shrinks to one line, and keeps its `Plan:` and `Runbook:` lines.
 - It also gets its "For the client" sentence: what the client can now do, in plain words, with no ids, such as "You can sign in with your work email and password." The client's board posts it when the chunk's stories are built.
-- When the owner checks what is left by hand, ask on a `signoff` page, one check for each `walk` line the trace lists, by its ID, so each is done or objected to with a note.
-  - A low-risk line with a `walk` row is on it too. The low-risk lines with no test and no row get one line of text with their count, and no check each.
-  - Give the page the chunk, as `chunk`, and each check the line's ID, as `id`. `npx wf ask record` then keeps each walk in the chunk's proof file, under `npx wf config logs.proof`: the verdict, who walked it, when, and the note. The line's By still becomes `walked <chunk>` by hand.
+- When the owner checks what is left by hand, ask on a `signoff` page, one check for each `walk` line the trace lists, by its ID, so each is done or objected to with a note. <!-- wf:feature testdata -->
+- When the owner checks what is left by hand, ask on a `signoff` page, one check for each line `npx wf evidence --chunk <chunk>` asks the owner to try, by its ID, so each is done or objected to with a note. <!-- wf:feature !testdata -->
+  - A low-risk line with a `walk` row is on it too. The low-risk lines with no test and no row get one line of text with their count, and no check each. <!-- wf:feature testdata -->
+  - Give the page the chunk, as `chunk`, and each check the line's ID, as `id`. `npx wf ask record` then keeps each walk in the chunk's proof file, under `npx wf config logs.proof`: the verdict, who walked it, when, and the note.
+  - With a test-data spec, the line's By still becomes `walked <chunk>` by hand. <!-- wf:feature testdata -->
 - Once every check of `npx wf done chunk` passes, it writes the chunk's part of that proof file: how each acceptance line and rule was proven, a test by its name, a walk as it was signed off. Commit it with the chunk; a rerun writes the same file.
-  - `npx wf doc:check` fails a chunk the branch moves to the done list while that file leaves out an acceptance line. <!-- wf:feature testdata -->
+  - `npx wf doc:check` fails a chunk the branch moves to the done list while that file leaves out an acceptance line. With no test-data spec, it warns or fails as `tracks.proof` says. <!-- wf:feature testdata -->
+  - `npx wf doc:check` looks at each chunk the branch moves to the done list, and warns or fails, as `tracks.proof` says, when that file leaves out an acceptance line or says nothing shows one. <!-- wf:feature !testdata -->
 
 After the commit, propose the chunk's pull request with the `pull-request` skill. Its body lists the questions asked in the chunk, from `npx wf question table`, so each question asked in chat along the way is logged with `npx wf question add` when it is asked. It is squash-merged on the owner's yes, as in [branches.md](branches.md).
 

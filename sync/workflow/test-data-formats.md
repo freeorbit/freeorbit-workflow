@@ -101,6 +101,7 @@ A story's acceptance lines are its checks. The test-data spec holds no checks of
   - The board leaves out a line marked Removed.
 - **Held by risk.** The chunk end holds a high-risk line to a proof. A low-risk line no test cites is only counted, so it is not guaranteed a test; `testdata.chunkScope: "all"` holds every line.
 - **Proven.** A test or a scenario that shows the line cites it, such as `// GM-07.3`. `npx wf testdata trace --chunk <id>` lists the chunk's lines nothing proves, and `wf done chunk` waits on them (`testdata.chunkChecks`). In Python, one in or just above a test counts in any `test_*.py` or `*_test.py` file.
+- **With no spec.** While no area has a `test-data/README.md` in its docs folder, a line goes by [other rules](four-steps.md#with-no-test-data-spec), and no proof table is read.
 - **Proposed.** The designer may propose a line a story forgot, at most `testdata.limits.propose` a story. Its table is `| Story | Proposed line | Why |`, and the story's owner accepts each or not.
 
 A line no test can prove has a row in the area's proof table, in any of its test-data files:

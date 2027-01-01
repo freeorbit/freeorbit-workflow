@@ -58,10 +58,13 @@ export function commandNeeds(name, args = []) {
   return owner ? [owner] : [];
 }
 
+/** Where else what a refused command does can be had while its feature is off, as a sentence, or "". */
+const instead = (name, args) => (name === "testdata" && (args[0] === "proof" || (args[0] === "trace" && args.includes("--chunk"))) ? " npx wf evidence --chunk <id> lists how a chunk's lines were proven, and npx wf done chunk <id> writes it down." : "");
+
 /** The line a command refuses with when a feature it needs is off, or null when every one is on. */
 export function refusal(name, args, states) {
   const off = commandNeeds(name, args).map((id) => states.find((state) => state.id === id)).filter((state) => state && !state.on);
   if (!off.length) return null;
   const why = off.map((state) => `${state.id} is off (${state.why})`).join("; ");
-  return `wf ${name}: ${why}, so it does nothing. Turn it on in features in .workflow/config.json, or on a page with npx wf features --ask | npx wf ask page -; npx wf features lists each.`;
+  return `wf ${name}: ${why}, so it does nothing. Turn it on in features in .workflow/config.json, or on a page with npx wf features --ask | npx wf ask page -; npx wf features lists each.${instead(name, args)}`;
 }

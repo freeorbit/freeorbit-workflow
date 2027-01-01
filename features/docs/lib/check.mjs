@@ -4,7 +4,7 @@
 // status word, a paragraph or bullet too long to read at a glance, and a date
 // after today where a date says when something was written, and a question
 // log out of its table shape, and a kind or story Risk line the kit does not
-// know, a plan doc out of its shape, and an area past Step 3 with no data model. Its warnings, which never fail it, flag test data past its sizes, and an area that finished Step 3 before data models with none, a run with a cell left blank, and an open chunk's plan out of its shape. A project adds its
+// know, a plan doc out of its shape, and an area past Step 3 with no data model. Its warnings, which never fail it, flag test data past its sizes, and an area that finished Step 3 before data models with none, a run with a cell left blank, and an open chunk's plan out of its shape. Where no test-data spec decides, a chunk the branch finished with an acceptance line nothing shows is a warning or a problem, by tracks.proof. A project adds its
 // own checks through `extensions` in its config.
 
 import { existsSync, readdirSync } from "node:fs";
@@ -13,6 +13,7 @@ import { join, posix } from "node:path";
 import { matcher } from "../../config/lib/config.mjs";
 import { loadExtensions } from "./extensions.mjs";
 import { decisionProblems } from "./logs/decisions.mjs";
+import { withoutBys } from "./logs/proof.mjs";
 import { questionProblems, questionWarnings } from "./logs/questions.mjs";
 import { recordDocs } from "./logs/records.mjs";
 import { runWarnings } from "./logs/runs.mjs";
@@ -22,6 +23,8 @@ import { docProblems, ownText, syncedFiles } from "./sync/sync.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
 import { latestToday, localToday } from "../../../shared/dates.mjs";
 import { hooks } from "../../index.mjs";
+import { plainGaps } from "../../proof/lib/gaps.mjs";
+import { plainProof } from "../../proof/lib/rule.mjs";
 import { roleProblems, rolesBlock, withBlock } from "../../config/lib/roles.mjs";
 import { laneProblems } from "./lanes.mjs";
 import { anchors, areaRows, chunkHeader, chunkRows, futureDates, links, longBlocks, longCells, storyIds, strayRows } from "./shape.mjs";
@@ -99,8 +102,12 @@ function checkIndex({ config, files }, docs, history) {
   return docs.filter((path) => path !== index && !history(path) && !covered(path) && !skip(path)).map((path) => `${index}: no row for ${path}`);
 }
 
+/** A doc's text where what it says is held to the stories and the calendar: a proof file's without the words a command copied there from the tests. */
+const saidIn = ({ config, files }, path) => (path.startsWith(`${config.logs.proof}/`) ? withoutBys(files(path), posix.basename(path, ".md")) : files(path));
+
 /** Story IDs named anywhere with no story behind them. */
-function checkStories({ config, files }, docs, history) {
+function checkStories(context, docs, history) {
+  const { config, files } = context;
   const prefixes = storyPrefixes(config);
   if (!prefixes.length) return [];
   const storyFile = matcher(config.stories.files);
@@ -111,7 +118,7 @@ function checkStories({ config, files }, docs, history) {
   const synced = syncedFiles(config);
   for (const path of docs.filter((doc) => !history(doc))) {
     // A fenced block is an example of a format, not a reference to a story, and so is a kit doc's own text.
-    const text = ownText(path, files(path), synced).replace(/^```[\s\S]*?^```$/gm, "");
+    const text = ownText(path, saidIn(context, path), synced).replace(/^```[\s\S]*?^```$/gm, "");
     for (const id of storyIds(text, prefixes)) if (!defined.has(id)) problems.push(`${path}: no story ${id}`);
   }
   return problems;
@@ -316,12 +323,13 @@ function checkBlocks({ config, tracked, files }, history) {
 }
 
 /** Dates after `today`, the latest date on Earth, where a date says when something was written. */
-function checkDates({ config, files }, docs, today) {
+function checkDates(context, docs, today) {
+  const { config } = context;
   const written = matcher(config.docs.written);
   return docs
     // A client's request may name a day to come.
     .filter((path) => written(path) && path !== config.logs.feedback)
-    .flatMap((path) => futureDates(files(path), today).map((hit) => `${path}:${hit.line}: ${hit.date} is after today in every time zone, ${today} at the latest`));
+    .flatMap((path) => futureDates(saidIn(context, path), today).map((hit) => `${path}:${hit.line}: ${hit.date} is after today in every time zone, ${today} at the latest`));
 }
 
 /** Problems in the people and roles, and a "Who decides" block in AGENTS.md that no longer matches them. */
@@ -333,6 +341,19 @@ function checkRoles({ config, files }, has) {
     if (fresh !== null && fresh !== text) problems.push(`${path}: the Who decides block is out of date, run wf roles --write`);
   }
   return problems;
+}
+
+/** One run's look at the proof of the chunks the branch finished, which its problems and its warnings both ask for: worked out once for a context. */
+const proofKept = new WeakMap();
+/** What the plain rules say of that proof, as { problems, warnings }; nothing where an area's test-data spec decides, since testdata's own hook looks then. */
+function proofOf(context, on) {
+  const { config, tracked, files } = context;
+  if (!proofKept.has(context)) {
+    const present = new Set(tracked);
+    const plain = plainProof(config, on, (path) => (present.has(path) ? files(path) : ""));
+    proofKept.set(context, plain ? plainGaps(context) : { problems: [], warnings: [] });
+  }
+  return proofKept.get(context);
 }
 
 /** Every problem in the project's docs, generic checks first, then each extension's. */
@@ -367,6 +388,7 @@ export async function problems(context, today = latestToday()) {
     ...docProblems(context.config, (file) => (has(file) ? context.files(file) : null), undefined, on),
     ...decisionProblems(context, history),
     ...questionProblems(context),
+    ...proofOf(context, on).problems,
     // Each feature that is on adds its own, through its docchecks.mjs.
     ...hooks("docchecks", on).flatMap((feature) => feature.problems?.(context) ?? []),
   ];
@@ -375,7 +397,8 @@ export async function problems(context, today = latestToday()) {
 /** What doc:check notes without failing: sizes and names to judge, such as a test-data file past one screen. */
 export function warnings(context) {
   const present = new Set(context.tracked);
-  const added = hooks("docchecks", featuresOn(context.config, context.root)).flatMap((feature) => feature.warnings?.(context) ?? []);
+  const on = featuresOn(context.config, context.root);
+  const added = hooks("docchecks", on).flatMap((feature) => feature.warnings?.(context) ?? []);
   const plans = [...chunkPlanWarnings(context), ...runWarnings(recordDocs(context), context.files, latestToday())];
-  return [...added, ...plans, ...questionWarnings(context, localToday()), ...dataModels(context, (path) => present.has(path), { shape: true }).warnings];
+  return [...added, ...proofOf(context, on).warnings, ...plans, ...questionWarnings(context, localToday()), ...dataModels(context, (path) => present.has(path), { shape: true }).warnings];
 }

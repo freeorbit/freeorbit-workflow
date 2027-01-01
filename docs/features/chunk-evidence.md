@@ -73,7 +73,7 @@ Its top is for a person who is no developer: the chunk's sentence for the client
 
 | Part | From | Missing when |
 | --- | --- | --- |
-| Checks | The proof file: each line, walk, sentence, and bypass | A line is unproven, disputed, or waits for a person; a done chunk's was never written |
+| Checks | The proof file: each line, walk, sentence, and bypass; with no test-data spec, the code too, as below | A line is unproven, disputed, or waits for a person; a done chunk's was never written |
 | Runs | The chunk's runbooks and plans, rows elsewhere that name it, and live checks | A row has a blank; a done chunk's runbook has no run |
 | Code review | The ledger files its pull requests added, and each finding's status now | A finding is open and not put off, or no review ran |
 | Screens | The screen lists | No check opens a done chunk's frame |
@@ -82,6 +82,9 @@ Its top is for a person who is no developer: the chunk's sentence for the client
 | Questions | The open log, and the tables in its merged pull requests | One is open |
 | Client feedback | The feedback log | A point on its stories has no decision |
 
+- **Checks with no test-data spec,** or with testdata off, since v2.44.0. Such a project's file is new, and its chunk end only warns, so the page does not rest on it alone.
+  - An open chunk, and one closed on this branch, is read from the code as it is now. Where the file lacks a line or says otherwise, the page asks for `wf done chunk` again. A test that only moved asks for nothing.
+  - A chunk closed on the base is read from its file. A line its file says nothing shows counts once a test in the code names it, or the file of another chunk of its story shows it, as on the board: lanes are merged one after the other, and nothing runs the first again. A line its file left to a walk, or to another chunk, gives way to one that shows it, or to the word of the chunk it was left to, and never to a file that shows nothing. A line its file says was shown, and nothing shows any more, is missing, as the follow-up's gate holds it; the count stays as the file has it. With no file it says "Not known", and nothing is missing for it.
 - **Why the review is read at the merge.** A ledger file says its branch and not its chunk, and `wf ledger prune` folds old ones by the week. The commit that added the file has the chunk on its `Track:` line.
 - **A practice is not a try.** The top counts `live`, `test`, and `drill` apart, and gives what differed in the last run in its own words, so a run that failed never reads as one that worked.
 - **Not known is not missing.** Records began at different times. A chunk from before the `Track:` line says "Not known", never that nothing was done.

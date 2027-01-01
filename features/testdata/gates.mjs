@@ -4,13 +4,14 @@
 // while testdata is on.
 
 import { fail, ok, passes, skip } from "../../shared/checkresult.mjs";
+import { hasSpec } from "../proof/lib/rule.mjs";
 import { LOW_NOTE, SENTENCE_NOTE, UNPROVEN_NOTE } from "./lib/trace.mjs";
 
 
 /** After `wf done chunk` passed: write the chunk's proof file, as { status, note, wrote }. */
 export function afterDone(ctx) {
   if (ctx.track !== "chunk" || !ctx.chunk) return skip("not a chunk");
-  if (!ctx.config.areas.some((area) => area.docs && ctx.read(`${area.docs}/test-data/README.md`))) return skip("no test-data spec in this project");
+  if (!hasSpec(ctx.config, ctx.read)) return skip("no test-data spec in this project");
   const run = ctx.wf(["testdata", "proof", "--chunk", ctx.chunk]);
   const said = String(run.stdout ?? "").trim().split("\n").pop();
   return passes(run) ? { ...ok(said), wrote: /: wrote /.test(said) } : fail(`\`wf testdata proof --chunk ${ctx.chunk}\` could not write it: ${said || String(run.stderr ?? "").trim() || `exit ${run.status}`}`);
@@ -22,7 +23,7 @@ export const gates = {
     const mode = ctx.config.testdata?.chunkChecks ?? "fail";
     if (mode === "off") return skip("testdata.chunkChecks is off");
     if (!ctx.chunk) return skip("no chunk named");
-    if (!ctx.config.areas.some((area) => area.docs && ctx.read(`${area.docs}/test-data/README.md`))) return skip("no test-data spec in this project");
+    if (!hasSpec(ctx.config, ctx.read)) return skip("no test-data spec in this project");
     const run = ctx.wf(["testdata", "trace", "--chunk", ctx.chunk, ...(ctx.flags?.includes("--follow-up") ? ["--follow-up"] : [])]);
     // Low-risk lines no test cites pass, with their count carried into wf done for the sign-off page.
     const at = String(run.stdout ?? "").indexOf(LOW_NOTE);

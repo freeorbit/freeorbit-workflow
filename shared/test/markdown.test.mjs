@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { fileLink, listed, plain, table } from "../markdown.mjs";
-import { seen } from "../words.mjs";
+import { cleanLaid, seen } from "../words.mjs";
 
 test("a doc's words made plain link nowhere, load nothing, and hide nothing", () => {
   const said = plain('![x](https://evil.example/a.png) <img src=x> `code` www.evil.example | @sam \u202Eabc\u200B\u001b[31m #12');
@@ -25,4 +25,8 @@ test("a long table and a long list say how many more there are", () => {
   const lines = table(["A"], Array.from({ length: 203 }, (_, i) => [String(i)]));
   assert.equal(lines.at(-1), "And 3 more.");
   assert.equal(listed(Array.from({ length: 12 }, (_, i) => `W-${i}`)), "W-0, W-1, W-2, W-3, W-4, W-5, W-6, W-7, W-8, W-9, and 2 more");
+});
+
+test("a line the kit laid out keeps its own spaces, and no character in it that moves a terminal", () => {
+  assert.equal(cleanLaid("    GM-01.2  \u001b[2J\u001b]0;pwn\u0007\u202Eall\tproven"), "    GM-01.2  [2J]0;pwnall proven");
 });

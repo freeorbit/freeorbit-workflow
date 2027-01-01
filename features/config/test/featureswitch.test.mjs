@@ -55,6 +55,9 @@ test("each feature's commands refuse while it is off, and run while it is on", (
     [["docs", "languages"], "review", true],
     [["docs", "sync"], "review", false],
   ];
+  // What still shows a chunk's proof is named where it is refused, and nowhere else.
+  const instead = (...args) => /so it does nothing\. .* npx wf evidence --chunk <id> lists how a chunk's lines were proven, and npx wf done chunk <id> writes it down\.$/.test(refusal("testdata", args, withOff("testdata")));
+  assert.deepEqual([instead("proof", "--chunk", "CH-02"), instead("trace", "--chunk", "CH-02"), instead("trace", "uplink"), instead("stale")], [true, true, false, false]);
   for (const [[name, ...args], off, refused] of rows) assert.equal(refusal(name, args, withOff(off)) !== null, refused, `${name} ${args.join(" ")} with ${off} off`);
 });
 
@@ -88,19 +91,29 @@ test("the CLI refuses before the command runs, and outside a project refuses not
 });
 
 test("a feature's track gates skip while it is off, and every other gate still runs", () => {
+  // An area with a test-data spec, so its acceptance lines are test data's gate while that is on, and the tracks' own while it is off.
   const root = project();
-  const config = merge(DEFAULTS, {});
+  const config = merge(DEFAULTS, { areas: [{ id: "uplink", prefix: "GM", docs: "docs/uplink" }] });
+  mkdirSync(join(root, "docs/uplink/test-data"), { recursive: true });
+  writeFileSync(join(root, "docs/uplink/test-data/README.md"), "# Test data\n");
   // The always-on gates' own commands are stubbed: the test asks only which gates skip.
   const io = { wf: () => ({ status: 0, stdout: "" }), sh: () => ({ status: 0, stdout: "" }), branch: () => "app/x", head: () => "abc" };
   const gates = (featuresOn) => Object.fromEntries(steps(root, config, "chunk", "done", "CH-01", { ...io, featuresOn }).filter((item) => Array.isArray(item)).map(([label, run]) => [label, run]));
   const skippedWith = (on) => Object.entries(gates(on)).filter(([, run]) => run().note?.endsWith(" is off")).map(([label]) => label).sort();
-  const featureGates = ["reviewed", "checksProven", "screenGate"].map((gate) => CHECKS[gate][0]).sort();
+  const featureGates = ["reviewed", "screenGate"].map((gate) => CHECKS[gate][0]).sort();
   assert.deepEqual(skippedWith(new Set()), featureGates, "all off: exactly the feature gates skip, and ask's modelMatches, always on, runs");
   assert.deepEqual(skippedWith(new Set(FEATURE_IDS)), [], "all on: none skips");
+  // One gate asks about the lines, never both, and never one that only says the other feature is off.
+  const lineGates = (on) => ["checksProven", "linesProven"].filter((gate) => Object.hasOwn(gates(on), CHECKS[gate][0]));
+  assert.deepEqual([lineGates(new Set()), lineGates(new Set(FEATURE_IDS))], [["linesProven"], ["checksProven"]]);
   // A question about an off feature goes too.
   const asks = (on) => steps(root, config, "chunk", "done", "CH-01", { featuresOn: on }).filter((item) => typeof item === "string");
   assert.ok(asks(new Set(FEATURE_IDS)).some((line) => line.includes("the screen review")));
   assert.ok(!asks(new Set()).some((line) => line.includes("the screen review") || line.includes("`wf testdata")));
+  // The sign-off page is asked about by a command that runs.
+  const walks = (on) => asks(on).filter((line) => line.includes("walk checks"));
+  assert.match(walks(new Set(FEATURE_IDS)).join("\n"), /^Are the chunk's walk checks, which `wf testdata trace --chunk` lists, [^\n]+$/);
+  assert.deepEqual(walks(new Set()), [], "by the plain rules only while a line waits for one (tracks/test/chunkproof.test.mjs)");
 });
 
 test("ai:sync leaves out an off feature's agents and Codex stubs, denies its skills in Claude Code, and lifts the denial once it is on", async () => {

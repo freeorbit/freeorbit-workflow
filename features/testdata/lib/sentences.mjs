@@ -5,9 +5,10 @@
 // tests behind one. The board shows it while board.proof is steps (features/board/lib/proof.mjs). It also lists the docs
 // where a try of the real thing may be written up, and holds the live checks an agent adds from them (livechecks.mjs).
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { changeInside } from "../../../shared/files.mjs";
 import { printable } from "../../../shared/words.mjs";
 import { readText } from "../../config/lib/config.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
@@ -16,9 +17,10 @@ import { LONGEST, lineWords, liveChecker } from "../../docs/lib/logs/live.mjs";
 import { REREAD, asWritten, proofPath, readLive, readProof, readSentences, stampOf, withLive, withSentences } from "../../docs/lib/logs/proof.mjs";
 import { clientChecker } from "../../docs/lib/plan.mjs";
 import { chunkRows, openChunks } from "../../docs/lib/shape.mjs";
+import { provingTests, testsCiting } from "../../proof/lib/cites.mjs";
+import { testsWords } from "../../proof/lib/part.mjs";
 import { checkLive, recordLines, recordsFor, rowName } from "./livechecks.mjs";
-import { testsWords } from "./proof.mjs";
-import { SENTENCE_NOTE, chunkTrace, provingTests, testsCiting } from "./trace.mjs";
+import { SENTENCE_NOTE, chunkTrace } from "./trace.mjs";
 
 /** Whether the client is shown these sentences, so the chunk end waits on them: the board is on, and board.proof is steps. */
 export const sentencesShown = (config, root) => config.board.proof === "steps" && featuresOn(config, root).has("board");
@@ -50,7 +52,7 @@ export const checkerFor = (config) => clientChecker(config.areas.map((area) => a
  */
 export function chunkSentences(ctx, found, text) {
   const lines = found.proven.filter((at) => at.kind === "line");
-  const cites = testsCiting(ctx, [...new Set(lines.flatMap((at) => [at.id, at.by]).filter(Boolean))]);
+  const cites = testsCiting(ctx, [...new Set(lines.flatMap((at) => [at.id, at.by]).filter(Boolean))], { any: Boolean(found.plain) });
   const rows = readSentences(text);
   const check = checkerFor(ctx.config);
   return lines.flatMap((at) => {
@@ -164,10 +166,7 @@ export function runSentences(root, ctx, args, log = console.log) {
   const written = rows.size || readSentences(before).size ? withSentences(before, chunk, rows) : before;
   const live = checkLive(ctx, everyLine(found), readLive(before), liveChecker(ctx.config), { stamp: true });
   const after = live.length ? withLive(written, chunk, live.map(({ row }) => row), dirname(path)) : written;
-  if (after !== before) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), after);
-  }
+  if (after !== before) changeInside(root, path, () => after);
   const unproven = [...readSentences(after)].filter(([id, row]) => row.sentence && !lines.some((line) => line.id === id)).map(([id]) => id);
   if (unproven.length) log(`No test proves ${unproven.join(", ")} here any more, so its sentence is marked ${REREAD} and stays off the board: cite the line in the test that shows it, or take the row out.`);
   const wanting = chunkSentences(ctx, found, after).filter((line) => line.problem);
@@ -182,7 +181,9 @@ export function runSentences(root, ctx, args, log = console.log) {
   }
   const later = shownFrom(ctx, chunk, lines.map((line) => line.id), read);
   if (later) log(`${later} was done after ${chunk} and has some of these lines, so the board shows its sentences for them: run npx wf testdata sentences --chunk ${later} next, which starts from these.`);
-  if (wanting.length) for (const line of [...HOW, `Then run this again, or wf done chunk ${chunk}, which waits on them.`]) log(line);
+  // By the plain rules the chunk end has no gate for them: one left out reads as the plain words on the board.
+  const then = found.plain ? "Then run this again. wf done chunk waits on none of them while no area has a test-data spec." : `Then run this again, or wf done chunk ${chunk}, which waits on them.`;
+  if (wanting.length) for (const line of [...HOW, then]) log(line);
   if (live.length) log(`${path}: ${live.length - wrong.length} of ${live.length} live ${live.length === 1 ? "check" : "checks"} held to ${live.length === 1 ? "its" : "their"} source${wrong.length ? "; put right:" : "."}`);
   // A chunk still open has its table from wf done chunk; one closed before there was any has none, and the board starts from it.
   if (live.length && !readProof(after, chunk).size && !openChunks(read(ctx.config.buildOrder.file)).has(chunk)) log(`  The board shows none of ${path} until it says how each line was proven: run npx wf testdata proof --chunk ${chunk}.`);

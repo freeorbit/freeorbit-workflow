@@ -5,7 +5,8 @@ import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { forOwner, isJargon } from "../lib/index.mjs";
 import { testdataProblems, testdataWarnings } from "../lib/checks.mjs";
-import { chunkChecks } from "../lib/trace.mjs";
+import { chunkChecks } from "../../proof/lib/trace.mjs";
+import { chunkSpec } from "../lib/trace.mjs";
 import { reviewSpec } from "../lib/review.mjs";
 
 const DIR = "docs/plugins/uplink/test-data";
@@ -49,7 +50,7 @@ test("doc:check fails a Type off the list; a rule's category gives its Type wher
 });
 
 test("at chunk end an acceptance line and the owner's rules fail; craft rules are the team's; check rows are only counted", () => {
-  const found = chunkChecks(context(config(STORY_FILES), SPEC), "37d", ["GM-07"], { open: ["37d"], done: [] });
+  const found = chunkChecks(context(config(STORY_FILES), SPEC), "37d", ["GM-07"], { open: ["37d"], done: [], spec: chunkSpec });
   const ids = (list) => list.map((each) => each.id).sort();
   assert.deepEqual(ids(found.unproven), ["GM-07.1", "R-GM-01", "R-GM-02"]);
   assert.deepEqual(ids(found.ungated), ["R-GM-03"]);
@@ -92,7 +93,7 @@ test("a product rule in code words warns; the trace names what nothing proves", 
   const texts = { [`${DIR}/x.md`]: `${RULES}\n| R-GM-01 | State | product | Undo in \`gmail-ready\` goes back once | GM-07 | 2026-11-14 |` };
   assert.ok(testdataWarnings(context(config(), texts)).some((w) => /R-GM-01 is the owner's to read; say it in plain words/.test(w)));
   const { chunkLines } = await import("../lib/trace.mjs");
-  const lines = chunkLines(chunkChecks(context(config(STORY_FILES), SPEC), "37d", ["GM-07"], { open: ["37d"], done: [] })).join("\n");
+  const lines = chunkLines(chunkChecks(context(config(STORY_FILES), SPEC), "37d", ["GM-07"], { open: ["37d"], done: [], spec: chunkSpec })).join("\n");
   assert.match(lines, /proven by nothing: 3/);
   assert.match(lines, /craft rules no test cites yet, the team's, not gated: 1/);
 });

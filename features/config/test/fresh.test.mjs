@@ -62,21 +62,21 @@ test("the schema a project has says how far behind it is, and one that is none o
   assert.equal(versionBehind(without()), "");
   assert.equal(versionBehind(without("ids", "logs.feedback", "board.clients")), "2.20.0");
   assert.deepEqual(["", "{}", "[1", "null"].map(versionBehind), ["", "", "", ""]);
-  const line = syncLine(without("ids", "logs.feedback", "board.clients"), new Set());
-  assert.match(line, /^This upgrade brought 2 settings the project did not have: Plan risky work before it starts; Reserve ID numbers on GitHub\. Each is at its default, so nothing needs doing\. To read what each does: npx wf config new 2\.20\.0$/, "the board's log is not named while the board is off");
-  assert.equal(syncLine(without("board.clients", "logs.feedback"), new Set(["board"])).startsWith("This upgrade brought 5 settings"), true);
-  assert.equal(syncLine(without("e2e.evals"), new Set(["review"])).includes("JavaScript"), false, "one of a feature that is off is not named");
-  assert.equal(syncLine(null, new Set()), "", "a first sync has nothing new to say");
-  assert.deepEqual(arrivedAfter("2.21.0", new Set()).map(({ path, on }) => [path, on]).filter(([path]) => ["board.clients", "logs.feedback"].includes(path)).toSorted(), [["board.clients", false], ["logs.feedback", false]]);
+  const line = syncLine(without("ids", "logs.feedback", "board.clients"), new Set(), true);
+  assert.match(line, /^This upgrade brought 3 settings the project did not have: When nothing shows a requirement works; Plan risky work before it starts; Reserve ID numbers on GitHub\. Each is at its default, so nothing needs doing\. To read what each does: npx wf config new 2\.20\.0$/, "the board's log is not named while the board is off");
+  assert.equal(syncLine(without("board.clients", "logs.feedback"), new Set(["board"]), true).startsWith("This upgrade brought 6 settings"), true);
+  assert.equal(syncLine(without("e2e.evals"), new Set(["review"]), true).includes("JavaScript"), false, "one of a feature that is off is not named");
+  assert.equal(syncLine(null, new Set(), true), "", "a first sync has nothing new to say");
+  assert.deepEqual(arrivedAfter("2.21.0", new Set(), true).map(({ path, on }) => [path, on]).filter(([path]) => ["board.clients", "logs.feedback"].includes(path)).toSorted(), [["board.clients", false], ["logs.feedback", false]]);
 });
 
 test("an upgrade is told of once by sync, explained until it is committed, and by its version after", () => {
   const { git, wf } = project(without("ids", "logs.feedback", "board.clients"));
-  assert.match(wf("docs", "sync").stdout, /This upgrade brought 4 settings/);
+  assert.match(wf("docs", "sync").stdout, /This upgrade brought 5 settings/);
   assert.doesNotMatch(wf("docs", "sync").stdout, /This upgrade/);
   const said = wf("config", "new");
   assert.equal(said.status, 0, said.stderr);
-  assert.match(said.stdout, /4 settings are new after v2\.20\.0/);
+  assert.match(said.stdout, /5 settings are new after v2\.20\.0/);
   assert.match(said.stdout, /Reserve ID numbers on GitHub\n {2}ids\.shared, new in v2\.21\.0\n[^\n]*\n {2}- true: On\.[^\n]*\n {2}- false: Off\.[^\n]*\n {2}Default: true\./);
   assert.match(said.stdout, /4 more belong to a feature that is off: [^\n]*Who your clients are/);
   git("add", "-A");
@@ -85,6 +85,25 @@ test("an upgrade is told of once by sync, explained until it is committed, and b
   assert.match(wf("config", "new", "v2.20.0").stdout, /ids\.shared/);
   assert.equal(wf("config", "new", "soon").status, 2);
   assert.equal(wf("config", "new", "2.1.0", "x").status, 2);
+});
+
+test("a setting for a project with no test-data spec is new to one that has none, and never named where a spec decides", () => {
+  const old = without("tracks.proof");
+  for (const [what, testdata, spec, told] of [["test data off", "off", "", true], ["a spec left from before it was off", "off", "# Test data\n", true], ["test data on, and no spec", "on", "", true], ["a spec", "on", "# Test data\n", false]]) {
+    const { root, wf } = project(old, { project: "demo", areas: [{ id: "uplink", prefix: "GM", docs: "docs/uplink" }], features: { testdata } });
+    mkdirSync(join(root, "docs/uplink/test-data"), { recursive: true });
+    writeFileSync(join(root, "docs/uplink/test-data/README.md"), spec);
+    const page = JSON.parse(wf("config", "--ask", "checks", "--new", "2.43.0").stdout);
+    assert.equal(page.features.flatMap(({ fields }) => fields).find(({ id }) => id === "tracks.proof").since, told ? "2.44.0" : undefined, what);
+    const said = [wf("config", "new").stdout, wf("docs", "sync").stdout].join("\n");
+    if (told) assert.match(said, /\n {2}tracks\.proof, new in v2\.44\.0\n[^]*Default: "warn"\.[^]*This upgrade brought [^\n]*: When nothing shows a requirement works/, what);
+    else assert.doesNotMatch(said, /When nothing shows|tracks\.proof/, what);
+  }
+});
+
+test("the words for tracks.proof at fail allow what the chunk end does: a line left for a person, or to a later chunk", () => {
+  const { options } = MORE.find(({ path }) => path === "tracks.proof");
+  assert.match(options.fail.line, /left for a person or a later chunk$/);
 });
 
 test("the page marks what is new, opens on it, and shows one it has no control for as it is", () => {

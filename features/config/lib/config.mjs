@@ -3,7 +3,7 @@
 // location (K0: an installed kit lives elsewhere).
 
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, posix } from "node:path";
 
@@ -13,7 +13,7 @@ import { git } from "../../../shared/process.mjs";
 import { refProblems } from "./refs.mjs";
 import { MAPS, typeProblems } from "./types.mjs";
 import { FEATURE_IDS, SWITCH } from "../../index.mjs";
-import { realWithinOf, relativeInside } from "../../../shared/files.mjs";
+import { realWithin, realWithinOf, relativeInside } from "../../../shared/files.mjs";
 import { gitProgram } from "../../../shared/shell.mjs";
 import { KIT_ROOT } from "../../../shared/kit.mjs";
 
@@ -146,6 +146,11 @@ export const CHOICES = {
     off: "nothing is asked",
     suggest: "wf ready chunk asks for a plan to be offered where one may help, and skipping it holds nothing up",
     mandatory: "wf ready chunk and wf done chunk fail while the chunk has neither a plan nor a reason for none",
+  },
+  "tracks.proof": {
+    off: "nothing is said",
+    warn: "each line is named, and neither the chunk end nor doc:check fails for it",
+    fail: "the chunk end and doc:check fail until a test or a person shows each line, or a row leaves it to a walk or a later open chunk",
   },
   "review.gates.commit": {
     off: "no review at a commit; the review stays at chunk end and, with review.gates.pr, at each pull request",
@@ -301,6 +306,12 @@ export const readText = (file) => lf(readFileSync(file, "utf8"));
 
 /** A reader of the project's files by their path in it: a file's text, "" when there is none. */
 export const projectReader = (root) => (path) => (existsSync(join(root, path)) ? readText(join(root, path)) : "");
+
+/** projectReader, for a file a step also writes: one that a link leads out of the project to is not there, as `project` leaves it out. */
+export const insideReader = (root) => {
+  const read = projectReader(root);
+  return (path) => (!path || (existsSync(join(root, path)) && realWithin(root, join(root, path)) === null) ? "" : read(path));
+};
 
 /** The top of the git work tree that holds `cwd`. */
 export function projectRoot(cwd = process.cwd()) {
@@ -478,7 +489,7 @@ export const LIST_FILES = ["ls-files", "-z", "--cached", "--others", "--exclude-
  * Everything a script needs about the project: its root, config, files, and a
  * cached reader. A file deleted but not yet staged is left out, since git
  * still lists it, and so is a submodule. `start` gives a file's first 256
- * bytes, read each time, for a look at its first line. `links` holds the files that are symbolic links, which a
+ * bytes, read each time, for a look at its first line, and `size` how many bytes it has in all. `links` holds the files that are symbolic links, which a
  * step that writes must leave alone: one can point outside the project.
  */
 export function project(cwd = process.cwd()) {
@@ -532,7 +543,8 @@ export function projectWith(root, config) {
       closeSync(file);
     }
   };
-  return { root, config, tracked, files, start, links };
+  const size = (path) => statSync(realPath(path)).size;
+  return { root, config, tracked, files, start, size, links };
 }
 
 /** The screens.* keys before v0.87.0, which screens.runs replaced; a project still setting one is told what to write. */

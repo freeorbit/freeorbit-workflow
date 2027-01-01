@@ -3,8 +3,10 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
+import { namedInCode, testsIn } from "../../proof/lib/cites.mjs";
+import { chunkChecks } from "../../proof/lib/trace.mjs";
 import { specIds } from "../lib/index.mjs";
-import { testsIn, trace, traceLines } from "../lib/trace.mjs";
+import { chunkLines, chunkSpec, chunkTrace, trace, traceLines } from "../lib/trace.mjs";
 
 const DIR = "docs/plugins/uplink/test-data";
 const config = merge(DEFAULTS, { areas: [{ id: "uplink", prefix: "GM", docs: "docs/plugins/uplink" }], stories: { files: ["docs/plugins/*/user-stories.md"] } });
@@ -81,7 +83,6 @@ test("a Python test is its decorators, the comments above them, and its body, ne
 });
 
 test("a line cited in a test_*.py file is proven wherever the file is, and a heading's citation above a blank line is not", async () => {
-  const { namedInCode } = await import("../lib/trace.mjs");
   const texts = { "apps/tower/test_terms.py": "# Terms (GM-03.1)\n\n# GM-03.2\ndef test_terms():\n    pass\n" };
   const named = namedInCode({ tracked: Object.keys(texts), files: (path) => texts[path] }, { tests: true });
   assert.deepEqual([named.has("GM-03.1"), named.has("GM-03.2")], [false, true]);
@@ -106,7 +107,6 @@ const strict = merge(config, { testdata: { chunkScope: "all" } });
 const story = (id, lines) => `### ${id}. A story\n\nAs a user, I want it.\n\nAcceptance:\n\n${lines.map((l) => `- ${l}`).join("\n")}\n`;
 
 test("a chunk's acceptance lines and rules: proven, walk, left to a later chunk, disputed, or proven by nothing; check rows are counted, never gated", async () => {
-  const { chunkChecks, chunkLines } = await import("../lib/trace.mjs");
   const texts = {
     [STORIES]: [story("GM-06", ["Shown", "Needs CH-14's code", "Nothing proves it", "Removed (2026-11-14).", "Walked before"]), story("GM-07", ["Looks right"]), story("GM-08", ["Cannot hold"]), story("GM-30", ["Another chunk's"])].join("\n"),
     [`${DIR}/flow.md`]: [
@@ -118,7 +118,7 @@ test("a chunk's acceptance lines and rules: proven, walk, left to a later chunk,
     ].join("\n"),
     "crates/a/src/lib.rs": "#[test]\n// GM-06.1, C-GM-01\nfn shown() {}\n",
   };
-  const found = chunkChecks({ config: strict, tracked: Object.keys(texts), files: (p) => texts[p] ?? "" }, "37d", ["GM-06", "GM-07", "GM-08"], { open: ["37d", "CH-14", "CH-37a"], done: ["19j"] });
+  const found = chunkChecks({ config: strict, tracked: Object.keys(texts), files: (p) => texts[p] ?? "" }, "37d", ["GM-06", "GM-07", "GM-08"], { open: ["37d", "CH-14", "CH-37a"], done: ["19j"], spec: chunkSpec });
   const ids = (list) => list.map((each) => each.id);
   assert.deepEqual(ids(found.proven), ["GM-06.1", "GM-06.5"], "a walk signed off in an earlier chunk is not asked again; a removed line is no line");
   assert.deepEqual(ids(found.walk), ["GM-07.1"]);
@@ -135,7 +135,6 @@ test("a chunk's acceptance lines and rules: proven, walk, left to a later chunk,
 });
 
 test("a By that names no open chunk, or walked a chunk not done, proves nothing; a lane can be named; only a test or a scenario proves", async () => {
-  const { chunkChecks, chunkTrace } = await import("../lib/trace.mjs");
   const texts = {
     [STORIES]: story("GM-06", ["Typo", "Not walked yet", "A lane's", "Named in app code", "Named in a fixture", "In a test file"]),
     [`${DIR}/flow.md`]: ["| Line | By |", "| --- | --- |", "| GM-06.1 | CH-99 |", "| GM-06.2 | walked 37d |", "| GM-06.3 | CH-01-fe |"].join("\n"),
@@ -144,7 +143,7 @@ test("a By that names no open chunk, or walked a chunk not done, proves nothing;
     "tests/flow.spec.ts": "test('x', () => {}) // GM-06.6\n",
   };
   const ctx = { config: strict, tracked: Object.keys(texts), files: (p) => texts[p] ?? "" };
-  const found = chunkChecks(ctx, "37d", ["GM-06"], { open: ["37d", "CH-01-fe"], done: ["19j"] });
+  const found = chunkChecks(ctx, "37d", ["GM-06"], { open: ["37d", "CH-01-fe"], done: ["19j"], spec: chunkSpec });
   assert.deepEqual(found.proven.map((each) => each.id), ["GM-06.6"]);
   assert.deepEqual(found.later.map((each) => each.id), ["GM-06.3"]);
   assert.deepEqual(found.unproven.map((each) => [each.id, each.bad ?? ""]), [
@@ -160,14 +159,13 @@ test("a By that names no open chunk, or walked a chunk not done, proves nothing;
 });
 
 test("the chunk end holds high-risk lines to a proof and counts the low-risk ones; chunkScope all holds every line; a proof row is honoured for either", async () => {
-  const { chunkChecks, chunkLines } = await import("../lib/trace.mjs");
   const risky = (id, lines, risk = "") => `### ${id}. A story\n\nAs a user, I want it.\n\n${risk ? `${risk}\n\n` : ""}Acceptance:\n\n${lines.map((l) => `- ${l}`).join("\n")}\n`;
   const texts = {
     [STORIES]: [risky("GM-06", ["Low, no test", "High, no test. Risk: high (privacy)", "Low, walked by hand", "Low, cited", "Low, a row that proves nothing"]), risky("GM-07", ["Whole story high"], "Risk: high (money)")].join("\n"),
     [`${DIR}/flow.md`]: ["| Line | By |", "| --- | --- |", "| GM-06.3 | walk |", "| GM-06.5 | CH-99 |"].join("\n"),
     "crates/a/src/lib.rs": "#[test]\n// GM-06.4\nfn cited() {}\n",
   };
-  const run = (cfg) => chunkChecks({ config: cfg, tracked: Object.keys(texts), files: (p) => texts[p] ?? "" }, "37d", ["GM-06", "GM-07"], { open: ["37d"], done: [] });
+  const run = (cfg) => chunkChecks({ config: cfg, tracked: Object.keys(texts), files: (p) => texts[p] ?? "" }, "37d", ["GM-06", "GM-07"], { open: ["37d"], done: [], spec: chunkSpec });
   const ids = (list) => list.map((each) => each.id);
   const found = run(config);
   assert.deepEqual(ids(found.unproven), ["GM-06.2", "GM-06.5", "GM-07.1"], "a tagged line, a line of a story tagged whole, and a row that names no open chunk");

@@ -7,9 +7,10 @@ import { addDecision, decisionFiles } from "../../../docs/lib/logs/decisions.mjs
 import { addQuestion, askedOn } from "../../../docs/lib/logs/questions.mjs";
 import { CHUNK_ID } from "../../../docs/lib/lanes.mjs";
 import { stillToDo } from "../buildorder.mjs";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { proofPath, withWalks } from "../../../docs/lib/logs/proof.mjs";
+import { changeInside } from "../../../../shared/files.mjs";
 import { git } from "../../../../shared/process.mjs";
 import { ACCEPTANCE_ID } from "../../../docs/lib/ids/ids.mjs";
 import { lf } from "../../../config/lib/config.mjs";
@@ -479,9 +480,7 @@ export function recordAnswers(root, config, spec, record, date, later = [], done
     try {
       // proofPath refuses a chunk that is no chunk's id, so a page's chunk can name no path outside the folder.
       const path = proofPath(config, spec.chunk);
-      const file = join(root, path);
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, withWalks(existsSync(file) ? lf(readFileSync(file, "utf8")) : "", spec.chunk, walks));
+      changeInside(root, path, (text) => withWalks(lf(text), spec.chunk, walks));
       lines.push(`${[...walks.keys()].join(", ")}: the walk${walks.size === 1 ? "" : "s"} kept in ${path}`);
     } catch (err) {
       lines.push(`the walks: not recorded: ${err.message}`);

@@ -4,6 +4,46 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.44.0: how each promise was checked is kept without test data too
+
+With test data off, or on with no test-data spec, `npx wf done chunk` passed without a word on the acceptance lines nothing shows, and how the others were checked was written nowhere. Now it names each line nothing shows, and writes how each line was shown. Where an area has a test-data spec, what is checked and written does not change, but for the fixes below; the settings page and the synced docs gain words.
+
+### Upgrading
+
+1. Pin `v2.44.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. **With a test-data spec,** in an area with a docs folder and while testdata is on: nothing changes in what is checked or written but the fixes at the end, and there is nothing to set. `docs/workflow/` and the settings page say what holds with no spec, and name `tracks.proof`, which does nothing here.
+3. **With testdata off, or no spec:** `npx wf done chunk` writes `docs/log/proof/<chunk>.md`. Commit it with the chunk. It warns of each acceptance line nothing shows, whatever its risk, and holds nothing up. The first chunk may name nearly all its lines, since nothing asked for them before. For each, do one of these:
+   - name it in the test that already shows it, in the test's name or a comment, in any language, each ID whole: of "GM-01.2 to 4" only GM-01.2 is read. `docs/workflow/four-steps.md` says which files count as tests;
+   - have the owner sign it off by its ID on the sign-off page;
+   - give it a row under `## Lines no test shows` in the chunk's proof file, `| Line | By |`, with `walk` or a later open chunk.
+
+   An area has a spec once its docs folder has a `test-data/README.md`. A `test-data/` folder that has tables but no `README.md`, or an empty one, counts as no spec, so the `walk`, chunk, rule, and dispute rows in it are no longer read: add the file to keep being judged by them. With testdata off, no `test-data/` folder is read. `docs/workflow/four-steps.md` has the rules, under Acceptance lines proven.
+4. To hold the chunk until each line is shown, set `tracks.proof` to `"fail"`; to hear nothing of it, `"off"`. Everyone upgrades first, as an older kit refuses a setting it does not know.
+5. Chunks already done are left alone: a follow-up to one with no proof file is not held, doc:check does not name it, and `npx wf evidence` says "Not known" with nothing missing. A chunk that a branch not yet merged moved to the done list gets a warning.
+6. **With `board.proof` on, and no spec:** each chunk closed from now on adds how its lines were checked to its stories' pinned comments, which may notify the people following them. `npx wf board plan` lists the edits first. Everyone upgrades together, the board's CI job too: a sync on an older version puts other words there.
+
+### Added
+
+- **`tracks.proof`:** `"off"`, `"warn"`, the default, or `"fail"`: what an acceptance line nothing shows does at `npx wf done chunk` and at doc:check, where no test-data spec decides.
+- **WARN,** beside OK, FAIL, SKIP, and BYPASS, in what `npx wf done` prints: something to look at that holds nothing up.
+- **A sign-off counts by itself** there, in whichever chunk or lane of the story it was given, or on a page for the whole chunk its lanes are of. An objection stands over a test until the line is signed off again, and over a sign-off of the same day in another chunk; the message names the page that holds it. A sign-off that says neither done nor object, or has no real date, leaves the line open until its row is put right.
+- **A line left to a later chunk** there is asked about when that one closes, whichever story it builds: at its chunk end, in doc:check, and on its evidence page. One left to a chunk built in lanes is asked about once every lane is closed.
+- **A follow-up** there is held only for a line its chunk's proof file says was shown, and nothing shows any more. It warns of the others still open. After a spec is gone, what the file says a person showed, or a rule's test that is still there, stands.
+
+### Changed
+
+- **`npx wf evidence --chunk <id>`** there reads each line of an open chunk, or of one this branch closed, from the code as it is now. It names those nothing shows, so what the agent shows you with a chunk's pull request names them too, and it asks for `npx wf done chunk <id>` again where the proof file says otherwise. The page of a chunk done before counts a line that a test, or another chunk, has shown since, and names one its file says was shown and nothing shows any more.
+- **doc:check** there looks at each chunk the branch moved to the done list, as it did only with a spec: one whose proof file leaves a line out, or says that nothing shows one. With `tracks.proof` at `"fail"`, a chunk closed at `"warn"`, or by hand, does not pass in CI until each line is shown.
+- **The board** there takes a line's latest sign-off, in whichever chunk of the story it was given, over a row that says otherwise, and a test that names the line now over one that shows nothing. On a finished story, a line nothing checked reads "Not checked on its own.", or "Not checked yet." when it is marked high-risk.
+- **The question about the walk checks,** which `npx wf done chunk` asks, comes there only while a line waits for the owner to try it.
+- **`npx wf testdata trace --chunk` and `npx wf testdata proof`** go by the same rules while no area has a spec. With testdata off they still refuse, and now say which two commands to use instead.
+
+### Fixed
+
+- **A proof file that is a link out of the project,** or in a folder that is one, is refused by `npx wf done chunk`, `npx wf testdata proof` and `sentences`, and `npx wf ask record`, in every project. They wrote through it, over a file outside the project.
+- **`npx wf testdata trace --chunk`** prints a line's words, and its By, without the characters that move a terminal, in every project.
+- **doc:check** no longer reads a date to come, or a story ID, in the name of a test that a proof file quotes, in every project. It failed on a file that `npx wf done chunk` had just written, such as for a test named "refuses a card that expires 2030-06-30".
+
 ## v2.43.0: the client sees each promise apart from how it was checked
 
 In the pinned comment, an acceptance line and how it was checked were two points of one list, in the same black text, and hard to tell apart. Now the criteria come first, alone, and how each was checked has a part of its own.

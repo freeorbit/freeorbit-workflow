@@ -10,6 +10,9 @@ import { DONE, NOTES, ORDER, RUNS, done, order, plan, repo, row } from "./fixtur
 
 const PROOF = "docs/log/proof/CH-02.md";
 const proof = (...rows) => withPart("", "CH-02", `Stories: GM-01.\n\n### Story GM-01\n\n| Line | How it was proven | By |\n| --- | --- | --- |\n${rows.map(([line, how, by]) => `| GM-01.${line} | ${how} | ${by} |`).join("\n")}`);
+/** The test file with only the first line in it, and with none, for a chunk closed with the others shown by no test. */
+const CITED = { "tests/sign-in.sh": "# GM-01.1\n" };
+const UNCITED = { "tests/sign-in.sh": "true\n" };
 const PROVEN = proof([1, "test", '"a code" in t.py:2'], [2, "walked", "Sam"], [3, "later", "CH-03"]);
 
 /** The chunk's page made: the exit code, what was printed, and the page. With no environment, so CI's own repository is not the project's. */
@@ -23,7 +26,7 @@ const missing = ({ lines }) => lines.filter((line) => line.startsWith("- "));
 const closed = { [ORDER]: order(row("CH-03", { stories: "None" })), [DONE]: done(row("CH-02", { status: "Done", client: "You can sign in." })) };
 
 test("a chunk that is whole says each part in plain words, and that nothing is missing", () => {
-  const run = made(repo({ files: { ...closed, [PROOF]: PROVEN, "docs/ch-02-x.md": `${plan("Move", "Done")}${RUNS}| 2026-12-30 | test | The move | It took 4 minutes | nothing |\n` } }));
+  const run = made(repo({ files: { ...closed, [PROOF]: PROVEN, ...CITED, "docs/ch-02-x.md": `${plan("Move", "Done")}${RUNS}| 2026-12-30 | test | The move | It took 4 minutes | nothing |\n` } }));
   assert.equal(run.code, 0);
   assert.deepEqual(run.lines, [
     "CH-02: Sign in",
@@ -45,12 +48,12 @@ test("a chunk that is whole says each part in plain words, and that nothing is m
 test("what is missing comes from each part, by name, and a bypass shows with test data off", () => {
   const walks = new Map([["GM-01.2", { chunk: "CH-02", verdict: "object", who: "Sam, owner", date: "2026-12-30", note: "It signed me out" }]]);
   const text = withBypass(withWalks(proof([1, "not proven", "nothing cites it"], [2, "test", "t.py"], [3, "walk", "on the sign-off page"]), "CH-02", walks), "CH-02", { who: "sam", date: "2026-12-30", reason: "Only CI has the device" });
-  const run = made(repo({ files: { ...closed, [PROOF]: text, "docs/ch-02-x.md": `${plan("Move", "Now", "Later: after 1.1")}${RUNS}| 2026-12-30 | test | The move | | nothing |\n`, "docs/runbooks/ch-02-go.md": "# Go\n", "docs/log/open-questions.md": "# Open\n\n## CH-02: Sign in\n\n| ID | Question | Needs | From | Story | Raised |\n| --- | --- | --- | --- | --- | --- |\n| Q-012 | How long is a code good for? | owner | dev | GM-01 | 2026-12-01 |\n" } }));
+  const run = made(repo({ files: { ...closed, [PROOF]: text, ...UNCITED, "docs/ch-02-x.md": `${plan("Move", "Now", "Later: after 1.1")}${RUNS}| 2026-12-30 | test | The move | | nothing |\n`, "docs/runbooks/ch-02-go.md": "# Go\n", "docs/log/open-questions.md": "# Open\n\n## CH-02: Sign in\n\n| ID | Question | Needs | From | Story | Raised |\n| --- | --- | --- | --- | --- | --- |\n| Q-012 | How long is a code good for? | owner | dev | GM-01 | 2026-12-01 |\n" } }));
   assert.match(said(run, "Checks"), /^0 of 3 promises checked\. The full check was bypassed by sam on 2026-12-30: Only CI has the device$/);
   assert.deepEqual(missing(run), [
-    "- Settle GM-01.2, which someone objected to on the sign-off page",
+    "- Settle GM-01.2, which someone objected to on CH-02's sign-off page, then have it signed off again there, or on a later day",
     "- Ask the owner to try GM-01.3 by hand and sign off",
-    "- Prove GM-01.1, which nothing shows yet: a test that cites it, or a walk by hand",
+    "- Prove GM-01.1, which nothing shows yet: a test that names it, a walk by hand, or a row that leaves it to a later open chunk",
     "- Put right the run at docs/ch-02-x.md:16: it says nothing under What happened",
     "- Write up what happened when docs/runbooks/ch-02-go.md was followed, under ## Runs, or write \"Not followed\" there",
     "- Put right the Status of W-GM-01 in the plan: the chunk is done, and they say otherwise",
@@ -248,9 +251,9 @@ test("the plan's part follows the setting: a gap under mandatory, and left out u
 
 test("a line someone objected to is missing before the rest of the proof is written, and a disputed or overdue one after", () => {
   const walks = new Map([["GM-01.2", { chunk: "CH-02", verdict: "object", who: "Sam", date: "2026-12-30", note: "Wrong price" }]]);
-  assert.deepEqual(missing(made(repo({ files: { [PROOF]: withWalks("", "CH-02", walks) } }))), ["- Settle GM-01.2, which someone objected to on the sign-off page"]);
-  const run = made(repo({ files: { [ORDER]: order(), [DONE]: done(row("CH-02", { status: "Done" }), row("CH-03", { status: "Done" })), [PROOF]: proof([1, "disputed", "G-GM-01"], [2, "later", "CH-03"], [3, "not checked", "low risk"]) } }));
-  assert.deepEqual(missing(run), ["- Settle GM-01.1, whose words are in dispute", "- Say how GM-01.2 was checked: it was left to a chunk that is now done"]);
+  assert.deepEqual(missing(made(repo({ files: { [PROOF]: withWalks("", "CH-02", walks) } }))), ["- Settle GM-01.2, which someone objected to on CH-02's sign-off page, then have it signed off again there, or on a later day"]);
+  const run = made(repo({ files: { [ORDER]: order(), [DONE]: done(row("CH-02", { status: "Done" }), row("CH-03", { status: "Done" })), [PROOF]: proof([1, "disputed", "G-GM-01"], [2, "later", "CH-03"], [3, "not checked", "low risk"]), ...UNCITED } }));
+  assert.deepEqual(missing(run), ["- Settle GM-01.1, whose words are in dispute", "- Say how GM-01.2 was checked: it was left to a chunk that is not open now"]);
   assert.equal(said(run, "Checks"), "0 of 3 promises checked. 1 of low risk, which nothing checked.");
 });
 
@@ -271,10 +274,10 @@ test("a review put off, a pull request with none, and a build only its follow-up
   assert.doesNotMatch(said(made(project), "Code review"), /put off/, "a later run on any branch covers it");
 });
 
-test("test data says when nothing is traced, and which of the client's sentences are still to write; an open chunk's screens are asked for nothing", () => {
+test("with no spec test data has nothing to say and the code is read; with one, it says which of the client's sentences are still to write; an open chunk's screens are asked for nothing", () => {
   const on = (files, more = {}) => made(repo({ files: { "docs/uplink/screens.md": "# Screens\n\n| Frame | Stories | Reach |\n| --- | --- | --- |\n| `code` | GM-01 | none, CH-02: later |\n", "docs/design/built/uplink/code.png": "x", ...files }, config: { features: { board: "on", testdata: "on", review: "off", screens: "on" }, screens: { scope: "x.mjs" }, design: { screens: "screens.md", built: "docs/design/built" }, ...more } }));
   const bare = on({});
-  assert.equal(said(bare, "Checks"), "How its lines were checked is not kept, with no test-data spec in this project.");
+  assert.equal(said(bare, "Checks"), "3 of 3 promises checked: 3 by a test.");
   assert.deepEqual(missing(bare), []);
   assert.match(bare.page, /\| code \| GM-01 \| waits on CH-02 \| \[docs\/design\/built\/uplink\/code\.png\]/);
   const traced = on({ "docs/uplink/test-data/README.md": "# Test data\n", "tests/test_a.py": "# GM-01.1\ndef test_a():\n    assert True\n" }, { board: { boardId: "42", proof: "steps" } });

@@ -84,6 +84,7 @@ freeorbit-workflow/
 │   ├── config/                 always on: the config, defaults, schema, descriptions
 │   ├── docs/                   always on: sync, check, facts, find, the index, IDs, decisions, questions, lanes, extensions
 │   ├── tracks/                 always on: ready, done, their lane gates, signoffs
+│   ├── proof/                  always on: how a chunk's acceptance lines are shown, which testdata's trace builds on
 │   ├── checks/                 always on: wf check, its groups and remembered passes
 │   ├── git/                    always on: branch hooks, refs, a branch's changes, .github files; commit, pull-request, handoff skills
 │   ├── setup/                  always on: init, doctor, tools, ai:sync; workflow-init, workflow-doctor skills

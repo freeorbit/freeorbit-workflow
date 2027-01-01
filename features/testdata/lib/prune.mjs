@@ -18,7 +18,7 @@ import { cellsOf, isSeparator } from "../../docs/lib/table.mjs";
 import { chunkRows, storiesIn } from "../../docs/lib/shape.mjs";
 import { CHECK_OR_RULE_IN_TEXT, TEXT } from "../../docs/lib/ids/ids.mjs";
 import { areaSpec, bare, specIds } from "./index.mjs";
-import { namedInCode } from "./trace.mjs";
+import { namedInCode } from "../../proof/lib/cites.mjs";
 
 /** The stories the done list's chunks built. */
 export function builtStories(doneText) {
