@@ -4,7 +4,7 @@
 import { list } from "./blocks.mjs";
 import { TEMPLATES } from "./templates.mjs";
 
-export const SPEC_FIELDS = ["$schema", "id", "title", "template", "intro", "chunk", "from", "live", "steps", "off", "on", "sections", "blocks", "verdicts", "prompt", "rankId", "why", "noPick", "recommended", "modifiers", "more", "for", "local", "model", "asked", "open", "notes"];
+export const SPEC_FIELDS = ["$schema", "id", "title", "template", "intro", "chunk", "from", "live", "steps", "off", "on", "sections", "blocks", "verdicts", "prompt", "rankId", "why", "noPick", "recommended", "modifiers", "more", "for", "local", "model", "asked", "open", "topics", "guide", "setup"];
 export const QUESTION_FIELDS = ["id", "text", "type", "options", "recommended", "why", "noPick", "role", "group", "look", "detail", "chunk", "pictures", "compare", "pins", "other", "defer", "record", "explain", "showIf", "owners", "scale", "rows", "items", "edits", "fields", "switch", "step", "cells", "columns", "table", "more"];
 export const OPTION_FIELDS = ["id", "label", "why", "preview", "kind", "glyph"];
 export const PICTURE_FIELDS = ["image", "label", "name", "boxes"];

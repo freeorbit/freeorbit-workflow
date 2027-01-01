@@ -17,7 +17,7 @@
   let panel = null;
   function trySend() {
     if (sent && receiptShown) return;
-    if (settings) return (stepped && nextStep()) || settingsGap() ? undefined : send();
+    if (settings) { settingsSend(); return; }
     const open = qs.filter(isOpen);
     if (!open.length) return send();
     panel?.remove();
@@ -57,20 +57,26 @@
     if (!served) { copyAnswers(); return; }
     sendBtn.disabled = true;
     sendState("sending", "Sending…");
+    // What is sent is what stood when it was pressed: on a settings page a person agreed to what the last look listed, so
+    // what changes while it is under way, or before it is tried again, never goes with it.
+    const agreed = settings ? structuredClone(A) : null;
+    const asAgreed = () => S.sameJson(A, agreed);
+    const posting = settings ? payload() : null;
     // On a team server, every answer not saved yet is saved first, so the send carries it.
     const held = await collabFlush();
     if (held) { sendBtn.disabled = false; sendState("error", held); toast(held); return; }
     try {
-      const res = await fetch(`/__ask/${encodeURIComponent(key)}/answers/${encodeURIComponent(spec.id)}`, { method: "POST", headers: { "Content-Type": "application/json", "X-WF-Token": token }, body: JSON.stringify(payload()) });
+      const res = await fetch(`/__ask/${encodeURIComponent(key)}/answers/${encodeURIComponent(spec.id)}`, { method: "POST", headers: { "Content-Type": "application/json", "X-WF-Token": token }, body: JSON.stringify(posting ?? payload()) });
       const body = await res.json().catch(() => ({}));
       sendBtn.disabled = false;
+      if (settings && body.refused) { sendState("error", "Not sent"); settingsRefused(body); return; }
       if (!res.ok) { sendState("error", `Not sent: ${body.error ?? res.status}`); toast(`Not sent: ${body.error ?? res.status}`); return; }
       retry = 0;
       clearTimeout(retryTimer);
       retryTimer = null;
       sent = true;
       sendState("sent", `Sent · ${clock()}`);
-      showReceipt(body);
+      showReceipt(body, agreed);
     } catch {
       sendBtn.disabled = false;
       retry++;
@@ -78,8 +84,8 @@
       sendState("error", `Can't reach the server; your answers are kept here. Trying again in ${wait} s.`);
       clearTimeout(retryTimer);
       retryTimer = setTimeout(() => {
-        // A set-up is sent from its last step, which shows it all, so one gone back to is not sent behind the person's back.
-        if (stepped && (stepAt < STEPS.length || settingsGap())) sendState("error", "Not sent yet: send it from the last step.");
+        retryTimer = null;
+        if (settings && !asAgreed()) sendState("error", "Not sent. You changed something since, so look it over and send it again.");
         else send();
       }, wait * 1000);
     }
@@ -88,11 +94,11 @@
   const RECEIPT_FOLD = 8;
   const questionsView = h("div");
   const receiptView = h("div", { class: "receipt", hidden: true, tabindex: "-1" });
-  function showReceipt(result) {
+  function showReceipt(result, posted = null) {
     receiptShown = true;
     const open = result?.open ?? qs.filter(isOpen).map((q) => q.id);
     const next = nextAsk();
-    if (settings) return settingsReceipt(next);
+    if (settings) return settingsReceipt(next, posted ?? A);
     // Past RECEIPT_FOLD plain agreements, the answers that say more come first and the agreements fold away.
     const agreed = live().filter((q) => S.asRecommended(q, A[q.id]));
     const fold = agreed.length > RECEIPT_FOLD && agreed.length < live().length;
@@ -112,14 +118,16 @@
       fold ? h("details", { class: "agreed" }, h("summary", null, `${agreed.length} as recommended`), h("ol", null, agreed.map(line))) : null].filter(Boolean));
     receiptShow();
   }
-  /** The receipt in the questions' place, and the draft gone, as it was sent. */
-  function receiptShow() {
+  /** The receipt in the questions' place, and the draft gone, as it was sent; `keep` for one that holds more than was. */
+  function receiptShow(keep = false) {
     questionsView.hidden = true;
     receiptView.hidden = false;
     footer.hidden = true;
     scrollTo({ top: 0 });
     receiptView.focus();
-    local.drop(draftKey);
+    // Kept again, as newer than what was sent, so the page opens on it.
+    if (keep) local.set(draftKey, { at: new Date().toISOString(), answers: A });
+    else local.drop(draftKey);
   }
   function hideReceipt() {
     receiptShown = false;

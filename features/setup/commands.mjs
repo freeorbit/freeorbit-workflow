@@ -51,7 +51,7 @@ export const commands = {
       return runSetupPage(projectRoot(), [file, ...rest]);
     }
     if (!file || file.startsWith("--")) {
-      console.log("Usage: wf init --ask | wf ask page -, then wf init --from setup [--write]; wf init <answers.json> [--dry-run]; or wf init --survey [--json], what an existing repository already does.");
+      console.log("Usage: wf init --ask | wf ask page -, then wf init --from settings [--write]; wf init <answers.json> [--dry-run]; or wf init --survey [--json], what an existing repository already does.");
       return 2;
     }
     const { readJsonFile } = await import("../../shared/json.mjs");

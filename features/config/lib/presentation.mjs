@@ -21,20 +21,20 @@ export const ROWS = [
     settings: [
       {
         path: "project", label: "Project name",
-        line: "Shown at the top of AGENTS.md, the instructions every agent reads first.",
+        line: "The title in AGENTS.md, the instructions every agent reads first. Without a name, the kit cannot write that file.",
         placeholder: "Acme Notes",
       },
       {
         path: "team", label: "Who answers the agent's questions",
-        line: "Decides who each question goes to, and whether finished work waits for someone's answer before it is merged.",
+        line: "Who each question goes to, and whether a merge waits for the answer. With several people, every role needs someone who holds it.",
         options: {
-          solo: { label: "One person", line: "You answer everything; nothing waits for anyone else" },
+          solo: { label: "One person", line: "You answer everything, and nothing waits; only one person can be listed" },
           team: { label: "Several people", line: "Each question goes to whoever has that role; a merge waits for it" },
         },
       },
       {
         path: "kind", label: "What kind of project this is",
-        line: "Pick the closest. App has ready-made steps for the agent; the others only give it written advice so far.",
+        line: "Pick the closest. App has ready-made steps; the others give the agent written advice. One part of the product can have its own kind.",
         options: {
           app: { label: "App", line: "Tested against what users should be able to do" },
           "domain-product": { label: "Expert-led product", line: "Also tested against an expert's knowledge and source documents" },
@@ -70,10 +70,10 @@ export const ROWS = [
     line: "The agent reviews code for security, structure, and speed, and tracks each fault it finds.",
     settings: [
       {
-        path: "review.gates.chunk", label: "Review needed to finish a chunk",
-        line: "A chunk is one planned piece of work. This is the review the agent must do before the chunk can be closed.",
+        path: "review.gates.chunk", label: "Code review at the end of a chunk",
+        line: "A chunk is one planned piece of work. Choose whether it needs a light or a deep review before it can be closed, or you are asked.",
         options: {
-          choose: { label: "Ask each time", line: "The agent asks you; you can also put the review off and close it" },
+          choose: { label: "Ask each time", line: "The agent asks you; after the first review, you can also put one off" },
           light: { label: "Light review or deeper", line: "The agent must read at least the changes; it cannot be put off" },
           deep: { label: "Deep review", line: "The agent must read every changed file in full; this costs more" },
         },
@@ -154,7 +154,7 @@ export const ROWS = [
       },
       {
         path: "design.size", label: "Window size for designs, in pixels",
-        line: "Width and height. Exported pictures must match the width. A web app also opens at this size by default.",
+        line: "Width and height. Exported pictures must be this wide and at least this tall. A web app opens at it too, unless it has a size of its own.",
         placeholder: "1440, 900",
       },
     ],
@@ -165,7 +165,7 @@ export const ROWS = [
     settings: [
       {
         path: "screens.scope", label: "Script that finds the affected screens",
-        line: "A JavaScript file that lists the screens a change affects. The agent can write it for you. Screen reviews cannot start without it.",
+        line: "A JavaScript file that lists the screens a change affects. The agent can write it. Screen checks need it, and turn on by themselves with it.",
         placeholder: "scripts/screen-scope.mjs",
       },
       {
@@ -196,7 +196,7 @@ export const ROWS = [
     settings: [
       {
         path: "app.kind", label: "What kind of app you are building",
-        line: "Decides how an agent starts and controls your app. Each kind asks for its own settings below.",
+        line: "Decides how an agent starts and controls your app, and which other settings apply. Screen checks of a desktop app cannot use No window.",
         options: {
           tauri: { label: "Tauri desktop app", line: "Opens your debug build in a window; works on Linux only for now" },
           web: { label: "Web app", line: "Starts your servers and opens the site in Chromium" },
@@ -204,12 +204,12 @@ export const ROWS = [
       },
       {
         path: "app.name", label: "Short name for the test app",
-        line: "Names the test app's processes and temporary folders. An agent cannot start the app without it.",
+        line: "Names the test app's processes and temporary folders. Use letters, digits, - and _ only. An agent cannot start the app without it.",
         placeholder: "acme-notes",
       },
       {
         path: "app.web.url", label: "Address the app opens at",
-        line: "The page an agent opens. Start your app yourself first, or ask the agent to set up starting it for you.",
+        line: "The full address, with http:// or https://. An agent needs it. Start the app yourself first, unless its start commands are listed.",
         placeholder: "http://localhost:3000",
         needs: { field: "app.kind", is: "web" },
       },
@@ -244,7 +244,7 @@ export const ROWS = [
       },
       {
         path: "e2e.reads", label: "Docs the tester may read",
-        line: "The testing agent never sees your code. List the docs it needs, such as how to start the app or which test accounts to use.",
+        line: "The testing agent reads your stories and test data docs, never your code. List others it needs, by path or a pattern such as docs/try/**.",
         placeholder: "docs/app-testing.md",
       },
     ],
@@ -255,7 +255,7 @@ export const ROWS = [
     settings: [
       {
         path: "release.prepare.stable", label: "How a stable release is prepared",
-        line: "A tag marks the code as a release. Choose whether you see the version and notes in a pull request before that.",
+        line: "Whether you see the version and notes in a pull request before a release is tagged. If not, your release checks must accept missing notes.",
         options: {
           true: { label: "Pull request first", line: "You review the version and notes before the release is tagged" },
           false: { label: "Tag straight from main", line: "No pull request to review; version numbers in files are not updated" },
@@ -263,7 +263,7 @@ export const ROWS = [
       },
       {
         path: "release.prepare.preRelease", label: "How a pre-release is prepared",
-        line: "The same choice for test versions, such as 1.2.0-rc.1.",
+        line: "For test versions, such as 1.2.0-rc.1. If tagged straight from main, your release checks must accept missing notes.",
         options: {
           true: { label: "Pull request first", line: "You review the version and notes before the release is tagged" },
           false: { label: "Tag straight from main", line: "No pull request to review; version numbers in files are not updated" },
@@ -279,12 +279,12 @@ export const ROWS = [
       },
       {
         path: "release.workflows.build", label: "Workflow file that builds a release",
-        line: "The file's name in .github/workflows, such as release.yml. It starts when a release is tagged. Leave empty if you have none.",
+        line: "The file's name in .github/workflows, such as release.yml. It must start by itself when a tag is pushed. Leave empty if you have none.",
         placeholder: "build.yml",
       },
       {
         path: "release.workflows.publish", label: "Workflow file that publishes a release",
-        line: "The file's name in .github/workflows. The agent starts it last, once you agree, to make the release public. Leave empty if you have none.",
+        line: "Makes the release public, once you agree. A file's name in .github/workflows, with a manual start and an input named tag. Empty: none.",
         placeholder: "publish.yml",
       },
     ],
@@ -295,12 +295,12 @@ export const ROWS = [
     settings: [
       {
         path: "teamServer.url", label: "Address of your team server",
-        line: "Question pages are sent here, and people join by invite. Each computer also needs an access token: ask the agent how. Empty sends nothing.",
+        line: "Question pages are sent here. Give the https address alone, with no path. Each computer also needs an access token. Empty sends nothing.",
         placeholder: "https://asks.example.com",
       },
       {
         path: "teamServer.project", label: "This project's name on the server",
-        line: "Keeps its pages apart from other projects'. No page can be sent without it. Use a-z, 0-9, and hyphens.",
+        line: "Keeps its pages apart from other projects'. Lowercase letters, digits, and hyphens, at most 49. No page can be sent without it.",
         placeholder: "acme-notes",
         needs: { field: "teamServer.url", is: undefined },
         must: true,
@@ -313,7 +313,7 @@ export const ROWS = [
     settings: [
       {
         path: "board.boardId", label: "Which monday.com board to use",
-        line: "The number in the board's web address. With an access token, each merge to main then updates what the client sees. Empty sends nothing.",
+        line: "Only the number in the board's web address. With an access token, each merge to main then updates what the client sees. Empty sends nothing.",
         placeholder: "1234567890",
       },
       {
@@ -336,7 +336,7 @@ export const ROWS = [
       },
       {
         path: "board.show.frames", label: "Show the client the designs",
-        line: "Puts the design pictures of each story on the board.",
+        line: "Puts the design pictures of each story on the board. If it has no column for them yet, run wf board setup --create, or updates stop.",
         options: {
           true: { label: "Show designs", line: "The client sees what is planned before it is built" },
           false: { label: "Do not send designs", line: "No design pictures are sent; any already there stay" },
@@ -345,7 +345,7 @@ export const ROWS = [
       },
       {
         path: "board.show.screenshots", label: "Show the client the finished screens",
-        line: "Puts pictures of the real app on a story once it is built, never while it is half done.",
+        line: "Puts pictures of your app on a story once it is built. If the board has no column for them, run wf board setup --create, or updates stop.",
         options: {
           true: { label: "Show screens", line: "The client sees the result without opening the app" },
           false: { label: "Do not send screens", line: "No app pictures are sent; any already there stay" },
@@ -357,7 +357,7 @@ export const ROWS = [
         line: "How each requirement was checked, as written down when each chunk is finished.",
         options: {
           off: { label: "Do not show", line: "The client sees nothing about how work was checked" },
-          summary: { label: "Show the result", line: "How and when each was checked, and the name of who tried it" },
+          summary: { label: "Show the result", line: "How and when each was checked, and who tried it if listed on the project" },
           steps: { label: "Result and details", line: "Also what each test tried and what happened, and notes from trying it" },
         },
         needs: { field: "board.boardId", is: undefined },
@@ -370,17 +370,17 @@ export const ROWS = [
     settings: [
       {
         path: "branches.pattern", label: "How branches must be named",
-        line: "Empty: a part's short name, a slash, and a few words, as in app/fix-login. Other names are refused. Ask the agent for a rule of your own.",
+        line: "Empty: a part's name or other allowed word, a slash, and words, as in app/fix-login. Yours is a regular expression with a slug or ref group.",
         placeholder: "(?<user>[a-z]+)/(?<slug>[a-z0-9-]+)",
       },
       {
         path: "commits.subject", label: "How commit titles start",
-        line: "Put before every commit and pull request title. {scope} becomes the part changed, so {scope}: gives billing: Fix the total.",
+        line: "The agent puts it before each commit and pull request title. Use {scope}, the part changed, exactly once. End it with a space to have one.",
         placeholder: "[{scope}] ",
       },
       {
         path: "hooks.chain", label: "Your own git hooks",
-        line: "The kit's git hooks replace yours. Name yours, such as .husky or lefthook, and its pre-commit and pre-push still run. Empty: none do.",
+        line: "The kit's git hooks replace yours. Enter pre-commit, lefthook, or a folder such as .husky to keep its pre-commit and pre-push hooks running.",
         placeholder: ".husky",
       },
     ],
@@ -401,7 +401,7 @@ export const ROWS = [
       },
       {
         path: "github.public", label: "Whether the repository is public",
-        line: "Tells the kit what it is now. This does not change who can see your code.",
+        line: "Tells the kit what it is now; who can see your code does not change. A public one with issue forms also needs the repository's name set.",
         options: {
           true: { label: "Public", line: "GitHub can enforce your branch rules on any plan" },
           false: { label: "Private", line: "GitHub can enforce your branch rules only on a paid plan" },
@@ -417,8 +417,8 @@ export const ROWS = [
       },
       {
         path: "github.check.command", label: "Command the checks run on GitHub",
-        line: "A clean GitHub machine runs this on every pull request, so it must first install what your project needs.",
-        placeholder: "npm ci && npx --no wf check",
+        line: "Runs on a clean GitHub machine, once the commands that prepare it have installed what you need. With checks in groups, only wf check works.",
+        placeholder: "npx --no wf check",
         needs: { field: "github.checkWorkflow", is: "true" },
         must: true,
       },
@@ -432,7 +432,7 @@ export const ROWS = [
       },
       {
         path: "github.codeowners", label: "Ask for reviews automatically",
-        line: "GitHub asks the people responsible for the changed files to review. On a private repository this needs a paid plan.",
+        line: "GitHub asks the people in charge of changed files to review. It is required once the branch rules are applied. Private needs a paid plan.",
         options: {
           true: { label: "Ask automatically", line: "Uses the roles and GitHub names of the people in this project" },
           false: { label: "Do not add", line: "You choose reviewers yourself, or keep your own file" },
@@ -440,7 +440,7 @@ export const ROWS = [
       },
       {
         path: "github.dependabot", label: "Get weekly dependency updates",
-        line: "Dependabot opens pull requests when npm, Cargo, pip, or GitHub Actions packages have newer versions.",
+        line: "Dependabot opens pull requests for newer npm, Cargo, pip, and GitHub Actions packages. Only package files in the top folder are seen.",
         options: {
           true: { label: "Check every week", line: "Updates arrive as pull requests for you to review" },
           false: { label: "Do not add", line: "You update packages yourself, or keep your own file" },
@@ -454,7 +454,7 @@ export const ROWS = [
     settings: [
       {
         path: "ask.open", label: "Where question pages open",
-        line: "What you pick here applies to everyone on the project. To choose only for yourself, leave it as it is, and ask the agent.",
+        line: "Pick one for everyone on the project, or leave it to each person, who can choose on their own computer.",
         options: {
           auto: { label: "Automatic", line: "Opens in the app you are using, or else your browser" },
           pane: { label: "Claude desktop app", line: "Opens beside the chat; works only in that app" },
@@ -465,7 +465,7 @@ export const ROWS = [
       },
       {
         path: "ask.notify", label: "Notify me when the agent is waiting",
-        line: "A desktop notification when the agent needs your answer. What you pick applies to everyone; for only yourself, ask the agent.",
+        line: "A desktop notification when the agent needs your answer. Pick one for everyone on the project, or leave it to each person.",
         options: {
           true: { label: "Notify me", line: "You are told even when the page is out of sight" },
           false: { label: "Stay quiet", line: "You see it only on the page or in the chat" },
@@ -473,7 +473,7 @@ export const ROWS = [
       },
       {
         path: "ask.remind", label: "Minutes before a reminder",
-        line: "How long to wait before a second notification if you have not answered. 0 means no reminder.",
+        line: "How long until a second, last notification if nobody has answered. 0 means no reminder. A number here holds for everyone.",
         needs: { field: "ask.notify", is: "true" },
         unit: "minutes",
         min: 0,

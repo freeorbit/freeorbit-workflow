@@ -11,23 +11,8 @@ import { buildPage } from "../lib/page.mjs";
 import { KIT_KINDS } from "../../../shared/kinds.mjs";
 import { answersPath } from "../lib/life/store.mjs";
 import { markWaiting } from "../lib/view/waiting.mjs";
-import { example, theBrowser, openPage, js, until, press, click, chosen, choices, type } from "./fixtures/page-browser.mjs";
+import { example, theBrowser, openPage, js, until, press, click, chosen, choices, type, reload } from "./fixtures/page-browser.mjs";
 
-/**
- * Reload the page, and wait for the new one: a condition waited on right after
- * location.reload() can still be true on the old page, which a slow runner
- * then reads half torn down (macOS CI, 2026-12-17).
- */
-async function reload() {
-  await js(`(window.__beforeReload = true, location.reload(), null)`);
-  const end = Date.now() + 5000;
-  while (Date.now() < end) {
-    // A read during the navigation itself can fail; it is tried again until the new page answers.
-    if (await js(`!window.__beforeReload && document.readyState === "complete"`).catch(() => false)) return;
-    await new Promise((r) => setTimeout(r, 40));
-  }
-  assert.fail("timed out waiting for the page to load again");
-}
 
 const agentWaits = ({ view, spec }) => markWaiting(view, spec.id);
 

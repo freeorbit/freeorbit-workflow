@@ -1,8 +1,56 @@
 # The settings page
 
-One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here. Research, 2026-12-23. All seven steps of the order of work below are built, up to v2.33.0. The Open list is the owner's to settle.
+One page to set the kit up in a new project and to change its settings later. Designed on 2026-12-23 and built up to v2.33.0 as a list of rows, with a set-up in three steps beside it; redesigned on 2027-01-01 as twelve pages that do both, in v2.47.0. [The redesign](#the-redesign-v2470) is what there is now; the parts after it are the first design, kept for its reasons.
 
-## What there is
+## The redesign, v2.47.0
+
+### What was wrong
+
+Seven blind audits of the page as it was, on 2027-01-01, and a count of it:
+
+- **One heap.** 248 of 304 settings sat under "More settings (N)", with no headings. All open, it was 51,000 px long.
+- **No way to see how a project is set up.** Nothing listed what was changed from the defaults, or said that a feature is on and cannot work.
+- **30 settings could not be changed there,** and real projects change 22 of those: the people, the parts, the checks, the scans.
+- **The search needed the exact word.** "cheaper", "add person", and "who approves" found nothing.
+
+Four rival designs were built as mockups and used blind for twelve tasks each. All beat the old page; the test could not part them. The owner chose the first, a page for each subject: its list of pages never leaves the screen, and a new setting needs only a page and a group.
+
+### What the audit itself missed
+
+The owner found both, and neither was among what the agents were asked:
+
+- **Set-up was the same code and another page.** It was designed apart. Now there is one page with two states.
+- **The fields inside a list.** Every check had been of the 306 settings' paths. What an entry holds, such as a part's own `kind`, was looked at by nobody. So every setting was read again from the code that uses it, by two readers and a third that settled them, and a test now holds the page to it.
+
+**The rule from it:** list what the code accepts, and who else uses the thing, before asking anyone what they think of what is shown.
+
+### How it is made
+
+- **Where a setting stands** is in `features/config/lib/settingsmap.mjs`, apart from its words and from the row its answer is kept by. `settingsmap.test.mjs` fails a setting with no group, one that cannot be changed, and an entry's field the page lacks.
+- **A list's entries** are in `entries.mjs`: their fields, and how the config's value becomes entries and back. An entry left alone is written back just as it was, with any key the page does not know.
+- **What a value must be** is in `limits.mjs`, said as it is typed. The config's own checks still have the last word.
+- **One element a setting** (`fieldUi`), made when it is first shown, and moved to whatever shows it. So it is changed in the search as on its page.
+- **A new project's page** holds the config set-up would write (`setupSpec`), each value with where it was seen. What follows from the others, such as the scopes from the parts, is written again from them unless the person changed it.
+
+- **Settings held to each other** say so in the spec: `live`, choices that another setting's entries give; `agrees`, what another setting must hold for a value to stand; `then`, what is set or offered with it; and `lacks`, what the project does not have yet. The config refuses a wrong pair too, but only once the page is sent, and then every other change on it is lost with it.
+
+### What using it found
+
+Five blind testers each did real work on throwaway projects, and two others tried to refute the 47 faults they reported: 45 were real. Nearly all were in what settings do to each other, not in any one control, which is why each tester alone found a page easy. The worst was set-up turning on a permission the page showed as off. Three blind code reviews then found that a send that failed was tried again with whatever had changed since, and that taking what the page recommended could undo what set-up writes. A second check, of the fixes, found 23 more, most of them near variants of what was just fixed: **a fix is checked against its neighbours, not only the case reported.**
+
+### Kept on purpose
+
+- **Nothing is saved until the last look.** A switch waits for it too, since turning one off deletes files.
+- **No preset bundles,** such as "Spend less on AI". They set several things at once, and someone has to keep them true.
+- **The three settings for checks stay three.** The two commands hold work up, and the list is what `wf check` runs. Merging them would change every project's config, so it waits for 3.0.
+
+### Not tried yet
+
+People. Every test so far was by agents, who read every word and do not tire.
+
+## The first design, 2026-12-23
+
+### What there was
 
 - **`wf features --ask`** switches features on a page: one grid of auto, on, and off. It shows no settings.
 - **No command wrote a setting** before v2.28.0. `wf config` only read, so a change was a hand edit of `.workflow/config.json`, then the right syncs.

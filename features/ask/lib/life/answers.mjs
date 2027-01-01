@@ -122,7 +122,7 @@ function settingsStep(value, q, out, { problem }) {
   const kept = {};
   for (const [k, v] of Object.entries(value.fields)) {
     const f = q.fields.find((each) => each.id === k);
-    if (q.switch?.id === k && (v === "on" || v === "off")) kept[k] = v;
+    if (q.switch?.id === k && ["on", "off", "auto"].includes(v)) kept[k] = v;
     else if (!f || S.settingProblem(f, v)) problem(`${k}${f ? `: ${S.settingProblem(f, v)}` : " is not one of its settings"}`);
     else kept[k] = v;
   }

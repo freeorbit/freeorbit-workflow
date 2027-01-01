@@ -129,7 +129,7 @@
     pageParts = moreParts(PAGE, null);
     pageMore = h("section", { class: "page-more", hidden: !held, "aria-label": "About this page" }, h("div", { class: "page-more-head" }, h("h2", { class: "grow" }, "About this page"), h("button", { class: "btn", type: "button", onclick: () => { pageMore.hidden = true; } }, "Close")), ...[pageParts.details, pageParts.thread, pageParts.box].filter(Boolean));
     moreUis.set(PAGE, pageParts);
-    header.querySelector(".row").insertBefore(h("button", { class: "btn page-more-btn", type: "button", title: "What the page is about, and asking the agent about it", onclick: () => { pageMore.hidden = false; pageParts.draw(); pageParts.open(); pageMore.scrollIntoView({ block: "start", behavior: "smooth" }); } }, "Explain this page"), menuBtn);
+    header.querySelector(".row").insertBefore(h("button", { class: "btn page-more-btn", type: "button", title: "What the page is about, and asking the agent about it", onclick: () => { pageMore.hidden = false; pageParts.draw(); pageParts.open(); pageMore.scrollIntoView({ block: "start", behavior: "smooth" }); } }, settings ? "Ask the agent" : "Explain this page"), menuBtn);
     return pageMore;
   }
 

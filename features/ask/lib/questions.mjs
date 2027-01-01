@@ -7,7 +7,9 @@ import { RULES } from "./rules.mjs";
 export const TYPES = ["one", "many", "text", "rank", ...RICH_TYPES];
 /** Sizes the richer questions keep to, so one question stays one question. */
 export const ANSWER_LIMITS = { rows: 40, edits: 30, fields: 20, settings: 80, owners: 12, owner: 40, steps: 1000 };
-const SETTING_KINDS = ["choice", "many", "text", "number", "numbers", "list", "rows", "whole"];
+const SETTING_KINDS = ["choice", "many", "text", "number", "numbers", "size", "command", "list", "rows", "whole"];
+/** What a setting's choice may be called: the value the config holds, which may be a path. */
+const SETTING_OPTION = /^[A-Za-z0-9@_.-][A-Za-z0-9@_./: -]{0,199}$/;
 /** What fills a column of a rows setting from its first one, while nothing is typed there: story capitals, or a docs folder. */
 const DERIVES = ["", "prefix", "docs"];
 const FIELD_KINDS = ["text", "long", "number", "check", "select", "date"];
@@ -33,9 +35,9 @@ function picture(raw, where, problems) {
   return { image: raw.image, label: str(raw.label), name: str(raw.name), boxes };
 }
 
-function option(raw, where, problems) {
+function option(raw, where, problems, ids = QID) {
   if (typeof raw === "string") raw = { id: raw, label: raw };
-  if (!raw || !QID.test(str(raw.id))) {
+  if (!raw || !ids.test(str(raw.id))) {
     problems.push(`${where}: an option has an id of letters, digits, dots, dashes, or underscores`);
     return null;
   }
@@ -72,13 +74,44 @@ function placing(rec, rows, values, where, problems, what) {
   return Object.keys(rec).length ? { ...rec } : null;
 }
 
+/** The setting whose entries are the choices here: `column` the one of them that names each, none where it is a list of words. */
+const liveFrom = (live) => ({ field: str(live.field), ...(live.column ? { column: str(live.column) } : {}) });
+
 /** A column of a rows setting, such as each person's email: text, or several of a few words, with the shape its text is held to. */
 function column(c, at, problems) {
   if (!c || !QID.test(str(c.id))) { problems.push(`${at}: a column has an id`); return null; }
-  const options = list(c.options).map((o, j) => option(o, `${at} option ${j + 1}`, problems)).filter(Boolean);
+  const options = list(c.options).map((o, j) => option(o, `${at} option ${j + 1}`, problems, SETTING_OPTION)).filter(Boolean);
   if (c.derive != null && !DERIVES.includes(c.derive)) problems.push(`${at}: derive is one of ${DERIVES.slice(1).join(", ")}`);
   if (c.shape != null && !Object.hasOwn(RULES.SHAPES, c.shape)) problems.push(`${at}: shape is one of ${Object.keys(RULES.SHAPES).join(", ")}`);
-  return { id: c.id, label: str(c.label || c.id), placeholder: str(c.placeholder), options, must: c.must === true, unique: c.unique === true, shape: Object.hasOwn(RULES.SHAPES, str(c.shape)) ? c.shape : "", derive: str(c.derive), cover: c.cover === true };
+  const kind = str(c.kind);
+  if (kind && !["one", "flag", "number", "lines"].includes(kind)) problems.push(`${at}: kind is one, flag, number, or lines, or left out for a line of text or a list of its options`);
+  if (kind === "one" && !options.length && !c.live) problems.push(`${at}: a column of one choice has options`);
+  return { ...(kind ? { kind } : {}), ...(c.live ? { live: liveFrom(c.live) } : {}), ...(c.long === true ? { long: true } : {}), ...(c.rare === true ? { rare: true } : {}), ...(c.each && Object.hasOwn(RULES.SHAPES, c.each) ? { each: c.each } : {}), ...(c.min != null ? { min: c.min } : {}), ...(c.help ? { help: str(c.help) } : {}), id: c.id, label: str(c.label || c.id), placeholder: str(c.placeholder), options, must: c.must === true, unique: c.unique === true, ...(c.within ? { within: str(c.within) } : {}), ...(c.max != null ? { max: c.max } : {}), ...(list(c.suggest).length ? { suggest: list(c.suggest).map(str) } : {}), shape: Object.hasOwn(RULES.SHAPES, str(c.shape)) ? c.shape : "", derive: str(c.derive), cover: c.cover === true };
+}
+
+/**
+ * What is said of a setting as it stands: why it is wanted, what to read before it is applied, the usual values to pick
+ * from, the list that should hold its value too, and the setting, of any row, without which it has no effect.
+ */
+function standing(f, at, problems) {
+  const out = {};
+  for (const key of ["shape", "each"]) if (f[key] != null && !Object.hasOwn(RULES.SHAPES, f[key])) problems.push(`${at}: ${key} is one of ${Object.keys(RULES.SHAPES).join(", ")}`);
+  for (const key of ["wanted", "warn", "lacks", "covered", "shape", "each", "fixed", "found", "mirrors"]) if (str(f[key])) out[key] = str(f[key]);
+  for (const key of ["usual", "ordered", "loose"]) if (f[key] === true) out[key] = true;
+  // A list that may have no limit at all, which is not the same as an empty one.
+  if (f.nullable != null) out.nullable = { unset: str(f.nullable.unset), set: str(f.nullable.set) };
+  if (list(f.keep).length) out.keep = list(f.keep).map(str);
+  if (list(f.picks).length) out.picks = list(f.picks).map(str);
+  // A check's values from the least to the most, so one made less is said.
+  if (list(f.order).length) out.order = list(f.order).map(str);
+  // What goes with a list of entries: another setting's value once it holds more than `over`, set with it, or once only one of them has `held`, offered.
+  if (list(f.then).length) out.then = list(f.then).map((each) => ({ field: str(each.field), is: str(each.is), over: Number(each.over) || 0, say: str(each.say), ...(each.under ? { under: str(each.under) } : {}), ...(each.held ? { held: { column: str(each.held.column), word: str(each.held.word) } } : {}) }));
+  // What it is held to beside another setting: no more than `most` entries there while it is one of `is`, or each of its entries named there.
+  if (list(f.agrees).length) out.agrees = list(f.agrees).map((each) => ({ field: str(each.field), say: str(each.say), ...(each.is ? { is: list(each.is).map(str), most: Number(each.most) || 0 } : { column: str(each.column), of: str(each.of), blank: str(each.blank) }) }));
+  if (f.live) out.live = liveFrom(f.live);
+  if (f.alone) out.alone = { field: str(f.alone.field), is: str(f.alone.is) };
+  if (list(f.idle).length) out.idle = list(f.idle).map((each) => ({ field: str(each.field), ...(each.not ? { not: list(each.not) } : each.is ? { is: list(each.is) } : {}) }));
+  return out;
 }
 
 /** One setting of a settings row: its control, what it is now, its default, and what is recommended here, each a value it can hold. */
@@ -87,9 +120,9 @@ function setting(f, at, problems) {
   const kind = f.kind ?? "text";
   if (!SETTING_KINDS.includes(kind)) problems.push(`${at}: kind is one of ${SETTING_KINDS.join(", ")}`);
   const picks = kind === "choice" || kind === "many";
-  const options = picks ? list(f.options).map((o, j) => option(o, `${at} option ${j + 1}`, problems)).filter(Boolean) : [];
-  if (picks && options.length < 2) problems.push(`${at}: a ${kind} setting has at least two options`);
-  const out = { id: f.id, label: str(f.label || f.id), kind, options, help: str(f.help), placeholder: str(f.placeholder), unit: str(f.unit), min: f.min ?? null, max: f.max ?? null, whole: f.whole === true, must: f.must === true || f.must === "always", always: f.must === "always", value: f.value ?? "", normal: f.normal ?? "", start: null, recommended: null, needs: null, ...(kind === "rows" ? { columns: list(f.columns).map((c, i) => column(c, `${at} column ${i + 1}`, problems)).filter(Boolean), add: str(f.add || "Add one") } : {}), ...(f.since ? { since: str(f.since) } : {}), ...(f.none === true ? { none: true } : {}), ...(f.extra === true ? { extra: true } : {}), ...(f.more === true ? { more: true } : {}) };
+  const options = picks ? list(f.options).map((o, j) => option(o, `${at} option ${j + 1}`, problems, SETTING_OPTION)).filter(Boolean) : [];
+  if (picks && options.length < (kind === "many" ? 1 : 2)) problems.push(`${at}: a ${kind} setting has ${kind === "many" ? "an option" : "at least two options"}`);
+  const out = { id: f.id, label: str(f.label || f.id), kind, options, help: str(f.help), placeholder: str(f.placeholder), unit: str(f.unit), min: f.min ?? null, max: f.max ?? null, whole: f.whole === true, must: f.must === true || f.must === "always", always: f.must === "always", value: f.value ?? "", normal: f.normal ?? "", recommended: null, needs: null, ...(kind === "rows" ? { columns: list(f.columns).map((c, i) => column(c, `${at} column ${i + 1}`, problems)).filter(Boolean), add: str(f.add || "Add one") } : {}), ...(f.since ? { since: str(f.since) } : {}), ...(f.none === true ? { none: true } : {}), ...standing(f, at, problems), ...(f.extra === true ? { extra: true } : {}), ...(f.more === true ? { more: true } : {}) };
   // One with no control here is shown as it is, any value, none too, until the agent proposes another.
   if (kind === "whole") Object.assign(out, { keys: list(f.keys).map(str), value: f.value ?? null, normal: f.normal ?? null, offers: [] });
   if (kind === "rows" && !out.columns.length) problems.push(`${at}: a rows setting has columns`);
@@ -98,19 +131,14 @@ function setting(f, at, problems) {
     const wrong = RULES.settingProblem(out, value);
     if (wrong) problems.push(`${at} (${out.id}): ${what} is not a value it can hold: ${JSON.stringify(value)}`);
   };
-  holds(out.value, "value");
+  // A list that stands unfinished, as on a project not set up yet, is shown to be finished there.
+  if (kind !== "rows") holds(out.value, "value");
+  else if (!RULES.isRows(out, out.value || [])) problems.push(`${at} (${out.id}): value is a list of rows, each with only its columns`);
   if (kind !== "whole") holds(out.normal, "normal");
   if (f.recommended != null) {
     if (!str(f.recommended.why)) problems.push(`${at}: a recommendation says why, or is left out`);
     out.recommended = { value: f.recommended.value ?? "", why: str(f.recommended.why), from: str(f.recommended.from) };
     holds(out.recommended.value, "recommended");
-  }
-  // What it begins with, picked for the person because something here says so.
-  if (f.start != null) {
-    out.start = { value: f.start.value ?? "", from: str(f.start.from) };
-    // A list may begin unfinished, with a name still to give, but never as something else than its rows.
-    if (kind !== "rows") holds(out.start.value, "start");
-    else if (!RULES.isRows(out, out.start.value)) problems.push(`${at} (${out.id}): start is a list of rows, each with only its columns`);
   }
   if (f.needs != null) out.needs = { field: str(f.needs.field), is: f.needs.is == null ? null : [f.needs.is].flat().map(str) };
   return out;
@@ -124,10 +152,8 @@ function settingsRow(out, raw, where, problems) {
   out.switch = null;
   if (raw.switch != null) {
     if (!QID.test(str(raw.switch.id)) || typeof raw.switch.on !== "boolean") problems.push(`${where}: a switch has an id, its setting's path, and on, true or false`);
-    else out.switch = { id: raw.switch.id, on: raw.switch.on, needs: list(raw.switch.needs).map(str), start: typeof raw.switch.start?.on === "boolean" ? { on: raw.switch.start.on, from: str(raw.switch.start.from) } : null, ...(raw.switch.since ? { since: str(raw.switch.since) } : {}) };
+    else out.switch = { id: raw.switch.id, on: raw.switch.on, needs: list(raw.switch.needs).map(str), ...(typeof raw.switch.auto === "boolean" ? { auto: raw.switch.auto, pinned: raw.switch.pinned === true, follows: str(raw.switch.follows) } : {}), ...(raw.switch.found ? { found: str(raw.switch.found) } : {}), ...(raw.switch.since ? { since: str(raw.switch.since) } : {}) };
   }
-  if (raw.step != null && raw.step !== 1 && raw.step !== 2) problems.push(`${where}: step is 1, the facts asked first, or 2`);
-  out.step = raw.step === 1 ? 1 : 2;
   if (!out.switch && !out.fields.length) problems.push(`${where}: a row has a switch, settings, or both`);
   for (const f of out.fields) if (f.needs && !out.fields.some((each) => each.id === f.needs.field && each !== f)) problems.push(`${where}: ${f.id} needs ${f.needs.field}, which is not another setting of its row`);
   out.recommended = null;
@@ -143,7 +169,6 @@ export function settingsProblems(raw, template, questions) {
   const paths = rows.flatMap((q) => [...q.fields.map((f) => f.id), ...(q.switch ? [q.switch.id] : [])]);
   const twice = paths.filter((path, i) => paths.indexOf(path) !== i);
   if (twice.length) problems.push(`settings repeat: ${[...new Set(twice)].join(", ")}`);
-  if (raw.open != null && !rows.some((q) => q.id === raw.open)) problems.push(`open names ${raw.open}, which is no row`);
   return problems;
 }
 

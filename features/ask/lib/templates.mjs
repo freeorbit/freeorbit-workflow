@@ -116,7 +116,7 @@ export const TEMPLATES = {
   },
   settings: {
     layout: "settings", items: "features", asWritten: true,
-    use: "A project's settings: a row for each feature, with its switch, that opens into its settings, each showing what it is now, its default, and what is recommended; and what will change. npx wf config --ask writes one.",
+    use: "A project's settings: an overview, pages of them in named groups, a search, and what will change, each setting with what it is now, its default, and what is recommended; for a project with none yet, the same page sets it up. npx wf config --ask writes one.",
     expand: (items) => items.map((each) => ({ ...each, type: "settings", defer: false })),
   },
   launch: {

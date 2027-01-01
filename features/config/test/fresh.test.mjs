@@ -106,7 +106,7 @@ test("the words for tracks.proof at fail allow what the chunk end does: a line l
   assert.match(options.fail.line, /left for a person or a later chunk$/);
 });
 
-test("the page marks what is new, opens on it, and shows one it has no control for as it is", () => {
+test("the page marks what is new, and shows one it has no control for as it is", () => {
   const { wf } = project(null);
   const page = (...args) => JSON.parse(wf("config", "--ask", ...args).stdout);
   const plain = page();
@@ -117,7 +117,7 @@ test("the page marks what is new, opens on it, and shows one it has no control f
   assert.deepEqual([fields["ids.shared"].kind, fields["ids.shared"].value, fields["ids.shared"].row, fields["ids.shared"].since], ["choice", "true", "project", "2.21.0"]);
   assert.deepEqual(fields["ids.shared"].options.map(({ label }) => label), ["On", "Off"]);
   assert.equal(fields["board.clients"].since, undefined, "one of a feature that is off is not marked");
-  assert.equal(spec.features.find(({ id }) => id === spec.open).fields.some(({ since }) => since), true);
+  assert.equal(spec.open, undefined, "its first page lists what is new");
   assert.equal(page("git", "--new", "2.12.0").open, "git");
   assert.equal(wf("config", "--ask", "--new").status, 2);
 });

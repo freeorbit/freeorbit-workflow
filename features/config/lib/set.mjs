@@ -12,6 +12,7 @@ import { featureStates } from "../../index.mjs";
 import { lineDiff } from "../../../shared/linediff.mjs";
 import { quote } from "../../../shared/process.mjs";
 import { missingStarters, reviewSettings, starterProblems, storySettings, writeStarters } from "../../setup/lib/starters.mjs";
+import { offDocs } from "../../docs/lib/sync/sync.mjs";
 import { byHand, syncAll } from "./aftersync.mjs";
 import { CONFIG_PATH, loadConfig, PERSONAL, staleKitHint } from "./config.mjs";
 import { enabledPlugins, featuresOn } from "./switches.mjs";
@@ -104,7 +105,7 @@ export function prepare(root, { edits, problems: asked = [], named = [] }, plugi
  * offered.
  * Returns the exit code, as runConfigSet does.
  */
-export async function carryOut(root, { plan, extra, starters, write, again, log }) {
+export async function carryOut(root, { plan, extra, plugins = enabledPlugins(root), starters, write, again, log }) {
   for (const { path, unset } of plan.same) log(`${path}: ${unset ? "not set in the file" : "already so"}`);
   for (const change of plan.changes) log(changeLine(change));
   for (const problem of plan.left) log(`Still wrong, from before: ${problem}`);
@@ -115,6 +116,8 @@ export async function carryOut(root, { plan, extra, starters, write, again, log 
   }
   if (!write) {
     for (const line of byHand(root, plan.was, plan.next)) log(`By hand after: ${line}`);
+    const on = new Set(featureStates(plan.next, plugins).filter((state) => state.on).map((state) => state.id));
+    for (const { file, owner } of offDocs(root, plan.next, on).filter(({ kept }) => !kept)) log(`Would delete ${file}, since ${owner} is off`);
     if (starters && extra.files.size) log(`Would make ${[...extra.files.keys()].join(", ")}`);
     if (!starters) for (const line of offerLines(extra, again)) log(line);
     log(plan.changes.length || (starters && extra.files.size) ? "A dry run; --write applies it, then runs wf docs sync, wf ai:sync, and wf github sync." : "Nothing to change.");

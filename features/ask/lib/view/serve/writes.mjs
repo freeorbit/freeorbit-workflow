@@ -14,7 +14,7 @@ const BODY_MAX = 1024 * 1024;
 const ASK_MAX = 16 * 1024;
 
 /** A server's page-write routes, given its helpers and options as serve() holds them. */
-export function pageWrites({ check, specOf, askMore, answersOf, onAnswers, onChange, limit, desktop, settings, log, json, jsonBody, pageOf, pageToken }) {
+export function pageWrites({ check, refuses, specOf, askMore, answersOf, onAnswers, onChange, limit, desktop, settings, log, json, jsonBody, pageOf, pageToken }) {
   /** A POST of answers: checked against the page's spec, with that page's token. */
   async function takeAnswers(req, res, c, key, id) {
     if (req.method !== "POST") return json(res, 405, { error: "POST the answers" });
@@ -33,6 +33,9 @@ export function pageWrites({ check, specOf, askMore, answersOf, onAnswers, onCha
     try {
       const { answers: sent, problems } = check(spec, raw, project.kinds);
       if (problems) return json(res, 422, { error: problems.join("; ") });
+      // Settings the config would refuse are said while the page is open, since a refusal later loses every other change with them.
+      const { problems: refused, stale = false } = spec.template === "settings" ? await refuses(project, spec, sent.answers) : { problems: [] };
+      if (refused.length) return json(res, 422, { refused: true, stale, error: refused.join("; ") });
       const answers = answersOf(project.view, spec, sent, c, project.kinds);
       mkdirSync(join(project.view, "answers"), { recursive: true, mode: 0o700 });
       await writeWholeAsync(answersPath(project.view, id), `${JSON.stringify(answers, null, 2)}\n`);

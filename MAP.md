@@ -88,7 +88,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `review-gates.md`: How a project keeps its fixed review findings, holds a review before each commit and at each pull request, and shows a pull request what its review found and what was done.
 - `review-ledger.md`: Why the review ledger is one file per pull request, and how its files are read as one.
 - `screen-runs.md`: Two more runs for the chunk-end screen review, for when shared code reaches most screens.
-- `settings-page.md`: One page to set the kit up in a new project and to change its settings later: each feature with its switch, its settings, their defaults, and what is recommended here.
+- `settings-page.md`: One page to set the kit up in a new project and to change its settings later.
 - `shared-ids.md`: How a new ID gets a number no other branch takes.
 - `story-proof.md`: How a story's item on the board shows how the story was proven, and every pull request that built it.
 - `team-server.md`: Ask pages, shared by a team working apart and by its client: one server everyone reaches over HTTPS, which keeps every page and answer on its own disk.
@@ -185,18 +185,21 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `page.mjs`: The ask page: one HTML file per spec, under .cache/view/ask/<id>/, with its pictures copied beside it.
 - `placeholder.mjs`: A stand-in picture for the ask page examples, so `wf ask example <template>` builds as it is in a project that has none of the screens it names.
 - `questions.mjs`: One question of a spec checked: its type, options, pictures, rows, fields, owners, and follow-up condition, with the sizes each keeps to.
-- `rules.mjs`: The page's own rules, loaded from the file the page runs (features/ask/lib/browser/state.js): what an answer is, when a follow-up shows, whether a number is on a scale, and what is wrong with a form…
+- `rules.mjs`: The page's own rules, loaded from the file the page runs (features/ask/lib/browser/state.js and settingsrules.js): what an answer is, when a follow-up shows, whether a number is on a scale, and what…
 - `sources.mjs`: The named sources a table block can show: logs the kit already keeps, read when the page is built.
 - `spec.mjs`: An ask page's spec: what `wf ask page` reads.
 - `styles.mjs`: The ask pages' and the inbox's styles: the parts in features/ask/lib/browser/style, joined in file order (10 the tokens, 20 the frame, 30 pictures, 40 the footer, popovers, receipt, and inbox, 50 blo…
 - `templates.mjs`: The kit's ask-page templates, a launch page's runs and options, and a project's own templates kept as data: each expands its items into plain questions, so the page, the answers, and the record read…
+- `topics.mjs`: The pages of a settings page: how its settings are laid out, apart from the rows its answers are kept by.
 
 ## features/ask/lib/browser/
 
+- `find.js`: The search of a settings page, apart from the page so the kit's tests run it too: which of its entries a person's words mean, the likeliest first.
 - `inbox.js`: The inbox page in the browser: every ask, waiting ones first, read from /__hub/inbox every few seconds, with the waiting count in the tab's title.
 - `look.js`: The look of ask pages and the inbox, shared by both: a theme (the Claude Desktop theme, any palette it bundles, or one of the kit's), an accent colour over it, light or dark, density, text size, and…
 - `markdown.js`: The Markdown an ask page draws: a text block, and the agent's replies when a person asks for more.
 - `motion.js`: How ask pages and the inbox move, in one place: one rhythm of timings and one curve, and the few moves every part uses.
+- `settingsrules.js`: The rules of a settings page: what a value must be, which settings are asked, what changes, what is missing or wrong, and what is recommended.
 - `shared.js`: Small display helpers the ask pages and the inbox share, so a label reads the same in both.
 - `state.js`: What an answer is, and every way the page changes one, in one place: a question's own controls, the bulk actions, and the send panel all call these, so they cannot drift apart.
 - `themes.json`: The ask pages' colour themes.
@@ -208,8 +211,9 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `30-question.js`: One part of the ask page's script.
 - `35-answers.js`: One part of the ask page's script.
 - `36-settings.js`: One part of the ask page's script.
-- `37-setup.js`: One part of the ask page's script.
+- `37-rows.js`: One part of the ask page's script.
 - `38-suggest.js`: One part of the ask page's script.
+- `39-pages.js`: One part of the ask page's script.
 - `40-bulk.js`: One part of the ask page's script.
 - `45-launch.js`: One part of the ask page's script.
 - `50-navigation.js`: One part of the ask page's script.
@@ -342,7 +346,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/ask/test/
 
-- Tests: `answers.test.mjs`, `ask.test.mjs`, `blocks.test.mjs`, `choose.test.mjs`, `erd-life.test.mjs`, `erd.test.mjs`, `grouping.test.mjs`, `harness.test.mjs`, `later.test.mjs`, `limits.test.mjs`, `live-poll.test.mjs`, `live.test.mjs`, `markdown.test.mjs`, `more.test.mjs`, `motion.test.mjs`, `page-browser.test.mjs`, `page-more-browser.test.mjs`, `page-script.test.mjs`, `parts.test.mjs`, `prune.test.mjs`, `richer.test.mjs`, `settings-browser.test.mjs`, `settings.test.mjs`, `setup-browser.test.mjs`, `view-serve.test.mjs`, `wait-rebuild.test.mjs`, `waiting.test.mjs`, `walks.test.mjs`
+- Tests: `answers.test.mjs`, `ask.test.mjs`, `blocks.test.mjs`, `choose.test.mjs`, `erd-life.test.mjs`, `erd.test.mjs`, `grouping.test.mjs`, `harness.test.mjs`, `later.test.mjs`, `limits.test.mjs`, `live-poll.test.mjs`, `live.test.mjs`, `markdown.test.mjs`, `more.test.mjs`, `motion.test.mjs`, `page-browser.test.mjs`, `page-more-browser.test.mjs`, `page-script.test.mjs`, `parts.test.mjs`, `prune.test.mjs`, `richer.test.mjs`, `settings-browser.test.mjs`, `settings-find.test.mjs`, `settings.test.mjs`, `setup-browser.test.mjs`, `topics.test.mjs`, `view-serve.test.mjs`, `wait-rebuild.test.mjs`, `waiting.test.mjs`, `walks.test.mjs`
 
 ## features/ask/test/fixtures/
 
@@ -423,19 +427,25 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - `aftersync.mjs`: Brings a project in step with a config just written: its docs, its agent files, and its GitHub files, as `wf docs sync`, `wf ai:sync`, and `wf github sync` do; and says what no sync can do, such as t…
 - `areas.mjs`: What an area's entry in the config must be: an id and a story prefix the kit's IDs and folders can carry, and a docs folder inside the project.
+- `care.mjs`: What a person should read before a setting is changed: one that runs commands, loosens a protection, deletes files, sends pages elsewhere, or makes a check less.
 - `config.mjs`: Loads a project's .workflow/config.json over the kit's defaults, and finds the project from where the agent or person runs, never from the kit's own location (K0: an installed kit lives elsewhere).
 - `defaults.mjs`: The kit's defaults, each with the reason it has that value.
 - `descriptions.mjs`: What each setting in .workflow/config.json does, one sentence a key.
 - `doc.mjs`: The config's schema and its reference doc, both made from the defaults, the reasons, and the one-line descriptions in descriptions.mjs.
+- `entries.mjs`: The settings that hold a list of entries, or a map of a project's own names, as the settings page edits them: each entry a card with a field for every key the kit reads (features/config/test/settings…
 - `featurespage.mjs`: `wf features --ask`: an ask page with one choice per feature, auto, on, or off, each saying what it does now and what turning it off removes; and `wf features --from <ask id> [--write]`, which reads…
 - `fresh.mjs`: The settings that are new to a project after it upgrades the kit: which version each setting arrived in (since.json, which dev/since.mjs writes), the line `wf docs sync` says when the schema it repla…
+- `limits.mjs`: What each setting's value must be, for the settings page to say as it is typed: the numbers' least and most, the texts' shapes, the lists that may be empty or hold only words there are, and the ones…
+- `lists.mjs`: The closed sets of words some settings take, as choices on the settings page, read from where the kit keeps them, so a rubric or a doc it gains is there to pick.
 - `morewords.mjs`: The words of every setting that is not among a row's main ones (presentation.mjs), shown under More settings on the settings page, when an upgrade brings one, and when the agent suggests one: its lab…
 - `pageanswers.mjs`: Reads what a person sent on an ask page of the config's: the features page's and the settings page's answers, only those to the page as it is now, so picks made over an older config are never applied.
+- `pagerefusals.mjs`: Says why the config would refuse what a person sends on the settings page, by the same checks the writer runs, while the page is still open to put it right.
 - `presentation.mjs`: The words of the settings page (wf config --ask): each row, a feature or a part that is always on, with its name and what it does, and its main settings, each with a label, what choosing it changes,…
 - `recommend.mjs`: What the settings page recommends in this project, by a few plain rules over its config and its files, read here and nowhere else: each a value, why, and where that was seen.
 - `refs.mjs`: A project's own names: its branch pattern, and how a commit subject starts.
 - `roles.mjs`: Who decides what.
 - `set.mjs`: `wf config set <key> <value> [<key> <value> ...]` and `wf config unset <key> ...`: change settings in .workflow/config.json without opening it.
+- `settingsmap.mjs`: Where each setting stands on the settings page, which sets a project up too (wf config --ask, wf init --ask): twelve pages in four families, each with its groups, the words a person might search by,…
 - `settingspage.mjs`: `wf config --ask [row]`: the settings page's spec, for `wf ask page -`: a row for each feature with its switch and its main settings, then the parts that are always on, each setting with what it is n…
 - `since.json`
 - `suggest.mjs`: What the agent recommends on an open settings page, `wf ask more settings <row> --recommend`, checked before the person sees it: each a real setting, a value it can hold, and a reason.
@@ -449,7 +459,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/config/test/
 
-- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `fresh.test.mjs`, `refs.test.mjs`, `roles.test.mjs`, `set.test.mjs`, `settingspage.test.mjs`, `suggest.test.mjs`, `types.test.mjs`, `write.test.mjs`
+- Tests: `cli.test.mjs`, `config.test.mjs`, `descriptions.test.mjs`, `features.test.mjs`, `featurespage.test.mjs`, `featureswitch.test.mjs`, `fresh.test.mjs`, `refs.test.mjs`, `roles.test.mjs`, `set.test.mjs`, `settingsmap.test.mjs`, `settingspage.test.mjs`, `suggest.test.mjs`, `types.test.mjs`, `write.test.mjs`
 
 ## features/design/
 
@@ -773,7 +783,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `init.mjs`: `wf init <answers.json>`: set up a new project from the answers the workflow-init skill collects.
 - `plugins.mjs`: The Claude Code plugins installed for a project, against the kit's pinned tag.
 - `setup.mjs`: Sets a project up from init's answers: the starter files, the kit's docs, the agent settings, the branch hooks, and the GitHub files.
-- `setuppage.mjs`: `wf init --ask`: the settings page in three steps, to set a project up: who is on it and what it is made of, its features, and a check of it all, begun with what the repository shows; and `wf init --…
+- `setuppage.mjs`: The settings page for a project that is not set up yet, which sets it up: the same pages (features/config/lib/settingspage.mjs), holding what a set-up would write, begun with what the repository show…
 - `starters.mjs`: The starter files `wf init` would have made for a feature turned on later, or for an area added later: a screen list for design, the runs log for e2e, the threat model and the hot paths doc for the r…
 - `survey.mjs`: `wf init --survey`: what an existing repository already does, read only, so the workflow-init skill recommends it rather than the kit's defaults: how its branches are named, how its commit subjects s…
 - `tools.mjs`: `wf tools`: what this computer has of the list in the project's tools.md, the kit's table and the project's own.

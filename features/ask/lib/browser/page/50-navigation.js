@@ -4,6 +4,7 @@
 // in features/ask/lib/page.mjs.
   // --- moving between questions ----------------------------------------------
   function go(id, scroll) {
+    if (settings) { current = id; if (scroll) showRow(byId.get(id)); return; }
     const prev = current;
     current = id;
     if (prev && prev !== id) { const p = uis.get(prev); if (p) { p.unfold = false; p.el.classList.remove("cur"); p.sync(); } }
@@ -21,11 +22,10 @@
     session.set(`wf-ask:pos:${key}:${spec.id}`, { id, y: scrollY });
   }
   const step = (d) => {
-    // In a set-up the keys stay on the step shown; its last has no rows.
-    const list = live().filter((q) => (!stepped || q.step === stepAt) && !uis.get(q.id)?.el?.classList.contains("set-out"));
+    if (settings) { stepPage(d); return true; }
+    const list = live();
     const i = list.findIndex((q) => q.id === current);
-    const q = i < 0 && settings ? list[0] : list[Math.max(0, Math.min(list.length - 1, (i < 0 ? 0 : i) + d))];
-    if (!q) return false;
+    const q = list[Math.max(0, Math.min(list.length - 1, (i < 0 ? 0 : i) + d))];
     go(q.id, true);
   };
   const nextOpen = () => {

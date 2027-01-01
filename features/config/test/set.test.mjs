@@ -167,3 +167,11 @@ test("a sync that fails is said, the others still run, and the exit is 1", () =>
   assert.ok(existsSync(join(root, ".opencode/agents")), "the agent files are synced");
   assert.equal(config(root).docs.blockWords, 50);
 });
+
+test("the dry run names each file that turning a feature off deletes", () => {
+  const { wf } = scratch();
+  assert.equal(wf("docs", "sync").status, 0);
+  const { stdout } = wf("config", "set", "features.release", "off");
+  assert.match(stdout, /Would delete docs\/workflow\/releasing\.md, since release is off/);
+  assert.match(wf("config", "set", "features.release", "off", "--write").stdout, /releasing\.md: removed, since release is off/);
+});

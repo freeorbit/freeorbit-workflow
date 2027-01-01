@@ -38,6 +38,6 @@ export function project(...specs) {
 /** The answer steps, loaded as the page loads them. */
 export function answerSteps() {
   const sandbox = { window: {} };
-  runInNewContext(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../lib/browser/state.js"), "utf8"), sandbox);
+  for (const file of ["state.js", "settingsrules.js"]) runInNewContext(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../lib/browser", file), "utf8"), sandbox);
   return sandbox.window.wfAskState;
 }
