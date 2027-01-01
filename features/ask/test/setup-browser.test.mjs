@@ -13,7 +13,7 @@ import { settingsSpec, statesOf } from "../../config/lib/settingspage.mjs";
 import { answerProblems } from "../../setup/lib/init.mjs";
 import { initAnswers, setupSpec } from "../../setup/lib/setuppage.mjs";
 import { addMore } from "../lib/life/more.mjs";
-import { click, js, openPage, press, theBrowser, type, until } from "./fixtures/page-browser.mjs";
+import { click, js, openPage, press, theBrowser, type, until, reload as loadAgain } from "./fixtures/page-browser.mjs";
 
 const roots = [];
 after(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true })));
@@ -53,10 +53,7 @@ const labelOf = (spec, id) => spec.questions.flatMap((q) => q.fields).find((f) =
 /** Load the page again, once its draft is kept. */
 async function reload() {
   await wait(400);
-  await js(`window.before = true, null`);
-  await js(`location.reload(), null`);
-  await wait(200);
-  await until(`!window.before && document.querySelector("footer.commit") !== null`, "the page again");
+  await loadAgain();
 }
 /** Check it all, and say yes. */
 async function checkAndSend() {

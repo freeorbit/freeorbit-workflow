@@ -98,6 +98,21 @@ export async function until(expression, what, ms = 5000) {
   assert.fail(`timed out waiting for ${what}: ${expression}`);
 }
 
+/**
+ * Load the page again, as a person does, and wait for the new one. A condition waited on right after location.reload()
+ * can still be true on the old page, which a slow runner then reads half torn down (macOS CI, 2026-12-17), and a read
+ * during the navigation itself can fail (macOS CI, 2027-01-02): it is tried again until the new page answers.
+ */
+export async function reload(ms = 10000) {
+  await js(`window.beforeReload = true, setTimeout(() => location.reload(), 0), null`);
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await js(`!window.beforeReload && document.readyState === "complete" && document.querySelector("footer.commit") !== null`).catch(() => false)) return;
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  assert.fail("timed out waiting for the page again");
+}
+
 /** Press a key where the focus is, as the keyboard would. */
 export const press = (key, { shift = false, ctrl = false } = {}) =>
   js(`(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(key)}, shiftKey: ${shift}, ctrlKey: ${ctrl}, bubbles: true, cancelable: true })), null`);

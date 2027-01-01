@@ -7,7 +7,7 @@ import { test } from "node:test";
 
 import { resolveConfig } from "../../config/lib/config.mjs";
 import { settingsSpec, statesOf } from "../../config/lib/settingspage.mjs";
-import { click, example, FULL_MOTION, js, openPage, press, theBrowser, type, until } from "./fixtures/page-browser.mjs";
+import { click, example, FULL_MOTION, js, openPage, press, theBrowser, type, until, reload } from "./fixtures/page-browser.mjs";
 
 /** The settings example, opened on a page, a row, or a setting; on the overview with none. */
 const exampleAt = (open) => { const { open: _, ...spec } = example("settings"); return open ? { ...spec, open } : spec; };
@@ -40,11 +40,6 @@ async function send(page) {
   await apply();
   await until(`!document.querySelector(".receipt").hidden`, "the receipt");
   return page.sent().answers;
-}
-/** Load the page again, as a person does. */
-async function reload() {
-  await js(`window.old = true, setTimeout(() => location.reload(), 0), null`);
-  await until(`!window.old && document.querySelector("footer.commit") !== null`, "the page again");
 }
 /** A key as the keyboard sends it, with what the browser does for it. */
 async function key(name, modifiers = 0) {
