@@ -424,6 +424,14 @@ export const DEFAULTS = {
     // At wf done chunk and doc:check, an acceptance line a test shows with no plain sentence of what the test tried: "off",
     // "warn", or "fail". Where an area has a test-data spec and the board shows the sentences, testdata.chunkChecks decides.
     sentences: "warn",
+    // How much wf evidence puts on a chunk's page. What a part misses is listed there whatever these say, and a part of a
+    // feature that is off is never there.
+    evidence: {
+      // The parts shown with every row of their tables; any other is its sentence at the top, and for the code review a summary.
+      full: ["checks", "runs", "screens", "plan", "pullRequests", "questions", "feedback"],
+      // The parts not shown at all, whether or not they are in full.
+      leaveOut: [],
+    },
   },
   check: {
     // The project's checks for wf check, in order: { name, command, slow?, paths? }; a slow step runs only with --all,
@@ -640,6 +648,8 @@ export const REASONS = {
     "With testdata off, or on with no spec, how a chunk's lines were checked was written nowhere and nothing said so. Such a project was never told to name its lines in its tests, so its first chunk end may name nearly all of them: that is said, and holds nothing until the project asks for it (2027-01-01).",
   "tracks.sentences":
     "The sentences were asked for only with a board and test data on, so a project with neither had a blank column for what each check showed. They help a person working alone too, who reads what was tried without reading the tests (the owner's call, 2027-01-01). A project that never had any starts with every line to write, so it is said, and holds nothing until the project asks for it.",
+  "tracks.evidence.full":
+    "Most findings of a finished chunk are low and put off, so the code review's table was the longest on the page and told its reader the least; the ledger has each one (the owner's call, 2027-01-01).",
   "tracks.quickPaths":
     "Docs, tools, and the workflow's own files change no story or screen, so a fix there needs no chunk start, review, or screen check; anything else is a chunk.",
   "check.steps": "Each project's checks differ by stack, so the kit runs the list and the project names its steps; slow ones wait for --all so a check while working stays quick.",

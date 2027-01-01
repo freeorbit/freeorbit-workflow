@@ -52,7 +52,7 @@ const asLines = (value) => `${JSON.stringify(value, null, 2).replace(/,$/gm, "")
 /** A list as its entries, a line each. */
 const entries = (value) => [value === "" ? [] : value].flat().map((one) => `${one}\n`).join("");
 /** Whether a setting's control can hold a value: not none where empty means the default, a list with a comma in an entry, or a text or a list too long for it. */
-const holds = (f, value) => !(RULES.sameValue(value, "") && !RULES.sameValue(f.normal, "")) && !(f.kind === "list" && [value].flat().some((one) => typeof one === "string" && parted(one))) && !((f.kind === "text" ? typeof value === "string" : f.kind === "list" && Array.isArray(value) && value.every((one) => typeof one === "string")) && RULES.settingProblem(f, value));
+const holds = (f, value) => !(!f.none && RULES.sameValue(value, "") && !RULES.sameValue(f.normal, "")) && !(f.kind === "list" && [value].flat().some((one) => typeof one === "string" && parted(one))) && !((f.kind === "text" ? typeof value === "string" : f.kind === "list" && Array.isArray(value) && value.every((one) => typeof one === "string")) && RULES.settingProblem(f, value));
 /** A setting the page has no control for, with what it is now and what is proposed, and every line between them. */
 function proposed(path, keys, value, config) {
   const field = wholeField(path, keys, config);

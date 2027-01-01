@@ -14,7 +14,7 @@ test("every default is of its own shape", () => {
   assert.deepEqual(said(DEFAULTS), []);
   // An empty list or null shows no kind, so the table must say it, or say it is a list of text, as each of these is.
   const quiet = settingPaths(DEFAULTS, OPEN).filter((path) => Array.isArray(at(path)) && !at(path).length && shapeOf(path) === "list:text");
-  assert.deepEqual(quiet, ["docs.loose", "docs.looseCells", "docs.longDecisions", "logs.looseQuestions", "testdata.reads", "testdata.limits.loose", "review.dataEngines", "review.reads", "review.webDomains", "ask.off", "app.sources", "e2e.reads", "disk.stale.dirs", "github.check.setup", "extensions", "board.readFrom"], "a new empty list: say what it holds in SHAPES, or add it here as one of text");
+  assert.deepEqual(quiet, ["docs.loose", "docs.looseCells", "docs.longDecisions", "logs.looseQuestions", "testdata.reads", "testdata.limits.loose", "review.dataEngines", "review.reads", "review.webDomains", "ask.off", "app.sources", "e2e.reads", "disk.stale.dirs", "github.check.setup", "tracks.evidence.leaveOut", "extensions", "board.readFrom"], "a new empty list: say what it holds in SHAPES, or add it here as one of text");
 });
 
 test("a value of the wrong kind is named for every setting there is", () => {

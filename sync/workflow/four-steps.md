@@ -274,6 +274,7 @@ A chunk that changed UI files or frames also checks its screens:
 
 - **Show its top to the owner** with the pull request: what each part says, and what is missing, in the words it prints.
 - **It is built new each time** and never committed, so run it again after a change, or for a chunk done long ago. A chunk in lanes gets a page for each lane, and one over them all.
+- **How much it shows** is the project's choice. A part in `tracks.evidence.full` has all its tables, one in `tracks.evidence.leaveOut` is not shown, and any other is cut to a summary. What is left to do is listed whatever they say, and so is a bypassed check.
 - **It is no gate.** It names what the repository does not show. A run on a live system often comes after the merge, so write it up then, and run this again.
 
 <!-- wf:local chunk-end -->

@@ -447,3 +447,16 @@ test("a setting that comes whole keeps what the person gave it, and the focus", 
   await until(`!document.querySelector(".receipt").hidden`, "the receipt");
   assert.deepEqual(page.sent().answers, { git: { fields: { "branches.protected": ["main", "dev"] } } });
 });
+
+test("a list that may hold none, once every part of it is unpicked, is a change to none, and is sent as it is", async () => {
+  const spec = example("settings");
+  const row = spec.features.find(({ id }) => id === "git");
+  row.fields.push({ id: "tracks.evidence.full", label: "Parts in full", kind: "many", none: true, options: [{ id: "runs", label: "Runs", why: "a" }, { id: "plan", label: "Plan", why: "b" }], value: ["runs"], normal: ["runs"] });
+  const page = await openPage({ ...spec, open: "git" });
+  await pick("git", "runs");
+  assert.deepEqual(await changes(), ["Parts in full"]);
+  assert.match(await js(`document.querySelector(".change-rows li").textContent`), /none/);
+  await click("footer.commit .btn.primary");
+  await until(`!document.querySelector(".receipt").hidden`, "the receipt");
+  assert.deepEqual(page.sent().answers, { git: { fields: { "tracks.evidence.full": [] } } });
+});

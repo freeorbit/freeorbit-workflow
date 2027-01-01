@@ -82,6 +82,11 @@ Its top is for a person who is no developer: the chunk's sentence for the client
 | Questions | The open log, and the tables in its merged pull requests | One is open |
 | Client feedback | The feedback log | A point on its stories has no decision |
 
+- **How much of each part,** since v2.46.0, by two lists. `tracks.evidence.full` names the parts with all their tables; any other is its sentence at the top. `tracks.evidence.leaveOut` names those not shown at all, and wins.
+  - **The code review is a summary by default:** the reviews that ran, a count of the findings by severity, and each one still to settle. Most of a finished chunk's findings are low and put off, so their table was the longest on the page and said the least.
+  - **What is left to do stays listed** under "Still missing" whatever they say. A part left out is named, with what is nobody's to do but may not go unsaid: a bypassed check, a pull request with no review, findings put off, and what is not known.
+  - **Two lists, not a setting for each part.** Eight more settings would fill the settings page and the upgrade's message.
+  - **Either list may be empty.** On the settings page an emptied setting goes back to its default, which here would bring back what the person just took out, so for these two none is a value of its own (`MAY_BE_EMPTY` in `features/config/lib/config.mjs`).
 - **Plain words for every line,** since v2.45.0. The last column of the checks was filled from the client's sentences alone, so it was blank without a board and test data, and for a line signed off or left to a later chunk. Each line now says how it was checked in the words the client's board uses (`features/proof/lib/said.mjs`), whatever is on. It is headed "What the client reads" only while the board shows them. A chunk whose file was never written says "Not known", never that nothing checked it.
 - **Checks with no test-data spec,** or with testdata off, since v2.44.0. Such a project's file is new, and its chunk end only warns, so the page does not rest on it alone.
   - An open chunk, and one closed on this branch, is read from the code as it is now. Where the file lacks a line or says otherwise, the page asks for `wf done chunk` again. A test that only moved asks for nothing.

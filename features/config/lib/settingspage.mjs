@@ -10,7 +10,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { FEATURE_IDS, featureOf, featureStates } from "../../index.mjs";
 import { RULES } from "../../ask/lib/rules.mjs";
-import { CHOICES, CONFIG_PATH, resolveConfig } from "./config.mjs";
+import { CHOICES, CONFIG_PATH, MAY_BE_EMPTY, resolveConfig } from "./config.mjs";
 import { DEFAULTS } from "./defaults.mjs";
 import { DESCRIPTIONS } from "./descriptions.mjs";
 import { MORE } from "./morewords.mjs";
@@ -61,6 +61,7 @@ function fieldOf(words, config, recommended) {
     ...(words.unit ? { unit: words.unit } : {}),
     ...(words.min != null ? { min: words.min, whole: true } : {}),
     ...(words.needs ? { needs: words.needs } : {}),
+    ...(MAY_BE_EMPTY.has(path) ? { none: true } : {}),
     ...(words.must ? { must: true } : {}),
     ...(recommended ? { recommended: { ...recommended, value: shown(kind, recommended.value) } } : {}),
   };
@@ -202,13 +203,13 @@ export function pageEdits(spec, answers, config, plugins, applied = {}) {
       else edits.push({ path: id, value: now, keys: field.keys });
       continue;
     }
-    // Emptied, a setting is at its default, which is what the config then says it is.
-    const held = (value) => (RULES.sameValue(value, "") ? field.normal : value);
+    // Emptied, a setting is at its default, which is what the config then says it is, but for one that may hold none.
+    const held = (value) => (RULES.sameValue(value, "") && !field.none ? field.normal : value);
     // The file's own value is taken as it is: empty there is a value set so by hand, which a pick of the default changes.
     const is = (value) => RULES.sameValue(current, value);
     if (is(held(now))) continue;
     if (!is(was) && !is(held(was)) && !(Object.hasOwn(ours, id) && is(held(ours[id])))) clashes.push(`${id}: the page picks ${JSON.stringify(now)}, but the config changed from ${JSON.stringify(was)} to ${JSON.stringify(current)} after the page was built`);
-    else edits.push(RULES.sameValue(now, "") ? { path: id, unset: true } : { path: id, value: stored(id, now) });
+    else edits.push(RULES.sameValue(now, "") && !field.none ? { path: id, unset: true } : { path: id, value: stored(id, now) });
   }
   const next = edits.reduce((so, { path, value, keys = path.split(".") }) => withSetting(so, keys, value ?? at(DEFAULTS, path)), config);
   const isOn = (so, feature) => featureStates(so, plugins).find((each) => each.id === feature).on;

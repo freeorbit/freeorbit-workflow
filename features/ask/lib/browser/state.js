@@ -286,8 +286,8 @@ window.wfAskState = (() => {
       for (const f of q.fields) {
         if (!settingShown(q, f, A)) continue;
         const value = settingValue(f, A, q.id);
-        // Emptied, a setting goes back to its default, so one that is there already has not moved.
-        const moved = f.kind === "whole" ? !sameJson(value, f.value) : !sameValue(value, f.value) && !(isBlank(value) && sameValue(f.value, f.normal));
+        // Emptied, a setting goes back to its default, so one that is there already has not moved. With `none`, a list that is empty is a value of its own.
+        const moved = f.kind === "whole" ? !sameJson(value, f.value) : !sameValue(value, f.value) && !(isBlank(value) && !f.none && sameValue(f.value, f.normal));
         const problem = moved ? settingProblem(f, value) : "";
         if (problem) wrong.push({ row: q.id, id: f.id, problem });
         else if (moved) changes.push({ row: q.id, id: f.id, was: f.value, now: value, because: null });
@@ -401,13 +401,13 @@ window.wfAskState = (() => {
   function settingWords(f, value) {
     if (f.kind === "whole" && f.control && !f.offers.some((o) => sameJson(o.value, value))) return settingWords(f.control, value);
     if (f.kind === "whole") return sameJson(value, f.value) ? "as it is" : "as the agent suggested";
-    if (isBlank(value)) return "empty";
+    if (isBlank(value)) return f.none ? "none" : "empty";
     if (f.kind === "rows") return value.map((r) => r[f.columns[0].id]).filter(Boolean).join(", ") || "empty";
     const label = (x) => f.options.find((o) => o.id === x)?.label ?? String(x);
     return (Array.isArray(value) ? value : [value]).map(label).join(", ");
   }
-  /** What a pick makes of a setting, in words: emptied, the default holds. */
-  const pickedWords = (f, value) => (f.kind !== "whole" && isBlank(value) && !isBlank(f.normal) ? `the default, ${settingWords(f, f.normal)}` : settingWords(f, value));
+  /** What a pick makes of a setting, in words: emptied, the default holds, but for one that may hold none. */
+  const pickedWords = (f, value) => (f.kind !== "whole" && !f.none && isBlank(value) && !isBlank(f.normal) ? `the default, ${settingWords(f, f.normal)}` : settingWords(f, value));
 
   /** Drop empty fields, and answers with nothing left. */
   function prune(A) {

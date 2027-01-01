@@ -107,6 +107,12 @@ test("a feature turned on or off takes auto where that is enough, and a setting 
   // A feature that is as picked by now, turned on by hand since, keeps the word it was given.
   assert.deepEqual(edits({ release: { fields: { "features.release": "on" } } }, { project: "demo", features: { release: "on" } }), []);
   assert.match(pageEdits(normalize(specOf({ ai: { tools: ["claude"] } })).spec, { project: { fields: { "ai.tools": [] } } }, merge(DEFAULTS, { ai: { tools: ["claude"] } }), null).gaps.join(), /ai\.tools must be filled in/, "no agent tool at all is no pick, and never brings the default's back");
+  // A list that may hold none is kept as none when it is emptied, never brought back to its default.
+  const full = (fields, config = given) => pageEdits(normalize(specOf(config)).spec, { checks: { fields } }, merge(DEFAULTS, config), null).edits;
+  assert.deepEqual(full({ "tracks.evidence.full": [] }), [{ path: "tracks.evidence.full", value: [] }]);
+  assert.deepEqual(full({ "tracks.evidence.full": [] }, { tracks: { evidence: { full: ["runs"] } } }), [{ path: "tracks.evidence.full", value: [] }]);
+  assert.deepEqual(full({ "tracks.evidence.full": ["runs", "review"] }, { tracks: { evidence: { full: [] } } }), [{ path: "tracks.evidence.full", value: ["runs", "review"] }]);
+  assert.deepEqual(full({ "tracks.evidence.leaveOut": [] }, { tracks: { evidence: { leaveOut: ["plan"] } } }), [{ path: "tracks.evidence.leaveOut", value: [] }]);
   assert.match(pageEdits(spec, { board: { fields: { "features.board": "on" } } }, merge(DEFAULTS, given), null).gaps.join(), /board\.boardId must be filled in/);
 });
 
