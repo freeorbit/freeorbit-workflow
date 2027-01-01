@@ -1,16 +1,16 @@
 name: check
 
+# On pull requests alone, while one person works on the kit: a merge brings main what its pull request tested. Once others
+# merge beside each other, run it on a push to main again, since two that pass alone may not pass together.
 on:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
 
-# A newer push to a pull request cancels the run still going; each push to main runs to the end.
+# A newer push to a pull request cancels the run still going.
 concurrency:
-  group: check-${{ github.event.pull_request.number || github.sha }}
+  group: check-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
