@@ -35,6 +35,7 @@ import { BLOCK_LIMITS, FEATURES, liveBlocks, list, offFor, placeQuestions, secti
 import { modelData } from "./erd/erd.mjs";
 import { unknownFields } from "./fieldnames.mjs";
 import { followUpProblems, question, settingsProblems } from "./questions.mjs";
+import { layoutOf } from "./topics.mjs";
 import { ID } from "./life/store.mjs";
 import { expandProject, launchData, TEMPLATES } from "./templates.mjs";
 
@@ -132,7 +133,7 @@ export function normalize(raw, custom = {}, ctx = {}) {
   if (model) { const { sql: _, ...kept } = model; spec.model = kept; }
   if (steps) spec.steps = true;
   // A settings page is another page each time it is asked for, so answers given before the config changed are never taken for picks over it; and it opens on the row asked for.
-  if (template === "settings") Object.assign(spec, { asked: str(raw.asked), open: str(raw.open), notes: list(raw.notes).map(str).filter(Boolean) });
+  if (template === "settings") Object.assign(spec, { asked: str(raw.asked), open: str(raw.open), ...layoutOf(raw, questions, problems) });
   if (live) spec.live = true;
   // A page kept on this machine, though the config names a team server. Where a page lives is not part of the page,
   // so buildPage marks it after the hash, as it does who asks.

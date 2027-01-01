@@ -1,6 +1,6 @@
 // Sets a project up from init's answers: the starter files, the kit's docs,
 // the agent settings, the branch hooks, and the GitHub files. `wf init
-// <answers.json>` runs it, and `wf init --from setup`, whose answers come from
+// <answers.json>` runs it, and `wf init --from settings`, whose answers come from
 // the page `wf init --ask` writes, says first what it would write.
 
 import { existsSync } from "node:fs";
@@ -14,7 +14,8 @@ import { flagValue, git } from "../../../shared/process.mjs";
 import { answerProblems, initFeatures, starterPlan, writeStarter } from "./init.mjs";
 import { landingBranch } from "./survey.mjs";
 
-const isSetUp = (root) => existsSync(join(root, CONFIG_PATH));
+/** Whether a project has its settings. */
+export const isSetUp = (root) => existsSync(join(root, CONFIG_PATH));
 
 /** Set the project at `root` up from `answers`. Returns the exit code: 1 for answers that are wrong, with nothing written, or a file a sync could not bring in step. */
 export async function setUp(root, answers, log = console.log, warn = console.error) {
@@ -116,7 +117,7 @@ export async function sayPlan(root, answers, log = console.log) {
 /** What to do about a page whose answers were refused: the page waits again once it is told, with what was picked kept. */
 const askAgain = (id) => `Nothing written. Say on the page what to change, with wf ask reply ${id} <row> "...", which asks it again with its answers kept, then wait for it again.`;
 
-const USAGE = "Usage: wf init --ask | wf ask page -    then    wf init --from setup [--base <branch>] [--write]";
+const USAGE = "Usage: wf init --ask | wf ask page -    then    wf init --from settings [--base <branch>] [--write]";
 /** Whether what follows a page's id is --write, --base with a branch, or both. */
 const known = (words) => words.every((word, i) => word === "--write" || (word === "--base" ? /^[^-\s]\S*$/.test(words[i + 1] ?? "") : words[i - 1] === "--base"));
 
@@ -142,7 +143,7 @@ export async function runSetupPage(root, [flag, id, ...rest], log = console.log)
   }
   const { pageAnswers } = await import("../../config/lib/pageanswers.mjs");
   const { spec, answers: sent, problem } = pageAnswers(root, id);
-  if (problem || spec.template !== "settings" || !spec.steps) {
+  if (problem || spec.template !== "settings" || !spec.setup) {
     log(problem ?? `${id} is no page that sets a project up.`);
     return 2;
   }

@@ -170,6 +170,27 @@ window.wfAskState = (() => {
   const isBlank = (x) => x == null || x === "" || (Array.isArray(x) && !x.length);
   const sameValue = (a, b) => (isBlank(a) && isBlank(b)) || JSON.stringify(a) === JSON.stringify(b);
   const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /** Whether two values of a setting are one: no value and an empty list are, but where none and no limit are two things. */
+  const sameFor = (f, a, b) => (f.kind === "whole" || f.nullable ? sameJson(a, b) : sameValue(a, b));
+  /** A list of words as one line, as a person types a command, a word with a space or a quote in it in quotes; and the words of such a line. */
+  const commandLine = (words) => (Array.isArray(words) ? words : []).map((word) => (/^[^\s"'\\]+$/.test(word) ? word : `"${word.replace(/["\\]/g, "\\$&")}"`)).join(" ");
+function commandWords(line) {
+    const words = [];
+    let word = null;
+    let quote = "";
+    const text = String(line);
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      // In double quotes a backslash keeps the quote or the backslash after it, as in a shell.
+      if (quote === '"' && c === "\\" && /["\\]/.test(text[i + 1] ?? "")) word += text[++i];
+      else if (quote) { if (c === quote) quote = ""; else word += c; }
+      else if (c === '"' || c === "'") { quote = c; word ??= ""; }
+      else if (/\s/.test(c)) { if (word !== null) words.push(word); word = null; }
+      else word = (word ?? "") + c;
+    }
+    if (word !== null) words.push(word);
+    return words;
+  }
   /** What is wrong with a setting's value, or "". Empty is no value, which any may have: the default then holds. */
   function settingProblem(f, value) {
     // A setting with no control here, which the agent proposed whole: as it is, or as one of its proposals.
@@ -177,25 +198,59 @@ window.wfAskState = (() => {
     if (f.kind === "whole") return [f.value, ...f.offers.map((o) => o.value)].some((x) => sameJson(x, value)) || (f.control && !isBlank(value) && !settingProblem(f.control, value)) ? "" : "What the agent suggested, or as it is now.";
     if (isBlank(value)) return "";
     const known = (x) => f.options.some((o) => o.id === x);
-    const line = (x) => typeof x === "string" && x.length <= 300 && !/[\r\n]/.test(x);
+    const line = (x) => typeof x === "string" && x.length <= 4000 && !/[\r\n]/.test(x);
     if (f.kind === "choice") return known(value) ? "" : "One of the choices.";
     if (f.kind === "many") return Array.isArray(value) && value.every(known) ? "" : "Some of the choices.";
     if (f.kind === "number") return f.whole && typeof value === "number" && !Number.isInteger(value) ? "A whole number." : fieldProblem({ kind: "number", min: f.min, max: f.max }, value);
     if (f.kind === "numbers") return Array.isArray(value) && value.length <= 50 && value.every((x) => typeof x === "number" && Number.isFinite(x)) ? "" : "Numbers, with a comma between.";
     if (f.kind === "rows") return rowsProblems(f, value)[0]?.said ?? "";
-    if (f.kind === "list") return Array.isArray(value) && value.length <= 50 && value.every((x) => line(x) && x.trim()) ? "" : "Words, with a comma between.";
-    return line(value) ? "" : "One line, at most 300 characters.";
+    if (f.kind === "size") return Array.isArray(value) && value.length === 2 && value.every((x) => Number.isInteger(x) && x > 0) ? "" : "A width and a height, whole numbers above 0.";
+    if (f.kind === "command") return Array.isArray(value) && value.every((x) => typeof x === "string") ? "" : "One line.";
+    if (f.kind === "list") {
+      if (!(Array.isArray(value) && value.length <= 500 && value.every((x) => line(x) && x.trim()))) return "One on each line.";
+      const odd = f.each && SHAPES[f.each] ? value.find((x) => !shaped(f.each, x)) : undefined;
+      return odd === undefined ? "" : `${odd}: ${SHAPES[f.each][1]}`;
+    }
+    if (!line(value)) return "One line, at most 4000 characters.";
+    return f.shape && SHAPES[f.shape] && !shaped(f.shape, value) ? SHAPES[f.shape][1] : "";
   }
   /** The shapes a cell's text may be held to, each with what to say when it is not: named here, so a spec brings no pattern of its own to run. */
   const SHAPES = {
     email: [/^[^\s@]+@[^\s@]+$/, "An email address."],
-    handle: [/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/, "Letters, digits, and hyphens, with no @."],
+    handle: [/^[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?$/, "Letters, digits, and hyphens, with no @."],
     slug: [/^[a-z][a-z0-9-]*$/, "Lowercase words joined by hyphens."],
     prefix: [/^[A-Z]{2,5}$/, "Two to five capitals, as in APP-12."],
+    role: [/^[a-z][a-z0-9-]*$/, "Lowercase words joined by hyphens, such as qa-lead."],
+    letters: [/^[a-z]+$/, "Lowercase letters only, such as fe."],
+    word: [/^[A-Za-z0-9][A-Za-z0-9._-]*$/, "One word, with no space."],
+    hex: [/^#[0-9A-Fa-f]{6}$/, "A color such as #0ea5e9."],
+    hex6: [/^[0-9A-Fa-f]{6}$/, "Six digits with no #, such as 0e8a16."],
+    digits: [/^\d{1,20}$/, "Digits only."],
+    variable: [/^[A-Z_][A-Z0-9_]*$/, "A variable's name in capitals, such as MONDAY_API_TOKEN, never the secret itself."],
+    server: [/^(?:https:\/\/[^\s/:]+|http:\/\/(?:localhost|127\.0\.0\.1))(?::\d+)?\/*$/, "An address that starts with https://, with nothing after it."],
+    address: [/^https?:\/\/\S+$/, "An address that starts with http:// or https://."],
+    slug49: [/^[a-z0-9][a-z0-9-]{0,48}$/, "Lowercase letters, digits, and hyphens, at most 49."],
+    repository: [/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/, "The owner and the name, such as acme/notes."],
+    memory: [/^(?:\d+(?:\.\d+)?[KMGT]|\d+%|infinity)$/, "A number with M or G, such as 1500M."],
+    age: [/^[1-9]\d{0,3}[dw]$/, "A number of days or weeks, such as 90d or 12w."],
+    subject: [/^(?!.*\{scope\}.*\{scope\}).*\{scope\}.*$/, "It must hold {scope}, once."],
+    pattern: [null, "This pattern cannot be read."],
     docs: [/^docs(?:\/(?!\.\.?(?:\/|$))[^\\/:*?"<>|]+)+$/, "A folder under docs/."],
   };
+  /** The cells that hold something else than a line of text or a list of its options, each with what it takes and what to say when it does not. */
+  const CELLS = {
+    one: [(v, c) => c.options.some((o) => o.id === v), "One of the choices."],
+    flag: [(v) => typeof v === "boolean", "On or off."],
+    number: [(v, c) => typeof v === "number" && Number.isFinite(v) && (c.min == null || v >= c.min) && (c.max == null || v <= c.max), (c) => (c.min != null || c.max != null ? `A number${c.min != null ? ` from ${c.min}` : ""}${c.max != null ? ` to ${c.max}` : ""}.` : "A number.")],
+    lines: [(v) => Array.isArray(v) && v.length <= 200 && v.every((x) => typeof x === "string" && x.trim() && x.length <= 4000 && !/[\r\n]/.test(x)), "One on each line."],
+  };
+  /** Whether a text has a shape; a pattern has one when it can be read. */
+  function shaped(shape, text) {
+    if (shape !== "pattern") return SHAPES[shape][0].test(text);
+    try { return Boolean(new RegExp(text)); } catch { return false; }
+  }
   /** Whether a value is a list of rows with only these columns. */
-  const isRows = (f, value) => Array.isArray(value) && value.length <= 50 && value.every((r) => Boolean(r) && typeof r === "object" && !Array.isArray(r) && Object.keys(r).every((k) => f.columns.some((c) => c.id === k)));
+  const isRows = (f, value) => Array.isArray(value) && value.length <= 200 && value.every((r) => Boolean(r) && typeof r === "object" && !Array.isArray(r) && (f.loose || Object.keys(r).every((k) => f.columns.some((c) => c.id === k))));
   /**
    * What is wrong in a setting of rows, each { row, column, problem, said }, `said` with the row's number: a cell that
    * is empty, of the wrong shape, or twice; and, past one row, a word of a column that must be covered which no row has.
@@ -203,23 +258,26 @@ window.wfAskState = (() => {
   function rowsProblems(f, value) {
     const out = [];
     const add = (row, column, problem) => out.push({ row, column: column?.id ?? null, problem, said: row == null ? problem : `${row + 1}: ${column.label}: ${problem}` });
+    if (f.nullable && !Array.isArray(value)) return [];
     if (!isRows(f, value)) return [{ row: null, column: null, problem: "A list of rows.", said: "A list of rows." }];
     value.forEach((r, i) => {
       for (const c of f.columns) {
         // A cell is read without the spaces around it, as it is written.
         const trim = (x) => (typeof x === "string" ? x.trim() : x);
         const v = trim(r[c.id]);
-        if (c.options.length) {
+        if (CELLS[c.kind]) {
+          if (!isBlank(v) && !CELLS[c.kind][0](v, c)) add(i, c, typeof CELLS[c.kind][1] === "function" ? CELLS[c.kind][1](c) : CELLS[c.kind][1]);
+        } else if (c.options.length) {
           if (v != null && !(Array.isArray(v) && v.every((x) => c.options.some((o) => o.id === x)))) add(i, c, "Some of the choices.");
-        } else if (v != null && (typeof v !== "string" || v.length > 200 || /[\r\n]/.test(v))) add(i, c, "One line, at most 200 characters.");
-        else if (v && SHAPES[c.shape] && !SHAPES[c.shape][0].test(v)) add(i, c, SHAPES[c.shape][1]);
+        } else if (v != null && (typeof v !== "string" || v.length > (c.long ? 4000 : 200) || /[\r\n]/.test(v))) add(i, c, `One line, at most ${c.long ? 4000 : 200} characters.`);
+        else if (v && SHAPES[c.shape] && !shaped(c.shape, v)) add(i, c, SHAPES[c.shape][1]);
         else if (v && c.unique && value.findIndex((x) => trim(x[c.id]) === v) < i) add(i, c, "Used above already.");
         if (c.must && isBlank(v) && !(c.cover && value.length === 1)) add(i, c, "Needed.");
       }
     });
     // One row holds every word of such a column, so it is asked only from the second on.
     for (const c of f.columns.filter((each) => each.cover && value.length > 1)) {
-      const none = c.options.filter((o) => !value.some((r) => Array.isArray(r[c.id]) && r[c.id].includes(o.id))).map((o) => o.label);
+      const none = c.options.filter((o) => !o.id.includes(":") && !value.some((r) => Array.isArray(r[c.id]) && r[c.id].some((held) => held === o.id || held.startsWith(`${o.id}:`)))).map((o) => o.label);
       if (none.length) add(null, c, `Nobody has ${none.join(", ")}.`);
     }
     return out;
@@ -268,9 +326,10 @@ window.wfAskState = (() => {
     const rows = settingsRows(qs);
     const on = Object.fromEntries(rows.map((q) => [q.id, q.switch ? q.switch.on : true]));
     const because = {};
-    const picked = rows.filter((q) => q.switch && ["on", "off"].includes(A[q.id]?.fields?.[q.switch.id]));
+    const pick = (q) => q.switch && A[q.id]?.fields?.[q.switch.id];
+    const picked = rows.filter((q) => ["on", "off"].includes(pick(q)) || (pick(q) === "auto" && typeof q.switch.auto === "boolean"));
     for (const q of picked) {
-      const to = A[q.id].fields[q.switch.id] === "on";
+      const to = pick(q) === "auto" ? q.switch.auto : pick(q) === "on";
       for (const id of turnsWith(rows, q.id, to)) {
         if (id !== q.id && on[id] !== to) because[id] = q.id;
         on[id] = to;
@@ -281,14 +340,17 @@ window.wfAskState = (() => {
     const wrong = [];
     for (const q of rows) {
       const turned = q.switch && on[q.id] !== q.switch.on;
+      // One set by hand may go back to following what it follows, with no change to what it is now.
+      if (!turned && pick(q) === "auto" && q.switch.pinned) changes.push({ row: q.id, id: q.switch.id, was: q.switch.on ? "on" : "off", now: "auto", because: null });
       if (turned) changes.push({ row: q.id, id: q.switch.id, was: q.switch.on ? "on" : "off", now: on[q.id] ? "on" : "off", because: because[q.id] ?? null });
       if (!on[q.id]) continue;
       for (const f of q.fields) {
         if (!settingShown(q, f, A)) continue;
         const value = settingValue(f, A, q.id);
         // Emptied, a setting goes back to its default, so one that is there already has not moved. With `none`, a list that is empty is a value of its own.
-        const moved = f.kind === "whole" ? !sameJson(value, f.value) : !sameValue(value, f.value) && !(isBlank(value) && !f.none && sameValue(f.value, f.normal));
-        const problem = moved ? settingProblem(f, value) : "";
+        const moved = !sameFor(f, value, f.value) && !(f.kind !== "whole" && isBlank(value) && !f.none && !f.nullable && sameValue(f.value, f.normal));
+        // A list of entries that must be there is looked at as it stands, since it may begin unfinished.
+        const problem = moved || (f.always && f.kind === "rows") ? settingProblem(f, value) : "";
         if (problem) wrong.push({ row: q.id, id: f.id, problem });
         else if (moved) changes.push({ row: q.id, id: f.id, was: f.value, now: value, because: null });
         // Asked for only where the page brought it about: its row turned on, the setting it needs changed, or itself emptied.
@@ -297,15 +359,6 @@ window.wfAskState = (() => {
       }
     }
     return { on, because, changes, missing, wrong };
-  }
-  /** The picks a page begins with: each setting and switch something in the project gives a start, as if the person picked it. */
-  function startAnswers(qs) {
-    const A = {};
-    for (const q of settingsRows(qs)) {
-      for (const f of q.fields) if (f.start) setSetting(A, q, f, JSON.parse(JSON.stringify(f.start.value)));
-      if (q.switch?.start) setSwitch(qs, A, q, q.switch.start.on);
-    }
-    return prune(A);
   }
   /** Turn a row on or off: a pick the other way on any row this turns with it goes, and one that changes nothing is none. */
   function setSwitch(qs, A, q, to) {
@@ -318,7 +371,7 @@ window.wfAskState = (() => {
   /** Set a setting; the value it has now is no pick. */
   function setSetting(A, q, f, value) {
     const fields = ((A[q.id] ??= {}).fields ??= {});
-    if (f.kind === "whole" ? sameJson(value, f.value) : sameValue(value, f.value)) delete fields[f.id];
+    if (sameFor(f, value, f.value)) delete fields[f.id];
     else fields[f.id] = value;
   }
   /** The rows whose switch a page recommends otherwise than it is, as { q, on }. */
@@ -338,8 +391,10 @@ window.wfAskState = (() => {
       // One with a control of its own keeps the first: what it was then is what a later change of the config is told by.
       const field = last.get(each.id)?.field ?? each.field;
       const offers = each.field?.offers ? [...(last.get(each.id)?.field?.offers ?? []).filter((o) => !sameJson(o.value, each.value)), ...each.field.offers] : null;
+      // What a list of entries was when each proposal of it was made, so one taken is held to that.
+      const bases = each.diff && !each.field ? [...(last.get(each.id)?.bases ?? []), { value: each.value, was: each.now }] : null;
       last.delete(each.id);
-      last.set(each.id, offers ? { ...each, field: { ...each.field, offers } } : field ? { ...each, field } : each);
+      last.set(each.id, offers ? { ...each, field: { ...each.field, offers } } : field ? { ...each, field } : bases ? { ...each, bases } : each);
     }
     return [...last.values()];
   }
@@ -355,6 +410,11 @@ window.wfAskState = (() => {
         // What it is now, as the agent last read it; and the proposals only when they are others, so nothing is drawn again for the same.
         f.value = s.field.value;
         if (!sameJson(f.offers, s.field.offers)) f.offers = s.field.offers;
+      }
+      if (f?.kind === "rows" && s.bases) {
+        f.bases = s.bases.map(({ value, was }) => ({ value, was: was === undefined ? f.first ?? f.value : was }));
+        // Shown as it is now, where the config moved on since the page was built.
+        if (s.now !== undefined) { f.first ??= f.value; f.value = s.now; }
       }
       const care = s.care ?? s.field?.care ?? "";
       if (f) Object.assign(f, { care, recommended: rec });
@@ -401,13 +461,16 @@ window.wfAskState = (() => {
   function settingWords(f, value) {
     if (f.kind === "whole" && f.control && !f.offers.some((o) => sameJson(o.value, value))) return settingWords(f.control, value);
     if (f.kind === "whole") return sameJson(value, f.value) ? "as it is" : "as the agent suggested";
-    if (isBlank(value)) return f.none ? "none" : "empty";
+    if (f.nullable && !Array.isArray(value)) return f.nullable.unset;
+    if (isBlank(value)) return f.none || f.nullable ? "none" : "empty";
+    if (f.kind === "size") return value.join(" by ");
+    if (f.kind === "command") return commandLine(value);
     if (f.kind === "rows") return value.map((r) => r[f.columns[0].id]).filter(Boolean).join(", ") || "empty";
     const label = (x) => f.options.find((o) => o.id === x)?.label ?? String(x);
     return (Array.isArray(value) ? value : [value]).map(label).join(", ");
   }
   /** What a pick makes of a setting, in words: emptied, the default holds, but for one that may hold none. */
-  const pickedWords = (f, value) => (f.kind !== "whole" && !f.none && isBlank(value) && !isBlank(f.normal) ? `the default, ${settingWords(f, f.normal)}` : settingWords(f, value));
+  const pickedWords = (f, value) => (f.kind !== "whole" && !f.none && !f.nullable && isBlank(value) && !isBlank(f.normal) ? `the default, ${settingWords(f, f.normal)}` : settingWords(f, value));
 
   /** Drop empty fields, and answers with nothing left. */
   function prune(A) {
@@ -553,5 +616,5 @@ window.wfAskState = (() => {
     }
     return parts.filter(Boolean).join(" ");
   }
-  return { answered, inNote, PAGE, waitingAsks, addedOption, progressOf, shown, launchCommand, shellWord, detailsRun, fieldProblem, formDone, onScale, recs, clearAnswer, clearDecide, setDecide, toggleDecide, setChoice, takeRecommendation, prune, carry, settingProblem, settingValue, settingShown, settingsState, setSwitch, setSetting, recommendedSettings, recommendedSwitches, takeRecommended, suggestionsOf, takeSuggestions, sameJson, settingsAnswers, settingWords, pickedWords, startAnswers, SHAPES, isRows, rowsProblems, derived, sameValue, sharedOptions, optionsInRow, asRecommended, rowShows, History };
+  return { answered, inNote, PAGE, waitingAsks, addedOption, progressOf, shown, launchCommand, shellWord, detailsRun, fieldProblem, formDone, onScale, recs, clearAnswer, clearDecide, setDecide, toggleDecide, setChoice, takeRecommendation, prune, carry, settingProblem, sameFor, commandLine, commandWords, settingValue, settingShown, settingsState, setSwitch, setSetting, recommendedSettings, recommendedSwitches, takeRecommended, suggestionsOf, takeSuggestions, sameJson, settingsAnswers, settingWords, pickedWords, SHAPES, isRows, rowsProblems, derived, sameValue, sharedOptions, optionsInRow, asRecommended, rowShows, History };
 })();

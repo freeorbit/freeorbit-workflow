@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { FEATURE_IDS, featureStates } from "../../index.mjs";
 import { lengthProblems } from "../../ask/lib/advice.mjs";
+import { RULES } from "../../ask/lib/rules.mjs";
 import { normalize } from "../../ask/lib/spec.mjs";
 import { CHOICES, merge } from "../lib/config.mjs";
 import { DEFAULTS } from "../lib/defaults.mjs";
@@ -134,15 +135,14 @@ test("what is recommended comes from the project's own files and people, and nev
   assert.deepEqual(Object.keys(recommendations(bare.root, DEFAULTS)).sort(), ["ai.tools", "app.kind"]);
 });
 
-test("a value the page cannot hold leaves out its setting and says so, and the rest of the page is there", () => {
-  for (const [given, left] of [[{ app: { kind: "tauri", build: "x".repeat(400) } }, "app.build"], [{ board: { boardId: 1234567890 } }, "board.boardId"], [{ review: { dataEngines: ["sql server"] } }, "review.dataEngines"], [{ ai: { tools: "claude" } }, "ai.tools"], [{ e2e: { reads: ["docs/{a,b}/**"] } }, "e2e.reads"]]) {
+test("a value its control cannot hold is shown whole, for the agent to change, and the rest of the page is there", () => {
+  for (const [given, left] of [[{ app: { kind: "tauri", build: "x".repeat(5000) } }, "app.build"], [{ board: { boardId: 1234567890 } }, "board.boardId"]]) {
     const spec = specOf(given);
     assert.deepEqual(normalize(spec).problems, [], left);
-    assert.equal(field(spec, left), undefined);
-    assert.ok(spec.features.some((row) => row.detail.includes(`Not shown, as set by hand: ${left}`)), left);
+    assert.equal(field(spec, left).kind, "whole", left);
   }
-  // What needs it is left out too, since it could never be asked.
-  assert.equal(field(specOf({ board: { boardId: 1 } }), "board.proof"), undefined);
+  // A long command, a pattern with a comma, and a name of the project's own are values like any other.
+  for (const [given, path] of [[{ app: { kind: "tauri", build: "x".repeat(400) } }, "app.build"], [{ review: { dataEngines: ["sql server"] } }, "review.dataEngines"], [{ e2e: { reads: ["docs/{a,b}/**"] } }, "e2e.reads"]]) assert.notEqual(field(specOf(given), path).kind, "whole", path);
 });
 
 test("a driver is one the manifest depends on, not a word in it", () => {
@@ -176,7 +176,7 @@ test("a desktop app is never told to be a website, a Vite address is, and files 
 
 test("wf config --ask, then --from, a dry run and then --write, changes only what was picked and syncs", () => {
   const { root, wf, read, send } = project({ project: "demo", features: { release: "off" }, stories: { files: [] } });
-  assert.equal(JSON.parse(wf("config", "--ask", "review.gates.pr").stdout).open, "review");
+  assert.equal(JSON.parse(wf("config", "--ask", "review.gates.pr").stdout).open, "review.gates.pr");
   assert.equal(wf("config", "--ask", "nope").status, 2);
   assert.equal(wf("config", "--from", "settings").status, 2, "no answers yet");
   send({ review: { fields: { "review.gates.chunk": "light" } }, e2e: { fields: { "features.e2e": "off" } } });
@@ -280,7 +280,146 @@ test("a value set by hand to empty goes back to its default when that is picked,
   const { edits, clashes } = pageEdits(spec, { git: { fields: { "branches.protected": DEFAULTS.branches.protected } }, release: { fields: { "release.tagPrefix": "v" } } }, merge(DEFAULTS, given), null);
   assert.deepEqual(clashes, []);
   assert.deepEqual(edits.map(({ path }) => path).sort(), ["branches.protected", "release.tagPrefix"]);
-  assert.equal(spec.questions.find((q) => q.id === "asking").fields.find((f) => f.id === "ask.off").kind, "whole");
+  assert.equal(spec.questions.find((q) => q.id === "asking").fields.find((f) => f.id === "ask.off").kind, "many");
   assert.ok(checkConfig({ project: "demo", ask: { off: ["tables"] } }).problems.some((line) => /ask\.off: "tables" is not/.test(line)));
   assert.deepEqual(checkConfig({ project: "demo", ask: { off: ["table"] } }).problems.filter((line) => line.includes("ask.off")), []);
+});
+
+/** A value of the page's rules, which run in a context of their own, as plain data. */
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+/** A project whose page is built, changed as a person would change it, sent, and carried out with --write; each step gives the file as it is after. */
+function roundTrip(config) {
+  const made = project(config);
+  const page = () => normalize(JSON.parse(made.wf("config", "--ask").stdout)).spec;
+  const step = (change) => {
+    const spec = page();
+    const answers = {};
+    change({
+      set: (id, value) => {
+        const q = spec.questions.find((each) => each.fields.some((f) => f.id === id));
+        RULES.setSetting(answers, q, q.fields.find((f) => f.id === id), typeof value === "function" ? value(plain(q.fields.find((f) => f.id === id).value)) : value);
+      },
+      follow: (row) => { answers[row] = { fields: { [`features.${row}`]: "auto" } }; },
+    });
+    const state = plain(RULES.settingsState(spec.questions, answers));
+    assert.deepEqual([state.missing, state.wrong], [[], []], "the page lets it be sent");
+    made.send(plain(RULES.settingsAnswers(spec.questions, answers)));
+    const { status, stdout, stderr } = made.wf("config", "--from", "settings", "--write");
+    assert.equal(status, 0, stdout + stderr);
+    const again = made.wf("config", "--from", "settings", "--write");
+    assert.equal(again.status, 0, `run again: ${again.stdout}`);
+    assert.match(again.stdout, /Nothing to change/);
+    return made.read();
+  };
+  return { ...made, page, step, shown: (id) => plain(page().questions.flatMap((q) => q.fields).find((f) => f.id === id)) };
+}
+
+const AREAS = [{ id: "app", prefix: "APP", docs: "docs/app" }];
+const CHECK = { name: "docs", command: "npx --no wf doc:check" };
+
+test("a part added with its own kind is written beside the others, which stay as they were", () => {
+  const given = { project: "demo", areas: [{ ...AREAS[0], code: ["apps/web"] }] };
+  const { step, shown } = roundTrip(given);
+  const pipeline = { id: "feed", prefix: "FEED", docs: "docs/feed", kind: "data-pipeline" };
+  assert.deepEqual(step(({ set }) => set("areas", (now) => [...now, { ...pipeline, code: [] }])), { ...given, areas: [...given.areas, pipeline] }, "a field left empty is left out");
+  assert.deepEqual(shown("areas").value, [...given.areas, pipeline], "and the page built again shows it");
+  // The same as the project again: its kind is taken out of the file.
+  assert.deepEqual(step(({ set }) => set("areas", (now) => now.map(({ kind: _, ...area }) => area))).areas[1], { id: "feed", prefix: "FEED", docs: "docs/feed" });
+});
+
+test("a check added, moved, and taken out changes only the list of checks", () => {
+  const { step } = roundTrip({ project: "demo", check: { steps: [CHECK] }, commits: { subject: "[{scope}] " } });
+  const added = { name: "test", group: "web", slow: true, command: "npm test -- --grep 'a b'", paths: ["apps/web/**", "src/{a,b}/**"] };
+  const kept = { project: "demo", commits: { subject: "[{scope}] " } };
+  assert.deepEqual(step(({ set }) => set("check.steps", (now) => [...now, added])), { ...kept, check: { steps: [CHECK, added] } });
+  assert.deepEqual(step(({ set }) => set("check.steps", (now) => [...now].reverse())), { ...kept, check: { steps: [added, CHECK] } }, "their order is the order they run in");
+  assert.deepEqual(step(({ set }) => set("check.steps", (now) => now.slice(1))), { ...kept, check: { steps: [CHECK] } });
+});
+
+test("a project's own kind of decision is added, changed, and taken out, and the kit's own are not touched", () => {
+  const { step, shown } = roundTrip({ project: "demo", decisions: { merge: ["owner", "reviewer"] } });
+  const own = (list) => ({ set }) => set("decisions", list);
+  assert.deepEqual(step(own([{ key: "pricing", roles: ["owner"] }, { key: "copy", roles: ["designer", "owner"] }])), { project: "demo", decisions: { merge: ["owner", "reviewer"], pricing: "owner", copy: ["designer", "owner"] } });
+  assert.deepEqual(shown("decisions").value, [{ key: "pricing", roles: ["owner"] }, { key: "copy", roles: ["designer", "owner"] }], "only the project's own are in the list");
+  assert.deepEqual(step(({ set }) => set("decisions", (now) => now.map((each) => (each.key === "pricing" ? { ...each, roles: ["owner", "developer"] } : each)))).decisions, { merge: ["owner", "reviewer"], pricing: ["owner", "developer"], copy: ["designer", "owner"] });
+  assert.deepEqual(step(({ set }) => set("decisions", (now) => now.filter(({ key }) => key !== "pricing"))).decisions, { merge: ["owner", "reviewer"], copy: ["designer", "owner"] });
+  assert.deepEqual(step(own([])), { project: "demo", decisions: { merge: ["owner", "reviewer"] } });
+});
+
+test("a decision given to two roles and back to one leaves nothing in the file once it is the default", () => {
+  const { step } = roundTrip({ project: "demo" });
+  assert.deepEqual(step(({ set }) => set("decisions.merge", ["owner", "reviewer"])), { project: "demo", decisions: { merge: ["owner", "reviewer"] } });
+  assert.deepEqual(step(({ set }) => set("decisions.merge", ["reviewer"])), { project: "demo", decisions: { merge: "reviewer" } }, "one role is written as the config has always held it");
+  assert.deepEqual(step(({ set }) => set("decisions.merge", ["owner"])), { project: "demo" });
+});
+
+test("a list of files emptied is kept as none, not taken for its default, and filled again", () => {
+  const { step, shown } = roundTrip({ project: "demo", docs: { notHeld: ["docs/old/**"] } });
+  assert.ok(DEFAULTS.review.depFiles.length, "its default holds some");
+  assert.deepEqual(step(({ set }) => set("review.depFiles", [])), { project: "demo", docs: { notHeld: ["docs/old/**"] }, review: { depFiles: [] } });
+  assert.deepEqual(shown("review.depFiles").value, []);
+  assert.deepEqual(step(({ set }) => set("review.depFiles", DEFAULTS.review.depFiles)), { project: "demo", docs: { notHeld: ["docs/old/**"] } });
+});
+
+test("a notification set for everyone, and left to each person again, leaves the file", () => {
+  const { step, shown } = roundTrip({ project: "demo" });
+  assert.equal(shown("ask.notify").value, "person");
+  // The same as the kit's default, yet written: here it means everyone, and not whoever has chosen nothing.
+  assert.equal(DEFAULTS.ask.notify, true);
+  assert.deepEqual(step(({ set }) => { set("ask.notify", "true"); set("ask.remind", DEFAULTS.ask.remind); }), { project: "demo", ask: { notify: true, remind: DEFAULTS.ask.remind } });
+  assert.deepEqual(step(({ set }) => set("ask.notify", "false")).ask.notify, false);
+  assert.equal(shown("ask.notify").value, "false");
+  const left = step(({ set }) => set("ask.notify", "person"));
+  assert.ok(!Object.hasOwn(left.ask ?? {}, "notify"), JSON.stringify(left));
+  assert.equal(shown("ask.notify").value, "person");
+});
+
+test("a reminder set for everyone is left to each person again by emptying it", () => {
+  const { step, shown } = roundTrip({ project: "demo", ask: { notify: true, remind: 5 } });
+  assert.deepEqual(step(({ set }) => set("ask.remind", "")), { project: "demo", ask: { notify: true } });
+  assert.equal(shown("ask.remind").value, "");
+});
+
+test("a feature set by hand goes back to following what it follows, with the file's other features kept", () => {
+  const { step, page } = roundTrip({ project: "demo", features: { release: "off", testdata: "on", board: "off" } });
+  const state = (id) => { const { on, pinned } = plain(page().questions.find((q) => q.id === id).switch); return { on, pinned }; };
+  assert.deepEqual([state("release"), state("testdata"), state("design").pinned], [{ on: false, pinned: true }, { on: true, pinned: true }, false]);
+  // One that changes with it, and one that stays as it is now.
+  assert.deepEqual(step(({ follow }) => { follow("release"); follow("testdata"); }), { project: "demo", features: { board: "off" } });
+  assert.deepEqual([state("release"), state("testdata")], [{ on: true, pinned: false }, { on: true, pinned: false }]);
+  assert.deepEqual(step(({ follow }) => follow("board")), { project: "demo" });
+});
+
+test("the kit's docs go from all to some, to none, and back to all of them, which the file does not name", () => {
+  const { step, shown } = roundTrip({ project: "demo" });
+  assert.equal(shown("docs.synced").value, "", "all of them");
+  assert.deepEqual(step(({ set }) => set("docs.synced", ["overview", "root/AGENTS"])), { project: "demo", docs: { synced: ["overview", "root/AGENTS"] } });
+  assert.deepEqual(step(({ set }) => set("docs.synced", [])), { project: "demo", docs: { synced: [] } }, "none is not all");
+  assert.deepEqual(step(({ set }) => set("docs.synced", "")), { project: "demo" });
+});
+
+test("a server's command with a word in quotes, and its variables, are written word by word and shown as typed", () => {
+  const { step, shown } = roundTrip({ project: "demo", features: { app: "on" }, app: { kind: "web" } });
+  const typed = { name: "web", url: "http://localhost:3000", command: 'node -e "serve(\\"a b\\")" --title "My app"', env: ["PORT=3000", "QUERY=a=b"] };
+  const file = { name: "web", url: "http://localhost:3000", command: ["node", "-e", 'serve("a b")', "--title", "My app"], env: { PORT: "3000", QUERY: "a=b" } };
+  assert.deepEqual(step(({ set }) => set("app.web.servers", [typed])), { project: "demo", features: { app: "on" }, app: { kind: "web", web: { servers: [file] } } });
+  assert.deepEqual(shown("app.web.servers").value, [typed]);
+  const api = { name: "api", command: "pnpm --filter api dev" };
+  assert.deepEqual(step(({ set }) => set("app.web.servers", (now) => [{ ...api }, ...now])).app.web.servers, [{ name: "api", command: ["pnpm", "--filter", "api", "dev"] }, file], "the one left alone is just as it was");
+});
+
+test("several changes at once are all written, and a list changed in the file since stops every one of them", () => {
+  const given = { project: "demo", check: { steps: [CHECK] } };
+  const { step, send, wf, write, read } = roundTrip(given);
+  const extra = { name: "lint", command: "npm run lint" };
+  assert.deepEqual(step(({ set }) => { set("check.steps", (now) => [...now, extra]); set("decisions", [{ key: "pricing", roles: ["owner"] }]); set("review.gates.chunk", "light"); }), { ...given, check: { steps: [CHECK, extra] }, decisions: { pricing: "owner" }, review: { gates: { chunk: "light" } } });
+  send({ checks: { fields: { "check.steps": [CHECK] } }, project: { fields: { decisions: [{ key: "pricing", roles: ["designer"] }] } }, review: { fields: { "review.gates.chunk": "deep" } } });
+  const since = { ...given, check: { steps: [extra] }, decisions: { pricing: "developer" }, review: { gates: { chunk: "light" } } };
+  write(since);
+  const clash = wf("config", "--from", "settings", "--write");
+  assert.equal(clash.status, 2, clash.stdout);
+  assert.match(clash.stdout, /FAIL check\.steps: [^\n]*the config changed/);
+  assert.match(clash.stdout, /FAIL decisions\.pricing: the config changed/);
+  assert.deepEqual(read(), since, "nothing written");
 });

@@ -63,7 +63,8 @@ export function imageSize(buf) {
  * page's own parts in file order, which run as one function. The parts, by
  * file name: 10 the frame (helpers, the look, the answers and undo, header,
  * popovers, outline, settings), 20 pictures, 30 a question, 35 the richer
- * answers, 36 a settings page, 37 its steps, and 38 what the agent suggests on it, 40 bulk answers, 45 a launch page's command, 50 moving around,
+ * answers, 36 a setting and a feature's switch, 37 a setting that is a list of entries, 38 what the agent suggests, and 39 the pages
+ * settings stand on, 40 bulk answers, 45 a launch page's command, 50 moving around,
  * 60 sending, 70 other asks with the command palette and keys, 75 a live
  * page, replies, history, changes, steps, and saying a page waits, 77
  * asking the agent for more, 78 working together on a team server, 79
@@ -74,7 +75,7 @@ export function imageSize(buf) {
 export function pageScript() {
   const browser = join(HERE, "browser");
   const parts = readdirSync(join(browser, "page")).filter((f) => f.endsWith(".js")).sort();
-  return [...["shared.js", "state.js", "markdown.js", "look.js", "motion.js"].map((f) => join(browser, f)), ...parts.map((f) => join(browser, "page", f))].map((f) => readFileSync(f, "utf8")).join("\n");
+  return [...["shared.js", "state.js", "find.js", "markdown.js", "look.js", "motion.js"].map((f) => join(browser, f)), ...parts.map((f) => join(browser, "page", f))].map((f) => readFileSync(f, "utf8")).join("\n");
 }
 
 const script = jsonForScript;

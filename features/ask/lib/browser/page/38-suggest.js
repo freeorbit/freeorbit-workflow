@@ -10,6 +10,12 @@
   /** The lines between what a setting is and what is suggested, as `wf config set` shows them. */
   const diffLines = (lines) => h("pre", { class: "set-diff" }, lines.map((line) => h("span", { class: line.startsWith("+") ? "d-add" : line.startsWith("-") ? "d-del" : "" }, `${line}\n`)));
 
+  /** Ask the agent to change one setting, with the setting named for it already. */
+  function askAbout(q, f) {
+    uis.get(q.id).focusMore();
+    const area = uis.get(q.id).el.querySelector(".more-box textarea");
+    if (!area.value) { area.value = `Change “${f.label}” (${f.id}): `; area.setSelectionRange(area.value.length, area.value.length); }
+  }
   /** A setting to take whole: as it is now, or as suggested, with the lines between; an earlier suggestion stays to pick. */
   function wholeControl(q, f) {
     const id = `s-${q.id}-${f.id}`;
@@ -23,7 +29,7 @@
       // One that is in the config by now is what it is now, not a proposal.
       const offers = f.offers.filter((o) => !S.sameJson(o.value, f.value));
       const last = offers.length - 1;
-      const cards = [{ value: f.value, label: "Keep today's value", tag: stepped ? null : tag("now", "Now") }, ...offers.map((o, i) => ({ value: o.value, label: last ? `Use suggestion ${i + 1}` : "Use the suggestion", tag: i === last ? tag("rec", "★ Recommended") : null })), ...(own === undefined ? [] : [{ value: own, label: "Keep what you picked", tag: null }])];
+      const cards = [{ value: f.value, label: "Keep today's value", tag: isNew ? null : tag("now", "Now") }, ...offers.map((o, i) => ({ value: o.value, label: last ? `Use suggestion ${i + 1}` : "Use the suggestion", tag: i === last ? tag("rec", "★ Recommended") : null })), ...(own === undefined ? [] : [{ value: own, label: "Keep what you picked", tag: null }])];
       inputs = cards.map((c) => ({ value: c.value, input: h("input", { type: "radio", name: id, onchange: () => setTo(q, f, c.value) }) }));
       opts.replaceChildren(...cards.map((c, i) => h("label", { class: "set-opt" }, inputs[i].input, h("span", { class: "set-opt-label" }, c.label), h("span", { class: "set-tags" }, c.tag))));
       drawn = f.offers;
@@ -42,7 +48,7 @@
         // Not proposed yet, as one new after an upgrade: what it is now, and where to ask.
         opts.hidden = !f.offers.length;
         if (!f.offers.length) {
-          if (shown.of !== f.offers) shown.replaceChildren(f.value === null ? h("p", { class: "muted" }, "Not set.") : typeof f.value === "object" && !Object.keys(f.value).length ? h("p", { class: "muted" }, "None yet.") : h("pre", { class: "set-diff" }, JSON.stringify(f.value, null, 2)), h("p", { class: "muted small" }, `This cannot be changed here. ${canAsk ? "Press Ask the agent below" : "Ask the agent in the chat"}, and say what you want.`));
+          if (shown.of !== f.offers) shown.replaceChildren(f.fixed ? "" : f.value === null ? h("p", { class: "muted" }, "Not set.") : typeof f.value === "object" && !Object.keys(f.value).length ? h("p", { class: "muted" }, "None yet.") : h("pre", { class: "set-diff" }, JSON.stringify(f.value, null, 2)), h("p", { class: "muted small" }, f.fixed ? f.fixed : canAsk ? "The agent changes this one for you." : "Ask the agent in the chat to change this one."), ...(canAsk && !f.fixed ? [h("button", { class: "btn", type: "button", onclick: () => askAbout(q, f) }, "Ask the agent to change this")] : []));
           shown.of = f.offers;
           return;
         }
@@ -89,7 +95,7 @@
     const readFirst = f?.kind === "whole" || Boolean(s.care);
     const line = { el, draw(state) {
       const on = state.on[q.id];
-      const taken = isSwitch ? on === (s.value === "on") : on && (f.kind === "whole" ? S.sameJson : S.sameValue)(S.settingValue(f, A, q.id), s.value);
+      const taken = isSwitch ? on === (s.value === "on") : on && !differs(f, S.settingValue(f, A, q.id), s.value);
       const asNow = isSwitch ? (s.value === "on") === q.switch.on : S.sameJson(s.value, f.value);
       done.hidden = !taken;
       done.textContent = asNow ? "Already so" : "✓ Picked";
@@ -103,21 +109,6 @@
     suggestionBtns.push(line);
     return el;
   }
-  /** Go to a setting, in its step and its row, opened. */
-  function seeSetting(q, f = null) {
-    if (receiptShown) hideReceipt();
-    clearFind();
-    if (stepped && q.step !== stepAt) showStep(q.step);
-    openNow(q.id);
-    // One that another setting hides is not there to see: that other is.
-    while (f && !S.settingShown(q, f, A)) f = q.fields.find((each) => each.id === f.needs.field);
-    if (f?.more) uis.get(q.id).showMore();
-    const field = f && settingUis.get(q.id).get(f.id);
-    (field?.el ?? uis.get(q.id).el.querySelector(".set-top")).scrollIntoView({ block: "center", behavior: M.level() === 2 ? "smooth" : "auto" });
-    if (field && !field.el.disabled) field.focus();
-    else uis.get(q.id).el.focus({ preventScroll: true });
-  }
-
   /** Set one the person had emptied to its default, which its field took empty for. */
   const setSettingQuietly = (q, f) => S.setSetting(A, q, f, f.control.normal);
   let suggested = "";
@@ -153,7 +144,7 @@
   function holdPlace() {
     const box = document.activeElement?.matches?.("input, textarea") ? document.activeElement.getBoundingClientRect() : null;
     const typing = box && box.bottom > 0 && box.top < innerHeight ? document.activeElement : null;
-    const at = typing ?? (scrollY > 0 ? document.elementFromPoint(innerWidth / 3, Math.max(90, (document.querySelector(".set-lead")?.getBoundingClientRect().bottom ?? 0) + 12))?.closest(".set-field, .set-row, .page-more") : null);
+    const at = typing ?? (scrollY > 0 ? document.elementFromPoint(innerWidth / 2, Math.max(90, (document.querySelector(".set-lead")?.getBoundingClientRect().bottom ?? 0) + 12))?.closest(".set-field, .set-card, .set-block li, .page-more") : null);
     const was = at?.getBoundingClientRect().top;
     return () => { const moved = at?.isConnected ? at.getBoundingClientRect().top - was : 0; if (Math.abs(moved) > 1) scrollBy({ top: moved, behavior: "instant" }); };
   }

@@ -43,7 +43,7 @@
 
   // --- the command palette ---------------------------------------------------------
   const palette = h("dialog", { class: "palette", "aria-label": "Commands" });
-  const palInput = h("input", { type: "text", placeholder: "Jump to a question, or run a command…", "aria-label": "Command" });
+  const palInput = h("input", { type: "text", placeholder: settings ? "Run a command…" : "Jump to a question, or run a command…", "aria-label": "Command" });
   const palList = h("div", { class: "results", role: "listbox" });
   palette.append(palInput, palList);
   let palItems = [];
@@ -53,12 +53,12 @@
     qs.forEach((q, i) => shownQ(q) && out.push({ t: `${i + 1}. ${q.text}`, s: stateOf(q) || "open", run: () => go(q.id, true) }));
     if (qs.some((q) => recs(q).length)) out.push({ t: "Take all recommendations", k: "⇧R", run: takeAll });
     if (shared) for (const o of shared.options) out.push({ t: `Mark every open as ${o.label}`, run: () => markAs(o) });
-    if (settings && !stepped) out.push({ t: "Find a setting", k: "/", run: () => { if (receiptShown) hideReceipt(); findBox.focus(); } });
-    if (settings && recommendedCount()) out.push({ t: "Pick every recommendation", k: "⇧R", run: takeAll });
+    if (settings) out.push({ t: "Find a setting", k: "/", run: () => { if (receiptShown) hideReceipt(); findBox.focus(); } });
+    if (settings && recommendedCount()) out.push({ t: "Pick every recommendation", run: takeAll });
     if (!settings) out.push({ t: "Select all, or none", k: "⇧X", run: selectAll });
     if (!pages && !table) out.push({ t: "Expand all", k: "E", run: () => setFold("none") }, { t: "Collapse all", k: "⇧E", run: () => setFold("all") }, ...(settings ? [] : [{ t: "Fold answered questions", run: () => setFold("auto") }]));
     if (hasRail) out.push({ t: look.rail === "closed" ? "Show the list of questions" : "Hide the list of questions", k: "B", s: "beside the page, on a wide window", run: toggleRail });
-    out.push({ t: "Send", k: "Ctrl ↵", run: trySend }, { t: "Next open question", k: "↵", run: nextOpen }, { t: "Undo", k: "Ctrl Z", run: undo }, { t: "Copy answers", run: () => copyAnswers() }, { t: "Reset settings", s: "the look, the list, folding, zoom, compare, filters", run: () => resetSettings() }, ...(historyOn ? [{ t: "Earlier answers", run: () => showHistory() }] : []), { t: "Keyboard shortcuts", k: "?", run: () => keysDialog.showModal() });
+    out.push({ t: "Send", k: "Ctrl ↵", run: trySend }, ...(settings ? [] : [{ t: "Next open question", k: "↵", run: nextOpen }]), { t: "Undo", k: "Ctrl Z", run: undo }, { t: "Copy answers", run: () => copyAnswers() }, { t: "Reset settings", s: "the look, the list, folding, zoom, compare, filters", run: () => resetSettings() }, ...(historyOn ? [{ t: "Earlier answers", run: () => showHistory() }] : []), { t: "Keyboard shortcuts", k: "?", run: () => keysDialog.showModal() });
     const c = L.choices();
     if (c.desktop) out.push({ t: `Theme: your Claude Desktop theme (${c.desktop})`, run: () => L.set({ theme: "desktop" }) });
     for (const p of c.palettes) out.push({ t: `Theme: ${p.name}`, s: "Claude Desktop", run: () => L.set({ theme: `cd:${p.id}` }) });
@@ -89,11 +89,14 @@
   function openPalette() { palInput.value = ""; palAt = 0; palDraw(); palette.showModal(); palInput.focus(); }
 
   // --- the keyboard --------------------------------------------------------------
-  const KEYS = [
+  const KEYS = settings ? [
+    ["/", "Find a setting"], ["J / K", "Next or previous page"], ["E / ⇧E", "Open or close every group on the page"], ["A", "Ask the agent"], ["[ / ]", "Previous or next waiting ask"], ["I", "The inbox of every ask"],
+    ["Ctrl K", "Commands"], ["Ctrl Z", "Undo (Ctrl ⇧Z redo)"], ["Ctrl Enter", "Check, then apply"], ["?", "This list"], ["Esc", "Leave a field, or close"],
+  ] : [
     ["J / K", "Next or previous question"], ["↑ ↓", "Move between options"], ["1–9", "Pick that option (0: something else)"], ["R", "Take the recommendation"], ["⇧R", "Take all recommendations"],
     ["D / L", "You decide / Later"], ["E / ⇧E", "Expand all / collapse all"], ["B", "Hide or show the list of questions"], ["⇧X", "Select all, or none"], ["N", "Write a note"], ["A", "Ask the agent for more"], ["Enter", "Next open question"], ["X", "Select for a bulk answer"],
     ["← →", pages ? "Previous or next frame" : "Move the swipe line (in a compare)"], ["G", "All frames at once"], ["C", "Comment mode on a picture"], ["M", "Next compare view"], ["Z", "Zoom: fit, 100%, 200%"], ["F", "Expand the pictures to the whole window; Esc closes"], ["Drag", "Move around a zoomed picture"],
-    ...(settings && !stepped ? [["/", "Find a setting"]] : []), ["[ / ]", "Previous or next waiting ask"], ["I", "The inbox of every ask"], ["Ctrl K", "Commands and questions"], ["Ctrl Z", "Undo (Ctrl ⇧Z redo)"], ["Ctrl Enter", "Send"], ["?", "This list"], ["Esc", "Leave a field, or close"],
+    ["[ / ]", "Previous or next waiting ask"], ["I", "The inbox of every ask"], ["Ctrl K", "Commands and questions"], ["Ctrl Z", "Undo (Ctrl ⇧Z redo)"], ["Ctrl Enter", "Send"], ["?", "This list"], ["Esc", "Leave a field, or close"],
   ];
   const keysDialog = h("dialog", { class: "keys", "aria-label": "Keyboard shortcuts" }, h("h2", null, "Keyboard"), h("table", null, h("tbody", null, KEYS.map(([k, t]) => h("tr", null, h("td", null, h("kbd", null, k)), h("td", null, t))))), h("p", { class: "muted small keys-foot" }, "Keys work when no text field has focus; Esc leaves one."));
   document.addEventListener("keydown", (e) => {
@@ -101,7 +104,7 @@
     if (mod && e.key === "Enter") { e.preventDefault(); if (e.repeat) return; if (panel) panel.querySelector(".btn.primary").click(); else trySend(); return; }
     if (mod && (e.key === "k" || e.key === "K")) { if (off.has("palette")) return; e.preventDefault(); openPalette(); return; }
     // The first Tab on a page goes to the current question's answer, not through the header.
-    if (e.key === "Tab" && !e.shiftKey && !mod && !e.altKey && document.activeElement === document.body && !panel && !receiptShown && !document.querySelector("dialog[open]")) {
+    if (e.key === "Tab" && !settings && !e.shiftKey && !mod && !e.altKey && document.activeElement === document.body && !panel && !receiptShown && !document.querySelector("dialog[open]")) {
       const el = uis.get(current)?.el;
       // The folded line and the open body share the question; the first one that takes focus is the one showing.
       for (const x of el?.querySelectorAll('.folded, .opt[tabindex="0"], .opt, .verdict, [role="radio"], textarea, input:not(.sel), select, ol.rank li') ?? []) {
@@ -119,14 +122,14 @@
     document.body.classList.add("keys");
     if (receiptShown) { if (e.key === "Enter") { const n = nextAsk(); if (n) location.assign(n.href); } return; }
     if (panel && e.key === "Enter") { e.preventDefault(); panel.querySelector(".btn.primary").click(); return; }
-    // In a set-up, a row on another step is not the one the keys act on.
-    const ui = (stepped && byId.get(current)?.step !== stepAt ? null : uis.get(current) ?? uis.get(qs[0]?.id)) ?? {};
+    const ui = uis.get(current) ?? uis.get(qs[0]?.id) ?? {};
     const k = e.key;
-    if (k === "/" && settings && !stepped) { e.preventDefault(); findBox.focus(); return; }
+    if (k === "/" && settings) { e.preventDefault(); findBox.focus(); return; }
     const keyMap = {
       j: () => step(1), k: () => step(-1), J: () => step(1), K: () => step(-1),
-      r: () => { if (ui.takeRec && !ui.takeRec()) toast("This question has no recommendation."); }, R: () => !off.has("bulk") && takeAll(),
-      d: () => ui.decide?.("agent"), l: () => ui.decide?.("later"), n: () => ui.focusNote?.(), a: () => ui.focusMore?.(),
+      // On a settings page a recommendation is taken only by its own button, beside what it changes, never by a stray key.
+      r: () => { if (settings) return false; if (ui.takeRec && !ui.takeRec()) toast("This question has no recommendation."); }, R: () => !settings && !off.has("bulk") && takeAll(),
+      d: () => ui.decide?.("agent"), l: () => ui.decide?.("later"), n: () => ui.focusNote?.(), a: () => (settings ? askHere() : ui.focusMore?.()),
       x: () => { if (ui.selBox) select(ui.q.id, !selected.has(ui.q.id)); }, X: () => !off.has("bulk") && selectAll(),
       e: () => !pages && !table && setFold("none"), E: () => !pages && !table && setFold("all"),
       b: () => toggleRail(),
@@ -135,8 +138,8 @@
       f: () => ui.toggleExpand?.(),
       "[": () => { const p = prevAsk(); if (p) location.assign(p.href); }, "]": () => { const n = nextAsk(); if (n) location.assign(n.href); else toast("No other ask is waiting."); },
       i: () => served && location.assign("/"), "?": () => keysDialog.showModal(),
-      // On a settings page Enter on a row opens or closes it, and in it is left to its control: no row is ever open to answer.
-      Enter: () => { if (e.target.closest?.("button, a, summary, .folded") || (settings && e.target !== ui.el)) return false; if (settings) ui.open(!ui.isOpen); else nextOpen(); },
+      // On a settings page Enter is left to what has the focus: no row is ever open to answer.
+      Enter: () => { if (e.target.closest?.("button, a, summary, .folded") || settings) return false; nextOpen(); },
       ArrowRight: () => (pages ? showPage(pageIndex + 1) : false), ArrowLeft: () => (pages ? showPage(pageIndex - 1) : false),
       ArrowDown: () => (e.target.closest?.(".opt, ol.rank, .over, .set-opt") ? false : step(1)), ArrowUp: () => (e.target.closest?.(".opt, ol.rank, .over, .set-opt") ? false : step(-1)),
     };

@@ -20,7 +20,7 @@
     }
     if (!served) questionsView.append(h("div", { class: "notice" }, data.offline ? "Answer here, then use Copy answers or Save answers file in the ⋯ menu, and send them back." : "This page is open without its server, so Send copies the answers for the chat."));
     if (draft?.at && !data.previous) {
-      const n = h("div", { class: "notice", role: "status" }, h("span", { class: "grow" }, carried ? `Kept your answers from the page before, from ${clock(new Date(draft.at))}; check any question that changed.` : `Restored your draft from ${clock(new Date(draft.at))}.`), h("button", { class: "btn", type: "button", onclick: () => { snapshot(); restore(settings ? S.startAnswers(qs) : {}); n.remove(); toast("Draft discarded.", "Undo", undo); } }, "Discard"));
+      const n = h("div", { class: "notice", role: "status" }, h("span", { class: "grow" }, carried ? `Kept your answers from the page before, from ${clock(new Date(draft.at))}; check any question that changed.` : `Restored your draft from ${clock(new Date(draft.at))}.`), h("button", { class: "btn", type: "button", onclick: () => { snapshot(); restore(settings ? {} : {}); n.remove(); toast("Draft discarded.", "Undo", undo); } }, "Discard"));
       questionsView.append(n);
     } else if (draft?.at && data.previous && !sameAnswers(draft.answers, data.previous.answers)) {
       // Changed after a send and not sent again: the draft is what shows, so the notice says so, and the way back.
@@ -92,15 +92,13 @@
     if (qs.length < FOLD_BAR || spec.launch || settings) toolbar.hidden = true;
     const pos = session.get(`wf-ask:pos:${key}:${spec.id}`);
     const fromHash = qs.find((q) => `#${encodeURIComponent(q.id)}` === location.hash)?.id;
-    const openedOn = settings && settingsOpenAt(fromHash) && !fromHash ? spec.open : null;
-    const start = fromHash ?? openedOn ?? pos?.id ?? (qs.find(isOpen) ?? qs[0])?.id;
+    const start = fromHash ?? pos?.id ?? (qs.find(isOpen) ?? qs[0])?.id;
     // A status page has nothing to answer: no footer, no count, no toolbar.
     if (!qs.length) { footer.hidden = true; progressPill.hidden = true; toolbar.hidden = true; document.documentElement.dataset.status = "1"; }
     else if (pages) { showPage(qs.findIndex((q) => q.id === start)); }
-    else {
+    else if (settings) settingsStart(); else {
       go(start, false);
-      if (openedOn) uis.get(openedOn).el.scrollIntoView({ block: "start" });
-      else if (pos?.y && !fromHash) requestAnimationFrame(() => scrollTo({ top: pos.y, behavior: "auto" }));
+      if (pos?.y && !fromHash) requestAnimationFrame(() => scrollTo({ top: pos.y, behavior: "auto" }));
       else if (fromHash) uis.get(fromHash).el.scrollIntoView({ block: "start" });
     }
     built = true;

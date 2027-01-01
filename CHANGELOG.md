@@ -4,6 +4,41 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.47.0: one page to set a project up and to change any setting
+
+The settings page was a long list of sections that folded, most of its settings in one heap under More settings, and 30 of them, the people and the checks among them, could not be changed there at all. Setting a project up was another page, in three steps. Now there is one page: on a new project it shows a few things to check and sets the project up, and from then on it is where any setting is changed.
+
+### Upgrading
+
+1. Pin `v2.47.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. No setting was added, moved, or renamed, and no value changes. `npx wf config --ask | npx wf ask page -` opens the new page.
+3. A set-up page open from an older kit is asked again: `wf init --ask | wf ask page -`, then `wf init --from settings`, where it was `--from setup`.
+
+### Added
+
+- **Twelve pages instead of one list,** in four families, each with named groups, and an overview first: what needs filling in, what the agent does, what is recommended and why, what is new, and what was changed from the default.
+- **Every setting can be changed on the page.** Each list of entries has a field for everything an entry holds: the people, the parts of the product, each with a kind of its own if it differs, the checks, scans, languages, servers, labels, clients, plans, and commands. What an entry holds that the page does not know is kept. Only the board service is not there to pick, as there is one.
+- **A search in a person's own words.** "cheaper", "add person", and "who approves" find the setting they mean, the likeliest first, and it is changed right there.
+- **All settings,** in one table: those changed here, those recommended, or every one, each with its default.
+- **A last look before anything is sent:** every change, old and new, with what it runs, deletes, or stops checking.
+- **What goes with a change is said.** A new main branch that nothing protects, or that the client's board does not follow yet, has a button that puts it right. A setting that does nothing as the project is says why.
+- **`areas[].code`,** the folders a part's code is in, which `wf testdata rename-ids` has always read, is described and on the page.
+
+### Changed
+
+- **`wf config --ask`** opens on a page, a feature, or a setting, by its name. In a project with no settings yet it prints the page that sets it up, as `wf init --ask` does, and `wf config --from settings` sets it up, as `wf init --from` does.
+- **An emptied list is empty.** It went back to its default, so none of the files left out of reviews, for one, could be picked on the page. "Use the default" brings the default back.
+- **Numbers, addresses, names, and patterns are checked as they are typed.**
+- **How questions reach each person** can be left to each again, once the project has set it.
+- **A feature set on or off by hand** says so, and can go back to following its plugin or its setting.
+- **R and Shift+R do nothing on the page.** They picked recommendations in sections that were closed, unseen.
+- **The words of about 230 settings** are corrected or say more, held to what the code does.
+
+### Fixed
+
+- The arrow of a section did nothing when it was pressed.
+- A role with a specialty, a role of the project's own, or a kind of choice it added could keep the page from opening, or was not shown.
+
 ## v2.46.0: choose what the evidence page shows
 
 The code review's table of findings was the longest thing on a chunk's evidence page, and most of it was low faults already put off. Now the page sums the review up, and a project says which parts show all their tables and which are left out.
