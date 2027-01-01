@@ -421,3 +421,17 @@ test("a base's name or a remote's address in the config or the clone makes no pi
   assert.match(made(odd).page, /\| #3 \|/);
   assert.doesNotMatch(made(odd).page, /evil/);
 });
+
+test("a plan agreed in decisions shows each with its day, alone or beside a plan doc", () => {
+  const log = "# uplink decisions\n\n| ID | Date | Decision | Why | Status |\n| --- | --- | --- | --- | --- |\n| D-GM-102 | 2026-12-30 | Keep a \\| b | It is safe | active |\n| D-GM-101 | 2026-12-29 | Move at night | Nobody is up | active |\n";
+  const files = { ...closed, [PROOF]: PROVEN, ...CITED, "docs/log/decisions/uplink.md": log, [NOTES]: "# uplink\n\n### CH-02\n\nPlan: D-GM-101 to D-GM-102\n" };
+  const alone = made(repo({ files }));
+  assert.deepEqual([said(alone, "Plan"), missing(alone)], ["Agreed in 2 decisions.", []]);
+  assert.match(alone.page, /\| Decision \| Date \| What was agreed \|\n\|[- |]+\|\n\| D-GM-101 \| 2026-12-29 \| Move at night \|\n\| D-GM-102 \| 2026-12-30 \| Keep a \\\| b \|/);
+  const gone = made(repo({ files: { ...files, [NOTES]: "# uplink\n\n### CH-02\n\nPlan: D-GM-101, D-GM-999\n" } }));
+  assert.deepEqual(missing(gone), [`- ${NOTES} names D-GM-999 in its plan, which is not in the decisions log`]);
+  assert.equal(said(made(repo({ files: { ...files, [NOTES]: "# uplink\n\n### CH-02\n\nPlan: none, the owner skipped it\n" } })), "Plan"), "None: the owner skipped it");
+  const both = made(repo({ files: { ...files, "docs/ch-02-x.md": plan("Move", "Done") } }));
+  assert.equal(said(both, "Plan"), "Move, 1 of 1 step done. Agreed in 2 decisions.");
+  assert.match(both.page, /D-GM-101[^]*W-GM-01/);
+});

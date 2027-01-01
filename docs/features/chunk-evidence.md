@@ -14,7 +14,7 @@ The owner's calls on 2026-12-31:
 
 A look at three projects on the kit, 117 done chunks, and at what others measured.
 
-- **Risky work was planned already.** Each done chunk that moved a live system had a plan or a runbook, with nothing asking for one. No chunk that only built stories had one.
+- **Risky work was planned already.** Each done chunk that moved a live system had a plan or a runbook, with nothing in the kit asking for one. No chunk that only built stories had one. The owner said on 2027-01-02 that they had asked for those plans by hand, so this says what work wants a plan, and not that an agent thinks of one.
 - **No drop in rework was seen from a plan.** The planned chunks were the bigger and riskier ones, so it is no fair test. Outside, a written plan helped large changes and did nothing for small ones.
 - **The records were what went missing.** 5 of 14 runbooks held a run anyone could use later, and one move's timing tables were still blank.
 - **What found the faults early was trying the riskiest thing for real, small,** before the rest was built.
@@ -27,12 +27,12 @@ So the plan is offered where it helps, the run has one shape, and the page says 
 | Value | At `wf ready chunk` | At `wf done chunk` |
 | --- | --- | --- |
 | `off` | Nothing | Nothing |
-| `suggest`, the default | With no plan and no reason, an ASK to offer one | With a plan or a runbook, an ASK whether its steps and runs are written up |
+| `suggest`, the default | With no plan and no reason, an ASK to offer one | With a plan or a runbook, an ASK whether its steps and runs are written up; with no plan and no reason, an ASK to say which it is |
 | `mandatory` | FAIL with neither a plan nor a reason for none | The same FAIL, and the ASK |
 
-- **When one helps.** The chunk changes a live system, moves data, needs someone else's hands, or takes several pull requests. Its stories stay in the build order.
+- **When one helps.** The chunk changes a live system, moves data, needs someone else's hands, does what cannot easily be undone, or takes several pull requests. Its stories stay in the build order.
 - **A reason passes `mandatory`.** A chunk that only builds stories needs no plan, and one line says so. The gate holds that the question was answered, not that a doc exists.
-- **Only the chunk track.** Never the quick or area track, and never a follow-up, whose chunk is done.
+- **Only a chunk answers in writing.** A quick change and a follow-up, whose chunk is done, are asked at `wf ready`, and answer in their pull request. Never the area track.
 - **The offer is made before `wf ready`,** with the chunk's other questions, so the owner is asked once.
 
 **Where it is said.** The chunk's note, `### <chunk>` in any file beside the build order, or its row's Detail, which a chunk of no area has too. A `Plan:` and a `Runbook:` line each name one doc or several, or one a bullet; `Plan: none, <why>` says why there is none. A finished chunk's note is cut to one line and keeps these.
@@ -42,6 +42,18 @@ So the plan is offered where it helps, the run has one shape, and the page says 
 **Found by name.** A doc named `ch-12-<words>.md`, or `ch-12-13-<words>.md`, is a plan when its first line is `# <Title>: plan`, and a runbook when its name or first line says so. These add to the lines, and never replace them, so naming one plan hides no other. On one project this found the plans of all nine chunks that had one, and no wrong doc.
 
 A plan `board.workItems.plans` does not list is read for its shape as a warning, and only while its chunk is open, so an upgrade fails no project.
+
+### What changed in v2.48.0
+
+Three chunks had met the offer by 2027-01-02. One wrote a plan, one a reason, and one nothing, with three changes to a live server, and nothing said so. The owner's calls that day:
+
+- **Asked again at the end.** Under `suggest`, `wf done chunk` asks when nothing was written. It comes too late to plan, so the question at the start also says to write the answer before building, and that only the owner skips a plan.
+- **Asked of small work too.** One project changed a live server five times in 25 on a quick change or a follow-up. Another puts each new image on its dev system by a quick change, which one runbook answers.
+- **Decisions are a plan.** Six chunks had theirs approved on an ask page, which git does not hold and a clean-up removes. Its answers are logged as decisions, so a `Plan:` line may name them, one by one or as `D-APP-012 to D-APP-015`. The page's own steps are not kept, so work that needs them has a doc.
+- **One place, and no setting.** Plans go in the area's `plans/`, or `docs/plans/`, and runbooks in `docs/runbooks/`. No project had wanted another place, a doc elsewhere is found as before, and half of one project's runbooks are known as runbooks only by that folder's name.
+- **`suggest` stays the default.** The owner called `mandatory` too much for most work.
+
+Left out: **a list of live paths** to ask by, which would ask of each routine deploy. **"The approach is not settled"** as a condition, since [asking.md](../../sync/workflow/asking.md#when-to-ask) already takes that to the owner. **"The chunk has no story",** since 94 of one project's 209 done chunks had none, and most were restyles.
 
 ## 2. IDs, and monday, with no board set up
 

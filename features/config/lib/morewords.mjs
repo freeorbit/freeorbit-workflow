@@ -59,7 +59,7 @@ export const MORE = [
   { row: "checks", path: "check.logs", label: "Folder for the checks' output",
     line: "What each check printed last, and when it passed, so one that need not run again is skipped. A folder in the project that git ignores." },
   { row: "checks", path: "tracks.plan", label: "Plan risky work before it starts", top: true,
-    line: "For work beyond the stories, such as moving data or changing a live system. A small change is never asked for a plan.",
+    line: "For work beyond the stories, such as moving data or changing a live system. A small change is asked too, and never waits for a plan.",
     options: {
       off: { label: "Off", line: "Plans are never mentioned" },
       suggest: { label: "Suggest", line: "The agent offers a short plan where one may help, and you can skip it" },

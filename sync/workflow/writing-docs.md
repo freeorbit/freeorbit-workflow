@@ -89,6 +89,7 @@ Flows live in `user-flows.md` for that area, as mermaid flowcharts. Name nodes i
 
 An area may have a plan doc for the work that is not a story: research, rounds of questions with a domain expert, a trial, the architecture. It may have several, one for each piece of such work, such as a move to another host. A chunk may have its own too, or several. Start one from the kit's `features/docs/templates/plan.md`.
 
+- **Where it goes.** The `plans/` folder in the area's folder, or `docs/plans/` when it is of no one area, such as a move of the whole repository. One already kept elsewhere is found all the same, and need not move.
 - **Only work that is not a story.** A step leaves behind knowledge, a decision, or a tool. What a person can check by using the product is a story, built in the order the build order gives, and never repeated as a step.
 - **It ends where the build order takes over.** A phase that would be "build these stories" is left out; a step that unblocks a story names it under Unblocks.
 - **The riskiest thing first.** The first phase tries what is most likely to go wrong, for real and small, before the rest is built on it.
@@ -121,23 +122,27 @@ Learn what the documents hold before deciding what to build.
 
 ### A chunk's plans and runbooks
 
-A chunk has a plan when it does more than build its stories: it changes a live system, moves data, needs someone else's hands, or takes several pull requests. `tracks.plan` says whether `npx wf ready chunk` leaves it out, suggests it, or needs it.
+A chunk has a plan when it does more than build its stories: it changes a live system, moves data, needs someone else's hands, does what cannot easily be undone, or takes several pull requests. `tracks.plan` says whether `npx wf ready chunk` leaves it out, suggests it, or needs it.
 
 - **Where it is said.** In the chunk's note, `### <chunk>` in its area's file, or in its row's Detail: a `Plan:` line and a `Runbook:` line, each with one doc or several, or one a bullet. `Runbook: none` is fine. They stay there when the chunk is done.
 - **Found by name too.** A doc named `ch-12-<words>.md`, or `ch-12-13-<words>.md` for two chunks, is their plan when its first line is `# <Title>: plan`, and their runbook when its name or first line says so.
-- **None needed.** `Plan: none, <why>` answers it. A chunk that only builds stories needs no more than that.
+- **Agreed on an ask page.** Log what was agreed with `npx wf decision add`, and start the line with the IDs, each in full: `Plan: D-APP-012, D-APP-020`, or `D-APP-012 to D-APP-015`. The page itself is not in git, and a clean-up removes it. A plan whose steps someone must follow is a doc.
+- **None needed.** `Plan: none, <why>` answers it. A chunk that only builds stories needs no more than that. Only the owner skips a plan that one of the above calls for, and the line says so.
+- **A quick change or a follow-up** that does one of the above names the runbook it follows in its pull request, or is offered a plan. Nothing is written for it, and nothing waits on it.
 - **The stories stay in the build order.** The plan holds the work around them.
 
 ```markdown
 ### CH-12
 
-- Plan: [the move](../../plans/ch-12-move.md)
+- Plan: [the move](../../app/plans/ch-12-move.md)
 - Runbook: [cut-over](../../runbooks/ch-12-cut-over.md), [restore](../../runbooks/restore.md)
 ```
 
 ## Runbooks and their runs
 
-A runbook says how to do something to a real system, step by step. Start one from the kit's `features/docs/templates/runbook.md`. Each time someone follows it, a practice too, they add a row under its `## Runs`, in the same pull request. A try of a step no runbook has goes in the plan's own table. Write each run once.
+A runbook says how to do something to a real system, step by step. Start one from the kit's `features/docs/templates/runbook.md`, in `docs/runbooks/`, which several areas and chunks may share. The guide to one script stays beside the script.
+
+Each time someone follows it, a practice too, they add a row under its `## Runs`, in the same pull request. A try of a step no runbook has goes in the plan's own table. Write each run once.
 
 | Column | Says |
 | --- | --- |

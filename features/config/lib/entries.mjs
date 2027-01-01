@@ -93,7 +93,7 @@ export const ENTRIES = {
   "board.workItems.people": () => mapped("Add a person", [named("Name, as plans write it", { placeholder: "Ana" }), text("id", "monday.com user ID", { must: true, shape: "digits", placeholder: "12345678" })], "id", { read: (value) => Object.entries(value).map(([key, id]) => ({ key, id: String(id) })) }),
   "board.workItems.plans": (config) => listed("Add a plan", [
     { id: "area", label: "Part of the product", must: true, kind: "one", placeholder: "Pick one", live: { field: "areas", column: "id" }, options: (Array.isArray(config.areas) ? config.areas : []).filter((area) => typeof area?.id === "string").map(({ id }) => ({ id, label: id })) },
-    text("key", "Short name, for a part with several", { shape: "slug", unique: true, within: "area", placeholder: "move" }), text("path", "The plan", { must: true, unique: true, long: true, placeholder: "docs/app/plan.md" }),
+    text("key", "Short name, for a part with several", { shape: "slug", unique: true, within: "area", placeholder: "move" }), text("path", "The plan", { must: true, unique: true, long: true, placeholder: "docs/app/plans/move.md" }),
   ], {
     read: (value) => Object.entries(value).flatMap(([area, held]) => (typeof held === "string" ? [{ area, path: held }] : Object.entries(held).map(([key, path]) => ({ area, key, path })))),
     write: (rows) => Object.fromEntries([...new Set(rows.map(({ area }) => area))].map((area) => { const mine = rows.filter((row) => row.area === area); return [area, mine.length === 1 && !mine[0].key ? mine[0].path : Object.fromEntries(namedPlans(mine))]; })),

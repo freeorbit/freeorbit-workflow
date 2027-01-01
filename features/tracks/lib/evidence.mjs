@@ -15,6 +15,7 @@ import { cellPieces, chunkPlan, isShared, readPlanDoc } from "../../docs/lib/chu
 import { escapeRe } from "../../docs/lib/ids/ids.mjs";
 import { CHUNK_ID, chunkId, laneOf } from "../../docs/lib/lanes.mjs";
 import { TABLE_HEADING, textAt } from "../../docs/lib/logs/chunkQuestions.mjs";
+import { loggedDecisions } from "../../docs/lib/logs/decisions.mjs";
 import { asWritten, proofPath, readProofFile } from "../../docs/lib/logs/proof.mjs";
 import { questionRows } from "../../docs/lib/logs/questions.mjs";
 import { namedAfter, recordDocs } from "../../docs/lib/logs/records.mjs";
@@ -48,12 +49,18 @@ const plain = (text, max) => flat(String(text ?? "").replace(/<br\s*\/?>\s*(?:â€
 
 /** The chunk's plan, its steps, and what a done chunk left in one. */
 function planPart(ctx) {
-  const { plans, reason, wrong: wrongPlans, wrongRunbooks } = chunkPlan(ctx, ctx.chunk);
+  const { plans, decisions, reason, wrong: wrongPlans, wrongRunbooks } = chunkPlan(ctx, ctx.chunk);
   const wrong = [...wrongPlans, ...wrongRunbooks];
   const mandatory = ctx.config.tracks.plan === "mandatory";
   const title = "Plan";
+  // What was agreed on an ask page is its decisions, each with its day.
+  const log = decisions.length ? loggedDecisions(ctx) : new Map();
+  const agreed = decisions.map((id) => log.get(id));
+  const agreedIn = agreed.length ? `Agreed in ${plural(agreed.length, "decision")}.` : "";
+  const agreedTable = agreed.length ? [...table(["Decision", "Date", "What was agreed"], agreed.map((each) => [each.id, each.date, each.decision.replaceAll("\\|", "|")].map((cell) => plain(cell, 300)))), ""] : [];
+  if (!plans.length && agreed.length) return { title, said: agreedIn, todo: wrong, body: agreedTable };
   if (!plans.length) {
-    const said = reason ? `None was needed: ${reason}` : "None is written down.";
+    const said = reason ? `None: ${reason}` : "None is written down.";
     return { title, said, none: !reason, todo: [...wrong, ...(mandatory && !reason ? [`Write its plan, or why it needs none: npx wf plan ${ctx.chunk} says where`] : [])], body: [plain(said, 400)] };
   }
   const read = plans.map((path) => ({ path, ...readPlanDoc(ctx, path) }));
@@ -63,9 +70,9 @@ function planPart(ctx) {
   const each = read.map((plan) => `${plan.title || posix.basename(plan.path)}${plan.steps.length ? `, ${plan.steps.filter((step) => step.key === "done").length} of ${plural(plan.steps.length, "step")} done` : ""}`);
   return {
     title,
-    said: `${read.length > 1 ? `${read.length} plans: ` : ""}${each.join("; ")}.`,
+    said: `${read.length > 1 ? `${read.length} plans: ` : ""}${each.join("; ")}.${agreedIn ? ` ${agreedIn}` : ""}`,
     todo: [...wrong, ...(owed.length ? [ctx.whole ? `Put right the Status of ${listed(owed.map((step) => step.id))} in the plan: the chunk is done, and they say otherwise` : `Finish what is left in the plan: ${listed(owed.map((step) => step.id))}`] : [])],
-    body: read.flatMap((plan) => [ctx.link(plan.path), "", ...(plan.steps.length ? [...table(["ID", "Step", "Who", "Status", "Leaves behind"], plan.steps.map((step) => [step.id, step.name, step.who, step.status, step.leaves].map((each) => plain(each, 300)))), ""] : [])]),
+    body: [...agreedTable, ...read.flatMap((plan) => [ctx.link(plan.path), "", ...(plan.steps.length ? [...table(["ID", "Step", "Who", "Status", "Leaves behind"], plan.steps.map((step) => [step.id, step.name, step.who, step.status, step.leaves].map((each) => plain(each, 300)))), ""] : [])])],
   };
 }
 

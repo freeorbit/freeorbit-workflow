@@ -4,6 +4,30 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.48.0: a plan is asked about everywhere it helps, and has a place
+
+The kit offered a plan at a chunk's start, and nothing noticed when the offer went unanswered. A quick change or a follow-up to a live system was never asked at all, a plan approved on an ask page did not count, and nothing said where a plan or a runbook goes. Now each of those is closed, with no new setting.
+
+### Upgrading
+
+1. Pin `v2.48.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Nothing has to be set or moved. `tracks.plan` is still `"suggest"` by default, which holds nothing up, and a plan or a runbook kept somewhere else is found as before.
+3. A project with a rule of its own on where plans go can take it out of `AGENTS.md`, if it says the same.
+
+### Added
+
+- **`wf done chunk` asks again** when nothing says whether the chunk was planned.
+- **A quick change and a follow-up are asked at `wf ready`** whether they change a live system, move data, need someone else's hands, or do what cannot easily be undone. Naming the runbook they follow in the pull request answers it, and nothing waits on it.
+- **A `Plan:` line may name decisions,** such as `Plan: D-APP-012 to D-APP-015`, for a plan agreed on an ask page. `wf plan` and `wf evidence` show them, and one that is not in the log is said.
+- **One more reason to plan a chunk:** it does what cannot easily be undone.
+- **A place for each.** A plan goes in the area's `plans/` folder, or in `docs/plans/` when it is of no one area, and a runbook in `docs/runbooks/`. `AGENTS.md`, the overview, and `writing-docs.md` say so, and `wf ready chunk` and `wf plan` name the chunk's own folder.
+
+### Changed
+
+- **A chunk with no plan reads the same whatever the reason:** "None: <why>" on the evidence page, and "no plan: <why>" in `wf plan`, `wf ready`, and `wf done`. They said none was needed, even of one the owner skipped.
+- **Only the owner skips a plan** that one of the reasons calls for, and the chunk's note says so before anything is built.
+- **A link to a decision in a `Plan:` line** is that decision. It was read as the whole decisions file being the plan, and a line that names that file and no decision is now said to be wrong, which fails `mandatory`.
+
 ## v2.47.0: one page to set a project up and to change any setting
 
 The settings page was a long list of sections that folded, most of its settings in one heap under More settings, and 30 of them, the people and the checks among them, could not be changed there at all. Setting a project up was another page, in three steps. Now there is one page: on a new project it shows a few things to check and sets the project up, and from then on it is where any setting is changed.

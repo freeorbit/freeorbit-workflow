@@ -1,15 +1,17 @@
 // A chunk's plans and runbooks: the docs for its work that is not a story, or the reason it needs no plan. The chunk's note,
 // or its row's Detail, names them in `Plan:` and `Runbook:` lines, as many as it has; and a doc named after the chunk is its
-// plan when its first line is `# <Title>: plan`, and its runbook when it says it is one.
+// plan when its first line is `# <Title>: plan`, and its runbook when it says it is one. A plan agreed on an ask page is the
+// decisions it was logged as, so a `Plan:` line may name those.
 // `wf ready` and `wf done` ask here by tracks.plan, and `wf plan`, `wf evidence`, and doc:check read the same plan.
 
 import { posix } from "node:path";
 
 import { escapeRe, prefixesOf } from "./ids/ids.mjs";
 import { chunkId, laneOf } from "./lanes.mjs";
+import { decisionFiles, loggedDecisions } from "./logs/decisions.mjs";
 import { namedAfter, plainLines, recordDocs } from "./logs/records.mjs";
 import { listedPlans, planTitle, readPlan } from "./plan.mjs";
-import { chunkRows } from "./shape.mjs";
+import { chunkRows, findChunk, lanesIn } from "./shape.mjs";
 import { projectStories } from "./stories.mjs";
 import { cellsOf } from "./table.mjs";
 
@@ -23,6 +25,14 @@ const NONE = /^none\b/i;
 const BETWEEN = /^[\s,;:.–—-]+/;
 const NEEDED = /^(?:is )?(?:needed|required)\b/i;
 const NO_REASON = /^(?:|<.*>|(?:not )?yet|so far|for now|tbd|todo)\.?$/i;
+const A_DECISION = /\bD-[A-Z]+-\d{3,}\b/;
+// A decision's ID, and the last of a run of them: D-APP-012 to D-APP-015, or to 015. A day after a dash is no end.
+const DECIDED = /\bD-([A-Z]+)-(\d{3,})\b(?:\s*(?:to|through|until|\.{2,3}|[-–—])\s*D-([A-Z]+)-(\d{3,})\b|(?:\s+(?:to|through|until)\s+|[-–—])(\d{3,})\b(?!-))?/g;
+// What may stand before a decision that is a line's plan, from the line's start, the doc, or the decision before it. After any
+// other words, as in "TBD, see D-APP-012" or "D-APP-012, not D-APP-013", it is only mentioned.
+const AGREED = /^[\s,;&(]*(?:and )?(?:(?:as )?(?:agreed|approved|decided|logged)(?:,?(?: on)? (?:(?:an|the) ask page|\d{4}-\d{2}-\d{2}))*(?: (?:in|as|by)|[,:])? |see )?(?:the )?(?:decisions?:? )?$/i;
+// A bullet that starts with a decision, in a link, in backticks, or in bold.
+const ONE_MORE = /^[[`*]*D-[A-Z]+-\d{3,}\b/;
 // The most a line that names docs holds; past it nothing is read, so a crafted one cannot stall a check.
 const MOST = 2000;
 
@@ -43,6 +53,9 @@ const sayingOf = (text, from) => {
   const [, , , word, said] = text.match(SAID) ?? [];
   return word ? { word, said: said.trim(), from } : null;
 };
+
+/** The words of the last doc or decision a list named, or "". */
+const lastSaid = (list) => list.last?.said ?? "";
 
 /** What one note's lines say of plans and runbooks: on the word's own line, on where that line wraps, and in the bullets under it. */
 function sayingsIn(lines, from) {
@@ -66,8 +79,8 @@ function sayingsIn(lines, from) {
     }
     const item = line.match(/^(\s*)[-*•]\s+(\S.*)$/);
     if (list && item && item[1].length > list.indent && (list.alone || list.indent >= 0)) {
-      // Under a bullet that says something, only one deeper that names a doc is one more.
-      if (list.alone || /\.md\b/.test(item[2])) out.push((list.last = { word: list.word, said: item[2].trim(), from }));
+      // Under a bullet that says something, only one deeper that names a doc is one more, or a decision under a decision.
+      if (list.alone || /\.md\b/.test(item[2]) || (ONE_MORE.test(item[2]) && ONE_MORE.test(lastSaid(list)))) out.push((list.last = { word: list.word, said: item[2].trim(), from }));
     } else if (list?.last && !item && (/^\s/.test(line) || /(?:,|&|\band)$/.test(list.last.said))) {
       if (list.last.said.length <= MOST) list.last.said += ` ${line.trim()}`;
     }
@@ -124,6 +137,9 @@ function docAt({ config, tracked }, target, from) {
   return places.map((folder) => posix.normalize(posix.join(folder, path))).find((each) => each.endsWith(".md") && tracked.includes(each)) ?? null;
 }
 
+/** Whether a path is one of the decisions log's files. */
+const inDecisions = (config, path) => decisionFiles(config).some((file) => path === file.path || path === file.closed);
+
 /** The docs a line names, one or several, as links, as paths, or both: { docs, wrong }, `wrong` what it names that is none. */
 function docsNamed(context, said, from) {
   if (said.length > MOST) return { docs: [], wrong: [said] };
@@ -149,12 +165,53 @@ function docsNamed(context, said, from) {
   return { docs, wrong: docs.length || wrong.length ? wrong : [said] };
 }
 
+/** The logged decisions that are a line's plan, one by one or as the first to the last of a run: { ids, wrong, mentioned }, `wrong` each it names that is not in the log, `mentioned` the first decision in it, whether or not it is its plan. */
+function decisionsNamed(context, said) {
+  const ids = new Set();
+  const wrong = [];
+  if (said.length > MOST) return { ids: [], wrong, mentioned: "" };
+  // A link is its words, or the ID it leads to when they hold none, and one to a doc is nothing here, as its path is.
+  const text = said
+    .replace(/\[([^\]]*)\]\(<?([^)>]+)>?\)/g, (_, words, target) => (A_DECISION.test(words) ? words : target.match(A_DECISION)?.[0] ?? (/\.md(?:#|$)/.test(target) ? "" : words)))
+    .replace(/[`*]/g, "")
+    .replace(/[^\s,;]+\.md\b(?:#[^\s,;]*)?/g, "");
+  const all = A_DECISION.test(text) ? loggedDecisions(context) : new Map();
+  let end = 0;
+  for (const match of text.matchAll(DECIDED)) {
+    const [whole, prefix, first, lastPrefix, lastId, lastNumber] = match;
+    if (!AGREED.test(text.slice(end, match.index))) break;
+    end = match.index + whole.length;
+    const last = lastId ?? lastNumber;
+    const of = lastPrefix ?? prefix;
+    for (const id of [`D-${prefix}-${first}`, ...(last ? [`D-${of}-${last}`] : [])]) {
+      if (all.has(id)) ids.add(id);
+      else wrong.push(id);
+    }
+    // Of a run, each that is there: a number between may be another branch's, or never used.
+    if (last && prefix === of) for (const id of all.keys()) {
+      const [, series, number] = id.split("-");
+      if (series === prefix && Number(number) > Number(first) && Number(number) < Number(last)) ids.add(id);
+    }
+  }
+  return { ids: [...ids].sort((x, y) => x.localeCompare(y, "en", { numeric: true })), wrong, mentioned: text.match(A_DECISION)?.[0] ?? "" };
+}
+
+/** Where a chunk's plan goes: `plans/` in its area's folder, or docs/plans for a chunk of no area, or of several. A plan kept elsewhere is found all the same. */
+export function plansFolder({ config, tracked, files }, chunk) {
+  const texts = [config.buildOrder.file, config.buildOrder.done].filter((path) => tracked.includes(path)).map((path) => files(path));
+  const named = (findChunk(texts, chunk) ?? findChunk(texts, lanesIn(texts, chunk)[0]))?.area ?? "";
+  const id = named.replace(/^\[([^\]]+)\]\([^)]*\)$/, "$1").trim().toLowerCase();
+  const area = config.areas.find((each) => each.id.toLowerCase() === id);
+  return `${area?.docs ? area.docs.replace(/\/+$/, "") : "docs"}/plans/`;
+}
+
 /** The first line of the kit's template, its title not filled in yet. */
 const unfilled = (text) => /^<.*>$/.test(planTitle(text));
 
 /**
- * A chunk's plans and runbooks, as { plans, runbooks, reason, wrong, wrongRunbooks, near, place }. `plans`: each doc its `Plan:` lines name,
- * then those named after it, since a chunk may have several. `runbooks`: each its `Runbook:` lines name, then the other docs
+ * A chunk's plans and runbooks, as { plans, decisions, runbooks, reason, wrong, wrongRunbooks, near, place }. `plans`: each doc its `Plan:` lines name,
+ * then those named after it, since a chunk may have several. `decisions`: the logged ones its `Plan:` lines name, when it was agreed
+ * in those. `runbooks`: each its `Runbook:` lines name, then the other docs
  * named after it that are runbooks. `reason`: why it needs no plan, or "". `wrong`: what a `Plan:` line says that is neither, or a plan
  * that is still the template; `wrongRunbooks`: what a `Runbook:` line names that is no doc. `near`: the docs named after it that are no plan. `place`: where its lines go, in words. A lane
  * with no `Plan:` line of its own has its chunk's, and so with `Runbook:`.
@@ -167,7 +224,7 @@ export function chunkPlan(context, chunk) {
   const all = sayings(context);
   const own = all.get(chunk) ?? { said: [], notes: [] };
   const place = own.notes[0] ? `under ### ${chunk} in ${own.notes[0]}` : `in a note, ### ${chunk}, in its area's file under ${notesFolder(context.config)}, or in its row's Detail`;
-  const found = { plans: [], runbooks: [], reason: "", wrong: [], wrongRunbooks: [], near, place };
+  const found = { plans: [], decisions: [], runbooks: [], reason: "", wrong: [], wrongRunbooks: [], near, place };
   const linesOf = (word) => {
     const mine = own.said.filter((each) => each.word === word);
     return mine.length ? mine : ((base && all.get(base)?.said) || []).filter((each) => each.word === word);
@@ -180,7 +237,19 @@ export function chunkPlan(context, chunk) {
       if (reason) found.reason ||= reason;
       else found.wrong.push(`${from} says "Plan: none" and not why`);
     } else {
-      const { docs: named, wrong } = docsNamed(context, said, from);
+      const { docs, wrong: others } = docsNamed(context, said, from);
+      const agreed = word === "Plan" ? decisionsNamed(context, said) : { ids: [], wrong: [], mentioned: "" };
+      // The decisions log is no plan doc: what a link to it says is the decision.
+      const named = word === "Plan" ? docs.filter((path) => !inDecisions(context.config, path)) : docs;
+      found.decisions.push(...agreed.ids);
+      // Beside a doc, doc:check says when a decision is not in the log, and one only mentioned is the line's own words.
+      if (!named.length) {
+        for (const id of agreed.wrong) found.wrong.push(`${from} names ${id} in its plan, which is not in the decisions log`);
+        if (agreed.mentioned && !agreed.ids.length && !agreed.wrong.length) found.wrong.push(`${from} mentions ${agreed.mentioned} in its plan, after other words: if the plan was agreed in it, start with it, as "Plan: ${agreed.mentioned}"`);
+        if (docs.length && !agreed.mentioned) found.wrong.push(`${from} names the decisions log as its plan, and not which decision: write its ID, such as D-APP-012`);
+      }
+      // A line with a decision and no doc is judged by the decision; a doc it names that is not there is still said.
+      const wrong = agreed.mentioned ? others.filter((each) => each !== said) : others;
       found[word === "Plan" ? "plans" : "runbooks"].push(...named);
       for (const each of wrong) found[word === "Plan" ? "wrong" : "wrongRunbooks"].push(`${from} names "${each.slice(0, 80)}" as its ${word.toLowerCase()}, which is no Markdown doc of this project`);
     }
@@ -189,7 +258,7 @@ export function chunkPlan(context, chunk) {
   const plans = every.filter((path) => !unfilled(context.files(path)));
   for (const path of every.filter((each) => !plans.includes(each))) found.wrong.push(`${path} is still the plan template, its title and steps not filled in`);
   const runbooks = [...new Set([...found.runbooks, ...near.filter((path) => isRunbook(path, context.files(path)))])].filter((path) => !every.includes(path));
-  return { ...found, plans, runbooks };
+  return { ...found, plans, decisions: [...new Set(found.decisions)], runbooks };
 }
 
 /** Whether a plan or a runbook is another chunk's too: named in that chunk's lines, or after both, as ch-12-13-move.md is; a version or a day in its name is no chunk. */

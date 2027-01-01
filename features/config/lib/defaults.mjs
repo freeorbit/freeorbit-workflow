@@ -643,7 +643,7 @@ export const REASONS = {
     "A dependency change leaves old binaries behind under new names; a week keeps what any current branch still links, judged by when a file was last read or written, since cargo reads a unit it reuses without writing it, and cargo rebuilds the rest from local sources.",
   "tracks.notQuick": "A test-data spec is a doc, but the generator's stamp test reads it, so a one-cell edit there failed the full check (2026-11-10, Freeorbit PR #94); such a change takes the chunk track.",
   "tracks.plan":
-    "Work on a live system was planned with nothing asking for it, and a chunk of stories alone never needed a plan, so it is offered where it helps and a reason always passes (docs/features/chunk-evidence.md, 2026-12-31).",
+    "Work on a live system had a plan only because the owner asked for each by hand, and a chunk of stories alone never needed one, so it is offered where it helps and a reason always passes (docs/features/chunk-evidence.md, 2027-01-02).",
   "tracks.proof":
     "With testdata off, or on with no spec, how a chunk's lines were checked was written nowhere and nothing said so. Such a project was never told to name its lines in its tests, so its first chunk end may name nearly all of them: that is said, and holds nothing until the project asks for it (2027-01-01).",
   "tracks.sentences":

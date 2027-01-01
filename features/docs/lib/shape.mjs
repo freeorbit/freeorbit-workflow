@@ -90,7 +90,7 @@ export function longCells(text, cellLimit, bulletLimit) {
 
 /**
  * Each chunk row in a text: its id cell, the heading above it, its status, and
- * its Stories, Waits on, Title, and Who cells. The id cell is an id such as
+ * its Stories, Waits on, Title, Who, and Area cells. The id cell is an id such as
  * CH-01 or CH-01-fe, beside a Title column; an older table has one cell, such
  * as "35i. Ask the assistant", and chunkId reads the id from either.
  */
@@ -106,7 +106,7 @@ export function chunkRows(text) {
     if (!line.startsWith("|")) column = -1;
     else if (cells[1] === "Chunk") {
       column = cells.indexOf("Status");
-      at = Object.fromEntries(["Stories", "Waits on", "Title", "Who", "Detail", "For the client"].map((name) => [name, cells.indexOf(name)]));
+      at = Object.fromEntries(["Stories", "Waits on", "Title", "Who", "Area", "Detail", "For the client"].map((name) => [name, cells.indexOf(name)]));
     } else if (column > 0 && !/^-+$/.test(cells[1]))
       rows.push({
         chunk: cells[1],
@@ -116,6 +116,7 @@ export function chunkRows(text) {
         waitsOn: cell(cells, "Waits on"),
         title: cell(cells, "Title"),
         who: cell(cells, "Who"),
+        area: cell(cells, "Area"),
         detail: cell(cells, "Detail"),
         forClient: cell(cells, "For the client"),
       });

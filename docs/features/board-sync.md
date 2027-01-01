@@ -506,7 +506,7 @@ For a project on the kit, once its stories are ready for the client.
 
 To show an area's work items too, once its stories are on the board:
 
-1. Copy the kit's `features/docs/templates/plan.md` into the area's folder, or bring its plan doc to that shape, and give each step an ID.
+1. Copy the kit's `features/docs/templates/plan.md` into the area's `plans/` folder, or bring its plan doc to that shape, and give each step an ID.
 2. List it in `board.workItems.plans`, and run `npx wf doc:check` until it passes. For a second plan in the same area, list the area's plans by key, each with a `# <Title>: plan` heading.
 3. To have Owner tell the person a step waits on, add them to `board.workItems.people` with their monday user id.
 4. Run `npx --no wf board setup --create`, then `npx --no wf board plan`, and check what it would write. Items made by hand for the same work are not touched; delete them on the board.
