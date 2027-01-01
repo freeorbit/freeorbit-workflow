@@ -92,7 +92,7 @@ export const ENTRIES = {
   "board.clients": () => mapped("Add a client", [named("Short name", { shape: "clientName", placeholder: "acme" }), lines("people", "Its people", { must: true, each: "client", unique: true, placeholder: "12345678", help: "A monday.com user ID, an email, or a whole domain such as @acme.com. An ID keeps an email out of the repository." })], "people"),
   "board.workItems.people": () => mapped("Add a person", [named("Name, as plans write it", { placeholder: "Ana" }), text("id", "monday.com user ID", { must: true, shape: "digits", placeholder: "12345678" })], "id", { read: (value) => Object.entries(value).map(([key, id]) => ({ key, id: String(id) })) }),
   "board.workItems.plans": (config) => listed("Add a plan", [
-    { id: "area", label: "Part of the product", must: true, kind: "one", placeholder: "Pick one", live: { field: "areas", column: "id" }, options: (Array.isArray(config.areas) ? config.areas : []).filter((area) => area?.id).map(({ id }) => ({ id, label: id })) },
+    { id: "area", label: "Part of the product", must: true, kind: "one", placeholder: "Pick one", live: { field: "areas", column: "id" }, options: (Array.isArray(config.areas) ? config.areas : []).filter((area) => typeof area?.id === "string").map(({ id }) => ({ id, label: id })) },
     text("key", "Short name, for a part with several", { shape: "slug", unique: true, within: "area", placeholder: "move" }), text("path", "The plan", { must: true, unique: true, long: true, placeholder: "docs/app/plan.md" }),
   ], {
     read: (value) => Object.entries(value).flatMap(([area, held]) => (typeof held === "string" ? [{ area, path: held }] : Object.entries(held).map(([key, path]) => ({ area, key, path })))),
@@ -123,6 +123,7 @@ export function fromRows(path, rows, was, config) {
   const same = (row) => before.findIndex((each) => isDeepStrictEqual(each, row));
   const next = rows.map((row) => (same(row) < 0 ? trimmed(row) : row));
   const made = how.write(next);
-  if (Array.isArray(made) || was == null || Array.isArray(was)) return made;
+  // Only where an entry is named by the map's own key: a plan is named by its part, which may hold several.
+  if (Array.isArray(made) || was == null || Array.isArray(was) || how.columns[0].id !== "key") return made;
   return Object.fromEntries(Object.entries(made).map(([key, value]) => [key, rows.some((row) => row.key === key && same(row) >= 0) && Object.hasOwn(was, key) ? was[key] : value]));
 }

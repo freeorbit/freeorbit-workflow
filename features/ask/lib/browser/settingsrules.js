@@ -79,6 +79,7 @@ function commandWords(line) {
     age: [/^[1-9]\d{0,3}[dw]$/, "A number of days or weeks, such as 90d or 12w."],
     subject: [/^(?!.*\{scope\}.*\{scope\}).*\{scope\}.*$/, "It must hold {scope}, once."],
     pattern: [null, "This pattern cannot be read."],
+    branch: [null, "A pattern that can be read, with a group named slug or ref, such as (?<slug>[a-z0-9-]+)."],
     client: [/^(?:\d+|[^\s@|()]+@[^\s@|()]+|@[^\s@|()]+\.[^\s@|()]+)$/, "Each is a monday.com user ID, an email, or a domain that starts with @, such as @acme.com."],
     clientName: [/^(?!(?:client|team)$)[a-z][a-z0-9-]{0,30}$/, "Lowercase letters, digits, and hyphens, and not client or team."],
     setting: [/^[A-Za-z_][A-Za-z0-9_]*=.*$/, "Each is a name, =, and its value, such as PORT=3000."],
@@ -95,6 +96,7 @@ function commandWords(line) {
   const loosened = (order, was, now) => (order && order.indexOf(String(now)) < order.indexOf(String(was)) ? "This turns some checking off: mistakes that are caught today could get through." : "");
   /** Whether a text has a shape; a pattern has one when it can be read. */
   function shaped(shape, text) {
+    if (shape === "branch") return shaped("pattern", text) && /\(\?<(?:slug|ref)>/.test(text);
     if (shape !== "pattern") return SHAPES[shape][0].test(text);
     try { return Boolean(new RegExp(text)); } catch { return false; }
   }
@@ -133,7 +135,7 @@ function commandWords(line) {
       }
     });
     // One row holds every word of such a column, so it is asked only from the second on, or where one alone is held to them too.
-    for (const c of f.columns.filter((each) => each.cover && !each.live && (value.length > 1 || (f.alone === false && value[0]?.[each.id]?.length)))) {
+    for (const c of f.columns.filter((each) => each.cover && !each.live && (value.length > 1 || (f.alone === false && value[0]?.[each.id] != null)))) {
       const none = c.options.filter((o) => !o.gone && !o.id.includes(":") && !value.some((r) => Array.isArray(r[c.id]) && r[c.id].some((held) => held === o.id || held.startsWith(`${o.id}:`))));
       if (none.length) { add(null, c, `Nobody has ${none.map((o) => o.label).join(", ")}. Tick it for somebody: one person may have several.`); out.at(-1).words = none.map((o) => o.id); }
     }

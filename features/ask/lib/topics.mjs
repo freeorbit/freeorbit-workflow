@@ -75,7 +75,7 @@ function guideOf(raw, known, rows, problems) {
   const ids = new Set([...known.fields, ...rows.flatMap((q) => (q.switch ? [q.switch.id] : []))]);
   const held = (value) => list(value).map(str).filter((id) => ids.has(id));
   return {
-    title: str(from.title), intro: str(from.intro),
+    title: str(from.title), intro: str(from.intro), ...(list(from.wrong).length ? { wrong: list(from.wrong).map(str).filter(Boolean) } : {}),
     first: list(from.first).map((each) => ({ any: held(each?.any), title: str(each?.title), why: str(each?.why), ...(Number.isInteger(each?.upTo) ? { upTo: each.upTo } : {}) })).filter((each) => each.any.length && each.title),
     often: list(from.often).map((each) => ({ text: str(each?.text), id: str(each?.id) })).filter((each) => each.text && ids.has(each.id)),
     now: Object.fromEntries(Object.entries(isObject(from.now) ? from.now : {}).map(([row, id]) => [row, str(id)]).filter(([row, id]) => known.switches.has(row) && known.fields.has(id))),

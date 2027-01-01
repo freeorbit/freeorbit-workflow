@@ -22,7 +22,9 @@ import { landingBranch, survey } from "./survey.mjs";
 /** The first heading of a README, without its marks; "" for none. A line in a block of code is no heading, though a shell's comment looks like one. */
 const heading = (text) => {
   // A file from anywhere: a line is cut short before any pattern is tried on it.
-  const line = text.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, "").split(/\r?\n/).find((each) => /^#[ \t]+\S/.test(each))?.slice(1, 200).trim() ?? "";
+  const line = text.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, "").split(/\r?\n/).find((each) => /^#[ \t]+\S/.test(each))?.slice(1, 2000)
+    // Its badges go whole, and a link leaves its words.
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim().slice(0, 200) ?? "";
   return line.replace(/#{1,20}$/, "").trim().replace(/[*`]|!?\[|\]\([^)]*\)/g, "").replace(/(^|\s)_+(\S(?:.*?\S)?)_+(?=\s|$)/g, "$1$2").trim();
 };
 const quietGit = (root) => (args) => git(root, args, { quiet: true });

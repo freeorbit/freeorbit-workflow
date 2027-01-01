@@ -241,7 +241,7 @@ test("a line of text is one line, and of the shape it is held to", () => {
   assert.deepEqual([RULES.settingProblem(text, "a"), RULES.settingProblem(text, "a\nb"), RULES.settingProblem(text, "x".repeat(4001)), RULES.settingProblem(text, 5)], ["", ...Array(3).fill("One line, at most 4000 characters.")]);
   // For each shape, one that has it, and one a person might type in its place.
   const cases = {
-    email: ["ana@example.com", "ana"], handle: ["ana-silva", "@ana"], slug: ["web-app", "Web App"], prefix: ["APP", "app"], role: ["qa-lead", "QA"], client: ["@acme.com", "acme.com"], clientName: ["acme", "client"], setting: ["PORT=3000", "PORT"], letters: ["fe", "fe1"], word: ["v1.0_a", "a b"],
+    email: ["ana@example.com", "ana"], handle: ["ana-silva", "@ana"], slug: ["web-app", "Web App"], prefix: ["APP", "app"], role: ["qa-lead", "QA"], branch: ["(?<slug>[a-z-]+)", "^[a-z]+$"], client: ["@acme.com", "acme.com"], clientName: ["acme", "client"], setting: ["PORT=3000", "PORT"], letters: ["fe", "fe1"], word: ["v1.0_a", "a b"],
     hex: ["#0ea5e9", "0ea5e9"], hex6: ["0e8a16", "#0e8a16"], digits: ["123", "12a"], variable: ["MONDAY_API_TOKEN", "monday-token"], server: ["https://ask.example.com", "https://ask.example.com/path"], address: ["http://localhost:3000/", "localhost:3000"],
     slug49: ["acme-notes", "Acme Notes"], repository: ["acme/notes", "notes"], memory: ["1500M", "1500"], age: ["90d", "90"], subject: ["{scope}: ", "feat: "], pattern: ["feat/.*", "feat/("], docs: ["docs/app", "docs/../app"],
   };

@@ -40,7 +40,7 @@
       if (!other || !Array.isArray(value)) continue;
       if (value.length > rule.over) S.setSetting(A, other.q, other.f, rule.is);
       // Back under it, it goes back too: to what it was, or where it was so from the start, to what fits the fewer.
-      else if (Array.isArray(had) && had.length > rule.over && S.settingValue(other.f, A, other.q.id) === rule.is) S.setSetting(A, other.q, other.f, other.f.value !== rule.is ? other.f.value : rule.under ?? rule.is);
+      else if (Array.isArray(had) && had.length > rule.over && S.settingValue(other.f, A, other.q.id) === rule.is) S.setSetting(A, other.q, other.f, other.f.value !== rule.is || !(Array.isArray(f.value) && f.value.length > rule.over) ? other.f.value : rule.under ?? rule.is);
     }
     changed(q.id);
   }
@@ -257,8 +257,8 @@
   }
   /** Whether a branch is one of those a list of patterns protects, each matched whole. */
   const heldBy = (patterns, value) => patterns.some((one) => {
-    // A repeated group can take ages to match, and would stop the page: it is taken to protect the branch, and nothing is said.
-    if (/\)[+*{]/.test(one) || one.length > 200) return true;
+    // A repeated group, or many repeats, can take ages to match, and would stop the page: it is taken to protect the branch, and nothing is said.
+    if (/\)[+*{]/.test(one) || (one.match(/[*+]|\{\d+,\}/g) ?? []).length > 4 || one.length > 200) return true;
     try { return new RegExp(`^(?:${one})$`).test(value); } catch { return one === value; }
   });
   /** What is said under a setting as it stands, with what there is to do about it. */
@@ -425,6 +425,8 @@
     f = S.fieldNow(qs, A, f);
     const [before, after] = [was || [], now || []].map((list) => (Array.isArray(list) ? list : []));
     const [first] = f.columns;
+    // One entry alone holds every word of such a column, so none written is all of them.
+    const held = (c, entry, among) => (c.cover && among.length === 1 && entry[c.id] == null ? c.options.filter((o) => !o.gone && !o.id.includes(":")).map((o) => o.id) : entry[c.id]);
     const nameIn = (entry, i) => String(entry[first.id] ?? "") || `Number ${i + 1}`;
     const wordsIn = (entry) => f.columns.filter((c) => c !== first).map((c) => cellWords(c, entry[c.id])).filter(Boolean).join(" · ");
     // An entry is the one of its name, or, renamed, the one in its place.
@@ -437,11 +439,15 @@
     });
     const lines = pairs.flatMap(([old, entry, i]) => {
       if (!old) return [`Added ${nameIn(entry, i)}${wordsIn(entry) ? `: ${wordsIn(entry)}` : ""}`];
-      const moved = f.columns.filter((c) => !S.sameValue(old[c.id] ?? "", entry[c.id] ?? ""));
-      return moved.length ? [`${nameIn(old, i)}: ${moved.map((c) => `${c.label.toLowerCase()} ${cellWords(c, old[c.id]) || "none"} → ${cellWords(c, entry[c.id]) || "none"}`).join("; ")}`] : [];
+      const cells = (c) => [held(c, old, before) ?? "", held(c, entry, after) ?? ""];
+      const moved = f.columns.filter((c) => !S.sameValue(...cells(c)));
+      return moved.length ? [`${nameIn(old, i)}: ${moved.map((c) => `${c.label.toLowerCase()} ${cells(c).map((value) => cellWords(c, value) || "none").join(" → ")}`).join("; ")}`] : [];
     });
     before.forEach((entry, n) => { if (!taken.has(n)) lines.push(`Removed ${nameIn(entry, n)}`); });
-    return lines.length ? lines : ["Put in another order"];
+    // Those in both, as they stood and as they stand.
+    const kept = pairs.map(([, , , at]) => at).filter((at) => at >= 0);
+    if (kept.some((at, i) => i && at < kept[i - 1])) lines.push("Put in another order");
+    return lines;
   }
   /** A change in words: what it was and what it is, or for a list of entries what changed in it. */
   function changeWords(c) {

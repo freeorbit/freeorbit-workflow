@@ -440,7 +440,7 @@ test("everything is shown once more before it is sent, with the way back to each
   await press("Enter", { ctrl: true });
   await until(`!document.querySelector(".receipt").hidden`, "the receipt");
   assert.deepEqual(page.sent().answers, { review: { fields: { "review.gates.pr": "deep" } }, git: { fields: { "commits.subject": "[{scope}] " } } });
-  assert.match(await text(".receipt"), /Sent: 2 changes.*None → Deep/);
+  assert.match(await text(".receipt"), /Sent: 2 changes.*None →  to Deep/);
 });
 
 test("a double click opens the last look and never sends unseen", async () => {
@@ -933,12 +933,12 @@ test("a send that failed and is as it was agreed goes once the server is back", 
 
 test("settings the config would refuse are said over what was to change, and nothing is sent", async () => {
   let why = ["logs.ledgerKeepFor needs archive"];
-  const page = await openPage(real({}, { open: "branches.slugMax" }), { refuses: async () => why });
+  const page = await openPage(real({}, { open: "branches.slugMax" }), { refuses: async () => ({ problems: why }) });
   await type(`[id="s-git-branches.slugMax"]`, "33");
   await footer();
   await apply();
   await until(`document.querySelector("dialog.set-look [role=alert]")`, "why");
-  assert.match(await text("dialog.set-look"), /Nothing was sent.*logs\.ledgerKeepFor needs archive/);
+  assert.match(await text("dialog.set-look"), /Nothing was sent.*“How long fixed faults are kept” needs archive.*Go to How long fixed faults are kept/);
   assert.equal(await looking(), true);
   assert.throws(() => page.sent());
   why = [];
@@ -999,4 +999,84 @@ test("opened on any setting, filled in or empty, the page is whole and its setti
     await openPage(real({}, { open }));
     assert.equal(await focused(), open);
   }
+});
+
+test("what changes while a send is under way is never in it: not in its retry, and not in its receipt", async () => {
+  const slow = (fails) => js(`(() => { const real = window.fetch; window.tried = 0; window.fetch = async (url, init) => { if (init?.method !== "POST" || !String(url).includes("/answers/")) return real(url, init); window.tried += 1; await new Promise((r) => { window.go = r; }); if (${fails} && window.tried === 1) throw new TypeError("down"); return real(url, init); }; return null; })()`);
+  for (const fails of [true, false]) {
+    const page = await openPage(real({}, { open: "branches.slugMax" }));
+    await slow(fails);
+    await type(`[id="s-git-branches.slugMax"]`, "33");
+    await footer();
+    await apply();
+    await until("window.tried === 1", "the send");
+    await type(`[id="s-git-branches.slugMax"]`, "44");
+    await js("window.go(), null");
+    if (fails) {
+      await until(`/You changed something since/.test(document.querySelector("header").textContent)`, "it to say so");
+      assert.throws(() => page.sent());
+    } else {
+      await until(`!document.querySelector(".receipt").hidden`, "the receipt");
+      assert.deepEqual(page.sent().answers, { git: { fields: { "branches.slugMax": 33 } } });
+      assert.match(await text(".receipt"), /33/);
+      assert.match(await text(".receipt"), /changed something while this was being sent/);
+      await reload();
+      assert.equal(await js(`document.querySelector('[id="s-git-branches.slugMax"]').value`), "44", "what was not sent is still there");
+    }
+  }
+});
+
+test("a press on a button is not lost when the field it leaves has something to say", async () => {
+  await openPage(real({}, { open: "areas" }));
+  const count = () => js(`document.querySelectorAll('${at("areas")} .set-item').length`);
+  const mouse = async (selector) => {
+    const { x, y } = await js(`(() => { const b = ${selector}.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+    for (const kind of ["mousePressed", "mouseReleased"]) await theBrowser().command("Input.dispatchMouseEvent", { type: kind, x, y, button: "left", clickCount: 1 });
+  };
+  const before = await count();
+  await click(`${at("areas")} .set-add`);
+  assert.equal(await count(), before + 1);
+  await js(`[...document.querySelectorAll('${at("areas")} .set-gone')].at(-1).scrollIntoView({ block: "center" }), null`);
+  await mouse(`[...document.querySelectorAll('${at("areas")} .set-gone')].at(-1)`);
+  assert.equal(await count(), before, "one press takes it out");
+});
+
+test("what changed in a list is said in full: a role gone from the project, a new order, and one person's roles", async () => {
+  const roles = ["owner", "designer", "developer", "reviewer"];
+  await openPage(real({ team: "team", roles: [...roles, "translator"], people: [{ name: "Ana", roles }, { name: "Bo", roles: ["developer", "translator"] }], check: { steps: [{ name: "a", command: "a" }, { name: "b", command: "b" }] } }, { open: "roles" }));
+  await click(`${at("people")} .set-item:nth-child(2) input[value="translator"]`);
+  await type(`${at("roles")} textarea`, roles.join("\n"));
+  assert.match(await text(".set-changes"), /Bo: roles Developer, translator → Developer/i);
+  await openPage(real({ check: { steps: [{ name: "a", command: "a" }, { name: "b", command: "b" }] } }, { open: "check.steps" }));
+  await js(`[...document.querySelectorAll('${at("check.steps")} button')].find((el) => el.getAttribute("aria-label") === "Move b up").click(), null`);
+  await click(`${at("check.steps")} .set-add`);
+  await type(`[id$="-check.steps-2-name"]`, "c");
+  await type(`[id$="-check.steps-2-command"]`, "c");
+  assert.match(await text(".set-changes"), /Added c.*Put in another order/);
+});
+
+test("a person added and taken out again changes nothing, and the last one's roles stay to be given", async () => {
+  const roles = ["owner", "designer", "developer", "reviewer"];
+  await openPage(real({ team: "team", people: [{ name: "Ana", roles }] }, { open: "people" }));
+  await click(`${at("people")} .set-add`);
+  await click(`${at("people")} .set-item:nth-child(2) .set-gone`);
+  assert.deepEqual(await changes(), []);
+  for (const role of roles) await click(`${at("people")} .set-item input[value="${role}"]`);
+  assert.equal(await seen(`${at("people")} .set-item input[value="owner"]`), true);
+  assert.match(await text(at("people")), /Nobody has Owner, Designer, Developer, Reviewer/);
+});
+
+test("what the config has wrong already is on the overview, by the names the page has, and never called nothing missing", async () => {
+  await openPage(real({}, { wrong: ['team: "solo" names more than one person', "github.check.groups names web, which no check step is in", "e2e is on but needs app, which is off; turn app on, or e2e off, in features"] }));
+  assert.match(await text(".set-host"), /Wrong in the settings now \(3\).*“Who answers the agent's questions”.*names web, which no check step is in.*End-to-end tests is on, but it needs App testing, which is off/);
+  assert.doesNotMatch(await text(".set-host"), /Nothing is missing/);
+  await click('[data-key="wrong-0"]');
+  assert.equal(await focused(), "team");
+});
+
+test("a pattern for branches with many repeats does not stop the page", async () => {
+  await openPage(real({ branches: { protected: ["main", "a*a*a*a*a*a*a*a*a*a*a*a*$"] } }, { open: "design.base" }));
+  const started = Date.now();
+  await type(`[id$="-design.base"]`, `${"a".repeat(40)}b`);
+  assert.ok(Date.now() - started < 3000);
 });

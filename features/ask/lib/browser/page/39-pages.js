@@ -194,6 +194,8 @@
       const first = (spec.setup?.first ?? []).map((id) => bySetting(id)).filter(Boolean);
       const held = new Set(first.map(({ f }) => f.id));
       const left = settle.filter(({ f }) => !held.has(f.id));
+      // What the config already has wrong, which a change elsewhere leaves as it is.
+      const broken = (guide.wrong ?? []).map(inPageWords);
       const recs = openRecommendations(state);
       const fresh = qs.flatMap((q) => [...(q.switch?.since ? [{ q, f: null, since: q.switch.since }] : []), ...q.fields.filter((f) => f.since).map((f) => ({ q, f, since: f.since }))]);
       const moved = [...switchesSet(state, false), ...changedFromDefault()];
@@ -201,7 +203,8 @@
       overview.el.replaceChildren(...[
         h("h2", { tabindex: "-1" }, guide.title || spec.title), h("p", { class: "set-intro" }, guide.intro ? `${guide.intro} ` : "", h("b", null, isNew ? "Nothing is written until you have checked it all." : "Look around freely: nothing changes until you press Apply.")),
         first.length ? block("first", "Check these first", "What the repository shows is filled in, and says where it was seen.", listOf(first.map(({ q, f }) => listRow(f.label, [valueLine({ q, f }), settle.find((each) => each.f === f) ? h("p", { class: "gap" }, settle.find((each) => each.f === f).why) : null], goBtn(`first-${f.id}`, blank(S.settingValue(f, A, q.id)) ? "Fill it in" : "Change", `Change ${f.label}`, () => seeSetting(q, f)))))) : null,
-        left.length ? block("settle", isNew ? "Worth filling in" : "Start here", isNew ? "You can also do this later." : `${left.length === 1 ? "This is" : "These are"} worth a minute. Everything else can stay as it is.`, listOf(left.map(({ q, f, title, why }) => listRow(title, [why], goBtn(`settle-${f.id}`, "Fill it in", `Fill in ${f.label}`, () => seeSetting(q, f)))))) : isNew ? null : block("settle", "Start here", "Nothing is missing. Leave everything as it is, or pick a page to change something."),
+        broken.length ? block("wrong", `Wrong in the settings now (${broken.length})`, "Each was so before this page was opened. You can change other settings all the same.", listOf(broken.map(({ text, at: [by] }, i) => listRow(text, [], by ? goBtn(`wrong-${i}`, "Look", `Look at ${by.f?.label ?? by.q.text}`, () => seeSetting(by.q, by.f)) : null)))) : null,
+        left.length ? block("settle", isNew ? "Worth filling in" : "Start here", isNew ? "You can also do this later." : `${left.length === 1 ? "This is" : "These are"} worth a minute. Everything else can stay as it is.`, listOf(left.map(({ q, f, title, why }) => listRow(title, [why], goBtn(`settle-${f.id}`, "Fill it in", `Fill in ${f.label}`, () => seeSetting(q, f)))))) : isNew || broken.length ? null : block("settle", "Start here", "Nothing is missing. Leave everything as it is, or pick a page to change something."),
         fresh.length ? block("fresh", `New in this version (${fresh.length})`, "Each is at its default, so nothing needs doing.", listOf(fresh.map(({ q, f, since }) => listRow(f ? f.label : q.text, [f ? f.help : q.detail, h("p", { class: "muted small" }, `New in v${since}`)], goBtn(`fresh-${f?.id ?? q.id}`, "Look", `Look at ${f ? f.label : q.text}`, () => seeSetting(q, f)))))) : null,
         featureCards(state),
         recs.length ? block("recommended", `Recommended for this project (${recs.length})`, "Take the ones you agree with. Each waits for Apply.", listOf(recs.map((rec) => listRow(rec.f ? rec.f.label : rec.q.text, [h("p", null, rec.f ? `${shortWords(rec.f, S.settingValue(rec.f, A, rec.q.id))} → ` : "", h("b", null, rec.f ? shortWords(rec.f, rec.value) : rec.value === "on" ? "Turn it on" : "Turn it off")), `${rec.why}${rec.from ? ` ${rec.from}.` : ""}`, rec.read ? h("p", { class: "set-care" }, rec.read) : null],
@@ -228,7 +231,7 @@
   const settingsTable = (state, list) => {
     const row = ({ id, label, page, run }, now, normal) => h("tr", null,
       h("th", { scope: "row" }, h("button", { class: "link", type: "button", "data-key": `row-${id}`, onclick: run }, label), h("span", null, page), h("code", { class: "set-key" }, id)),
-      h("td", null, now), h("td", { class: "muted" }, normal));
+      h("td", { "data-of": "Here" }, now), h("td", { class: "muted", "data-of": "Default" }, normal));
     const ofSwitch = (q) => row({ id: q.switch.id, label: q.text, page: rowHomes.get(q.id).topic.name, run: () => showRow(q) }, state.on[q.id] ? "On" : "Off", q.switch.follows ? `Automatic: ${q.switch.follows}` : "");
     const ofSetting = (q, f) => row({ id: f.id, label: f.label, page: homes.get(f.id).topic.name, run: () => seeSetting(q, f) }, shortWords(f, S.settingValue(f, A, q.id)), shortWords(f, f.normal));
     return h("div", { class: "set-table-wrap" }, h("table", { class: "set-table listing" },
@@ -439,6 +442,16 @@
   }
 
   // --- drawn from the answers ---
+  // A press on a button takes the focus from a field first. What is then said of that field would move the button from
+  // under the pointer, and the press would be lost, so it waits until the press is over.
+  let pressing = false;
+  let waiting = [];
+  function afterPress(run) { if (pressing) waiting.push(run); else run(); }
+  if (settings) {
+    document.addEventListener("pointerdown", () => { pressing = true; }, true);
+    const over = () => setTimeout(() => { pressing = false; const runs = new Set(waiting); waiting = []; for (const run of runs) run(); });
+    for (const end of ["pointerup", "pointercancel"]) document.addEventListener(end, over, true);
+  }
   function settingsDraw() {
     const state = S.settingsState(qs, A);
     const pane = paneOf(place);
@@ -479,11 +492,22 @@
     return note && !note.idle && note.act ? h("span", { class: "change-words set-care" }, `${note.text} `, h("button", { class: "link", type: "button", onclick: () => { note.run(); lookDraw(); lookHead.focus(); } }, note.act)) : null;
   }
   /** The config does not take what was sent: why, over everything that was to change, to put right and send again. */
-  function settingsRefused(why) {
+  function settingsRefused({ error, stale = false }) {
     lookDraw();
-    lookBody.prepend(h("p", { class: "field-err", role: "alert" }, `Nothing was sent. These settings do not go together: ${why}`));
+    const { text, at } = inPageWords(error);
+    lookBody.prepend(h("div", { class: "field-err set-refused", role: "alert" }, h("p", null, stale ? text : `Nothing was sent, as this cannot be saved: ${text}`),
+      stale ? null : at.map(({ q, f }) => h("button", { class: "link", type: "button", onclick: () => seeSetting(q, f) }, `Go to ${f?.label ?? q.text}`))));
     if (!lookDialog.open) lookDialog.showModal();
     lookHead.focus();
+    // The look may have been read to its end, with the reason at its top.
+    lookBody.scrollTop = 0;
+  }
+  /** A problem as the config says it, with each setting it names by the name the page has for it; and those settings. */
+  function inPageWords(problem) {
+    const [, one, other] = /^([\w-]+) is on but needs ([\w-]+), which is off/.exec(problem) ?? [];
+    if (byId.get(one)?.switch && byId.get(other)?.switch) return { at: [{ q: byId.get(one), f: null }], text: `${rowName(one)} is on, but it needs ${rowName(other)}, which is off. Turn ${rowName(other)} on, or ${rowName(one)} off.` };
+    const at = [...settingIndex].filter(([id]) => new RegExp(`(?<![\\w.])${id.replaceAll(".", "\\.")}(?![\\w]|\\.\\w)`).test(problem) && (id.includes(".") || problem.startsWith(`${id}:`))).sort(([a], [b]) => b.length - a.length);
+    return { at: at.map(([, each]) => each), text: at.reduce((words, [id, { f }]) => words.replaceAll(id, `“${f.label}”`), problem) };
   }
   function lookDraw() {
     const state = S.settingsState(qs, A);
@@ -546,9 +570,11 @@
   // Whether something was sent from this page before, which the config may hold by now.
   let sentOnce = Boolean(data.previous);
   /** What was sent, as the changes themselves and the replies, with the way back to change more. */
-  function settingsReceipt(next) {
+  function settingsReceipt(next, agreed = A) {
     if (lookDialog.open) lookDialog.close();
-    const changes = S.settingsState(qs, A).changes;
+    const changes = S.settingsState(qs, agreed).changes;
+    // Something changed while it was under way is not sent, and is still there.
+    const more = !S.sameJson(A, agreed);
     const replied = repliesGiven();
     const again = sentOnce;
     sentOnce = true;
@@ -559,9 +585,10 @@
     receiptView.replaceChildren(...[
       h("h2", null, title),
       h("p", { class: "sub" }, words),
+      more ? h("p", { class: "field-err" }, "You changed something while this was being sent. That is not in it: go back to the settings, and send it too.") : null,
       h("div", { class: "acts" }, next ? h("button", { class: "btn primary", type: "button", onclick: () => location.assign(next.href) }, `Next waiting ask: ${next.title}`) : null,
         h("button", { class: "btn", type: "button", onclick: () => hideReceipt() }, "Back to the settings"), served ? h("a", { class: "btn", href: "/" }, "All asks") : null),
-      changes.length || replied.length ? h("ol", null, changes.map((c) => h("li", null, h("div", { class: "q-t" }, nameOf(c)), h("div", { class: "a-t" }, isNew ? nowWords(c) : `${wasWords(c)} → ${nowWords(c)}`))),
+      changes.length || replied.length ? h("ol", null, changes.map((c) => h("li", null, h("div", { class: "q-t" }, nameOf(c)), h("div", { class: "a-t" }, isNew && settingOf(c)?.kind !== "rows" ? nowWords(c) : changeWords(c)))),
         replied.map((q) => h("li", null, h("div", { class: "q-t" }, `Your reply under ${q.text}`), h("div", { class: "a-t" }, A[q.id].reply)))) : null].filter(Boolean));
-    receiptShow();
+    receiptShow(more);
   }

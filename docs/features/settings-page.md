@@ -36,7 +36,7 @@ The owner found both, and neither was among what the agents were asked:
 
 ### What using it found
 
-Five blind testers each did real work on throwaway projects, and two others tried to refute the 47 faults they reported: 45 were real. Nearly all were in what settings do to each other, not in any one control, which is why each tester alone found a page easy. The worst was set-up turning on a permission the page showed as off.
+Five blind testers each did real work on throwaway projects, and two others tried to refute the 47 faults they reported: 45 were real. Nearly all were in what settings do to each other, not in any one control, which is why each tester alone found a page easy. The worst was set-up turning on a permission the page showed as off. Three blind code reviews then found that a send that failed was tried again with whatever had changed since, and that taking what the page recommended could undo what set-up writes. A second check, of the fixes, found 23 more, most of them near variants of what was just fixed: **a fix is checked against its neighbours, not only the case reported.**
 
 ### Kept on purpose
 

@@ -59,7 +59,7 @@ const PLAIN_WORD = /^[A-Za-z0-9@_.-][A-Za-z0-9@_./: -]{0,199}$/;
 /** The roles there are to pick in a project, with each specialty someone has or a decision names. */
 function rolesIn(config) {
   const held = [...(Array.isArray(config.people) ? config.people : []).flatMap((person) => person?.roles ?? []), ...Object.values(config.decisions ?? {}).flat()].filter((role) => typeof role === "string" && role.includes(":"));
-  return [...new Set([...(Array.isArray(config.roles) ? config.roles : DEFAULTS.roles), ...held])].filter((role) => PLAIN_WORD.test(role));
+  return [...new Set([...(Array.isArray(config.roles) ? config.roles : DEFAULTS.roles), ...held])].filter((role) => typeof role === "string" && PLAIN_WORD.test(role));
 }
 /** What a list of people asks of each: the set-up's, and the settings page's. */
 export const peopleColumns = (roles = DEFAULTS.roles) => [
@@ -179,10 +179,11 @@ const ownDecisions = (decisions) => Object.entries(decisions ?? {}).filter(([key
 function decisionFields(config) {
   const options = rolesIn(config).map(roleOption);
   // One the project no longer has among its roles, which a decision still names, is there to take out.
-  const gone = (key) => [...new Set([config.decisions?.[key] ?? [], DEFAULTS.decisions[key]].flat())].filter((role) => PLAIN_WORD.test(role) && !options.some(({ id }) => id === role)).map((id) => ({ id, label: `${roleOption(id).label} (not a role here)` }));
+  const gone = (key) => [...new Set([config.decisions?.[key] ?? [], DEFAULTS.decisions[key]].flat())].filter((role) => typeof role === "string" && PLAIN_WORD.test(role) && !options.some(({ id }) => id === role)).map((id) => ({ id, label: `${roleOption(id).label} (not a role here)` }));
   return [
-    ...Object.entries(DECISIONS).map(([key, [name, when]]) => ({ id: `decisions.${key}`, label: name, help: when, kind: "many", live: { field: "roles" }, options: [...options, ...gone(key)], value: shown("many", config.decisions?.[key]), normal: shown("many", DEFAULTS.decisions[key]), must: true, extra: true })),
-    { id: "decisions", label: "Your own kinds of choices", help: "Beside the kit's own, such as pricing. The agent asks whoever has the role you pick.", kind: "rows", add: "Add a kind of choice", none: true, extra: true, options: [], value: ownDecisions(config.decisions), normal: [], columns: [{ id: "key", label: "Kind of choice", must: true, unique: true, shape: "slug", placeholder: "pricing" }, { id: "roles", label: "Who the agent asks", must: true, live: { field: "roles" }, options }] },
+    ...Object.entries(DECISIONS).map(([key, [name, when]]) => (![config.decisions?.[key] ?? []].flat().every((role) => typeof role === "string") ? { ...wholeField(`decisions.${key}`, ["decisions", key], config), label: name, help: when } : { id: `decisions.${key}`, label: name, help: when, kind: "many", live: { field: "roles" }, options: [...options, ...gone(key)], value: shown("many", config.decisions?.[key]), normal: shown("many", DEFAULTS.decisions[key]), must: true, extra: true })),
+    // One card for each, up to as many as the page draws; a longer list is the agent's to change.
+    ...(ownDecisions(config.decisions).length > RULES.MOST_ROWS ? [] : [{ id: "decisions", label: "Your own kinds of choices", help: "Beside the kit's own, such as pricing. The agent asks whoever has the role you pick.", kind: "rows", add: "Add a kind of choice", none: true, extra: true, options: [], value: ownDecisions(config.decisions), normal: [], columns: [{ id: "key", label: "Kind of choice", must: true, unique: true, shape: "slug", placeholder: "pricing" }, { id: "roles", label: "Who the agent asks", must: true, live: { field: "roles" }, options }] }]),
   ];
 }
 /** A setting that is a list of entries, as its entries to edit, or null where they cannot hold what is there. */
@@ -253,11 +254,11 @@ const withoutCache = ({ columns, value }) => columns.filter(({ id }) => id !== "
 
 /**
  * The page's spec. `states` is each feature's state, `recommended` what is recommended here by path, each { value, why,
- * from }, `given` the project's own config as written, `found` where a value was seen, by path, `lacks` what the project does not have yet for a setting to do anything, and `setup`, for a
+ * from }, `given` the project's own config as written, `found` where a value was seen, by path, `lacks` what the project does not have yet for a setting to do anything, `wrong` what the config has wrong as it is, and `setup`, for a
  * project not set up yet, what to check first and what happens next. `open` is the page, row, or setting to open, `fresh` the settings to mark as new, and `asked` the time, which makes each page another, so answers given over an older
  * config are never taken for picks over this one.
  */
-export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = "", recommended = {}, fresh = [], given = {}, found = {}, lacks = { settings: {}, cargo: false }, setup = null } = {}) {
+export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = "", recommended = {}, fresh = [], given = {}, found = {}, lacks = { settings: {}, cargo: false }, wrong = [], setup = null } = {}) {
   const made = withStanding(withRest(pageRows(config, states, recommended), config, fresh, recommended));
   const rows = made.map((row) => ({
     ...row,
@@ -280,6 +281,7 @@ export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = 
       ...(setup ? { title: `Set up ${name}`, intro: "An AI agent will help build this project. Check the few things here, then set it up. Everything else has a sensible value already, and you come back to these same pages to change any of it." }
         : { title: `How the AI agent works on ${name}`, intro: "An AI agent helps build this project. These pages set what it does, what has to pass before its work counts as finished, and when it asks a person. They hold for everyone on the project." }),
       ...guideFor(rows, config),
+      ...(wrong.length ? { wrong } : {}),
     },
     features: rows,
   };
@@ -445,15 +447,18 @@ export async function runSettingsPage(root, [flag, ...args], log = console.log) 
     config = resolveConfig(projectGiven(root));
     plugins = enabledPlugins(root);
   } catch (error) {
-    log(`wf config: ${error.message}`);
-    if (error.message.startsWith(`${CONFIG_PATH}:`)) log("npx wf config set mends a config the kit does not load.");
+    // Said beside a pipe, never into it, as the page is built from what goes there.
+    const say = flag === "--ask" && log === console.log ? console.error : log;
+    say(`wf config: ${error.message}`);
+    if (error.message.startsWith(`${CONFIG_PATH}:`)) say("npx wf config set mends a config the kit does not load.");
     return 2;
   }
   if (flag === "--ask") {
     const { lacksIn, recommendations } = await import("./recommend.mjs");
+    const { checkConfig } = await import("./write.mjs");
     const states = statesOf(config, plugins);
     const on = new Set(states.filter((state) => state.on).map(({ id }) => id));
-    const page = settingsSpec(config, states, { open, given: projectGiven(root), asked: Date.now().toString(36), recommended: recommendations(root, config), lacks: lacksIn(root), fresh: version ? arrivedAfter(version, on, idleSettings(config, on, projectReader(root))) : [] });
+    const page = settingsSpec(config, states, { open, given: projectGiven(root), asked: Date.now().toString(36), recommended: recommendations(root, config), lacks: lacksIn(root), wrong: checkConfig(projectGiven(root), plugins).problems, fresh: version ? arrivedAfter(version, on, idleSettings(config, on, projectReader(root))) : [] });
     log(JSON.stringify(page, null, 2));
     return 0;
   }

@@ -39,15 +39,17 @@ export function roleProblems(config) {
 
 /** The people who hold a role. Solo gives the one person every role; plain `developer` covers every specialty. */
 export function holders(config, role) {
-  if (config.team === "solo") return config.people.slice(0, 1);
-  return config.people.filter((person) =>
-    (person.roles ?? []).some((held) => held === role || held === base(role) || (!role.includes(":") && base(held) === role)),
+  // A value of the wrong kind is said by the config's own check; here it names nobody.
+  const people = Array.isArray(config.people) ? config.people : [];
+  if (config.team === "solo") return people.slice(0, 1);
+  return people.filter((person) =>
+    [person?.roles ?? []].flat().some((held) => held === role || held === base(role) || (!role.includes(":") && base(held) === role)),
   );
 }
 
 /** Who a question left for later may go to: each role with the names of the people who hold it, then the client. */
 export function laterRoles(config) {
-  return [...config.roles.map((role) => ({ role, names: holders(config, role).map((person) => person.name).filter(Boolean) })), { role: "client", names: [] }];
+  return [...[config.roles ?? []].flat().map((role) => ({ role, names: holders(config, role).map((person) => person.name).filter(Boolean) })), { role: "client", names: [] }];
 }
 
 /** Names joined for a sentence: "Ana", "Ana and Bo", "Ana, Bo, and Cy". */

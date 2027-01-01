@@ -309,25 +309,30 @@ function indexPlaces(config, kitDir, on) {
  * project's own; any other is kept, with a note, so turning a feature off never loses the project's text.
  */
 function dropOffDocs(root, config, kitDir, on, note) {
-  if (config.docs.synced?.length === 0) return;
+  for (const { file, owner, kept } of offDocs(root, config, on, kitDir)) {
+    if (kept) note(`${file}: kept, since it holds this project's own text or differs from this kit's; ${owner} is off, so sync no longer writes it, and it is the project's now: delete it, or fix its links to the docs sync removed`);
+    else {
+      rmSync(inside(root, file));
+      note(`${file}: removed, since ${owner} is off; npx wf features says why`);
+    }
+  }
+}
+/** The synced docs there are of features that are off, each { file, owner, kept }, `kept` for one that holds the project's own text. */
+export function offDocs(root, config, on, kitDir = KIT_DOCS) {
+  if (config.docs.synced?.length === 0) return [];
   const shipped = new Set(kitDocs(kitDir));
   const offNames = (config.docs.synced ?? [...shipped]).filter((name) => shipped.has(name) && !docIsOn(name, on));
   const offLanguages = docIsOn("languages/*", on) ? [] : languagePlaces(config, kitDir);
   const places = [...offNames.map((name) => placeOf(config, name, kitDir)), ...offLanguages];
-  if (!places.length) return;
+  if (!places.length) return [];
   const read = fromDisk(root);
   const whenOn = planDocs(config, read, kitDir, ALL_ON).docs;
-  for (const place of places) {
+  return places.flatMap((place) => {
     const text = read(place.file);
-    if (text === null) continue;
-    const owner = docOwner(place.name);
+    if (text === null) return [];
     const own = [...parts(text).values()].some((part) => part.trim());
-    if (own || text !== whenOn.get(place.file)) note(`${place.file}: kept, since it holds this project's own text or differs from this kit's; ${owner} is off, so sync no longer writes it, and it is the project's now: delete it, or fix its links to the docs sync removed`);
-    else {
-      rmSync(inside(root, place.file));
-      note(`${place.file}: removed, since ${owner} is off; npx wf features says why`);
-    }
-  }
+    return [{ file: place.file, owner: docOwner(place.name), kept: own || text !== whenOn.get(place.file) }];
+  });
 }
 
 /**

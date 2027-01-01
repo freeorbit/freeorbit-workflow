@@ -119,6 +119,7 @@ test("a README line of any length is read at once", () => {
   const { start } = folder({ "README.md": `# a${" ".repeat(20000)}b\n` });
   assert.ok(Date.now() - started < 10000, "the command itself takes a fraction of a second");
   assert.equal(start("project").value, "a");
+  assert.equal(folder({ "README.md": `# Acme Notes [![CI](https://img.example.com/${"x".repeat(150)})](https://example.com/ci) ![npm](https://img.example.com/npm)\n` }).start("project").value, "Acme Notes", "its badges are no part of a name");
   assert.equal(folder({ "README.md": "# Acme *Notes* ##\n" }).start("project").value, "Acme Notes");
 });
 

@@ -34,7 +34,7 @@ const pipPackages = (text) => text.split("\n").flatMap((line) => NAME.exec(line.
  */
 function tomlPackages(text) {
   const out = [];
-  const entries = (part) => { for (const found of part.matchAll(/["']([A-Za-z0-9][A-Za-z0-9._-]*)[^"']*["']/g)) out.push(found[1]); };
+  const entries = (part) => { for (const found of part.matchAll(/["']([^"']*)["']/g)) out.push(...NAME.exec(found[1])?.slice(1) ?? []); };
   /** How many brackets a line leaves open, those in its words aside. */
   const opened = (part) => { const bare = part.replace(/"[^"]*"|'[^']*'/g, ""); return (bare.match(/[[{]/g) ?? []).length - (bare.match(/[\]}]/g) ?? []).length; };
   let table = "";

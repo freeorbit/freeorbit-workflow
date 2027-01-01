@@ -34,8 +34,8 @@ export function pageWrites({ check, refuses, specOf, askMore, answersOf, onAnswe
       const { answers: sent, problems } = check(spec, raw, project.kinds);
       if (problems) return json(res, 422, { error: problems.join("; ") });
       // Settings the config would refuse are said while the page is open, since a refusal later loses every other change with them.
-      const refused = spec.template === "settings" ? await refuses(project, spec, sent.answers) : [];
-      if (refused.length) return json(res, 422, { refused: true, error: refused.join("; ") });
+      const { problems: refused, stale = false } = spec.template === "settings" ? await refuses(project, spec, sent.answers) : { problems: [] };
+      if (refused.length) return json(res, 422, { refused: true, stale, error: refused.join("; ") });
       const answers = answersOf(project.view, spec, sent, c, project.kinds);
       mkdirSync(join(project.view, "answers"), { recursive: true, mode: 0o700 });
       await writeWholeAsync(answersPath(project.view, id), `${JSON.stringify(answers, null, 2)}\n`);

@@ -22,7 +22,7 @@ const UNITS = { "ask.keep": "days", "efficiency.checkEvery": "chunks", "disk.min
 const SHAPES = {
   ...many("teamServer.tokenEnv board.tokenEnv app.instanceEnv app.sizeEnv", "variable"),
   "teamServer.url": "server", "teamServer.project": "slug49", "app.web.url": "address", "github.repo": "repository", "board.boardId": "digits", "app.name": "word",
-  "app.memoryMax": "memory", "logs.ledgerKeepFor": "age", "commits.subject": "subject", "branches.pattern": "pattern",
+  "app.memoryMax": "memory", "logs.ledgerKeepFor": "age", "commits.subject": "subject", "branches.pattern": "branch",
 };
 /** The shape of each entry of a list. */
 const EACH = { "branches.protected": "pattern", "board.readFrom": "email", "lanes.names": "letters", roles: "role" };

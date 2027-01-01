@@ -5,7 +5,7 @@
   // --- a setting that is a list of entries, such as the people -----------------------
 
   /** A cell of an entry in words. */
-  const cellWords = (c, value) => (c.kind === "flag" ? (value ? c.label : "") : c.kind === "one" ? c.options.find((o) => o.id === value)?.label ?? "" : c.options.length ? c.options.filter((o) => (value ?? []).includes(o.id)).map((o) => o.label).join(", ") : [value ?? []].flat().join(", "));
+  const cellWords = (c, value) => (c.kind === "flag" ? (value ? c.label : "") : c.kind === "one" ? c.options.find((o) => o.id === value)?.label ?? value ?? "" : c.options.length ? [...c.options.filter((o) => (value ?? []).includes(o.id)).map((o) => o.label), ...[value ?? []].flat().filter((id) => !c.options.some((o) => o.id === id))].join(", ") : [value ?? []].flat().join(", "));
   /**
    * A list of rows, such as the people: a card each, with a field for each column, and a button for one more. A column
    * that follows from the first, such as an area's docs folder, fills in while the person has typed nothing else there.
@@ -41,7 +41,7 @@
         const cid = `${id}-${i}-${c.id}`;
         const said = h("span", { class: "field-err", id: `${cid}-err` });
         const help = c.help ? h("span", { class: "muted small", id: `${cid}-help` }, c.help) : null;
-        const plainInput = (attrs) => ({ id: cid, "aria-describedby": `${help ? `${cid}-help ` : ""}${cid}-err`, "aria-required": c.must ? "true" : null, onblur: () => { (touched[i] ??= new Set()).add(c.id); settingsDraw(); }, ...attrs });
+        const plainInput = (attrs) => ({ id: cid, "aria-describedby": `${help ? `${cid}-help ` : ""}${cid}-err`, "aria-required": c.must ? "true" : null, onblur: () => { (touched[i] ??= new Set()).add(c.id); afterPress(settingsDraw); }, ...attrs });
         const cellOf = (control, wide = false) => h("div", { class: `set-cell ${wide ? "wide" : ""}` }, h("label", { for: cid }, c.label), control, help, said);
         if (c.kind === "one") {
           const pick = h("select", plainInput({ class: "pick", onchange: (e) => put(edit(i, () => ({ [c.id]: e.target.value || undefined }))) }), h("option", { value: "" }, c.placeholder || (c.must ? "Pick one" : "Not set")), c.options.map((o) => h("option", { value: o.id }, o.label)));
@@ -65,7 +65,7 @@
         }
         const known = c.suggest ? h("datalist", { id: `${cid}-known` }, c.suggest.map((value) => h("option", { value }))) : null;
         const input = h("input", { type: "text", id: cid, list: known ? `${cid}-known` : null, class: c.long ? "mono" : null, spellcheck: "false", autocomplete: "off", placeholder: c.placeholder || null, "aria-describedby": `${cid}-err`, "aria-required": c.must ? "true" : null,
-          oninput: (e) => type(i, c, e.target.value), onblur: () => { (touched[i] ??= new Set()).add(c.id); settingsDraw(); } });
+          oninput: (e) => type(i, c, e.target.value), onblur: () => { (touched[i] ??= new Set()).add(c.id); afterPress(settingsDraw); } });
         return { c, said, input, set: (v) => { if (input.value !== (v ?? "")) input.value = v ?? ""; }, el: cellOf([input, known].filter(Boolean), c.long) };
       });
       // What few entries need is folded away, open where there is something in it.
@@ -101,7 +101,7 @@
             set?.(v);
             boxes?.forEach((box) => { box.checked = (v ?? []).includes(box.value); });
             // One person holds every role, so roles are asked only once there are two.
-            if (c.cover) cell.hidden = now.length === 1 && !(f.alone === false && v?.length);
+            if (c.cover) cell.hidden = now.length === 1 && !(f.alone === false && v != null);
             const problem = problems.find((p) => p.row === i && p.column === c.id)?.problem ?? "";
             const say = problem && (attempted || touched[i]?.has(c.id)) ? problem : "";
             said.textContent = say;

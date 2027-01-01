@@ -26,6 +26,7 @@ The settings page was a long list of sections that folded, most of its settings 
 - **What the config would refuse is said before anything is sent,** over the list of changes, with everything kept on the page to put right.
 - **The project's own scripts are offered as its checks,** from `package.json`, while it runs only the one for docs; and `release` as a word a branch may start with, while releases are on.
 - **What a setting still lacks is said,** such as a lockfile with the kit in it, without which the review check does not reach GitHub.
+- **What the config has wrong already is listed first,** each with the way to its setting, and the dry run of a change names each file that turning a feature off deletes.
 - **`areas[].code`,** the folders a part's code is in, which `wf testdata rename-ids` has always read, is described and on the page.
 
 ### Changed

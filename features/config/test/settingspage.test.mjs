@@ -184,10 +184,25 @@ test("what the config refuses is said before the page is sent, for a pair no rul
   const { root } = project({ project: "Acme", people: [{ name: "Ana" }] });
   const spec = normalize(specOf({ project: "Acme", people: [{ name: "Ana" }] })).spec;
   const row = (id) => spec.questions.find((q) => q.fields.some((f) => f.id === id)).id;
-  const refusals = (fields) => pageRefusals(root, spec, Object.entries(fields).reduce((A, [id, value]) => { ((A[row(id)] ??= { fields: {} }).fields)[id] = value; return A; }, {}));
+  const refusals = async (fields) => (await pageRefusals(root, spec, Object.entries(fields).reduce((A, [id, value]) => { ((A[row(id)] ??= { fields: {} }).fields)[id] = value; return A; }, {}))).problems;
   assert.deepEqual(await refusals({ "branches.slugMax": 30 }), []);
   assert.match((await refusals({ "logs.ledgerKeepFor": "90d" })).join(), /logs\.ledgerKeep is "drop"/);
   assert.match((await refusals({ "github.labels": [{ name: "x".repeat(51), color: "0e8a16" }] })).join(), /github\.labels/);
+});
+
+test("a page the config moved on from, or that would undo what it did before, is to be opened again", async () => {
+  const given = { project: "Acme", people: [{ name: "Ana" }], branches: { slugMax: 30 } };
+  const { root } = project(given);
+  const spec = normalize(specOf({ ...given, branches: {} })).spec;
+  const row = spec.questions.find((q) => q.fields.some((f) => f.id === "branches.slugMax")).id;
+  const { problems, stale } = await pageRefusals(root, spec, { [row]: { fields: { "branches.slugMax": 50 } } });
+  assert.equal(stale, true);
+  assert.match(problems.join(), /changed somewhere else since this page was built.*Ask the agent to open it again/);
+});
+
+test("a plan named as its part is no map key, so a change to another plan of the part is kept", () => {
+  const was = { app: { app: "a.md", move: "b.md" } };
+  assert.deepEqual(fromRows("board.workItems.plans", [{ area: "app", key: "app", path: "a.md" }, { area: "app", key: "move", path: "new.md" }], was, {}), { app: { app: "a.md", move: "new.md" } });
 });
 
 test("two plans of one part, a variable set twice, and a person in two clients are each said, and none is lost", () => {
@@ -206,10 +221,17 @@ test("two plans of one part, a variable set twice, and a person in two clients a
 });
 
 test("a config with a value of the wrong kind still has its page, which is where it can be put right", () => {
-  for (const given of [{ decisions: { merge: "" } }, { people: [{ name: "Ana", roles: [":backend"] }] }, { people: [{ name: "Ana", roles: "owner" }] }, { areas: {} }, { areas: [null] }, { decisionTopics: {} }, { roles: "owner" }]) {
+  for (const given of [{ decisions: { merge: "" } }, { people: [{ name: "Ana", roles: [":backend"] }] }, { people: [{ name: "Ana", roles: "owner" }] }, { areas: {} }, { areas: [null] }, { areas: [{ id: 1 }] }, { decisionTopics: {} }, { roles: "owner" }, { roles: ["owner", 5] }, { people: {} }, { people: null }, { decisions: { merge: { a: 1 } } }, { decisions: Object.fromEntries(Array.from({ length: 201 }, (_, i) => [`kind-${i}`, "owner"])) }]) {
     const { problems } = normalize(specOf(given));
     assert.deepEqual(problems, [], JSON.stringify(given));
   }
+});
+
+test("an unclosed string in a manifest is read at once", () => {
+  const started = Date.now();
+  recommendations(project({}, { "pyproject.toml": `[project]\ndependencies = ["${"a".repeat(100000)}` }).root, DEFAULTS);
+  assert.ok(Date.now() - started < 3000);
+  assert.deepEqual(recommendations(project({}, { "pyproject.toml": '[project]\ndependencies = ["psycopg[binary]>=3", \'redis\']\n' }).root, DEFAULTS)["review.dataEngines"].value.includes("postgres"), true);
 });
 
 test("a driver is one the manifest depends on, not a word in it", () => {
@@ -310,9 +332,11 @@ test("a change undone on a page already carried out is said, not taken for no ch
 
 test("the advice to mend the config is given only where that can help", () => {
   const { root, wf } = project({ project: "demo", nope: 1 });
-  assert.match(wf("config", "--ask").stdout, /wf config set mends/);
+  const refused = wf("config", "--ask");
+  assert.match(refused.stderr, /wf config set mends/, "beside the pipe the page is built through, so it is seen");
+  assert.equal(refused.stdout, "");
   writeFileSync(join(root, ".workflow", "config.json"), "{ not json");
-  assert.doesNotMatch(wf("config", "--ask").stdout, /wf config set mends/);
+  assert.doesNotMatch(wf("config", "--ask").stderr, /wf config set mends/);
 });
 
 test("answers carried out can be run again, and changed on the same page, an emptied setting too", () => {
