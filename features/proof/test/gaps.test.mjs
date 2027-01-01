@@ -146,7 +146,7 @@ test("doc:check asks the plain rules only where no spec decides: with testdata o
     const context = project(root);
     const [failed, warned] = [about(await problems(context, "2026-12-22")), about(warnings(context))];
     assert.deepEqual([failed.length, warned.length], plain ? [0, 1] : [1, 0], JSON.stringify(options));
-    assert.equal(/testdata proof/.test([...failed, ...warned][0]), !plain, "each names a command that works there");
+    assert.equal(/npx wf proof/.test([...failed, ...warned][0]), !plain, "only a spec names the command that writes it alone");
   }
 });
 

@@ -31,7 +31,9 @@ import { branchChanges } from "../../git/lib/changes.mjs";
 import { gitProgram, shell } from "../../../shared/shell.mjs";
 import { featuresOn } from "../../config/lib/switches.mjs";
 import * as proof from "../../proof/lib/plain.mjs";
-import { plainProof } from "../../proof/lib/rule.mjs";
+import { plainProof, specHolds } from "../../proof/lib/rule.mjs";
+import { sentenceGate } from "../../proof/lib/sentences.mjs";
+import { specFor } from "../../proof/lib/spec.mjs";
 import { localToday } from "../../../shared/dates.mjs";
 import { fail, ok, passes, skip } from "../../../shared/checkresult.mjs";
 import { changeInside } from "../../../shared/files.mjs";
@@ -186,6 +188,7 @@ const OWN = {
     return fail(`${wrong.length ? wrong.join("; ") : "it has neither a plan nor a reason for none"}; write "Plan: <path>", or "Plan: none, <why>", ${place}`);
   }],
   linesProven: ["each acceptance line of its stories is shown by a test or a person, or left to a walk or a later chunk", (ctx) => proof.gate(ctx.project(), ctx.chunk, { read: ctx.inside, followUp: followUp(ctx) })],
+  sentencesWritten: ["each acceptance line a test shows has a plain sentence of what the test tried", (ctx) => sentenceGate(ctx.project(), ctx.chunk, { read: ctx.inside, followUp: followUp(ctx), ...specFor(ctx.config, ctx.on, ctx.inside) })],
   contractCheck: ["the contract passes its check", (ctx) => {
     if (!laneOf(ctx.chunk ?? "")) return skip("not a lane");
     return command(ctx, "lanes.contract.check", ctx.config.lanes.contract.check);
@@ -293,6 +296,8 @@ const LISTS = {
       "reviewed",
       "screenGate",
       (ctx) => (plain(ctx) ? "linesProven" : "checksProven"),
+      // Where checksProven waits on the sentences the client is shown, it says so itself.
+      (ctx) => (specHolds(ctx.config, ctx.on, ctx.read) ? null : "sentencesWritten"),
       "signoffs",
       "idClashes",
       PLAN_ASKS.kept,

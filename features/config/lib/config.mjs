@@ -152,6 +152,11 @@ export const CHOICES = {
     warn: "each line is named, and neither the chunk end nor doc:check fails for it",
     fail: "the chunk end and doc:check fail until a test or a person shows each line, or a row leaves it to a walk or a later open chunk",
   },
+  "tracks.sentences": {
+    off: "nothing is asked",
+    warn: "each line with none is named, and neither the chunk end nor doc:check fails for it",
+    fail: "the chunk end and doc:check fail until each line a test shows has its sentence",
+  },
   "review.gates.commit": {
     off: "no review at a commit; the review stays at chunk end and, with review.gates.pr, at each pull request",
     light: "the commit skill reviews each code commit with a light run, and commits the ledger after it",

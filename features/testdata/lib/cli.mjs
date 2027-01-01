@@ -8,15 +8,16 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, unlinkSync
 import { dirname, join } from "node:path";
 
 import { insideReader, loadConfig, project } from "../../config/lib/config.mjs";
+import { featuresOn } from "../../config/lib/switches.mjs";
 import { foldFile, mergeFolder, mergeLines } from "./merge.mjs";
 import { renameIds, renameLines } from "./rename.mjs";
-import { chunkLines, chunkTrace, trace, traceLines } from "./trace.mjs";
+import { chunkLines, chunkTrace, specOf, trace, traceLines } from "./trace.mjs";
 
 import { chunkStories } from "../../docs/lib/shape.mjs";
 import { areaSpec, runTestdata } from "./index.mjs";
 import { reviewSpec } from "./review.mjs";
 import { runProof } from "./proof.mjs";
-import { runSentences, sentenceLines } from "./sentences.mjs";
+import { runSentences, sentenceLines } from "../../proof/lib/sentences.mjs";
 import { proofPath } from "../../docs/lib/logs/proof.mjs";
 import { citingFiles } from "../../proof/lib/cites.mjs";
 import { gate, plainLines } from "../../proof/lib/plain.mjs";
@@ -256,7 +257,7 @@ const STEPS = {
   "rename-ids": runRenameIds,
   trace: runTrace,
   proof: runProof,
-  sentences: runSentences,
+  sentences: (root, ctx, args, log) => runSentences(ctx, args, { on: featuresOn(ctx.config, root), ...specOf(ctx.config, insideReader(root)) }, log),
 };
 
 const USAGE = [

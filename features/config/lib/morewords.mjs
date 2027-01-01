@@ -60,6 +60,13 @@ export const MORE = [
       warn: { label: "Warn only", line: "You are told which ones, and the chunk can be closed" },
       fail: { label: "Keep the chunk open", line: "It stays open until each is shown, or left for a person or a later chunk" },
     } },
+  { row: "checks", path: "tracks.sentences", label: "When a test has no plain sentence",
+    line: "It says what the test tried. If you have test data docs and your client reads the sentences, the Test data setting decides instead.",
+    options: {
+      off: { label: "Do not ask", line: "No sentences are asked for" },
+      warn: { label: "Warn only", line: "You are told which are missing, and the chunk can be closed" },
+      fail: { label: "Keep the chunk open", line: "It stays open until each sentence is written" },
+    } },
   { row: "checks", path: "tracks.quickPaths", label: "Files a small change may touch",
     line: "A change to only these needs no planned work, and gets no code review unless your review settings ask for one. Others need planned work." },
   { row: "checks", path: "tracks.notQuick", label: "Files that always need planned work",

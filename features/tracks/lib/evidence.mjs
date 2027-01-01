@@ -13,20 +13,25 @@ import { cellPieces, chunkPlan, isShared, readPlanDoc } from "../../docs/lib/chu
 import { escapeRe } from "../../docs/lib/ids/ids.mjs";
 import { CHUNK_ID, chunkId, laneOf } from "../../docs/lib/lanes.mjs";
 import { TABLE_HEADING, textAt } from "../../docs/lib/logs/chunkQuestions.mjs";
-import { REREAD, asWritten, proofPath, readProofFile } from "../../docs/lib/logs/proof.mjs";
+import { asWritten, proofPath, readProofFile } from "../../docs/lib/logs/proof.mjs";
 import { questionRows } from "../../docs/lib/logs/questions.mjs";
 import { namedAfter, recordDocs } from "../../docs/lib/logs/records.mjs";
 import { readRuns } from "../../docs/lib/logs/runs.mjs";
+import { lineWords } from "../../docs/lib/logs/live.mjs";
 import { chunkRows, findChunk, lanesIn, openChunks, section, storiesIn } from "../../docs/lib/shape.mjs";
-import { projectStories } from "../../docs/lib/stories.mjs";
+import { projectStories, riskLines } from "../../docs/lib/stories.mjs";
 import { cellsOf, isSeparator } from "../../docs/lib/table.mjs";
 import { branchNames, runGit, trackedPrs } from "../../git/lib/prs.mjs";
 import { repoUrl } from "../../git/lib/remote.mjs";
 import { hooks } from "../../index.mjs";
-import { latestWalks, proofFiles, rowKind, standsAs } from "../../proof/lib/files.mjs";
+import { byTest, latestWalks, proofFiles, rowKind, ruleOf, standsAs } from "../../proof/lib/files.mjs";
+import { provingTests, testsCiting } from "../../proof/lib/cites.mjs";
 import { NOTHING_CITES } from "../../proof/lib/part.mjs";
 import { closedRows, liveRows, lostSince, misreadOn, objectedOn } from "../../proof/lib/plain.mjs";
-import { plainProof } from "../../proof/lib/rule.mjs";
+import { plainProof, sentencesShown, specHolds } from "../../proof/lib/rule.mjs";
+import { sayLine, sayer } from "../../proof/lib/said.mjs";
+import { chunkSentencesNow } from "../../proof/lib/sentences.mjs";
+import { specFor } from "../../proof/lib/spec.mjs";
 import { latestToday, localToday } from "../../../shared/dates.mjs";
 import { writeInside } from "../../../shared/files.mjs";
 import { mergeBase } from "../../../shared/process.mjs";
@@ -116,7 +121,7 @@ function tallyOf(rows) {
 /** The runs written up, and the live checks the proof file holds. */
 function runsPart(ctx) {
   const { runs, own, none, runbooks } = runsOf(ctx);
-  // A row typed wrong says nothing yet, and wf testdata sentences names it.
+  // A row typed wrong says nothing yet, and wf proof sentences names it.
   const live = ctx.proof.live.filter((row) => row.said !== null);
   const right = runs.filter((run) => !run.problem).sort((a, b) => a.date.localeCompare(b.date));
   const last = right.at(-1);
@@ -125,7 +130,7 @@ function runsPart(ctx) {
   const differed = !last ? "" : asPlanned ? ` The last was on ${last.date}, and went as written.` : ` What differed in the last, on ${last.date}: ${last.differed.replace(/[.\s]+$/, "")}.`;
   const said = [
     right.length ? `${tallyOf(right)}${differed}` : "",
-    live.length ? `${right.length ? "" : `${tallyOf(live)} `}${plural(live.length, "live check")} of its promises ${live.length === 1 ? "is" : "are"} written up for the client.` : "",
+    live.length ? `${right.length ? "" : `${tallyOf(live)} `}${plural(live.length, "live check")} of its promises ${live.length === 1 ? "is" : "are"} written up${ctx.shown ? " for the client" : ""}.` : "",
     own.length ? `${plural(own.length, "older record")} ${own.length === 1 ? "is" : "are"} in a shape of ${own.length === 1 ? "its" : "their"} own, not read here.` : "",
   ].filter(Boolean).join(" ") || (runbooks.length ? `${plural(runbooks.length, "runbook")}, and no run written up.` : "No try of the real thing is written up.");
   const blank = runs.filter((run) => run.problem);
@@ -186,6 +191,46 @@ function outOfDate(live, kept) {
 }
 
 /**
+ * What one line's row says in plain words, for a reader who is no developer, `walk` the line's latest sign-off: as the
+ * client's board says it (said.mjs), word for word where the client reads this chunk's file. Anywhere else the page is for the team's own
+ * owner, and says more: that a test is there, and not that it passed, while no chunk end ran it or its full check was
+ * bypassed; that the test is gone; and that its sentence is still to be written, unless the project asks for none.
+ * `unknown` says that how the chunk's lines were checked was never written down.
+ */
+function inWords(ctx, { id, row, walk }, unknown) {
+  if (walk?.bad) return "Not checked yet: the sign-off of it has to be put right first.";
+  if (unknown && !row && !walk) return "Not known: how it was checked was not written down.";
+  // Another chunk's file may be where the row is from.
+  const file = row?.file ?? ctx.proof;
+  const say = (bypassed, sentence) => sayLine(ctx.say, ctx.words.get(id), row ? { row, at: 0, bypassed, sentence } : undefined, walk ? { walk, at: 0 } : undefined, true);
+  if (ctx.clientReads) return say(file.bypassed, file.sentences.get(id)).said;
+  const now = ctx.sentences?.byId.get(id);
+  const ran = byTest(file.rows.get(id)) && !file.bypassed && !file.later;
+  const { mark, said } = say(!ran, now ? now.row : file.sentences.get(id));
+  if (mark !== "checked" || !byTest(row)) return said;
+  if (ctx.untested(id, ruleOf(row))) return walk?.verdict === "done" ? sayLine(ctx.say, ctx.words.get(id), { row: { how: "walked" }, at: 0 }, { walk, at: 0 }, true).said : "An automated test showed it before. Nothing in the code shows it now.";
+  // Another chunk answers for the line now, so its sentence is that one's to keep.
+  if (!now) return said;
+  const tries = ran || !now.row ? said : `${said} What it tries: ${asWritten(now.row.sentence)}`;
+  if (now.again) return `${tries} Its test or its words changed since, so what it tries is to be read again.`;
+  return now.problem && ctx.asks ? `${said} What it tries is still to be written here.` : tries;
+}
+
+/** What is still to write, or to put right, of the chunk's sentences and live checks, where testdata's hook does not say it. */
+function wordsTodo({ chunk, before, asks, held, sentences }) {
+  if (!asks || held || !sentences) return [];
+  const run = `npx wf proof sentences --chunk ${chunk}`;
+  const { wanting, again, copies, live } = sentences;
+  return [
+    ...(wanting.length ? [`Write, in a plain sentence each, what the tests of ${wanting.join(", ")} tried and what happened: ${run}`] : []),
+    ...(again.length ? [`Read again the sentence for ${again.join(", ")}, since a test or the words of it changed: ${run}`] : []),
+    // A chunk done before this branch shows the other's sentence here as well, so nothing is missing for a reader.
+    ...(copies.length && !before ? [`Copy in the sentence another chunk's file has for ${copies.join(", ")}, with nothing to write: ${run}`] : []),
+    ...(live.length ? [`Put right the live checks of ${live.join(", ")}: ${run}`] : []),
+  ];
+}
+
+/**
  * How each acceptance line of the chunk's stories was checked, from its proof file, with what test data still holds. By
  * the plain rules (features/proof/lib/rule.mjs), a chunk still open or closed on this branch is read from the code as it is
  * now, in `ctx.live`, since its file is written only as wf done passes. One closed before is read from its file, in
@@ -195,20 +240,20 @@ function outOfDate(live, kept) {
 function checksPart(ctx, held) {
   const title = "Checks";
   const { live, plainRules } = ctx;
-  const { rows: kept, walks: own, sentences, bypasses } = ctx.proof;
+  const { rows: kept, walks: own, bypasses, later } = ctx.proof;
   const rows = live ?? ctx.record ?? kept;
   // The rows as the code is now go by the latest sign-offs already, all but one that cannot be read, which is named as such.
   const walks = live ? new Map([...ctx.latest].filter(([, walk]) => walk.bad)) : plainRules ? ctx.latest : own;
   const lines = ctx.lines.map((line) => ({ ...line, row: rows.get(line.id), walk: walks.get(line.id) }));
   const skipped = bypasses.map((each) => `The full check was bypassed by ${each.who} on ${each.date}: ${each.reason}`);
-  const note = skipped.length ? ` ${skipped.join(" ")}` : "";
+  const note = `${later ? ` Written down on ${later}, once the chunk was done, with no gate run for it.` : ""}${skipped.length ? ` ${skipped.join(" ")}` : ""}`;
   const walked = [...own].filter(([id]) => !ctx.lines.some((line) => line.id === id));
   // A walk is kept as it is signed off, before the rest of the file is written.
   const objected = [...own].filter(([, walk]) => walk.verdict === "object").map(([id]) => id);
   const words = plainRules ? PLAIN_SORTED : SORTED;
   const none = (why, todo = []) => ({ title, said: `${why}${note}`, todo: [...(objected.length ? [SORTED.objected(listed(objected))] : []), ...todo, ...(held?.todo ?? [])], body: [plain(`${why}${note}`, 900), ...(own.size ? ["", ...walkTable(own)] : [])] });
   if (!lines.length) return none(ctx.stories.length ? "Its stories have no acceptance lines to check." : "It builds no story, so there is no acceptance line to check.");
-  if (!rows.size && !plainRules) return ctx.closed ? none("How its lines were checked was never written down.", [`Write down how its lines were checked: npx wf testdata proof --chunk ${ctx.chunk}`]) : none("How its lines were checked is written down once npx wf done chunk passes.");
+  if (!rows.size && !plainRules) return ctx.closed ? none("How its lines were checked was never written down.", [`Write down how its lines were checked: npx wf proof --chunk ${ctx.chunk}`]) : none("How its lines were checked is written down once npx wf done chunk passes.", wordsTodo(ctx));
   const sorted = new Map();
   for (const line of lines) {
     const kind = line.row ? sortOf(line.row, line.walk, ctx.isDone, plainRules) : plainRules && line.walk ? standsAs(null, line.walk) : "added";
@@ -229,20 +274,18 @@ function checksPart(ctx, held) {
   const stale = live && (ctx.closed || kept.size) ? outOfDate(live, kept) : [];
   return {
     title,
-    said: `${unknown ? `${checked ? `${tally} ` : ""}Not known: how its lines were checked was not written down when it was closed.` : tally}${note}`,
+    said: `${unknown ? `${checked ? `${tally} ` : ""}Not known: how its lines were checked was not written down when it was closed. To write it from the code as it is now: npx wf proof --chunk ${ctx.chunk}` : tally}${note}`,
     todo: [
       ...Object.entries(words).filter(([kind]) => count(kind)).flatMap(([kind, say]) => say(names(sorted.get(kind)), ctx, sorted.get(kind), why)),
       ...(ctx.lost.length ? [`Prove ${names(ctx.lost)}, which nothing shows any more, though ${ctx.proofFile} says what did when the chunk closed`] : []),
       ...(stale.length ? [`Write down how ${kept.size ? `${listed(stale)} ${stale.length === 1 ? "is" : "are"} checked now` : "its lines were checked"}: npx wf done chunk ${ctx.chunk}${kept.size ? " again" : ""}, and commit ${ctx.proofFile}`] : []),
+      ...(unknown ? [] : wordsTodo(ctx)),
       ...(held?.todo ?? []),
     ],
     body: [
       // By the plain rules there may be no file yet to open.
       ...(ctx.read(ctx.proofFile) ? [ctx.link(ctx.proofFile), ""] : []),
-      ...table(["Line", "What it promises", "How", "By", "What the client reads"], lines.map(({ id, text, row, walk }) => {
-        const said = asWritten(sentences.get(id)?.sentence ?? "");
-        return [id, text, row?.how ?? "not in the record", walk?.bad ? `its sign-off in ${walk.chunk}'s file ${walk.bad}` : walk ? [walk.verdict, walk.who, walk.date, plainRules ? `in ${walk.chunk}` : "", asWritten(walk.note)].filter(Boolean).join(", ") : asWritten(row?.by ?? ""), said.startsWith(REREAD) ? "" : said].map((each) => plain(each, 400));
-      })),
+      ...table(["Line", "What it promises", "How", "By", ctx.clientReads ? "What the client reads" : "In plain words"], lines.map(({ id, text, row, walk }) => [id, text, row?.how ?? "not in the record", walk?.bad ? `its sign-off in ${walk.chunk}'s file ${walk.bad}` : walk ? [walk.verdict, walk.who, walk.date, plainRules ? `in ${walk.chunk}` : "", asWritten(walk.note)].filter(Boolean).join(", ") : asWritten(row?.by ?? ""), inWords(ctx, { id, row, walk: plainRules ? ctx.latest.get(id) : walk }, unknown)].map((each) => plain(each, 400)))),
       ...(walked.length ? ["", ...walkTable(new Map(walked))] : []),
       ...skipped.flatMap((each) => ["", `**${plain(each, 800)}**`]),
     ],
@@ -306,21 +349,38 @@ function gather(context, chunk, { git, on, env }) {
   const mine = Boolean(parted) && (branchNames(branch, chunk) || closedHere);
   const plainRules = plainProof(config, on, read);
   const proof = readProofFile(read(proofFile), chunk);
-  // By the plain rules: every chunk's file, and the latest sign-off of each line.
-  const proofs = plainRules ? proofFiles(config, [done, read(config.buildOrder.file)], read) : [];
-  const latest = latestWalks(proofs);
+  // Every chunk's file, and by the plain rules the latest sign-off of each line.
+  const proofs = proofFiles(config, [done, read(config.buildOrder.file)], read);
+  const latest = plainRules ? latestWalks(proofs) : new Map();
   // Each line as the code is now, while the chunk is this branch's to finish.
   const live = plainRules && (!closed || closedHere) ? (liveRows(context, chunk, read)?.rows ?? null) : null;
   // The lines of its stories, and by the plain rules those another chunk left to it, which its rows name too.
   const asked = plainRules ? (live ?? proof.rows) : new Map();
   const lines = projectStories(context).filter((story) => !story.removed).flatMap((story) => story.acceptance.filter((line) => !line.removed && (stories.includes(story.id) || asked.has(line.id))));
   const openIds = openChunks(read(config.buildOrder.file));
+  const cites = testsCiting(context, [...new Set(lines.flatMap(({ id }) => [id, ruleOf(proof.rows.get(id))]).filter(Boolean))], { any: plainRules });
+  const shown = sentencesShown(config, on);
+  const held = specHolds(config, on, read);
+  const mode = held ? config.testdata.chunkChecks : config.tracks.sentences;
+  const building = new Set(chunkRows(read(config.buildOrder.file)).flatMap((each) => storiesIn(each.stories)));
+  const high = new Set(projectStories(context).flatMap((story) => riskLines(story).high.map((line) => line.id)));
+  const words = new Map(lines.map((line) => [line.id, { words: lineWords(line), high: high.has(line.id), building: !closed || building.has(line.id.replace(/\.\d+$/, "")) }]));
   return {
     ...context, on, git, env, chunk, row, closed, stories,
     // A lane that is done may leave steps to one that is not.
     whole: closed && !openIds.has(base),
     waiting: !closed && /^waiting\b/i.test(row.status),
-    lines, proofFile, proof, plainRules, live, latest,
+    lines, proofFile, proof, plainRules, live, latest, words, held, shown,
+    // A chunk still open has nothing on the board of how its lines were checked, and a later chunk's file of the same
+    // lines is the one the board goes by.
+    clientReads: closed && shown && !proofs.slice(proofs.findIndex((each) => each.chunk === chunk) + 1).some(({ rows }) => lines.some(({ id }) => rows.has(id))),
+    // Done where this branch left the base.
+    before: closed && !closedHere,
+    untested: (id, rule) => !provingTests(cites, id, rule).tests.length,
+    // Whether a sentence still to write is asked for here.
+    asks: (mode ?? "warn") !== "off",
+    say: sayer(config, { plain: plainRules, isOpen: (id) => openIds.has(id) }),
+    sentences: chunkSentencesNow(context, chunk, { read, closed, ...specFor(config, on, read) }),
     record: plainRules && !live ? closedRows(context, chunk, { files: proofs, walks: latest, ids: lines.map((line) => line.id) }) : null,
     lost: plainRules && closed && !live ? lostSince(context, chunk, read) : [],
     branch, mine, since, commits,

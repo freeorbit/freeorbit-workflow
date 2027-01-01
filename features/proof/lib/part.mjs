@@ -6,11 +6,14 @@
 import { changeInside } from "../../../shared/files.mjs";
 import { lf } from "../../config/lib/config.mjs";
 import { RULE_ID } from "../../docs/lib/ids/ids.mjs";
-import { cell, partOf, proofPath, readProof, readWalks, withPart } from "../../docs/lib/logs/proof.mjs";
+import { cell, conflicted, partOf, proofPath, readProof, readWalks, withPart } from "../../docs/lib/logs/proof.mjs";
 import { provingTests, testsCiting } from "./cites.mjs";
 import { chunkTrace } from "./trace.mjs";
 
 const SHOWN = 3;
+
+/** What to do with a proof file that a merge left in conflict. */
+export const conflictSaid = (path) => `${path} has a merge conflict still in it. Settle it, then run this again; nothing was written.`;
 
 /** Why a chunk has no proof to write, or to ask for. */
 export const NO_LINES = "its stories have no acceptance line";
@@ -89,12 +92,13 @@ export function proofPart(ctx, chunk, read, { spec = null, followUp = false } = 
   return { markdown, rows: readProof(withPart("", chunk, markdown), chunk), found, ...(found.plain && !every.length ? { none: true } : {}) };
 }
 
-/** Keep `markdown` as the chunk's part of its proof file, its other parts left as they are: { path, wrote, note }, `note` what to say of it. */
-export function writePart(root, config, chunk, markdown) {
+/** Keep `markdown` as the chunk's part of its proof file, its other parts left as they are, `later` as withPart takes it: { path, wrote, note }, `note` what to say of it. It throws for a file with a merge conflict still in it. */
+export function writePart(root, config, chunk, markdown, { later } = {}) {
   const path = proofPath(config, chunk);
   const wrote = changeInside(root, path, (text) => {
     const before = lf(text);
-    const after = withPart(before, chunk, markdown);
+    if (conflicted(before)) throw new Error(conflictSaid(path));
+    const after = withPart(before, chunk, markdown, { later });
     return after === before ? null : after;
   });
   return { path, wrote, note: wrote ? `${path}: wrote ${chunk}'s proof; commit it with the chunk.` : `${path}: ${chunk}'s proof is as written.` };

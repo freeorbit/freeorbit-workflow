@@ -383,7 +383,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `settings.mjs`: Checks on the `board` config that the board commands, wf github, and doc:check share.
 - `setup.mjs`: `wf board setup [--create]`: the board's columns, status labels, done labels, rollups, and grouped views against the config, and with --create, what is missing made and what differs fixed.
 - `status.mjs`: A story's status for the board, from the build order (docs/features/board-sync.md#status):
-- `voice.mjs`: Everything the board's bot says, in one place.
+- `voice.mjs`: Everything the board's bot says, in one place, but for how a line was checked (features/proof/lib/said.mjs).
 - `wanted.mjs`: What the board should hold, from the repo: each story's values and its acceptance comment, and the client's open questions.
 - `words.mjs`: Words a person or an agent writes for the bot to post on the board, as a reply or a new comment: read from a file, checked, laid out, and shown before they are posted (docs/features/board-sync.md#wri…
 - `work.mjs`: Work items on the board: the work of an area that is not a story, from its plan doc (docs/features/board-sync.md#work-items).
@@ -512,7 +512,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `live.mjs`: What a live check in a chunk's proof file (proof.mjs) must be to go to the client: a dated try of the real thing, saying where it ran, in words that hold nothing of the team's.
 - `proof.mjs`: A chunk's proof file, `<logs.proof>/<chunk>.md`: how each acceptance line of its stories was proven, which `wf done chunk` writes once every gate passed, and the walks the owner signed off on the sig…
 - `questions.mjs`: The open questions log and the resolved questions beside it.
-- `records.mjs`: The docs where a try of the real thing may be written up, for `wf testdata sentences` to list and `wf evidence` to read: which files they are, whether one is named after a chunk, and a doc's lines wi…
+- `records.mjs`: The docs where a try of the real thing may be written up, for `wf proof sentences` to list and `wf evidence` to read: which files they are, whether one is named after a chunk, and a doc's lines with…
 - `runs.mjs`: The record of a run: someone doing the real thing by a runbook or a plan, such as a restore, a deploy, or a trial.
 - `union.mjs`: The append-only logs merge by union, so rows two branches add both land (audit W-13).
 
@@ -611,19 +611,29 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Tests: `guard.test.mjs`, `unguarded.test.mjs`
 
+## features/proof/
+
+- `commands.mjs`: The wf commands of the proof, always on: `wf proof --chunk <id>`, how each acceptance line of a chunk already done was shown, written down when its chunk end did not, and `wf proof sentences --chunk…
+
 ## features/proof/lib/
 
 - `cites.mjs`: Which tests name an ID: each test of a Rust, JavaScript, or Python file, with the comments above it, and every test file as a whole.
+- `cli.mjs`: `wf proof --chunk <id>` and `wf proof sentences --chunk <id>`, for every project, whatever features are on.
 - `files.mjs`: What the proof files of a project's chunks say of its acceptance lines, read together by the plain rules (rule.mjs): which file speaks for a line, each line's latest sign-off, the row that stands for…
 - `gaps.mjs`: doc:check's look at the chunks a branch moves to the done list: whether each one's proof file says how every acceptance line of its stories was shown.
+- `livechecks.mjs`: A chunk's live checks, the dated tries of the real thing its proof file may hold for the client (docs/lib/logs/live.mjs): where one may be written up, for `wf proof sentences` to list, and whether ea…
 - `part.mjs`: A chunk's part of its proof file: how each acceptance line of its stories was proven, from the chunk trace (trace.mjs), each test by its name, and each walk as the owner signed it off; and the writin…
 - `plain.mjs`: What the chunk end, the evidence page, and wf testdata say of a chunk's acceptance lines by the plain rules, which hold while testdata is off or no area has a test-data spec (rule.mjs): the gate, by…
 - `rule.mjs`: The one rule for how a project's acceptance lines are proven: by its test-data spec while testdata is on and an area has one, else plainly (plain.mjs).
+- `said.mjs`: The plain words for how an acceptance line was checked, for a reader who is no developer: under each line of a story on the client's board while board.proof is on (features/board/lib/proof.mjs), and…
+- `sentencecheck.mjs`: doc:check's look at the plain sentences (sentences.mjs) of the chunks a branch closes or touches: one still to write, one whose tests or line changed since, and a live check not held to its source ye…
+- `sentences.mjs`: `wf proof sentences --chunk <id>`: the sentence in plain words for each acceptance line a test shows, saying what the test tried and what happened.
+- `spec.mjs`: The test-data spec a chunk's lines are judged by, for a caller that may not import testdata: { spec }, as the chunk trace takes it (trace.mjs), or {} for the plain rules.
 - `trace.mjs`: How each acceptance line of a chunk's stories stands: shown by a test, signed off by hand, left to a later chunk, or shown by nothing.
 
 ## features/proof/test/
 
-- Tests: `cites.test.mjs`, `gaps.test.mjs`, `plain.test.mjs`
+- Tests: `cites.test.mjs`, `gaps.test.mjs`, `plain.test.mjs`, `sentences.test.mjs`
 
 ## features/release/
 
@@ -847,6 +857,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `feature.json`
 - `gates.mjs`: The track gate test data adds: every acceptance line the chunk end holds is proven, with the sentence the client reads of it while the board shows one; and once every gate of `wf done chunk` passed,…
 - `guard.json`
+- `spec.mjs`: What an area's test-data spec says of a chunk's acceptance lines, for the always-on parts that sort them, such as `wf proof`: features/proof/lib/spec.mjs finds this file through the registry's hook()…
 
 ## features/testdata/agents/
 
@@ -860,14 +871,12 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `drop.mjs`: `wf testdata drop <area> <ID>...
 - `idblocks.mjs`: The runs of rule, gap, and dataset IDs `wf testdata budget` reserves for the test-data designer, who writes its own IDs and can reach no counter.
 - `index.mjs`: `wf testdata`: the project's test-data steps, named in `testdata.commands` in its config, run with the rest of the arguments after them.
-- `livechecks.mjs`: A chunk's live checks, the dated tries of the real thing its proof file may hold for the client (docs/lib/logs/live.mjs): where one may be written up, for `wf testdata sentences` to list, and whether…
 - `merge.mjs`: `wf testdata merge <folder> [--write]` and `wf testdata fold <file> <sibling> [--write]`: fewer test-data files, every row kept.
 - `proof.mjs`: `wf testdata proof --chunk <id>`: the chunk's part of its proof file, how each acceptance line and accepted rule of its stories was proven, by its areas' specs, or by the plain rules while no area ha…
 - `proofcheck.mjs`: doc:check's check of the proof files: each chunk the branch moves to the done list says how every acceptance line of its stories was proven, as `wf done chunk` writes it (proof.mjs), so one closed by…
 - `prune.mjs`: `wf testdata prune <area> [--all] [--write]`: take out the check rows nothing uses.
 - `rename.mjs`: `wf testdata rename-ids [area] [--write]`: qualify each area's old IDs with its prefix, so every ID is unique across the app: R-12 becomes R-GM-12, C-41 C-GM-41, G-03 G-GM-03, and a dataset D27 DS-GM…
 - `review.mjs`: `wf testdata review <area> [--chunk <id> | --stories <ids>] [--team]`: an ask page's spec, built from the area's rules, so the owner reviews only what is theirs and the team the rest.
-- `sentences.mjs`: `wf testdata sentences --chunk <id>`: the sentence the client reads on the board for each acceptance line a test proves, saying what the test tried and what happened.
 - `trace.mjs`: `wf testdata trace [area] [--all]`: how an area's test-data spec and the project's code point at each other, both ways.
 
 ## features/testdata/skills/design-test-data/

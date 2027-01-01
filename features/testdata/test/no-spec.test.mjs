@@ -66,10 +66,10 @@ test("once an area has a spec, the same project is judged by it", () => {
   assert.equal(run("trace", "--chunk", "CH-02").status, 0, "an empty file is no spec");
 });
 
-test("with no spec, the client's sentences and live checks are never waited on, though the board shows each line's proof", () => {
+test("with no spec, testdata itself waits on no sentence and no live check, though the board shows each line's proof", () => {
   const { root, run, write, read } = repo();
   run("proof", "--chunk", "CH-02");
-  assert.match(run("sentences", "--chunk", "CH-02").stdout, /Then run this again\. wf done chunk waits on none of them while no area has a test-data spec\.$/m);
+  assert.match(run("sentences", "--chunk", "CH-02").stdout, /Then run this again\. npx wf done chunk CH-02 names any still to write, and waits on none\.$/m);
   write({
     [FILE]: `${read(FILE)}\n## Live checks\n\n| Line | What happened | Where | Date | Source | Stamp |\n| --- | --- | --- | --- | --- | --- |\n| GM-01.1 | It ran | nowhere | soon | docs/none.md | |\n`,
     "docs/log/build-order.md": `# Order\n\n${HEAD}`,

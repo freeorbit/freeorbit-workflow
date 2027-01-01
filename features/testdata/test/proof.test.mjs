@@ -7,7 +7,11 @@ import { test } from "node:test";
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { cell, proofPath, readProof, readWalks, withBypass, withPart, withSentences, withWalks } from "../../docs/lib/logs/proof.mjs";
-import { proofPart } from "../lib/proof.mjs";
+import * as part from "../../proof/lib/part.mjs";
+import { specOf } from "../lib/trace.mjs";
+
+/** A chunk's part by its areas' specs, as wf testdata proof makes it. */
+const proofPart = (ctx, chunk, read) => part.proofPart(ctx, chunk, read, specOf(ctx.config, read));
 import { testsCiting } from "../../proof/lib/cites.mjs";
 
 const DIR = "docs/plugins/uplink/test-data";

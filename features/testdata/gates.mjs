@@ -5,8 +5,8 @@
 
 import { fail, ok, passes, skip } from "../../shared/checkresult.mjs";
 import { hasSpec } from "../proof/lib/rule.mjs";
-import { LOW_NOTE, SENTENCE_NOTE, UNPROVEN_NOTE } from "./lib/trace.mjs";
-
+import { SENTENCE_NOTE } from "../proof/lib/sentences.mjs";
+import { LOW_NOTE, UNPROVEN_NOTE } from "./lib/trace.mjs";
 
 /** After `wf done chunk` passed: write the chunk's proof file, as { status, note, wrote }. */
 export function afterDone(ctx) {
@@ -38,7 +38,7 @@ export const gates = {
     const unproven = !sentences || said.includes(UNPROVEN_NOTE);
     const waits = [
       ...(unproven ? [`\`wf testdata trace --chunk ${ctx.chunk}\` lists acceptance lines or rules proven by nothing`] : []),
-      ...(sentences ? [`\`wf testdata sentences --chunk ${ctx.chunk}\` lists sentences for the client still to write or read again, or live checks to put right`] : []),
+      ...(sentences ? [`\`wf proof sentences --chunk ${ctx.chunk}\` lists sentences for the client still to write or read again, or live checks to put right`] : []),
     ].join("; ");
     if (mode === "warn") return ok(`testdata.chunkChecks is warn: ${waits}${lowNote ? `; ${lowNote}` : ""}`);
     return fail(`${waits}${unproven ? ": a test that cites each, a proof-table row with walk or a later chunk, or a dispute row" : ""}`);

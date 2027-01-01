@@ -9,7 +9,6 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { FEATURE_IDS, featureOf, featureStates } from "../../index.mjs";
-import { plainProof } from "../../proof/lib/rule.mjs";
 import { RULES } from "../../ask/lib/rules.mjs";
 import { CHOICES, CONFIG_PATH, resolveConfig } from "./config.mjs";
 import { DEFAULTS } from "./defaults.mjs";
@@ -250,7 +249,7 @@ const USAGE = `Usage: wf config --ask [row or setting] [--new <version you had>]
  * the config too since the page was built, or a file it cannot read.
  */
 export async function runSettingsPage(root, [flag, ...args], log = console.log) {
-  const { arrivedAfter, versionOf } = await import("./fresh.mjs");
+  const { arrivedAfter, idleSettings, versionOf } = await import("./fresh.mjs");
   const marked = flag === "--ask" ? args.indexOf("--new") : -1;
   const version = marked < 0 ? "" : versionOf(args[marked + 1]);
   const [word, ...rest] = marked < 0 ? args : args.toSpliced(marked, 2);
@@ -284,7 +283,7 @@ export async function runSettingsPage(root, [flag, ...args], log = console.log) 
     const { recommendations } = await import("./recommend.mjs");
     const states = featureStates(config, plugins);
     const on = new Set(states.filter((state) => state.on).map(({ id }) => id));
-    const page = settingsSpec(config, states, { open, asked: Date.now().toString(36), recommended: recommendations(root, config), fresh: version ? arrivedAfter(version, on, plainProof(config, on, projectReader(root))) : [] });
+    const page = settingsSpec(config, states, { open, asked: Date.now().toString(36), recommended: recommendations(root, config), fresh: version ? arrivedAfter(version, on, idleSettings(config, on, projectReader(root))) : [] });
     log(JSON.stringify(page, null, 2));
     return 0;
   }

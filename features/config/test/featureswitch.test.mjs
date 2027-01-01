@@ -56,7 +56,7 @@ test("each feature's commands refuse while it is off, and run while it is on", (
     [["docs", "sync"], "review", false],
   ];
   // What still shows a chunk's proof is named where it is refused, and nowhere else.
-  const instead = (...args) => /so it does nothing\. .* npx wf evidence --chunk <id> lists how a chunk's lines were proven, and npx wf done chunk <id> writes it down\.$/.test(refusal("testdata", args, withOff("testdata")));
+  const instead = (...args) => /so it does nothing\. .* npx wf evidence --chunk <id> lists how a chunk's lines were proven, npx wf done chunk <id> writes it down, and npx wf proof --chunk <id> does for a chunk already done\.$/.test(refusal("testdata", args, withOff("testdata")));
   assert.deepEqual([instead("proof", "--chunk", "CH-02"), instead("trace", "--chunk", "CH-02"), instead("trace", "uplink"), instead("stale")], [true, true, false, false]);
   for (const [[name, ...args], off, refused] of rows) assert.equal(refusal(name, args, withOff(off)) !== null, refused, `${name} ${args.join(" ")} with ${off} off`);
 });

@@ -16,7 +16,83 @@ exit 1
 
 $ wf done chunk CH-02
 OK   every acceptance line the chunk end holds (the high-risk ones, or all by testdata.chunkScope), and each product or safety rule, is proven, walked, left to a later chunk, or disputed, with its sentence for the client while the board shows one: testdata.chunkChecks is warn: `wf testdata trace --chunk CH-02` lists acceptance lines or rules proven by nothing
+WARN each acceptance line a test shows has a plain sentence of what the test tried: 2 of 2 still to write, or to read again: GM-01.1, GM-01.2; npx wf proof sentences --chunk CH-02 says what each needs
 WROTE testdata's record of the chunk end: docs/log/proof/CH-02.md: wrote CH-02's proof; commit it with the chunk.
+ASK  Are the chunk's walk checks, which `wf testdata trace --chunk` lists, on the owner's sign-off page, each done or objected?
+exit 0
+
+--- docs/log/proof/CH-02.md
+# Proof of CH-02
+
+How each acceptance line of the chunk's stories was proven. `wf done chunk` writes it once every gate passed; the squash that adds it is its commit. The walks are the owner's, from the sign-off page, kept by `wf ask record`.
+
+## CH-02
+
+Stories: GM-01.
+
+### Story GM-01
+
+| Line | How it was proven | By |
+| --- | --- | --- |
+| GM-01.1 | test | "a code works once" in tests/test_sign_in.py:2 |
+| GM-01.2 | test of R-GM-01 | "state is kept" in tests/test_sign_in.py:7 |
+| GM-01.3 | walked | Sam, owner, 2026-12-20: "It works" |
+| GM-01.4 | later | CH-03 |
+| GM-01.5 | not proven | nothing cites it |
+| GM-01.6 | not proven | nothing cites it |
+| GM-01.7 | not proven | nothing cites it |
+| GM-01.8 | disputed | G-GM-01 |
+
+### Rules
+
+| Rule | How it was proven | By |
+| --- | --- | --- |
+| R-GM-01 | test | "state is kept" in tests/test_sign_in.py:7 |
+| R-GM-02 | not checked | a craft rule, not gated |
+
+## Walks
+
+| Line | Chunk | Verdict | Who | Date | Note |
+| --- | --- | --- | --- | --- | --- |
+| GM-01.3 | CH-02 | done | Sam, owner | 2026-12-20 | It works |
+| GM-01.7 | CH-02 | done | Sam, owner | 2026-12-20 | It works |
+
+$ wf evidence --chunk CH-02
+Checks: 3 of 8 promises checked: 2 by a test and 1 by a person. 1 left to a later chunk.
+Still missing, 4:
+- Prove GM-01.5, GM-01.6, GM-01.7, which nothing shows yet: a test that cites it, or a walk by hand
+- Settle GM-01.8, whose words are in dispute
+- Write, in a plain sentence each, what the tests of GM-01.1, GM-01.2 tried and what happened: npx wf proof sentences --chunk CH-02
+- Prove GM-01.5, GM-01.6, GM-01.7, which nothing in the code shows yet: npx wf testdata trace --chunk CH-02
+exit 0
+
+$ wf doc:check
+WARN docs/uplink: 3 of 8 acceptance lines are Risk: high, over 34%; end only the lines that are with "Risk: high (<why>)" and take the story's own Risk line out, so depth goes where the risk is
+WARN docs/uplink/test-data/flow.md:10: category "Data markers" (1 rule) is not the kit's or in testdata.categories
+WARN docs/uplink/test-data/: 1 rule has no Type (product, safety, or craft) and a category that implies none; until typed each is the owner's to review
+Docs are in step, and 3 warnings to judge.
+exit 0
+
+$ wf testdata trace --chunk CH-02 --all
+CH-02: 8 acceptance lines and 2 rules for its stories (GM-01).
+  proven by a test or a scenario, or walked in a done chunk: 3
+  for the sign-off page, a walk by hand each: GM-01.3
+  left to a later chunk: GM-01.4 (CH-03)
+  disputed, for the next refresh: GM-01.8 (G-GM-01)
+  craft rules no test cites yet, the team's, not gated: 1
+  check rows from before acceptance lines were the checks, not gated: 1, 0 cited by a test; npx wf testdata prune <area> takes out those nothing cites
+  held by the chunk end and proven by nothing: 3
+    GM-01.5  The shell shows it.
+    GM-01.6  Signed off in CH-01
+    GM-01.7  Signed off with no row.
+  For each: cite it in the test that already shows it, such as // GM-07.3; a new test only where none does, never one just to cite (CS-TEST).
+  Else a row in the area's proof table, | Line | By |, with walk or a later open chunk; a rule's own By cell; or a dispute row in a gaps table.
+exit 1
+
+$ wf done chunk CH-02
+OK   every acceptance line the chunk end holds (the high-risk ones, or all by testdata.chunkScope), and each product or safety rule, is proven, walked, left to a later chunk, or disputed, with its sentence for the client while the board shows one: testdata.chunkChecks is warn: `wf testdata trace --chunk CH-02` lists acceptance lines or rules proven by nothing
+WARN each acceptance line a test shows has a plain sentence of what the test tried: 2 of 2 still to write, or to read again: GM-01.1, GM-01.2; npx wf proof sentences --chunk CH-02 says what each needs
+OK   testdata's record of the chunk end: docs/log/proof/CH-02.md: CH-02's proof is as written.
 ASK  Are the chunk's walk checks, which `wf testdata trace --chunk` lists, on the owner's sign-off page, each done or objected?
 exit 0
 
@@ -61,86 +137,15 @@ Checks: 3 of 8 promises checked: 2 by a test and 1 by a person. 1 left to a late
 Still missing, 3:
 - Prove GM-01.5, GM-01.6, GM-01.7, which nothing shows yet: a test that cites it, or a walk by hand
 - Settle GM-01.8, whose words are in dispute
-- Prove GM-01.5, GM-01.6, GM-01.7, which nothing in the code shows yet: npx wf testdata trace --chunk CH-02
+- Write, in a plain sentence each, what the tests of GM-01.1, GM-01.2 tried and what happened: npx wf proof sentences --chunk CH-02
 exit 0
 
 $ wf doc:check
 WARN docs/uplink: 3 of 8 acceptance lines are Risk: high, over 34%; end only the lines that are with "Risk: high (<why>)" and take the story's own Risk line out, so depth goes where the risk is
 WARN docs/uplink/test-data/flow.md:10: category "Data markers" (1 rule) is not the kit's or in testdata.categories
 WARN docs/uplink/test-data/: 1 rule has no Type (product, safety, or craft) and a category that implies none; until typed each is the owner's to review
-Docs are in step, and 3 warnings to judge.
-exit 0
-
-$ wf testdata trace --chunk CH-02 --all
-CH-02: 8 acceptance lines and 2 rules for its stories (GM-01).
-  proven by a test or a scenario, or walked in a done chunk: 3
-  for the sign-off page, a walk by hand each: GM-01.3
-  left to a later chunk: GM-01.4 (CH-03)
-  disputed, for the next refresh: GM-01.8 (G-GM-01)
-  craft rules no test cites yet, the team's, not gated: 1
-  check rows from before acceptance lines were the checks, not gated: 1, 0 cited by a test; npx wf testdata prune <area> takes out those nothing cites
-  held by the chunk end and proven by nothing: 3
-    GM-01.5  The shell shows it.
-    GM-01.6  Signed off in CH-01
-    GM-01.7  Signed off with no row.
-  For each: cite it in the test that already shows it, such as // GM-07.3; a new test only where none does, never one just to cite (CS-TEST).
-  Else a row in the area's proof table, | Line | By |, with walk or a later open chunk; a rule's own By cell; or a dispute row in a gaps table.
-exit 1
-
-$ wf done chunk CH-02
-OK   every acceptance line the chunk end holds (the high-risk ones, or all by testdata.chunkScope), and each product or safety rule, is proven, walked, left to a later chunk, or disputed, with its sentence for the client while the board shows one: testdata.chunkChecks is warn: `wf testdata trace --chunk CH-02` lists acceptance lines or rules proven by nothing
-OK   testdata's record of the chunk end: docs/log/proof/CH-02.md: CH-02's proof is as written.
-ASK  Are the chunk's walk checks, which `wf testdata trace --chunk` lists, on the owner's sign-off page, each done or objected?
-exit 0
-
---- docs/log/proof/CH-02.md
-# Proof of CH-02
-
-How each acceptance line of the chunk's stories was proven. `wf done chunk` writes it once every gate passed; the squash that adds it is its commit. The walks are the owner's, from the sign-off page, kept by `wf ask record`.
-
-## CH-02
-
-Stories: GM-01.
-
-### Story GM-01
-
-| Line | How it was proven | By |
-| --- | --- | --- |
-| GM-01.1 | test | "a code works once" in tests/test_sign_in.py:2 |
-| GM-01.2 | test of R-GM-01 | "state is kept" in tests/test_sign_in.py:7 |
-| GM-01.3 | walked | Sam, owner, 2026-12-20: "It works" |
-| GM-01.4 | later | CH-03 |
-| GM-01.5 | not proven | nothing cites it |
-| GM-01.6 | not proven | nothing cites it |
-| GM-01.7 | not proven | nothing cites it |
-| GM-01.8 | disputed | G-GM-01 |
-
-### Rules
-
-| Rule | How it was proven | By |
-| --- | --- | --- |
-| R-GM-01 | test | "state is kept" in tests/test_sign_in.py:7 |
-| R-GM-02 | not checked | a craft rule, not gated |
-
-## Walks
-
-| Line | Chunk | Verdict | Who | Date | Note |
-| --- | --- | --- | --- | --- | --- |
-| GM-01.3 | CH-02 | done | Sam, owner | 2026-12-20 | It works |
-| GM-01.7 | CH-02 | done | Sam, owner | 2026-12-20 | It works |
-
-$ wf evidence --chunk CH-02
-Checks: 3 of 8 promises checked: 2 by a test and 1 by a person. 1 left to a later chunk.
-Still missing, 2:
-- Prove GM-01.5, GM-01.6, GM-01.7, which nothing shows yet: a test that cites it, or a walk by hand
-- Settle GM-01.8, whose words are in dispute
-exit 0
-
-$ wf doc:check
-WARN docs/uplink: 3 of 8 acceptance lines are Risk: high, over 34%; end only the lines that are with "Risk: high (<why>)" and take the story's own Risk line out, so depth goes where the risk is
-WARN docs/uplink/test-data/flow.md:10: category "Data markers" (1 rule) is not the kit's or in testdata.categories
-WARN docs/uplink/test-data/: 1 rule has no Type (product, safety, or craft) and a category that implies none; until typed each is the owner's to review
-Docs are in step, and 3 warnings to judge.
+WARN docs/log/proof/CH-02.md: there is no sentence on how GM-01.1 and GM-01.2 were checked; npx wf proof sentences --chunk CH-02 says what each needs, and copies in any another chunk wrote
+Docs are in step, and 4 warnings to judge.
 exit 0
 
 $ wf testdata proof --chunk CH-02

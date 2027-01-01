@@ -1,4 +1,4 @@
-// The docs where a try of the real thing may be written up, for `wf testdata sentences` to list and `wf evidence` to read:
+// The docs where a try of the real thing may be written up, for `wf proof sentences` to list and `wf evidence` to read:
 // which files they are, whether one is named after a chunk, and a doc's lines with the heading each sits under.
 
 import { matcher } from "../../../config/lib/config.mjs";

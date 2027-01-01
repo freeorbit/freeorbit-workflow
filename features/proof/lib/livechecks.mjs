@@ -1,5 +1,5 @@
 // A chunk's live checks, the dated tries of the real thing its proof file may hold for the client (docs/lib/logs/live.mjs):
-// where one may be written up, for `wf testdata sentences` to list, and whether each row an agent typed names a doc that
+// where one may be written up, for `wf proof sentences` to list, and whether each row an agent typed names a doc that
 // records it. The doc is asked once, when the command stamps the row, since docs move: after that doc:check's links hold it.
 
 import { anchor } from "../../docs/lib/shape.mjs";

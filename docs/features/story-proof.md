@@ -133,7 +133,7 @@ Below the acceptance lines, and how each was checked, in a part of its own since
   - `"steps"` adds how each was checked, in plain words: a sentence on what its tests tried, as in [part 6](#6-a-sentence-for-the-client), or the walk's note.
 - **`board.proofLayout`** and **`board.proofMarks`**, since v2.43.0: where in the comment that goes, and the marks by each line.
 
-The delivery note says where to read it in `"summary"` and `"steps"`. Its words, as every bot word, are in `features/board/lib/voice.mjs`.
+The delivery note says where to read it in `"summary"` and `"steps"`. Its words, as every bot word, are in `features/board/lib/voice.mjs`, and those for how a line was checked, which the evidence page says too, in `features/proof/lib/said.mjs`.
 
 ```
 How it was checked: 5 of 7
@@ -167,12 +167,12 @@ CH-15: #112
 From v2.11.0, `"steps"` gave the client a test's name. On a consumer project's first sign-in chunk, 8 of 12 checked lines read only "Checked by a test.", since `testsIn` read no Python, and the other 4 gave a developer's words. The owner's call on 2026-12-31: each says in plain words what was tried and what happened.
 
 - **Written, not worked out.** No command can say what a test shows, so the agent closing the chunk writes the sentence from the test's code, and whoever reviews the pull request reads it beside the test's name.
-- **In the proof file,** a part of its own, `## Client sentences`, as the walks are: `| Line | Sentence | Stamp |`. `wf testdata sentences --chunk <id>` keeps the rows. A rewrite keeps every part, one this version does not know too.
+- **In the proof file,** a part of its own, `## Client sentences`, as the walks are: `| Line | Sentence | Stamp |`. `wf proof sentences --chunk <id>`, `wf testdata sentences` before v2.45.0 and still, keeps the rows. A rewrite keeps every part, one this version does not know too.
 - **The stamp** is two hashes: the line's words, and the text of the tests that prove it, without white space and lines that are all comment. Once it no longer fits, the command marks the sentence `REREAD:`, and the board leaves it out.
   - The board checks the first itself, so a reworded line never stands over a sentence written for its old words. It cannot see the tests, so doc:check warns of those.
   - It cannot see a change in a helper or a fixture the test uses.
   - A rename changes it too. In 490 commits of one project, 53 would have asked for a second reading, about two in three of them for nothing that matters. That is why the mark comes off by hand, with no other step.
-- **Held at the chunk end** by the chunk's trace, so by `checksProven`, as `testdata.chunkChecks` says, while the board is on and `board.proof` is `"steps"`. A follow-up to a chunk closed with none is told, not held.
+- **Held at the chunk end** by the chunk's trace, so by `checksProven`, as `testdata.chunkChecks` says, while the board is on and `board.proof` is `"steps"`. Everywhere else by `tracks.sentences`, as in [part 9](#9-sentences-in-every-project). A follow-up to a chunk closed with none is told, not held.
 - **`wf doc:check` only warns:** of a chunk the branch closes with one missing, of a done chunk's whose tests or words the branch changed or whose mark it left on, and of a line another chunk's file left to one the branch closes. With no sentence, the board still says something true.
 - **Copied within a story.** A later chunk of the same story lists every line again, so its rows start from the last chunk's sentences. The board shows the last done chunk's, and the command says when that is another.
 - **Never a test's name on the board,** and "Automated test:" before each sentence, since a walk's note, a person's own words, may say "We" too.
@@ -183,7 +183,7 @@ From v2.11.0, `"steps"` gave the client a test's name. On a consumer project's f
 The first sign-in chunk's tests ran on stand-ins, while its runbook recorded a real emailed code signing someone in. The client read only of the stand-ins. The owner's call on 2026-12-31: what a runbook, plan, or log records of someone trying the real thing goes to the client too, beside the test.
 
 - **In the proof file,** a part of its own, `## Live checks`: `| Line | What happened | Where | Date | Source | Stamp |`. Not a walk, which is a person's sign-off and one a line, nor a column of the sentences, which only a tested line has.
-- **Found by the command.** `wf testdata sentences` lists the docs with a dated line that names the chunk or its stories, or that opens with its day in a doc that does, by heading and line number. One named after the chunk comes first. Of the 38 docs that named one chunk or its story, it lists 8, the run's own first.
+- **Found by the command.** `wf proof sentences` lists the docs with a dated line that names the chunk or its stories, or that opens with its day in a doc that does, by heading and line number. One named after the chunk comes first. Of the 38 docs that named one chunk or its story, it lists 8, the run's own first.
   - It leaves out the kit's own logs, by their settings, and never by `docs.notHeld`, where a project may list its runbooks.
 - **Typed by the agent,** since only reading says whether a run shows a line. The command prints the row's shape and writes no blank ones: most lines have none.
 - **Held to its source once.** The doc must be the project's, have the heading named, and name the day under it. The stamp then says so, and holds the line's words and the row's own. A doc that moves later fails `wf doc:check` as any link does, never a follow-up's `wf done chunk`.
@@ -211,7 +211,21 @@ Until v2.44.0 only testdata wrote the proof, and only while an area had a test-d
 - **A follow-up keeps the record.** A chunk closed by a spec has rows the plain rules cannot work out again. What a person showed stands, and a rule's test while it still cites the rule, and its table of rules is kept. A chunk end that is no follow-up does not go by them, or a row typed by hand would pass it.
 - **A follow-up is held only for what it broke.** The lines that were open when the chunk closed are a warning at `"fail"` too, since an OK would say that they are shown.
 - **Chunks done before are left alone.** `wf doc:check` looks only at what the branch closes (`features/proof/lib/gaps.mjs`, whose finding `proofcheck.mjs` uses too). There a row that shows nothing is a gap as well, so a chunk closed at `"warn"` does not pass once the project says `"fail"`.
-- **What it does not see.** The name of a test file is only a guess at what it is. A sign-off keeps no stamp of the line's words, so one reworded after still reads as checked. A file under `tests/` counts as a whole, so a comment there that names a line shows it. Client sentences still need testdata, and with no spec nothing waits on them.
+- **What it does not see.** The name of a test file is only a guess at what it is. A sign-off keeps no stamp of the line's words, so one reworded after still reads as checked. A file under `tests/` counts as a whole, so a comment there that names a line shows it.
+
+### 9. Sentences in every project
+
+The sentences were asked for only with a board at `"steps"` and a test-data spec, and written by a command that refused with testdata off. So a project with neither had a blank column for what its checks showed, and nothing said why. The owner's call on 2027-01-01: they are worth having for a person working alone too, so neither the board nor test data decides whether they are written. The board decides only whether a client is sent them.
+
+- **One command, always on:** `wf proof sentences --chunk <id>`. `wf testdata sentences` runs the same code. An always-on part may not import testdata, so the spec comes through a hook, `features/testdata/spec.mjs`.
+- **One gate each.** `sentencesWritten`, by `tracks.sentences`, in every project but one whose spec decides and whose client reads them, where `checksProven` holds them by `testdata.chunkChecks` as before. `specHolds` in `features/proof/lib/rule.mjs` is the one rule.
+- **A warning by default,** as `tracks.proof` is: a project that never had any starts with every line to write. `"fail"` holds the chunk end, and doc:check for a chunk the branch closes. A sentence gone stale in a chunk done before only warns, as with a board.
+- **One set of words.** What the board said of each line moved to `features/proof/lib/said.mjs`, and the board's are the page's word for word in a done chunk's "What the client reads". What the board is sent did not change.
+- **A test that is there is not a test that passed.** With no client reading the page, it says "Covered by an automated test" and what the test tries, until a chunk end has passed with it: while the chunk is open, where the full check was bypassed, and where the file was written later. A test taken out since is said too.
+- **An objection is settled first.** It leaves the line's sentence as it is, neither asked for nor marked to be read again.
+- **A chunk closed with no file** is written by `wf proof --chunk <id>`, from the code and the sign-offs of that day. The file says so, under `## Written later`, since its opening words would else claim that every gate had passed. Rows the command changes in a file a chunk end wrote have the note too, with the day of the last change. A chunk end that passes, a follow-up's too, takes it out. An open chunk is refused: its file is its chunk end's to write.
+- **Each chunk's own page.** With no client, doc:check names every done chunk whose sentence a change left out of date, since each page shows its own. Where the client reads them it names the last alone, as the board shows that one's.
+- **What it does not do.** It does not say how a chunk's lines stood when it closed, which nobody wrote down. A test in a shell script, or with another name than the kit knows, is its whole file, so a change anywhere in it asks for its sentences again. The page still shows each, and says so, until the command marks it.
 
 ## Steps
 
@@ -222,5 +236,6 @@ Until v2.44.0 only testdata wrote the proof, and only while an area had a test-d
 5. **A sentence for the client**, built in v2.39.0. `wf testdata sentences`, the chunk end that waits on them, doc:check's warnings, each result under its line in the pinned comment, and Python and `it.each` tests by name.
 6. **A live check**, built in v2.40.0. The `## Live checks` part, the docs `wf testdata sentences` lists, the source held to its day, and the point under the line in the pinned comment.
 7. **The proof with no test-data spec**, built in v2.44.0. `features/proof/`, `tracks.proof`, the `linesProven` gate, doc:check's look at the chunks a branch closes, and the evidence page and the board reading sign-offs across a story's chunks.
+8. **Sentences in every project**, built in v2.45.0. `wf proof`, `tracks.sentences`, the `sentencesWritten` gate, the proof of a chunk closed without one, and plain words for every line on the evidence page.
 
 Each step is a release of its own. Step 1 helps from the day it ships, and step 2 needs it for exact lists.

@@ -1,103 +1,13 @@
 // doc:check's check of the proof files: each chunk the branch moves to the done list says how every acceptance line of
 // its stories was proven, as `wf done chunk` writes it (proof.mjs), so one closed by hand cannot leave it out unseen.
-// While the board shows the client a sentence for each (sentences.mjs), it also warns of one still to write or to read
-// again, and of a line left to a chunk the branch closes. It looks only while an area has a test-data spec; the finding
-// is shared with the plain rules, which hold without one (features/proof/lib/gaps.mjs).
+// While the board shows the client a sentence for each, it also warns of one still to write or to read again, and of a
+// line left to a chunk the branch closes (features/proof/lib/sentencecheck.mjs). It looks only while an area has a
+// test-data spec; the finding is shared with the plain rules, which hold without one (features/proof/lib/gaps.mjs).
 
-import { git } from "../../../shared/process.mjs";
-import { matcher } from "../../config/lib/config.mjs";
-import { chunkRows, openChunks } from "../../docs/lib/shape.mjs";
-import { CHUNK_ID, chunkId, laneOf } from "../../docs/lib/lanes.mjs";
-import { REREAD, proofPath, readProofFile } from "../../docs/lib/logs/proof.mjs";
-import { branchChanges } from "../../git/lib/changes.mjs";
-import { lineWords, liveChecker } from "../../docs/lib/logs/live.mjs";
-import { provingTests, testsCiting } from "../../proof/lib/cites.mjs";
-import { doneBefore, doneChunks, firstFew, leftOut, promisedStories } from "../../proof/lib/gaps.mjs";
-import { hasSpec } from "../../proof/lib/rule.mjs";
-import { checkLive, rowName } from "./livechecks.mjs";
-import { checkerFor, sentenceProblem, sentencesShown, stampFor } from "./sentences.mjs";
-
-/** Whether a proof row says a test proves the line, its own or a rule's, in the words wf done chunk writes: with a spec one typed in capitals asks for no sentence, as it never has, so files.mjs's byTest is not used here. */
-const byTest = (row) => row.how === "test" || row.how.startsWith("test of ");
-
-/** The ID of the rule whose test proves a row's line, or "" when its own does. */
-const ruleOf = (row) => row.how.match(/^test of (\S+)$/)?.[1] ?? "";
-
-/** The changed files that named each of these IDs on the base, so a test taken out, or its citation, is still seen: Map of ID to paths. */
-function namedBefore(root, base, ids, changes) {
-  const out = new Map(ids.map((id) => [id, []]));
-  // Every ID there, by one pattern: git takes seconds to look for a whole project's one by one.
-  const said = git(root, ["-c", "core.quotePath=false", "grep", "-owE", "([A-Z]+-)+[0-9]+(\\.[0-9]{1,2})?", base, "--", ":!docs"], { quiet: true });
-  for (const line of said.split("\n")) {
-    const [, path, id] = line.slice(base.length).match(/^:(.+):([^:]+)$/) ?? [];
-    if (changes.has(path)) out.get(id)?.push(path);
-  }
-  return out;
-}
-
-/**
- * What doc:check warns of the client's sentences, while the board shows them, as one line per chunk and reason:
- *   - a chunk not on the base's done list, `already`, that has one still to write;
- *   - a done chunk's sentence marked to be read again, or whose tests or line changed, where this branch changed any of them;
- *   - a live check that is not yet held to its source, or cannot go to the client, in a file or on a line this branch changed;
- *   - a line another chunk's file left to a chunk this branch closes, which that file still calls planned.
- * A line's latest done chunk alone is asked of its sentence, since the board shows that one's. Only what the branch
- * changed is asked about, so an older chunk is never named on a branch that has nothing to do with it.
- */
-function sentenceWarnings(context, base, already, env) {
-  const { root, config, tracked, files } = context;
-  if (!sentencesShown(config, root)) return [];
-  const present = new Set(tracked);
-  const ids = [...new Set(chunkRows(files(config.buildOrder.done)).map((row) => chunkId(row.chunk)))].filter((chunk) => CHUNK_ID.test(chunk));
-  const chunks = ids.map((chunk) => ({ chunk, path: proofPath(config, chunk) })).filter(({ path }) => present.has(path)).map((each) => ({ ...each, ...readProofFile(files(each.path), each.chunk) }));
-  const check = checkerFor(config);
-  const one = (list, single, many) => (list.length === 1 ? single : many);
-  const out = [];
-  const closed = ids.filter((id) => !already.has(id));
-
-  const latest = new Map(chunks.flatMap((each) => [...each.rows].map(([id, row]) => [id, { ...each, row, written: each.sentences.get(id) }])));
-  const open = openChunks(files(config.buildOrder.file));
-  // Left to a chunk this branch closed the last of: one lane still open keeps the line planned, as the board says.
-  const isDue = (row) => row.how === "later" && !open.has(row.by) && closed.some((id) => id === row.by || laneOf(id)?.base === row.by);
-
-  for (const { chunk, path, rows, sentences } of chunks) {
-    if (!already.has(chunk)) {
-      const blank = [...rows].filter(([id, row]) => byTest(row) && sentenceProblem(sentences.get(id)?.sentence, check)).map(([id]) => id);
-      if (blank.length) out.push(`${path}: the client reads no sentence on how ${firstFew(blank)} ${one(blank, "was", "were")} checked; npx wf testdata sentences --chunk ${chunk} says what each needs`);
-    }
-    const left = [...rows].filter(([id, row]) => latest.get(id).chunk === chunk && isDue(row)).map(([id]) => id);
-    if (left.length) out.push(`${path}: ${firstFew(left)} ${one(left, "was", "were")} left to a chunk this branch closes; run npx wf testdata proof --chunk ${chunk}, so the client reads how ${one(left, "it was", "each was")} checked`);
-  }
-
-  // A sentence goes stale by its tests, its line, or its own file, so a branch with other docs alone has none to look for.
-  const isStory = matcher(config.stories.files);
-  const changes = new Set((branchChanges(root, config.design.base, env) ?? []).filter((path) => !path.startsWith("docs/") || isStory(path) || path.startsWith(`${config.logs.proof}/`)));
-  if (!changes.size) return out;
-  const lines = new Map(promisedStories(context, { docs: true }).flatMap((story) => story.lines.map((line) => [line.id, { words: lineWords(line), path: story.path }])));
-  // A live check may be added long after its chunk closed, with no wf done to hold it, so it is held here.
-  const words = new Map([...lines].map(([id, line]) => [id, line.words]));
-  const liveCheck = liveChecker(config);
-  for (const { chunk, path, live } of chunks) {
-    const near = live.filter((row) => changes.has(path) || changes.has(lines.get(row.id)?.path));
-    const wrong = [...new Set(checkLive(context, words, near, liveCheck).filter((each) => each.problem).map(({ row }) => rowName(row)))];
-    if (wrong.length) out.push(`${path}: the client reads no live check of ${firstFew(wrong)} until ${one(wrong, "it is", "each is")} put right; npx wf testdata sentences --chunk ${chunk} says what each needs`);
-  }
-  const written = [...latest].filter(([, { chunk, row, written }]) => byTest(row) && written?.sentence && (already.has(chunk) || !sentenceProblem(written.sentence, check)));
-  if (!written.length) return out;
-  const named = [...new Set(written.flatMap(([id, { row }]) => [id, ruleOf(row)]).filter(Boolean))];
-  const cites = testsCiting(context, named);
-  const before = namedBefore(root, base, named, changes);
-  const stale = new Map();
-  for (const [id, { chunk, path, row, written: { sentence, stamp } }] of written) {
-    const line = lines.get(id);
-    if (!line) continue;
-    const { tests } = provingTests(cites, id, ruleOf(row));
-    const behind = [path, line.path, ...tests.map((test) => test.path)].some((each) => changes.has(each)) || [id, ruleOf(row)].some((each) => before.get(each)?.length);
-    if (behind && (sentence.startsWith(REREAD) || !tests.length || stampFor(line.words, tests) !== stamp)) stale.set(chunk, { path, ids: [...(stale.get(chunk)?.ids ?? []), id] });
-  }
-  for (const [chunk, { path, ids: each }] of stale) out.push(`${path}: the tests or the words of ${firstFew(each)} changed since the client's sentence was written; run npx wf testdata sentences --chunk ${chunk}, and read ${one(each, "it", "each")} again`);
-  return out;
-}
+import { featuresOn } from "../../config/lib/switches.mjs";
+import { doneBefore, doneChunks, firstFew, leftOut } from "../../proof/lib/gaps.mjs";
+import { hasSpec, sentencesShown } from "../../proof/lib/rule.mjs";
+import { sentenceWarnings } from "../../proof/lib/sentencecheck.mjs";
 
 /**
  * What doc:check says of the proof files, as { problems, warnings }: each chunk the branch adds to the done list whose
@@ -117,14 +27,15 @@ export function proofGaps(context, { env = process.env } = {}) {
   // With no test-data spec in the project, plainGaps (features/proof/lib/gaps.mjs) looks instead.
   if (env.WF_CLOSING || mode === "off" || !present.has(done) || !hasSpec(config, (path) => (present.has(path) ? files(path) : ""))) return none;
   const gaps = doneChunks(context, { docs: true }).filter((each) => each.missing.length);
-  const shown = sentencesShown(config, root);
+  const shown = sentencesShown(config, featuresOn(config, root));
   if (!gaps.length && !shown) return none;
   const { base, already, why } = doneBefore(context, env);
   if (why) {
     if (!gaps.length) return none;
     return { ...none, warnings: [`${done}: ${firstFew(gaps.map((gap) => gap.chunk))} ${gaps.length === 1 ? "has" : "have"} acceptance lines with no proof, and whether this branch finished ${gaps.length === 1 ? "it" : "them"} cannot be told: ${why}`] };
   }
-  const found = gaps.filter((gap) => !already.has(gap.chunk)).map((gap) => leftOut(done, gap, `npx wf testdata proof --chunk ${gap.chunk}`));
-  const sentences = sentenceWarnings(context, base, already, env);
+  const found = gaps.filter((gap) => !already.has(gap.chunk)).map((gap) => leftOut(done, gap, `npx wf proof --chunk ${gap.chunk}`));
+  const { blank, rest } = shown ? sentenceWarnings(context, base, already, env, { shown, plain: false }) : { blank: [], rest: [] };
+  const sentences = [...blank, ...rest];
   return mode === "warn" ? { ...none, warnings: [...found, ...sentences] } : { problems: found, warnings: sentences };
 }

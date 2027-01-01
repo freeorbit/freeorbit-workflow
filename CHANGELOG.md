@@ -4,6 +4,36 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.45.0: what each check showed, in a plain sentence, in every project
+
+The plain sentence of what a test tried and what happened was asked for only with a client's board and test data on. With either off, the last column of a chunk's evidence page was blank, and nothing said why. Now every project is asked for them, and the page has plain words for every acceptance line.
+
+### Upgrading
+
+1. Pin `v2.45.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. **Where an area has a test-data spec and `board.proof` is `"steps"`:** the chunk end waits on the sentences as before, by `testdata.chunkChecks`, and there is nothing to set.
+3. **Everywhere else,** with a spec or not: `npx wf done chunk` warns of each line a test shows that has no sentence, and holds nothing up. `npx wf proof sentences --chunk <id>` lists them. To hold the chunk until each is written, set `tracks.sentences` to `"fail"`; to be asked for none, `"off"`. Everyone upgrades first, as an older kit refuses a setting it does not know.
+4. **Chunks already done** are not asked about, but on their own evidence page. To fill one in, run `npx wf proof --chunk <id>` when it has no proof file, then `npx wf proof sentences --chunk <id>`, and commit the file.
+   - A file that a script wrote for a chunk already done says in its opening words that `wf done chunk` wrote it once every gate passed. Add a `## Written later` heading to it, with a line such as "On 2027-01-01, by hand. No gate was run for it.", and the next command that writes the file puts the opening right. Give the day as 2027-01-01.
+5. What a board is sent for the same proof files does not change.
+
+### Added
+
+- **`npx wf proof sentences --chunk <id>`:** what `npx wf testdata sentences` does, with testdata and the board off too. The older name still works while testdata is on.
+- **`npx wf proof --chunk <id>`:** writes how each acceptance line of a chunk already done is shown, for one that closed with no proof file. It goes by the code and the sign-offs as they are that day, and the file says so under `## Written later`, as it does for rows the command changes later. `npx wf done chunk`, with `--follow-up` too, takes that out once it passes. An open chunk is left to `npx wf done chunk`.
+- **`tracks.sentences`:** `"off"`, `"warn"`, the default, or `"fail"`: what a line a test shows does at `npx wf done chunk`, and at doc:check for a chunk the branch closes, while it has no sentence.
+
+### Changed
+
+- **`npx wf evidence --chunk <id>`** says in plain words how each line was checked: the sentence for one a test shows, who signed it off, that it waits for a person, or that it is planned for a later part. They are the words the client's board uses. The column is headed "What the client reads" for a done chunk while the board shows them, and "In plain words" everywhere else. There it also says when a test covers a line and no chunk end is known to have passed with it, when that test is gone, and when a test changed since its sentence was written. The sentences still to write are named under what is missing, unless `tracks.sentences` is `"off"`.
+- **doc:check** warns in every project of a sentence whose tests or line the branch changed, and of a live check not held to its source, as it did only with a board and a spec.
+- **`npx wf testdata proof --chunk <id>`,** run by itself for a chunk already done, says in the file that it was written later, when it writes or changes a row.
+- **The sentence of a line that a rule's test shows,** in a done chunk's file, is no longer marked to be read again while a test still names the rule, in a project with testdata on and no spec. The board then shows it.
+- **An objection** on the sign-off page leaves the line's sentence as it is. The command said that no test proved the line, and marked the sentence to be read again.
+- **A proof file with a merge conflict still in it** is refused by every command that writes the chunk's rows, as `sentences` refused it.
+- **The opening words of a proof file** with sentences no longer say that they are for the board, so it changes by that line when it is next written. One with only sentences or sign-offs so far says that the rest is still to come.
+- **Messages** name `wf proof` where they named `wf testdata proof` and `wf testdata sentences`.
+
 ## v2.44.0: how each promise was checked is kept without test data too
 
 With test data off, or on with no test-data spec, `npx wf done chunk` passed without a word on the acceptance lines nothing shows, and how the others were checked was written nowhere. Now it names each line nothing shows, and writes how each line was shown. Where an area has a test-data spec, what is checked and written does not change, but for the fixes below; the settings page and the synced docs gain words.
