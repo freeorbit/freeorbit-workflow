@@ -122,7 +122,7 @@ export const ROWS = [
     settings: [
       {
         path: "testdata.chunkChecks", label: "When a requirement has no proof",
-        line: "What happens at the end of a chunk, one planned piece of work, if no test or person has shown that a requirement works.",
+        line: "What happens at the end of a chunk, one planned piece of work, if nothing shows a requirement works. Used once a part has test data docs.",
         options: {
           fail: { label: "Keep the chunk open", line: "It cannot be closed until each requirement has proof" },
           warn: { label: "Warn only", line: "You are told what has no proof, and the chunk can be closed" },
@@ -354,7 +354,7 @@ export const ROWS = [
       },
       {
         path: "board.proof", label: "Show the client how work was checked",
-        line: "How each requirement was checked. New results need Test data on. Turning that off leaves old ones shown: pick Do not show to hide them.",
+        line: "How each requirement was checked, as written down when each chunk is finished. Notes on what a test tried need Test data on.",
         options: {
           off: { label: "Do not show", line: "The client sees nothing about how work was checked" },
           summary: { label: "Show the result", line: "How and when each was checked, and the name of who tried it" },

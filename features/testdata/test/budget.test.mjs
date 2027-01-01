@@ -137,7 +137,8 @@ test("an acceptance line holds no date or decision ID", () => {
 });
 
 test("a proof row may name a rule: the line is proven once a test cites that rule; chunk ids may end in a digit", async () => {
-  const { chunkChecks } = await import("../lib/trace.mjs");
+  const { chunkChecks } = await import("../../proof/lib/trace.mjs");
+  const { chunkSpec } = await import("../lib/trace.mjs");
   const { CHUNK_ID, laneOf } = await import("../../docs/lib/lanes.mjs");
   const spec = (cite) => ({
     [`${DOCS}/user-stories.md`]: story("GM-07", ["Shown", "The step finishes with AI off", "Also off"]),
@@ -145,10 +146,10 @@ test("a proof row may name a rule: the line is proven once a test cites that rul
     "crates/a/src/lib.rs": `#[test]\n// GM-07.1${cite}\nfn shown() {}\n`,
   });
   const ids = (list) => list.map((each) => each.id);
-  const cited = chunkChecks(context(config(), spec(", R-GM-27")), "38h2", ["GM-07"], { open: ["38h2"] });
+  const cited = chunkChecks(context(config(), spec(", R-GM-27")), "38h2", ["GM-07"], { open: ["38h2"], spec: chunkSpec });
   assert.deepEqual(ids(cited.proven), ["GM-07.1", "GM-07.2"]);
   assert.deepEqual(cited.unproven.map((each) => [each.id, each.bad]), [["GM-07.3", "By names R-GM-99, which no test cites"]]);
-  assert.deepEqual(chunkChecks(context(config(), spec("")), "38h2", ["GM-07"], { open: ["38h2"] }).unproven.map((each) => each.id), ["GM-07.2", "GM-07.3"]);
+  assert.deepEqual(chunkChecks(context(config(), spec("")), "38h2", ["GM-07"], { open: ["38h2"], spec: chunkSpec }).unproven.map((each) => each.id), ["GM-07.2", "GM-07.3"]);
   assert.ok(testdataProblems(context(config(), spec(""))).some((p) => /GM-07.3 By "R-GM-99" is not walk, walked <chunk>, a later chunk's id, or a rule the spec defines/.test(p)));
   assert.deepEqual(["38h2", "38h3", "CH-12", "37d", "38h2-fe", "abc", "38-"].map((id) => CHUNK_ID.test(id)), [true, true, true, true, true, false, false]);
   assert.deepEqual(laneOf("38h2-fe"), { base: "38h2", lane: "fe" });

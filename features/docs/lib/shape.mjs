@@ -123,8 +123,8 @@ export function chunkRows(text) {
   return rows;
 }
 
-/** The chunks the build order's text still has, each lane and its chunk too: one split into lanes is open while one of them is. */
-export const openChunks = (text) => new Set(chunkRows(text).map((row) => chunkId(row.chunk)).flatMap((id) => [id, laneOf(id)?.base ?? id]));
+/** The chunks the build order's text still has, each lane and its chunk too: one split into lanes is open while one of them is. With `but`, those open beside that one. */
+export const openChunks = (text, { but = null } = {}) => new Set(chunkRows(text).map((row) => chunkId(row.chunk)).filter((id) => id !== but).flatMap((id) => [id, laneOf(id)?.base ?? id]));
 
 /** The lanes a chunk is built in, by their rows in the texts, or [] when it has a row of its own, or none at all. */
 export function lanesIn(texts, chunk) {

@@ -4,7 +4,9 @@
 // bypass, when an admin gave one; the sentence the client reads for each line a test proved, written by hand; and the
 // live checks, each a dated try of the real thing with the doc that records it, written by hand too. A lane
 // has a file of its own, so lanes built in parallel never write the same file. This file owns the shape; testdata writes
-// the proof, the sentences' rows, and the live checks' stamps, the tracks the bypass, and the ask pages the walks.
+// the sentences' rows and the live checks' stamps, the tracks the bypass, and the ask pages the walks. The proof is
+// testdata's while an area has a test-data spec; with none, or with testdata off, features/proof writes it, and the lines
+// no test shows have their By in a part here, written by hand, where a spec has a table for them.
 
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
@@ -17,6 +19,8 @@ const BYPASSED = "Bypassed";
 const SENTENCES = "Client sentences";
 const SENTENCE_HEAD = "| Line | Sentence | Stamp |";
 const LIVE = "Live checks";
+/** The part for what shows a line no test does, where no test-data spec has a table for it: `| Line | By |`, typed by hand. */
+export const BY_HAND = "Lines no test shows";
 export const LIVE_HEAD = "| Line | What happened | Where | Date | Source | Stamp |\n| --- | --- | --- | --- | --- | --- |";
 const WALK_HEAD = "| Line | Chunk | Verdict | Who | Date | Note |";
 
@@ -63,11 +67,12 @@ How each acceptance line of the chunk's stories was proven. \`wf done chunk\` wr
 `;
 
 /**
- * The file put back together: its title, the proof, the client's sentences, the full check's bypass, the walks, the live
- * checks, then any part this version does not know, so a newer kit's part is never lost to a rewrite.
+ * The file put back together: its title, the proof, the lines no test shows, the client's sentences, the full check's
+ * bypass, the walks, the live checks, then any part this version does not know, so a newer kit's part is never lost to a
+ * rewrite.
  */
 function joined(chunk, list) {
-  const known = [chunk, SENTENCES, BYPASSED, WALKS, LIVE];
+  const known = [chunk, BY_HAND, SENTENCES, BYPASSED, WALKS, LIVE];
   // A part there twice, as a merge that kept both sides leaves it, keeps both its texts under one heading.
   const whole = (name) => list.filter(([heading]) => heading === name).map(([, text]) => text.trim());
   const body = [...known.filter((name) => whole(name).length).map((name) => [name, whole(name).join("\n\n")]), ...list.filter(([heading]) => heading && !known.includes(heading))];
@@ -77,6 +82,21 @@ function joined(chunk, list) {
 
 /** The text with `chunk`'s proof as `markdown`, its other parts kept. */
 export const withPart = (text, chunk, markdown) => joined(chunk, [...parts(text).filter(([heading]) => heading !== chunk), [chunk, markdown]]);
+
+/** What the file has under `chunk`'s own heading, as written. */
+export const partOf = (text, chunk) => parts(text).find(([heading]) => heading === chunk)?.[1] ?? "";
+
+/**
+ * A proof file's text for doc:check to read, line for line, with the By of each row of `chunk`'s own part left out: a command
+ * wrote it there from a test's name, a path, or a note, so a date or an ID in it is no claim of the doc's.
+ */
+export function withoutBys(text, chunk) {
+  let own = false;
+  return String(text ?? "").split("\n").map((line) => {
+    if (/^## /.test(line)) own = line.slice(3).trim() === chunk;
+    return own && line.startsWith("|") ? `${line.split(/(?<!\\)\|/).slice(0, 3).join("|")}|` : line;
+  }).join("\n");
+}
 
 /** A table row's cells, its escaped pipes put back. */
 const cellsOf = (line) => line.slice(1, line.endsWith("|") ? -1 : undefined).split(/(?<!\\)\|/).map((each) => unescape(each.trim()));
@@ -101,11 +121,23 @@ function walkRows(list) {
   return walks;
 }
 
-/** How `chunk`'s part says each acceptance line was proven: Map of line ID to { how, by }, as `wf testdata proof` wrote them. */
+/** How `chunk`'s part says each acceptance line was proven: Map of line ID to { how, by }, as `wf done chunk` wrote them. */
 export const readProof = (text, chunk) => proofRows(parts(text), chunk);
 
 /** The walks the file holds: Map of line ID to { chunk, verdict, who, date, note }. */
 export const readWalks = (text) => walkRows(parts(text));
+
+/**
+ * The By typed for each line no test shows, a later open chunk or `walk`: Map of line ID to it. Read with care, as any
+ * part typed by hand: an indented row, backticks round a cell, and a line's row twice, where a blank By never hides one.
+ */
+export function readByHand(text) {
+  const byHand = new Map();
+  const typed = (cell = "") => cell.replace(/^`(.*)`$/, "$1").trim();
+  const lines = parts(text).filter(([heading]) => heading === BY_HAND).flatMap(([, body]) => body.split("\n").map((line) => line.trim()));
+  for (const [id, by] of lines.filter((line) => line.startsWith("|")).map((line) => cellsOf(line).map(typed))) if (ACCEPTANCE_ID.test(id) && by) byHand.set(id, by);
+  return byHand;
+}
 
 /** The sentences part's rows, from parts(): Map of line ID to { sentence, stamp }, `sentence` as its cell holds it. */
 function sentenceRows(list) {

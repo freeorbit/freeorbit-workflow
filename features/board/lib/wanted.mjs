@@ -10,6 +10,9 @@ import { repoUrl } from "../../git/lib/remote.mjs";
 import { storyPr } from "./prs.mjs";
 import { chunkPrs } from "../../git/lib/prs.mjs";
 import { proofReader, storyProof } from "./proof.mjs";
+import { featuresOn } from "../../config/lib/switches.mjs";
+import { namedInCode } from "../../proof/lib/cites.mjs";
+import { plainProof } from "../../proof/lib/rule.mjs";
 import { CLOSED_IT, HEADING, MARK, PROOF_COLORS, PROOF_MARKS, PULLS_HEADING, PULLS_PARTIAL, pinnedNote, proofHeading } from "./voice.mjs";
 import { laneOf } from "../../docs/lib/lanes.mjs";
 import { CLIENT, questionRows } from "../../docs/lib/logs/questions.mjs";
@@ -102,9 +105,9 @@ export function storyPulls(lanes, prs, pulls, repo) {
 
 /**
  * What the board should hold for each live story: { id, name, group, values, comment, story, proven }; `pulls` lists
- * every pull request, while board.show.pullRequests is on, and `proven` is whether the comment says how its lines were checked.
+ * every pull request, while board.show.pullRequests is on, `on` holds the features that are on, and `proven` is whether the comment says how its lines were checked.
  */
-export function wanted(context, { git = () => "", env = {}, pulls = null } = {}) {
+export function wanted(context, { git = () => "", env = {}, pulls = null, on = null } = {}) {
   const { config, tracked, files } = context;
   const present = new Set(tracked);
   const read = (path) => (present.has(path) ? files(path) : "");
@@ -113,7 +116,7 @@ export function wanted(context, { git = () => "", env = {}, pulls = null } = {})
   const doneChunks = [...new Set([...rows.values()].flat().filter((lane) => lane.state === "done").map((lane) => lane.chunk))];
   const prs = chunkPrs(git, config.buildOrder.done, doneChunks);
   const repo = prs.size || pulls ? repoUrl(git, env) : null;
-  const proofs = ["summary", "steps"].includes(config.board.proof) ? proofReader(config, read) : null;
+  const proofs = ["summary", "steps"].includes(config.board.proof) ? proofReader(config, read, { plain: plainProof(config, on ?? featuresOn(config, context.root), read), cited: () => namedInCode(context, { tests: true, any: true }) }) : null;
   return projectStories(context).map((story) => {
     const area = areaName(story.area?.id ?? story.id.split("-")[0].toLowerCase());
     const lanes = rows.get(story.id) ?? [];

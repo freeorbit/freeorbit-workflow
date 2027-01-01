@@ -1,6 +1,6 @@
 # A story's proof and pull requests on the board
 
-How a story's item on the board shows how the story was proven, and every pull request that built it. Design, 2026-12-20, from issue #272 and a research pass on how a story's close is proven. Every step is built: step 1 in v2.8.0, step 2 in v2.9.0, step 3 in v2.10.0, step 4 in v2.11.0, step 5 in v2.39.0, and step 6 in v2.40.0.
+How a story's item on the board shows how the story was proven, and every pull request that built it. Design, 2026-12-20, from issue #272 and a research pass on how a story's close is proven. Every step is built: step 1 in v2.8.0, step 2 in v2.9.0, step 3 in v2.10.0, step 4 in v2.11.0, step 5 in v2.39.0, step 6 in v2.40.0, and step 7 in v2.44.0.
 
 The owner's calls on 2026-12-20:
 
@@ -18,7 +18,7 @@ The item also gets the pull request link, the built screens, and the pinned comm
 
 Nothing on the board says how anyone knows the story works.
 
-- **The proof exists at chunk end, and is dropped.** `wf testdata trace --chunk` sorts each acceptance line as proven, walk, later, disputed, unproven, low, or ungated (`chunkChecks`, `features/testdata/lib/trace.mjs`). `wf done chunk` runs its gates (`features/tracks/lib/tracks.mjs`). Both only print.
+- **The proof exists at chunk end, and is dropped.** `wf testdata trace --chunk` sorts each acceptance line as proven, walk, later, disputed, unproven, low, or ungated (`chunkChecks`, now in `features/proof/lib/trace.mjs`). `wf done chunk` runs its gates (`features/tracks/lib/tracks.mjs`). Both only print.
 - **A walk leaves one word.** Its By cell becomes `walked <chunk>`, set by hand. The sign-off page's answers stay under `.cache/view/ask/`, which `wf disk` may clear, and a local page records no answerer.
 - **One pull request per story.** `chunkPrs` (`features/git/lib/prs.mjs`) takes the commit that first added the chunk's done row and reads `(#N)` from its subject. `storyPr` keeps the one of the lane finished last.
 
@@ -92,7 +92,7 @@ A pull request merged before the `Track:` rule has no line to read.
   - **No base, a warning.** In a clone of one commit it says it cannot tell, and does not fail.
   - **Not inside `wf done chunk`.** It runs `wf doc:check` before it writes the file, and the row may have moved already, so it sets `WF_CLOSING` for every check it runs, and the proof is not asked for there. Two chunks closed on one branch would each wait on the other otherwise. The next `wf doc:check`, in a hook or in CI, holds both.
   - **A cell that is no ID is said.** A row moved by hand may read `**CH-12**`, for which no file can be found.
-  - **It follows `testdata.chunkChecks`:** a failure, a warning, or nothing.
+  - **It follows `testdata.chunkChecks`:** a failure, a warning, or nothing. With no test-data spec it follows `tracks.proof`, as in [part 8](#8-with-no-test-data-spec).
 
 - **A bypass is on record**, since v2.23.0. A full check with tests only CI can run never passes on a laptop, so the chunk was closed by hand and its proof never written. `wf done chunk <id> --bypass-full-check "<reason>"` lets the full check, and no other gate, fail (`features/tracks/lib/bypass.mjs`).
   - **Who.** The signed-in `gh` user, one of `people` and an admin of the repository now, as for `wf signoffs --bypass`; in a solo project, the one person. It is settled before any check runs.
@@ -195,6 +195,24 @@ The first sign-in chunk's tests ran on stand-ins, while its runbook recorded a r
 - **Never waited on.** With none, nothing is held. A row that is there is held to be right, by the chunk's end, and by a doc:check warning in a chunk already done.
 - **What no check sees:** that the record is true, or tells of a run and not a plan, and a customer's or a tester's name. The pull request's review holds these.
 
+### 8. With no test-data spec
+
+Until v2.44.0 only testdata wrote the proof, and only while an area had a test-data spec. With testdata off, or on with no spec, `wf done chunk` passed over lines nothing showed, and how the rest were checked was written nowhere. The owner's calls on 2027-01-01: every such line is named, whatever its risk, and it is a warning by default; a project with a spec sees no change.
+
+- **One rule,** `plainProof` in `features/proof/lib/rule.mjs`: the plain rules hold unless testdata is on and an area has a spec. The gates, `wf testdata`, `wf doc:check`, the evidence page, and the board all ask it.
+- **A part of its own,** `features/proof/`, always on. It sorts the lines and writes the file for both. Testdata passes in what its spec says, so an always-on part never imports a feature.
+- **Two gates, never both:** `checksProven`, by `testdata.chunkChecks`, with a spec, and `linesProven`, by `tracks.proof`, with none. `chunkChecks` starts at `"fail"`, so reading it here would have failed chunks on the upgrade.
+- **One reading of a row.** `rowKind` and `standsAs` in `features/proof/lib/files.mjs` say what a row means, alone and with the line's latest sign-off, for the gate, doc:check, the page, and the board. A row is taken at its word, `walked` as `test` is: review holds what is typed by hand.
+- **Every line counts the same.** The step that asks for `Risk: high` tags is testdata's, so a project without it may have none.
+- **A test in any language counts,** by its folder or its name, less docs, images, fixtures, and files over 1 MB or that hold a NUL anywhere. An ID is read whole: a range is left unread, as "GM-01.2 to 4 seconds" is none, and the message says so. By its name alone only a program counts, so an `openapi-spec.yaml` shows nothing.
+- **The sign-offs are read themselves,** from the proof files of every chunk and lane of the story, the latest counting, and from the file of a whole chunk only its lanes have rows for. Of two on one day in two files an objection stands, since their order is not kept. There is no area table to mark `walked <chunk>` in, and a line signed off once is not asked for again. A row that cannot be read, by its verdict or its date, may be an objection, so the line is open until it is put right.
+- **What no test shows is typed in the chunk's own file,** under `## Lines no test shows`: `| Line | By |`, with `walk` or an open chunk. Once an area has a spec these are not read, so an open chunk's rows are moved to the area's table by hand.
+- **A line left to a chunk is that chunk's to answer,** whichever story it builds (`leftTo` in `features/proof/lib/files.mjs`), or two chunks could both close with nobody asked. Its file and its sign-offs then speak for the line too.
+- **A follow-up keeps the record.** A chunk closed by a spec has rows the plain rules cannot work out again. What a person showed stands, and a rule's test while it still cites the rule, and its table of rules is kept. A chunk end that is no follow-up does not go by them, or a row typed by hand would pass it.
+- **A follow-up is held only for what it broke.** The lines that were open when the chunk closed are a warning at `"fail"` too, since an OK would say that they are shown.
+- **Chunks done before are left alone.** `wf doc:check` looks only at what the branch closes (`features/proof/lib/gaps.mjs`, whose finding `proofcheck.mjs` uses too). There a row that shows nothing is a gap as well, so a chunk closed at `"warn"` does not pass once the project says `"fail"`.
+- **What it does not see.** The name of a test file is only a guess at what it is. A sign-off keeps no stamp of the line's words, so one reworded after still reads as checked. A file under `tests/` counts as a whole, so a comment there that names a line shows it. Client sentences still need testdata, and with no spec nothing waits on them.
+
 ## Steps
 
 1. **The `Track:` line**, built in v2.8.0. The template's forms, `wf github track`, the skill's merge with `--body-file`, `wf doctor`'s squash setting, `track.yml` and the ruleset, `wf signoffs`' line, and `--follow-up`.
@@ -203,5 +221,6 @@ The first sign-in chunk's tests ran on stand-ins, while its runbook recorded a r
 4. **The proof on the board**, built in v2.11.0. `board.proof`, the pinned comment's part with each line checked, read from the committed proof files, and a count in the delivery note, until v2.43.0. Like step 2's list, the part's try on a test board is the owner's.
 5. **A sentence for the client**, built in v2.39.0. `wf testdata sentences`, the chunk end that waits on them, doc:check's warnings, each result under its line in the pinned comment, and Python and `it.each` tests by name.
 6. **A live check**, built in v2.40.0. The `## Live checks` part, the docs `wf testdata sentences` lists, the source held to its day, and the point under the line in the pinned comment.
+7. **The proof with no test-data spec**, built in v2.44.0. `features/proof/`, `tracks.proof`, the `linesProven` gate, doc:check's look at the chunks a branch closes, and the evidence page and the board reading sign-offs across a story's chunks.
 
 Each step is a release of its own. Step 1 helps from the day it ships, and step 2 needs it for exact lists.

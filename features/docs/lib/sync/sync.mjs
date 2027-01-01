@@ -23,6 +23,7 @@ import { featuresOn } from "../../../config/lib/switches.mjs";
 import { lf, LIST_FILES, readText } from "../../../config/lib/config.mjs";
 import { configDoc, configSchema, SCHEMA_FILE } from "../../../config/lib/doc.mjs";
 import { syncLine } from "../../../config/lib/fresh.mjs";
+import { plainProof } from "../../../proof/lib/rule.mjs";
 import { indexProblems, withIndex } from "./index.mjs";
 import { BLOCK_END, BLOCK_START, rolesBlock } from "../../../config/lib/roles.mjs";
 import { withUnion } from "../logs/union.mjs";
@@ -374,7 +375,7 @@ export function syncDocs(root, config, kitDir = KIT_DOCS, { date = localToday(),
   if (orphans.length) throw new Error(`${orphans.join("; ")}: move that text into another part, or delete it`);
   const changed = [];
   // Read before it is replaced: the settings the last kit knew, so an upgrade says which are new.
-  const fresh = docs.has(SCHEMA_FILE) ? syncLine(fromDisk(root)(SCHEMA_FILE), on) : "";
+  const fresh = docs.has(SCHEMA_FILE) ? syncLine(fromDisk(root)(SCHEMA_FILE), on, plainProof(config, on, fromDisk(root))) : "";
   const rootFiles = new Set(kitDocs(kitDir).filter((name) => name.startsWith("root/")).map((name) => placeOf(config, name, kitDir).file));
   for (const [file, text] of docs) {
     const full = inside(root, file);

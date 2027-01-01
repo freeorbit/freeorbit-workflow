@@ -113,7 +113,7 @@ One key in `.workflow/config.json`, each feature `"auto"`, `true`, or `false`:
 | Feature | Requires | Skills and agents | Commands | Synced docs | Gates and checks |
 | --- | --- | --- | --- | --- | --- |
 | review | none | code-review-ledger, code-reviewer | `scan`, `ledger` refuse with a reason | the standards, `languages/`, `data-engines/`, AGENTS.md's chunk-end line | `reviewed` skips; the doctor stops wanting rubrics |
-| testdata | none | design-test-data, test-data-designer | `testdata` | test-data-process, test-data-formats, project-kinds | `checksProven` and the test-data checks skip |
+| testdata | none | design-test-data, test-data-designer | `testdata` | test-data-process, test-data-formats, project-kinds | `checksProven` gives way to the always-on `linesProven`, by `tracks.proof`, since v2.44.0; the test-data checks skip |
 | design | none | design-frames | `design` | four-steps' design step; AGENTS.md's picture rule | frame checks skip |
 | screens | design, app | screen-review, screen-reader | `screens` | four-steps' screen steps | `screenGate` skips |
 | app | none | app-testing, web-app-testing | `app`, `try` | tools.md's app part | none |

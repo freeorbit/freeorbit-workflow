@@ -611,6 +611,20 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 - Tests: `guard.test.mjs`, `unguarded.test.mjs`
 
+## features/proof/lib/
+
+- `cites.mjs`: Which tests name an ID: each test of a Rust, JavaScript, or Python file, with the comments above it, and every test file as a whole.
+- `files.mjs`: What the proof files of a project's chunks say of its acceptance lines, read together by the plain rules (rule.mjs): which file speaks for a line, each line's latest sign-off, the row that stands for…
+- `gaps.mjs`: doc:check's look at the chunks a branch moves to the done list: whether each one's proof file says how every acceptance line of its stories was shown.
+- `part.mjs`: A chunk's part of its proof file: how each acceptance line of its stories was proven, from the chunk trace (trace.mjs), each test by its name, and each walk as the owner signed it off; and the writin…
+- `plain.mjs`: What the chunk end, the evidence page, and wf testdata say of a chunk's acceptance lines by the plain rules, which hold while testdata is off or no area has a test-data spec (rule.mjs): the gate, by…
+- `rule.mjs`: The one rule for how a project's acceptance lines are proven: by its test-data spec while testdata is on and an area has one, else plainly (plain.mjs).
+- `trace.mjs`: How each acceptance line of a chunk's stories stands: shown by a test, signed off by hand, left to a later chunk, or shown by nothing.
+
+## features/proof/test/
+
+- Tests: `cites.test.mjs`, `gaps.test.mjs`, `plain.test.mjs`
+
 ## features/release/
 
 - `choose.mjs`: The release's choice page: which version, from the tags, as `wf release next` lists them, with how this kind goes out.
@@ -848,7 +862,7 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `index.mjs`: `wf testdata`: the project's test-data steps, named in `testdata.commands` in its config, run with the rest of the arguments after them.
 - `livechecks.mjs`: A chunk's live checks, the dated tries of the real thing its proof file may hold for the client (docs/lib/logs/live.mjs): where one may be written up, for `wf testdata sentences` to list, and whether…
 - `merge.mjs`: `wf testdata merge <folder> [--write]` and `wf testdata fold <file> <sibling> [--write]`: fewer test-data files, every row kept.
-- `proof.mjs`: `wf testdata proof --chunk <id>`: the chunk's part of its proof file, how each acceptance line and accepted rule of its stories was proven, from the chunk trace (trace.mjs), each test by its name, an…
+- `proof.mjs`: `wf testdata proof --chunk <id>`: the chunk's part of its proof file, how each acceptance line and accepted rule of its stories was proven, by its areas' specs, or by the plain rules while no area ha…
 - `proofcheck.mjs`: doc:check's check of the proof files: each chunk the branch moves to the done list says how every acceptance line of its stories was proven, as `wf done chunk` writes it (proof.mjs), so one closed by…
 - `prune.mjs`: `wf testdata prune <area> [--all] [--write]`: take out the check rows nothing uses.
 - `rename.mjs`: `wf testdata rename-ids [area] [--write]`: qualify each area's old IDs with its prefix, so every ID is unique across the app: R-12 becomes R-GM-12, C-41 C-GM-41, G-03 G-GM-03, and a dataset D27 DS-GM…
@@ -862,7 +876,11 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 
 ## features/testdata/test/
 
-- Tests: `budget.test.mjs`, `checks.test.mjs`, `drop.test.mjs`, `idblocks.test.mjs`, `ids.test.mjs`, `merge.test.mjs`, `owner.test.mjs`, `proof-check.test.mjs`, `proof.test.mjs`, `sentences.test.mjs`, `testdata.test.mjs`, `trace.test.mjs`
+- Tests: `budget.test.mjs`, `checks.test.mjs`, `drop.test.mjs`, `idblocks.test.mjs`, `ids.test.mjs`, `merge.test.mjs`, `no-spec.test.mjs`, `owner.test.mjs`, `proof-check.test.mjs`, `proof.test.mjs`, `sentences.test.mjs`, `specproject.mjs`, `testdata.test.mjs`, `trace.test.mjs`, `with-spec.test.mjs`
+
+## features/testdata/test/fixtures/
+
+- Fixtures: `with-spec-all-warn.txt`, `with-spec-gap.txt`, `with-spec-none.txt`
 
 ## features/tracks/
 
@@ -874,16 +892,16 @@ Every file in the kit, by folder, with what it is for: a code file's first comme
 - `evidence.mjs`: `wf evidence --chunk <id>`: one page of everything that shows a chunk works, with what is missing first: its plan, its runs of the real thing, how each acceptance line was checked, its code review, s…
 - `planprint.mjs`: `wf plan <chunk or path> [--paste]`: a plan's steps with where each stands, and what is wrong in its shape, whether or not a board shows it.
 - `signoffs.mjs`: `wf signoffs`: the questions this branch still waits on, so no merge is proposed past one (W-12).
-- `tracks.mjs`: `wf ready <track> [chunk]` and `wf done <track> [chunk]`: the facts a track needs before work starts and before its pull request, each OK, FAIL, SKIP, or BYPASS, then the judgement items for the agen…
+- `tracks.mjs`: `wf ready <track> [chunk]` and `wf done <track> [chunk]`: the facts a track needs before work starts and before its pull request, each OK, WARN, FAIL, SKIP, or BYPASS, then the judgement items for th…
 
 ## features/tracks/test/
 
-- Tests: `bypass.test.mjs`, `evidence.test.mjs`, `fixture.mjs`, `lanes.test.mjs`, `plan.test.mjs`, `signoffs-cli.test.mjs`, `signoffs.test.mjs`, `tracks.test.mjs`
+- Tests: `bypass.test.mjs`, `chunkproof.test.mjs`, `evidence.test.mjs`, `fixture.mjs`, `lanes.test.mjs`, `plan.test.mjs`, `signoffs-cli.test.mjs`, `signoffs.test.mjs`, `tracks.test.mjs`
 
 ## shared/
 
 - `annotate-kinds.json`: The kinds of box an annotated picture draws, each with its colour and word.
-- `checkresult.mjs`: A check's result as the tracks and their gates say it: OK with an optional note, FAIL with why, or SKIP with why.
+- `checkresult.mjs`: A check's result as the tracks and their gates say it: OK with an optional note, WARN or FAIL with why, or SKIP with why.
 - `dates.mjs`: Today's date as a person writes it: in this computer's time zone, and the latest anywhere on Earth.
 - `envfile.mjs`: A token for `wf board` or the team server: the environment first, then a .env at the repo root (docs/features/board-sync.md, "Token and where sync runs").
 - `files.mjs`: Writing a file so no reader sees half of it, through a temporary file and a rename; whether a path is inside a folder, as written or where its links lead; and a project's paths as the kit shows them,…

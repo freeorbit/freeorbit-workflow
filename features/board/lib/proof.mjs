@@ -3,6 +3,9 @@
 // and said in the client's words (voice.mjs). The sentence written for a line's tests (testdata's sentences.mjs), a walk's
 // note, and a walker's name go only when they pass clientChecker, and a name only when `people` lists the person; else
 // the plain words stand. A test's name never goes. A live check goes under its line, beside that, and marks nothing.
+// Where no test-data spec decides (features/proof/lib/rule.mjs), which file, row, and sign-off counts is worked out as for
+// the evidence page (features/proof/lib/files.mjs), and each line nothing shows has a row, whatever its risk; so what
+// counts, and the words, differ there.
 
 import { CHOICES } from "../../config/lib/config.mjs";
 import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
@@ -11,6 +14,7 @@ import { clientChecker, leakChecker } from "../../docs/lib/plan.mjs";
 import { lineWords, liveChecker, liveState } from "../../docs/lib/logs/live.mjs";
 import { openChunks } from "../../docs/lib/shape.mjs";
 import { riskLines } from "../../docs/lib/stories.mjs";
+import { byTest, latestWalks, lineRows, proofFiles, speaking, standing, standsAs } from "../../proof/lib/files.mjs";
 import { PROOF_SAID, PROOF_SAID_TRIED, triedLine } from "./voice.mjs";
 
 /** board.proof's values, off, summary, and steps, as the config says what each shows. */
@@ -47,28 +51,40 @@ function clientSentence(row, words, clean) {
  * its lane's place in reading order, and the row with whether its chunk's full check was bypassed. A walk counts for a row only when it is as late: a walk kept in an earlier
  * lane's file never marks a later lane's row, save for a row that says the line was walked, which names it. `high` is
  * whether the story marks the line high-risk as it reads now, and `building` whether a chunk of the story is still open.
+ * By the plain rules the row and the walk are weighed as on the evidence page (standsAs), the line's latest walk always. A
+ * line nothing shows is then no fault of a finished story, unless it is high-risk.
  */
-function sayLine({ config, clean, cleanName, isOpen }, { words, high, building }, found, kept, steps) {
+function sayLine({ config, clean, cleanName, isOpen, plain }, { words, high, building }, found, kept, steps) {
   const row = found?.row;
-  const walk = kept && found && (kept.at >= found.at || /^(walked|objected)$/i.test(row.how)) ? kept.walk : null;
+  const walk = kept && (plain || (found && (kept.at >= found.at || /^(walked|objected)$/i.test(row.how)))) ? kept.walk : null;
   const person = () => ({ ...walkerOf(config, walk?.who, cleanName), date: shortDate(walk?.date), note: steps && walk?.note && clean(asWritten(walk.note)) ? asWritten(walk.note) : "" });
   const how = String(row?.how ?? "").toLowerCase();
   const objected = () => ({ mark: "disputed", said: PROOF_SAID.objected(person()) });
+  const tested = () => ({ mark: "checked", said: found.bypassed ? PROOF_SAID.covered() : PROOF_SAID.test(steps ? clientSentence(found.sentence, words, clean) : "") });
+  const walked = () => ({ mark: "checked", said: PROOF_SAID.walked(walk ? person() : {}) });
+  const toWalk = () => ({ mark: "coming", said: PROOF_SAID.toWalk() });
+  const later = () => ({ mark: "coming", said: PROOF_SAID.later() });
+  const disputed = () => ({ mark: "disputed", said: PROOF_SAID.disputed() });
+  // Not marked high-risk, so the team chose not to check it alone. Nobody has chosen while a chunk of the story, which may
+  // test it, is open, nor for one marked high since: like anything else, nothing proved those yet.
+  const chosen = () => ({ mark: "chosen", said: PROOF_SAID.chosen() });
+  if (plain) {
+    const stands = { objected, test: tested, person: walked, walk: toWalk, disputed, later: isOpen(row?.by) ? later : null, low: !high && !building ? chosen : null }[standsAs(row, walk)];
+    return stands?.() ?? { mark: "unchecked", said: !high && !building ? PROOF_SAID.unchecked() : PROOF_SAID.notYet() };
+  }
   if (!row) return { mark: "unchecked", said: PROOF_SAID.unchecked() };
   // An objection on the sign-off page as late as the row stands over a test, as over a walk.
   if (walk?.verdict === "object") return objected();
-  if (how === "test" || how.startsWith("test of ")) return { mark: "checked", said: found.bypassed ? PROOF_SAID.covered() : PROOF_SAID.test(steps ? clientSentence(found.sentence, words, clean) : "") };
+  if (byTest(row)) return tested();
   if (how === "objected") return objected();
-  if (how === "walked") return { mark: "checked", said: PROOF_SAID.walked(walk ? person() : {}) };
-  if (how === "walk") return walk?.verdict === "done" ? { mark: "checked", said: PROOF_SAID.walked(person()) } : { mark: "coming", said: PROOF_SAID.toWalk() };
+  if (how === "walked") return walked();
+  if (how === "walk") return walk?.verdict === "done" ? walked() : toWalk();
   // Once that chunk is done, or dropped, nothing is planned any more; doc:check asks for this row to be written again.
-  if (how === "later" && isOpen(row.by)) return { mark: "coming", said: PROOF_SAID.later() };
-  if (how === "disputed") return { mark: "disputed", said: PROOF_SAID.disputed() };
+  if (how === "later" && isOpen(row.by)) return later();
+  if (how === "disputed") return disputed();
   // Walked with no `walk` row in the proof table, so the trace did not count it; someone checked it all the same.
-  if (how === "not checked" && walk?.verdict === "done") return { mark: "checked", said: PROOF_SAID.walked(person()) };
-  // Not marked high-risk, so the team chose not to check it alone. Nobody has chosen while a chunk of the story, which may
-  // test it, is open, nor for one marked high since: like anything else, nothing proved those yet.
-  if (how === "not checked" && !high && !building) return { mark: "chosen", said: PROOF_SAID.chosen() };
+  if (how === "not checked" && walk?.verdict === "done") return walked();
+  if (how === "not checked" && !high && !building) return chosen();
   return { mark: "unchecked", said: PROOF_SAID.notYet() };
 }
 
@@ -90,8 +106,10 @@ export function unprovenLine(want, { writes = true } = {}) {
 /**
  * A reader of the proof files for every story of one run: each file read and split once, whatever number
  * of stories its chunk has, and clientChecker built once, with the build order's open chunks. `read` gives a tracked file's text, or "".
+ * `plain` says that no test-data spec decides, and `cited` then gives the IDs the project's tests name now, asked for only once a story needs it;
+ * `told` is then each line's rows, its latest sign-off, and its live checks, in every chunk's file, as files.mjs reads them.
  */
-export function proofReader(config, read) {
+export function proofReader(config, read, { plain = false, cited = () => new Set() } = {}) {
   const prefixes = config.areas.map((area) => area.prefix).filter(Boolean);
   const refused = clientChecker(prefixes);
   const leak = leakChecker(prefixes);
@@ -106,31 +124,29 @@ export function proofReader(config, read) {
   const open = openChunks(read(config.buildOrder.file));
   // A name is one `people` lists, so only what cannot be a name is refused: DeShawn is no component.
   const cleanName = (text) => leak(text) === null && !/[<>{}@_\d]/.test(text);
-  return { config, file, live: liveChecker(config), clean: (text) => refused(text) === null, cleanName, isOpen: (chunk) => open.has(chunk) };
+  let named = null;
+  let all = null;
+  const told = () => {
+    if (!all) {
+      const files = proofFiles(config, [read(config.buildOrder.done), read(config.buildOrder.file)], read);
+      // By the line, so a story looks up its own: a project has as many files as it has chunks.
+      const tries = new Map();
+      for (const file of files) for (const row of file.live) tries.set(row.id, [...(tries.get(row.id) ?? []), { row, file }]);
+      all = { speaks: speaking(files), rows: lineRows(files), walks: latestWalks(files), tries };
+    }
+    return all;
+  };
+  return { config, file, plain, told, cited: (id) => (named ??= cited()).has(id), live: liveChecker(config), clean: (text) => refused(text) === null, cleanName, isOpen: (chunk) => open.has(chunk) };
 }
 
 /**
  * How each acceptance line a story still promises was checked: { lines: [{ id, mark, said, tried }] }, from the proof files of its `lanes`' chunks, through proofReader's `reader`, or null while none names one of
- * its lines. A later lane's row for a line replaces an earlier one's, with its own file's sentence, done lanes first, and a line's latest walk is
+ * its lines. With a test-data spec, a later lane's row for a line replaces an earlier one's, with its own file's sentence, done lanes first, and a line's latest walk is
  * kept. `said` is plain text, and `tried` its newest live check, in any of the files, "" with none or while the line is
- * disputed, since a try that passed would argue with it.
+ * disputed, since a try that passed would argue with it. By the plain rules see plainWords.
  */
 export function storyProof(reader, story, lanes, mode) {
-  const rows = new Map();
-  const walks = new Map();
-  const tries = new Map();
-  // Done lanes in the done list's order, then open ones: a lane still open is the newest, if it has a file at all.
-  const ordered = [...lanes.filter((lane) => lane.state === "done"), ...lanes.filter((lane) => lane.state !== "done")];
-  [...new Set(ordered.map((lane) => lane.chunk))].forEach((chunk, at) => {
-    const found = CHUNK_ID.test(chunk) ? reader.file(chunk) : null;
-    if (!found) return;
-    for (const [id, row] of found.rows) rows.set(id, { row, at, bypassed: found.bypassed, sentence: found.sentences.get(id) });
-    for (const [id, walk] of found.walks) if (!walks.has(id) || walk.date >= walks.get(id).walk.date) walks.set(id, { walk, at });
-    for (const row of found.live) {
-      if (!tries.has(row.id)) tries.set(row.id, []);
-      tries.get(row.id).push(row);
-    }
-  });
+  const { rows, walks, tries } = reader.plain ? plainWords(reader, story, mode) : laneWords(reader, lanes);
   const live = story.acceptance.filter((line) => !line.removed);
   if (!live.some((line) => rows.has(line.id))) return null;
   const high = new Set(riskLines(story).high.map((line) => line.id));
@@ -142,4 +158,42 @@ export function storyProof(reader, story, lanes, mode) {
     return { id: line.id, mark, said: (tried && PROOF_SAID_TRIED.get(said)) || said, tried };
   });
   return { lines };
+}
+
+/** What the files of a story's lanes say, as { rows, walks, tries }, each by line ID: the later lane's row, and the latest walk. */
+function laneWords(reader, lanes) {
+  const rows = new Map();
+  const walks = new Map();
+  const tries = new Map();
+  // Done lanes in the done list's order, then open ones: a lane still open is the newest, if it has a file at all.
+  const ordered = [...lanes.filter((lane) => lane.state === "done"), ...lanes.filter((lane) => lane.state !== "done")];
+  [...new Set(ordered.map((lane) => lane.chunk))].forEach((chunk, at) => {
+    const found = CHUNK_ID.test(chunk) ? reader.file(chunk) : null;
+    if (!found) return;
+    for (const row of found.live) tries.set(row.id, [...(tries.get(row.id) ?? []), row]);
+    for (const [id, row] of found.rows) rows.set(id, { row, at, bypassed: found.bypassed, sentence: found.sentences.get(id) });
+    for (const [id, walk] of found.walks) if (!walks.has(id) || walk.date >= walks.get(id).walk.date) walks.set(id, { walk, at });
+  });
+  return { rows, walks, tries };
+}
+
+/**
+ * The same by the plain rules, as the evidence page has it: from every chunk that builds the story or that a line was left
+ * to, a row that shows nothing giving way to a test the code names now, unless the line was signed off. The live checks,
+ * shown only in steps, are those in any file that speaks for a line of the story.
+ */
+function plainWords(reader, story, mode) {
+  const { speaks, rows: every, walks, tries } = reader.told();
+  const ids = story.acceptance.filter((line) => !line.removed).map((line) => line.id);
+  const rows = new Map();
+  const signed = new Map(ids.filter((id) => walks.has(id)).map((id) => [id, { walk: walks.get(id) }]));
+  // Without a row for any line there is nothing to say yet, and no need to look in the code.
+  for (const id of ids.some((each) => every.has(each)) ? ids : []) {
+    const last = every.get(id)?.last;
+    const found = byTest(last?.row) || walks.has(id) ? last : standing(every.get(id), reader.cited(id) ? "the code" : "");
+    if (found) rows.set(id, { row: found.row, bypassed: Boolean(found.file?.bypassed), sentence: found.file?.sentences.get(id) });
+  }
+  const shown = ({ file }) => ids.some((id) => speaks(file, id));
+  const tried = mode === "steps" ? ids.filter((id) => tries.has(id)).map((id) => [id, tries.get(id).filter(shown).map(({ row }) => row)]) : [];
+  return { rows, walks: signed, tries: new Map(tried) };
 }

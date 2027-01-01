@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -38,4 +38,14 @@ test("a page that is no chunk's sign-off keeps no walk", () => {
   const escaped = recordAnswers(root, config, page({ chunk: "../../../CLAUDE" }), record, "2026-12-21");
   assert.match(escaped[0], /the walks: not recorded: "\.\.\/\.\.\/\.\.\/CLAUDE" is not a chunk's id/, "a page's chunk names no path outside the folder");
   assert.ok(!existsSync(join(root, "docs/log/proof")));
+});
+
+test("a walk is not kept through a link that leads out of the project", { skip: process.platform === "win32" && "Windows lets only some users make a link" }, () => {
+  const [root, away] = [mkdtempSync(join(tmpdir(), "wf-walks-")), mkdtempSync(join(tmpdir(), "wf-away-"))];
+  writeFileSync(join(away, "mine.txt"), "my own settings\n");
+  mkdirSync(join(root, "docs/log/proof"), { recursive: true });
+  symlinkSync(join(away, "mine.txt"), join(root, "docs/log/proof/37d-fe.md"));
+  const [said] = recordAnswers(root, config, page(), { submitted: "2026-12-20T09:30:00Z", answers: { "GM-06.3": { choice: "done" } } }, "2026-12-21");
+  assert.match(said, /^the walks: not recorded: docs\/log\/proof\/37d-fe\.md leads out of the project/);
+  assert.equal(readFileSync(join(away, "mine.txt"), "utf8"), "my own settings\n");
 });

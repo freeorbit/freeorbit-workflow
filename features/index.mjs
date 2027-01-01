@@ -101,7 +101,7 @@ export const ALWAYS_ON = {
   skills: ["commit", "pull-request", "handoff", "handoff-resume", "doc-find", "workflow-config", "workflow-init", "workflow-doctor", "ask-page"],
   agents: [],
   docs: ["ai-tools", "asking", "branches", "build-order", "efficiency", "four-steps", "ids", "overview", "tools", "writing-docs", "root/AGENTS", "root/CLAUDE"],
-  gates: ["onBranch", "quickPaths", "quickCheck", "fullCheck", "docCheck", "signoffs", "chunkNamed", "followUpDone", "rowFound", "waitsDone", "planned", "contractCheck", "contractBreaking", "idClashes", "modelMatches"],
+  gates: ["onBranch", "quickPaths", "quickCheck", "fullCheck", "docCheck", "signoffs", "chunkNamed", "followUpDone", "rowFound", "waitsDone", "planned", "linesProven", "contractCheck", "contractBreaking", "idClashes", "modelMatches"],
   config: ["project", "team", "kind", "people", "roles", "scopes", "areas", "decisions", "docs", "ids", "stories", "buildOrder", "logs", "efficiency", "decisionTopics", "design", "github", "tracks", "check", "lanes", "branches", "commits", "ai", "hooks", "growth", "extensions", "features", "ask"],
 };
 

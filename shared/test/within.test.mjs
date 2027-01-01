@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path, { join } from "node:path";
 import { test } from "node:test";
 
-import { below, realWithin, realWithinOf, relativeInside, within } from "../files.mjs";
+import { below, changeInside, realWithin, realWithinOf, relativeInside, within } from "../files.mjs";
 
 // [folder, path, within, below]: one row for each edge the kit's checks once disagreed on.
 const POSIX = [
@@ -176,4 +176,25 @@ test("realWithin follows links: one that stays inside is the file it leads to, o
   // The folder is followed too, so a link to the project is the project.
   symlinkSync(root, join(away, "link-to-p"));
   assert.equal(realWithin(join(away, "link-to-p"), join(root, "docs", "a.md")), join(root, "docs", "a.md"));
+});
+
+test("changeInside gives a file its new text, makes one that is not there, and leaves one alone when told to", () => {
+  const { root } = project();
+  assert.equal(changeInside(root, "docs/a.md", (text) => `${text}b`), true);
+  assert.equal(changeInside(root, "docs/log/new.md", (text) => `[${text}]`), true);
+  assert.equal(changeInside(root, "docs/gone.md", () => null), false);
+  assert.deepEqual([readFileSync(join(root, "docs/a.md"), "utf8"), readFileSync(join(root, "docs/log/new.md"), "utf8"), existsSync(join(root, "docs/gone.md"))], ["ab", "[]", false]);
+});
+
+test("changeInside neither reads nor writes through a link that leads out or nowhere, and follows one that stays inside", links, () => {
+  const { root, away } = project();
+  symlinkSync(join(root, "docs", "a.md"), join(root, "in.md"));
+  symlinkSync(join(away, "secret.md"), join(root, "out.md"));
+  symlinkSync(away, join(root, "outdir"));
+  symlinkSync(join(away, "gone.md"), join(root, "dangling.md"));
+  const seen = [];
+  for (const path of ["out.md", "outdir/secret.md", "outdir/new.md", "dangling.md"]) assert.throws(() => changeInside(root, path, (text) => (seen.push(text), "x")), /leads out of the project, or to nothing, by a link/, path);
+  assert.deepEqual([seen, readFileSync(join(away, "secret.md"), "utf8"), existsSync(join(away, "new.md")), existsSync(join(away, "gone.md"))], [[], "s", false, false]);
+  changeInside(root, "in.md", () => "c");
+  assert.equal(readFileSync(join(root, "docs/a.md"), "utf8"), "c");
 });

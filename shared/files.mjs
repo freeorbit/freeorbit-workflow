@@ -2,7 +2,7 @@
 // rename; whether a path is inside a folder, as written or where its links
 // lead; and a project's paths as the kit shows them, with /.
 
-import { lstatSync, mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { rename, rm, writeFile } from "node:fs/promises";
 import nodePath, { relative, sep } from "node:path";
 
@@ -172,4 +172,19 @@ export function writeInside(root, path, text) {
   if (realWithin(root, dir, { below: true, missing: true }) === null) throw new Error(`${projectPath(root, dir)} leads out of the project, so ${nodePath.basename(file)} is not written there`);
   mkdirSync(dir, { recursive: true });
   writeWhole(file, text);
+}
+
+/**
+ * Change a text file the project keeps, at `path` from its root, its folders made: `change` gets its text, "" when there is
+ * none, and gives the new one, or null to leave it as it is. A branch can commit the file, or a folder above it, as a link:
+ * one that leads out of the project is refused, before what it leads to is read. Whether it was written.
+ */
+export function changeInside(root, path, change) {
+  const file = realWithin(root, nodePath.join(root, path), { below: true, missing: true });
+  if (file === null) throw new Error(`${path} leads out of the project, or to nothing, by a link, so it is neither read nor written; take the link out, then run this again`);
+  const text = change(there(file) ? readFileSync(file, "utf8") : "");
+  if (text === null) return false;
+  mkdirSync(nodePath.dirname(file), { recursive: true });
+  writeFileSync(file, text);
+  return true;
 }

@@ -23,6 +23,10 @@ import { cellsOf, isSeparator } from "../../docs/lib/table.mjs";
 import { branchNames, runGit, trackedPrs } from "../../git/lib/prs.mjs";
 import { repoUrl } from "../../git/lib/remote.mjs";
 import { hooks } from "../../index.mjs";
+import { latestWalks, proofFiles, rowKind, standsAs } from "../../proof/lib/files.mjs";
+import { NOTHING_CITES } from "../../proof/lib/part.mjs";
+import { closedRows, liveRows, lostSince, misreadOn, objectedOn } from "../../proof/lib/plain.mjs";
+import { plainProof } from "../../proof/lib/rule.mjs";
 import { latestToday, localToday } from "../../../shared/dates.mjs";
 import { writeInside } from "../../../shared/files.mjs";
 import { mergeBase } from "../../../shared/process.mjs";
@@ -145,17 +149,17 @@ const sourceLink = (ctx, source) => {
   return ctx.tracked.includes(path) ? ctx.link(path, at) : plain(source, 200);
 };
 
-/** How a proof row's words sort: checked by a test or a person, left to a later chunk, of low risk, or still wanting. */
-function sortOf({ how, by }, walk, isDone) {
-  const word = how.toLowerCase();
-  // An objection on the sign-off page stands over a test.
-  if (walk?.verdict === "object" || word === "objected") return "objected";
-  if (word === "test" || word.startsWith("test of ")) return "test";
-  if (word === "walked" || (word === "walk" && walk?.verdict === "done")) return "person";
-  if (word === "walk") return "walk";
-  if (word === "later") return isDone(by) ? "overdue" : "later";
-  if (word === "disputed") return "disputed";
-  return word === "not checked" ? "low" : "unproven";
+/**
+ * How a proof row's words sort: checked by a test or a person, left to a later chunk, of low risk, or still wanting. By the
+ * plain rules `walk` is the line's latest sign-off in any chunk, so one given since the row was written counts, over an
+ * objection too.
+ */
+function sortOf(row, walk, isDone, plainRules) {
+  // By a spec the row says it, but for an objection, which stands over a test, and a walk signed off since.
+  const bySpec = () => (walk?.verdict === "object" ? "objected" : rowKind(row) === "walk" && walk?.verdict === "done" ? "person" : rowKind(row));
+  const kind = plainRules ? standsAs(row, walk) : bySpec();
+  if (kind === "later") return isDone(row.by) ? "overdue" : "later";
+  return kind === "nothing" ? "unproven" : kind;
 }
 
 const SORTED = {
@@ -166,43 +170,78 @@ const SORTED = {
   overdue: (ids) => `Say how ${ids} was checked: it was left to a chunk that is now done`,
 };
 
-/** How each acceptance line of the chunk's stories was checked, from its proof file, with what test data still holds. */
+/** By the plain rules a sign-off may be in any chunk's file, so an objection's is named; a line may be left to a later chunk, and why a row does not do that is said; and a chunk a line was left to may be dropped, not done. */
+const PLAIN_SORTED = {
+  ...SORTED,
+  unproven: (_, ctx, each, why) => `Prove ${each.map((id) => (why(id) ? `${id} (${why(id)})` : id)).join(", ")}, which nothing shows yet: a test that names it, a walk by hand, or a row that leaves it to a later open chunk`,
+  misread: (_, ctx, each) => each.map((id) => `Put right ${misreadOn({ id, walk: ctx.latest.get(id) })}`),
+  objected: (_, ctx, each) => objectedOn(each.map((id) => ({ id, walk: ctx.latest.get(id) }))).map(({ ids, page }) => `Settle ${ids}, which someone objected to on ${page}, then have it signed off again there, or on a later day`),
+  overdue: (ids) => `Say how ${ids} was checked: it was left to a chunk that is not open now`,
+};
+
+/** The lines the proof file has wrong as the code is now, or lacks: how each is shown, and the chunk one is left to. A test that only moved is no such change. */
+function outOfDate(live, kept) {
+  const said = (row) => row && (row.how === "later" ? `later ${row.by}` : row.how);
+  return [...live].filter(([id, row]) => said(row) !== said(kept.get(id))).map(([id]) => id);
+}
+
+/**
+ * How each acceptance line of the chunk's stories was checked, from its proof file, with what test data still holds. By
+ * the plain rules (features/proof/lib/rule.mjs), a chunk still open or closed on this branch is read from the code as it is
+ * now, in `ctx.live`, since its file is written only as wf done passes. One closed before is read from its file, in
+ * `ctx.record`, save for a line its file says nothing shows, which a test, or another chunk, may show since; `ctx.lost` is
+ * the lines its file says were shown, and nothing shows any more.
+ */
 function checksPart(ctx, held) {
   const title = "Checks";
-  const { rows, walks, sentences, bypasses } = ctx.proof;
+  const { live, plainRules } = ctx;
+  const { rows: kept, walks: own, sentences, bypasses } = ctx.proof;
+  const rows = live ?? ctx.record ?? kept;
+  // The rows as the code is now go by the latest sign-offs already, all but one that cannot be read, which is named as such.
+  const walks = live ? new Map([...ctx.latest].filter(([, walk]) => walk.bad)) : plainRules ? ctx.latest : own;
   const lines = ctx.lines.map((line) => ({ ...line, row: rows.get(line.id), walk: walks.get(line.id) }));
   const skipped = bypasses.map((each) => `The full check was bypassed by ${each.who} on ${each.date}: ${each.reason}`);
   const note = skipped.length ? ` ${skipped.join(" ")}` : "";
-  const walked = [...walks].filter(([id]) => !ctx.lines.some((line) => line.id === id));
+  const walked = [...own].filter(([id]) => !ctx.lines.some((line) => line.id === id));
   // A walk is kept as it is signed off, before the rest of the file is written.
-  const objected = [...walks].filter(([, walk]) => walk.verdict === "object").map(([id]) => id);
-  const none = (why, todo = []) => ({ title, said: `${why}${note}`, todo: [...(objected.length ? [SORTED.objected(listed(objected))] : []), ...todo, ...(held?.todo ?? [])], body: [plain(`${why}${note}`, 900), ...(walks.size ? ["", ...walkTable(walks)] : [])] });
+  const objected = [...own].filter(([, walk]) => walk.verdict === "object").map(([id]) => id);
+  const words = plainRules ? PLAIN_SORTED : SORTED;
+  const none = (why, todo = []) => ({ title, said: `${why}${note}`, todo: [...(objected.length ? [SORTED.objected(listed(objected))] : []), ...todo, ...(held?.todo ?? [])], body: [plain(`${why}${note}`, 900), ...(own.size ? ["", ...walkTable(own)] : [])] });
   if (!lines.length) return none(ctx.stories.length ? "Its stories have no acceptance lines to check." : "It builds no story, so there is no acceptance line to check.");
-  if (!rows.size) {
-    if (!ctx.on.has("testdata")) return none("How its lines were checked is not kept while test data is off.");
-    if (held?.none) return none("How its lines were checked is not kept, with no test-data spec in this project.");
-    return ctx.closed ? none("How its lines were checked was never written down.", [`Write down how its lines were checked: npx wf testdata proof --chunk ${ctx.chunk}`]) : none("How its lines were checked is written down once npx wf done chunk passes.");
-  }
+  if (!rows.size && !plainRules) return ctx.closed ? none("How its lines were checked was never written down.", [`Write down how its lines were checked: npx wf testdata proof --chunk ${ctx.chunk}`]) : none("How its lines were checked is written down once npx wf done chunk passes.");
   const sorted = new Map();
   for (const line of lines) {
-    const kind = line.row ? sortOf(line.row, line.walk, ctx.isDone) : "added";
+    const kind = line.row ? sortOf(line.row, line.walk, ctx.isDone, plainRules) : plainRules && line.walk ? standsAs(null, line.walk) : "added";
     if (!sorted.has(kind)) sorted.set(kind, []);
     sorted.get(kind).push(line.id);
   }
   const count = (kind) => sorted.get(kind)?.length ?? 0;
   const checked = count("test") + count("person");
   const by = [count("test") && `${count("test")} by a test`, count("person") && `${count("person")} by a person`].filter(Boolean).join(" and ");
-  const rest = [count("later") && `${count("later")} left to a later chunk`, count("low") && `${count("low")} of low risk, which nothing checked`, count("added") && `${count("added")} not in the record, as one added since`].filter(Boolean);
+  // With no row at all, the chunk was closed before its proof was kept: that is not known, and nothing is missing for it.
+  const unknown = plainRules && !live && !kept.size;
+  const rest = [count("later") && `${count("later")} left to a later chunk`, count("low") && `${count("low")} of low risk, which nothing checked`, !unknown && count("added") && `${count("added")} not in the record, as one added since`].filter(Boolean);
+  const tally = `${checked} of ${plural(lines.length, "promise")} checked${by ? `: ${by}` : ""}.${rest.length ? ` ${rest.join(", ")}.` : ""}`;
+  // What the plain rules say of why nothing shows a line is in its row, unless that is all there is to say.
+  const why = (id) => { const by = asWritten(rows.get(id)?.by); return by.startsWith(NOTHING_CITES) ? "" : by; };
+  // By the plain rules each line is named, since the terminal shows no table of them to look in.
+  const names = (each) => (plainRules ? each.join(", ") : listed(each));
+  const stale = live && (ctx.closed || kept.size) ? outOfDate(live, kept) : [];
   return {
     title,
-    said: `${checked} of ${plural(lines.length, "promise")} checked${by ? `: ${by}` : ""}.${rest.length ? ` ${rest.join(", ")}.` : ""}${note}`,
-    todo: [...Object.entries(SORTED).filter(([kind]) => count(kind)).map(([kind, words]) => words(listed(sorted.get(kind)))), ...(held?.todo ?? [])],
+    said: `${unknown ? `${checked ? `${tally} ` : ""}Not known: how its lines were checked was not written down when it was closed.` : tally}${note}`,
+    todo: [
+      ...Object.entries(words).filter(([kind]) => count(kind)).flatMap(([kind, say]) => say(names(sorted.get(kind)), ctx, sorted.get(kind), why)),
+      ...(ctx.lost.length ? [`Prove ${names(ctx.lost)}, which nothing shows any more, though ${ctx.proofFile} says what did when the chunk closed`] : []),
+      ...(stale.length ? [`Write down how ${kept.size ? `${listed(stale)} ${stale.length === 1 ? "is" : "are"} checked now` : "its lines were checked"}: npx wf done chunk ${ctx.chunk}${kept.size ? " again" : ""}, and commit ${ctx.proofFile}`] : []),
+      ...(held?.todo ?? []),
+    ],
     body: [
-      ctx.link(ctx.proofFile),
-      "",
+      // By the plain rules there may be no file yet to open.
+      ...(ctx.read(ctx.proofFile) ? [ctx.link(ctx.proofFile), ""] : []),
       ...table(["Line", "What it promises", "How", "By", "What the client reads"], lines.map(({ id, text, row, walk }) => {
         const said = asWritten(sentences.get(id)?.sentence ?? "");
-        return [id, text, row?.how ?? "not in the record", walk ? [walk.verdict, walk.who, walk.date, asWritten(walk.note)].filter(Boolean).join(", ") : asWritten(row?.by ?? ""), said.startsWith(REREAD) ? "" : said].map((each) => plain(each, 400));
+        return [id, text, row?.how ?? "not in the record", walk?.bad ? `its sign-off in ${walk.chunk}'s file ${walk.bad}` : walk ? [walk.verdict, walk.who, walk.date, plainRules ? `in ${walk.chunk}` : "", asWritten(walk.note)].filter(Boolean).join(", ") : asWritten(row?.by ?? ""), said.startsWith(REREAD) ? "" : said].map((each) => plain(each, 400));
       })),
       ...(walked.length ? ["", ...walkTable(new Map(walked))] : []),
       ...skipped.flatMap((each) => ["", `**${plain(each, 800)}**`]),
@@ -254,25 +293,40 @@ function gather(context, chunk, { git, on, env }) {
   const closed = Boolean(findChunk([done], chunk));
   const doneIds = new Set(chunkRows(done).map((each) => chunkId(each.chunk)));
   const stories = storiesIn(row.stories);
-  const lines = projectStories(context).filter((story) => stories.includes(story.id) && !story.removed).flatMap((story) => story.acceptance.filter((line) => !line.removed));
   const proofFile = proofPath(config, chunk);
-    const branch = git(["branch", "--show-current"]).trim();
-  const parted = branch && branch !== config.design.base ? mergeBase(root, config.design.base) : "";
+  const branch = git(["branch", "--show-current"]).trim();
+  const from = mergeBase(root, config.design.base);
+  const parted = branch && branch !== config.design.base ? from : "";
   // The base's own history as far as this branch holds it, which a merge of the base into the branch does not hide, and
   // which agrees with the files read here.
   const { commits, since } = trackedAt(git, chunk, parted || "HEAD");
   const base = laneOf(chunk)?.base ?? chunk;
+  const closedHere = closed && Boolean(from) && !findChunk([textAt(root, from, config.buildOrder.done)], chunk);
   // Its own branch is named for it, or is the one that closes it.
-  const mine = Boolean(parted) && (branchNames(branch, chunk) || (closed && !findChunk([textAt(root, parted, config.buildOrder.done)], chunk)));
+  const mine = Boolean(parted) && (branchNames(branch, chunk) || closedHere);
+  const plainRules = plainProof(config, on, read);
+  const proof = readProofFile(read(proofFile), chunk);
+  // By the plain rules: every chunk's file, and the latest sign-off of each line.
+  const proofs = plainRules ? proofFiles(config, [done, read(config.buildOrder.file)], read) : [];
+  const latest = latestWalks(proofs);
+  // Each line as the code is now, while the chunk is this branch's to finish.
+  const live = plainRules && (!closed || closedHere) ? (liveRows(context, chunk, read)?.rows ?? null) : null;
+  // The lines of its stories, and by the plain rules those another chunk left to it, which its rows name too.
+  const asked = plainRules ? (live ?? proof.rows) : new Map();
+  const lines = projectStories(context).filter((story) => !story.removed).flatMap((story) => story.acceptance.filter((line) => !line.removed && (stories.includes(story.id) || asked.has(line.id))));
+  const openIds = openChunks(read(config.buildOrder.file));
   return {
     ...context, on, git, env, chunk, row, closed, stories,
     // A lane that is done may leave steps to one that is not.
-    whole: closed && !openChunks(read(config.buildOrder.file)).has(base),
+    whole: closed && !openIds.has(base),
     waiting: !closed && /^waiting\b/i.test(row.status),
-    lines, proofFile, proof: readProofFile(read(proofFile), chunk), branch, mine, since, commits,
+    lines, proofFile, proof, plainRules, live, latest,
+    record: plainRules && !live ? closedRows(context, chunk, { files: proofs, walks: latest, ids: lines.map((line) => line.id) }) : null,
+    lost: plainRules && closed && !live ? lostSince(context, chunk, read) : [],
+    branch, mine, since, commits,
     // Whether this branch has work of its own to review.
     ahead: Boolean(parted) && Boolean(git(["log", "-1", "--format=%H", `${parted}..HEAD`]).trim()),
-    isDone: (id) => doneIds.has(id), read, link: (path, at = "") => fileLink(path, posix.relative(FOLDER, "."), path, at),
+    isDone: (id) => (plainRules ? !openIds.has(id) : doneIds.has(id)), read, link: (path, at = "") => fileLink(path, posix.relative(FOLDER, "."), path, at),
   };
 }
 
@@ -299,6 +353,9 @@ export function evidenceParts(ctx) {
 const statusOf = ({ closed, row }) => (closed ? "Done." : `Not done yet: ${row.status || row.group}.`);
 const noneMissing = ({ closed }) => (closed ? "Nothing is missing that the repository can show." : "Nothing is missing so far that the repository can show.");
 
+/** The most characters of one thing still missing: by the plain rules it names every line, and a long list cut short would lose what to do. */
+const longest = ({ plainRules }) => (plainRules ? 4000 : 500);
+
 /** The page as Markdown. */
 export function evidencePage(ctx, { parts, off, todo }, { today, head }) {
   const { row, chunk } = ctx;
@@ -309,7 +366,7 @@ export function evidencePage(ctx, { parts, off, todo }, { today, head }) {
     "## At a glance",
     [...parts.map((part) => `- **${part.title}.** ${plain(part.said, 900)}`), ...(off.length ? [`- **Off in this project.** ${off.join(", ")}.`] : [])].join("\n"),
     "## Still missing",
-    todo.length ? todo.map((each) => `- ${plain(each, 500)}`).join("\n") : noneMissing(ctx),
+    todo.length ? todo.map((each) => `- ${plain(each, longest(ctx))}`).join("\n") : noneMissing(ctx),
     "## For the team",
     ...parts.map((part) => `### ${part.title}\n\n${part.body.join("\n").trim() || plain(part.said, 900)}`),
   ].join("\n\n")}\n`;
@@ -324,7 +381,7 @@ function lanesPage(chunk, pages, today) {
       `## [${plain(`${ctx.chunk}${ctx.row.title ? `: ${ctx.row.title}` : ""}`, 200)}](${ctx.chunk}.md)`,
       plain(statusOf(ctx), 100),
       made.parts.map((part) => `- **${part.title}.** ${plain(part.said, 900)}`).join("\n"),
-      todo.length ? `Still missing:\n\n${todo.map((each) => `- ${plain(each, 500)}`).join("\n")}` : noneMissing(ctx),
+      todo.length ? `Still missing:\n\n${todo.map((each) => `- ${plain(each, longest(ctx))}`).join("\n")}` : noneMissing(ctx),
     ].join("\n\n")),
   ].join("\n\n")}\n`;
 }

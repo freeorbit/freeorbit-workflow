@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { merge, project } from "../../config/lib/config.mjs";
 import { problems } from "../lib/check.mjs";
+import { BY_HAND } from "../lib/logs/proof.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { ALL_ON, withFeatures } from "../lib/sync/featureblocks.mjs";
 import { fromDisk, planDocs, syncDocs } from "../lib/sync/sync.mjs";
@@ -172,6 +173,21 @@ test("a project with every feature on plans the docs it planned before the marke
   const now = planDocs(config, fromDisk(root), join(KIT, "sync"), ALL_ON).docs;
   assert.deepEqual([...now.keys()].sort(), [...before.keys()].sort());
   for (const [file, text] of now) assert.equal(text, before.get(file), file);
+});
+
+test("with testdata off the chunk end says what shows an acceptance line without naming wf testdata, and with it on it says both ways", () => {
+  const doc = (name, on) => withFeatures(readFileSync(join(KIT, "sync", "workflow", `${name}.md`), "utf8"), on);
+  const off = new Set(FEATURE_IDS.filter((id) => id !== "testdata"));
+  for (const name of ["four-steps", "writing-docs", "code-standards"]) assert.doesNotMatch(doc(name, off), /wf testdata|its test data|#with-no-test-data-spec/, name);
+  const rows = [
+    // [the features on, what the chunk end points at, the heading the plain rules are under]
+    [off, "[Acceptance lines proven](#acceptance-lines-proven)", "### Acceptance lines proven\n\n`npx wf evidence"],
+    [ALL_ON, "[With no test-data spec](#with-no-test-data-spec)", "#### With no test-data spec\n\n`npx wf evidence"],
+  ];
+  for (const [on, link, heading] of rows) {
+    const text = doc("four-steps", on);
+    for (const part of [link, heading, "`tracks.proof` says", `\`## ${BY_HAND}\``]) assert.ok(text.includes(part), part);
+  }
 });
 
 test("a numbered step dropped with its feature leaves the rest counted from 1", () => {

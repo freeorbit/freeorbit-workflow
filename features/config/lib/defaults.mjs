@@ -120,6 +120,7 @@ export const DEFAULTS = {
     commands: {},
     // The project's own rule categories, each { name, use }, after the kit's.
     categories: [],
+    // While an area has a test-data spec; with none, tracks.proof decides.
     // At wf done chunk, an acceptance line the chunk end holds (see chunkScope), or a product, safety, or untyped rule, proven by nothing: "fail", "warn", or "off". Craft rules are not gated.
     // The same for doc:check, when the branch finishes a chunk whose proof file leaves out an acceptance line.
     chunkChecks: "fail",
@@ -417,6 +418,9 @@ export const DEFAULTS = {
     notQuick: ["docs/**/test-data/**"],
     // Whether a chunk's work beyond its stories is planned first: "off", "suggest", or "mandatory", a plan or a reason for none.
     plan: "suggest",
+    // At wf done chunk, an acceptance line no test and no person shows: "off", "warn", or "fail". It works only while
+    // testdata is off or no area has a test-data spec; with one, testdata.chunkChecks decides.
+    proof: "warn",
   },
   check: {
     // The project's checks for wf check, in order: { name, command, slow?, paths? }; a slow step runs only with --all,
@@ -629,6 +633,8 @@ export const REASONS = {
   "tracks.notQuick": "A test-data spec is a doc, but the generator's stamp test reads it, so a one-cell edit there failed the full check (2026-11-10, Freeorbit PR #94); such a change takes the chunk track.",
   "tracks.plan":
     "Work on a live system was planned with nothing asking for it, and a chunk of stories alone never needed a plan, so it is offered where it helps and a reason always passes (docs/features/chunk-evidence.md, 2026-12-31).",
+  "tracks.proof":
+    "With testdata off, or on with no spec, how a chunk's lines were checked was written nowhere and nothing said so. Such a project was never told to name its lines in its tests, so its first chunk end may name nearly all of them: that is said, and holds nothing until the project asks for it (2027-01-01).",
   "tracks.quickPaths":
     "Docs, tools, and the workflow's own files change no story or screen, so a fix there needs no chunk start, review, or screen check; anything else is a chunk.",
   "check.steps": "Each project's checks differ by stack, so the kit runs the list and the project names its steps; slow ones wait for --all so a check while working stays quick.",

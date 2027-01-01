@@ -81,7 +81,7 @@ Feature-switches' phase 1, on today's layout. After it, each feature has a switc
 ### 1C. Commands, gates, skills, and agent files follow the switch
 
 - **Commands.** `wf scan`, `ledger`, `testdata`, `design`, `screens`, `app`, `try`, `release`, `ask`, `team`, `board`, and their `choose` pages refuse with the reason when their feature is off.
-- **Gates.** `reviewed`, `checksProven`, and `screenGate` skip with the reason; doc:check's frame, test-data, and board checks skip.
+- **Gates.** `reviewed`, `checksProven`, and `screenGate` skip with the reason (since v2.44.0, `linesProven` stands in for `checksProven`); doc:check's frame, test-data, and board checks skip.
 - **Skills.** Each skill of a switchable feature starts with `npx wf features check <id>`, and stops with the reason when it is off.
 - **ai:sync.** OpenCode and Codex get only the skills of features that are on.
 - **Off with open items.** The doctor warns for a feature turned off with open items, such as an open ledger finding or an unanswered ask page.

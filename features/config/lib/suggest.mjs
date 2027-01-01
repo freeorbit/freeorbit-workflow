@@ -36,7 +36,7 @@ const CARE = [
   [["teamServer.tokenEnv", "board.tokenEnv"], "The secret in this environment variable is sent to the service as your access key."],
 ];
 /** The checks work goes through, each value from the least to the most: going down is read first, going up is not. */
-const CHECKS = { "tracks.plan": ["off", "suggest", "mandatory"], "review.gates.pr": ["off", "light", "deep"], "review.gates.commit": ["off", "light", "deep"], "review.gates.chunk": ["choose", "light", "deep"], "testdata.chunkChecks": ["off", "warn", "fail"], "testdata.chunkScope": ["high", "all"], "review.performance": ["off", "deep", "always"], "features.review": ["off", "on"], "features.testdata": ["off", "on"], "github.checkWorkflow": ["false", "true"], "github.prTemplate": ["false", "true"] };
+const CHECKS = { "tracks.plan": ["off", "suggest", "mandatory"], "tracks.proof": ["off", "warn", "fail"], "review.gates.pr": ["off", "light", "deep"], "review.gates.commit": ["off", "light", "deep"], "review.gates.chunk": ["choose", "light", "deep"], "testdata.chunkChecks": ["off", "warn", "fail"], "testdata.chunkScope": ["high", "all"], "review.performance": ["off", "deep", "always"], "features.review": ["off", "on"], "features.testdata": ["off", "on"], "github.checkWorkflow": ["false", "true"], "github.prTemplate": ["false", "true"] };
 /** What the page says of a setting to read before it is taken, "" for most; with the value suggested and the one now, of a check made less too. */
 export const care = (path, value = null, now = null) => {
   const order = CHECKS[path];
