@@ -33,6 +33,13 @@
   function setTo(q, f, value, typing = false) {
     snapshot(typing);
     S.setSetting(A, q, f, value);
+    // What cannot be otherwise is set with it, as one step: several people, and each question to whoever has the role.
+    for (const rule of f.then ?? []) {
+      const other = !rule.held && bySetting(rule.field);
+      if (!other || !Array.isArray(value)) continue;
+      if (value.length > rule.over) S.setSetting(A, other.q, other.f, rule.is);
+      else if (A[other.q.id]?.fields?.[other.f.id] === rule.is && other.f.value !== rule.is) S.setSetting(A, other.q, other.f, other.f.value);
+    }
     changed(q.id);
   }
   /** A row turned on or off, with what turns with it. */
@@ -49,13 +56,32 @@
   /** The control of one setting: cards to pick from, a line to type in, each saying which value is now, the default, and recommended. */
   function settingControl(q, f) {
     if (f.nullable) return nullableControl(q, f);
-    return plainControl(q, f);
+    return f.live || f.columns?.some((c) => c.live) ? liveControl(q, f) : plainControl(q, f);
+  }
+  /** A setting whose choices another one gives, such as the roles there are: made again whenever those change. */
+  function liveControl(q, f) {
+    const el = h("div");
+    let inner;
+    let made;
+    const make = () => {
+      const now = S.fieldNow(qs, A, f);
+      const choices = JSON.stringify([now, ...(now.columns ?? [])].map((c) => c.options));
+      if (choices === made) return;
+      made = choices;
+      const inside = el.contains(document.activeElement);
+      inner = plainControl(q, now);
+      el.replaceChildren(inner.el);
+      return inside;
+    };
+    make();
+    return { el, focus: () => inner.focus(), draw(value, problem) { const inside = make(); inner.draw(value, problem); if (inside) inner.focus(); } };
   }
   /** A list that may have no limit at all: that, or only what is in it, which is then there to fill. */
   function nullableControl(q, f) {
     const id = `s-${q.id}-${f.id}`;
     const inner = plainControl(q, f);
-    let kept = [];
+    // It starts from every one there is, so leaving one out is one press.
+    let kept = f.kind === "many" ? f.options.map((o) => o.id) : [];
     const inputs = [["unset", ""], ["set", null]].map(([which, value]) => h("input", { type: "radio", name: `${id}-limit`, value: which, onchange: () => { if (value === "") kept = S.settingValue(f, A, q.id) || []; setTo(q, f, value ?? kept); } }));
     const held = h("div", { class: "set-nullable" }, inner.el);
     return {
@@ -91,15 +117,18 @@
       const recTags = f.options.map(() => tag("rec", "★ Recommended"));
       const el = h("div", { class: `set-opts ${f.options.some((o) => o.why) ? "" : "plain"}`, role: many ? "group" : "radiogroup", "aria-labelledby": `${id}-label`, "aria-describedby": f.help ? `${id}-help` : null }, f.options.map((o, i) => h("label", { class: "set-opt" }, inputs[i], h("span", { class: "set-opt-label" }, o.label), o.why ? h("span", { class: "set-opt-why" }, o.why) : null,
         h("span", { class: "set-tags" }, is(f.value, o.id) && !isNew ? tag("now", "Now") : null, is(f.normal, o.id) ? tag("default", "Default") : null, recTags[i]))));
-      return { el, focus: () => (inputs.find((i) => i.checked) ?? inputs[0]).focus({ preventScroll: true }), draw: (value) => inputs.forEach((input, i) => { input.checked = is(value, input.value); recTags[i].hidden = !(f.recommended && is(rec(), input.value)); }) };
+      const wrong = h("p", { class: "field-err", role: "status" });
+      return { el: h("div", null, el, wrong), focus: () => (inputs.find((i) => i.checked) ?? inputs[0]).focus({ preventScroll: true }), draw: (value, problem) => { wrong.textContent = problem ?? ""; inputs.forEach((input, i) => { input.checked = is(value, input.value); recTags[i].hidden = !(f.recommended && is(rec(), input.value)); }); } };
     }
     // What is no number stays as it was typed, so it is said to be wrong, here and in a draft read back.
     const number = (text) => (text.trim() !== "" && Number.isFinite(Number(text)) ? Number(text) : text);
     const split = (text, by) => text.split(by).map((each) => each.trim()).filter(Boolean);
+    // A sentence gets a box of several lines, so none of it is cut off; it is still one line of text.
+    const long = f.kind === "text" && !f.picks && [f.value, f.normal].some((each) => String(each ?? "").length > 60);
     const area = f.kind === "list";
-    const typed = (text) => ({ number: () => (text.trim() === "" ? "" : number(text)), list: () => split(text, "\n"), numbers: () => split(text, ",").map(number), command: () => S.commandWords(text) })[f.kind]?.() ?? text;
+    const typed = (text) => ({ number: () => (text.trim() === "" ? "" : number(text)), list: () => split(text, "\n"), numbers: () => split(text, ",").map(number), command: () => S.commandWords(text) })[f.kind]?.() ?? (long ? text.replace(/\s*[\r\n]+\s*/g, " ") : text);
     const text = (value) => (f.kind === "command" ? S.commandLine(value) : Array.isArray(value) ? value.join(area ? "\n" : ", ") : String(value ?? ""));
-    const input = h(area ? "textarea" : "input", { type: area ? null : "text", id, rows: area ? String(Math.min(8, Math.max(2, (Array.isArray(f.value) ? f.value.length : 0) + 1))) : null, inputmode: f.kind === "number" ? "decimal" : null, spellcheck: "false", autocomplete: "off", placeholder: f.placeholder || null, "aria-describedby": `${id}-help ${id}-err`, "aria-labelledby": `${id}-label`, "aria-required": f.must ? "true" : null,
+    const input = h(area || long ? "textarea" : "input", { type: area || long ? null : "text", id, rows: long ? "3" : area ? String(Math.min(8, Math.max(2, (Array.isArray(f.value) ? f.value.length : 0) + 1))) : null, inputmode: f.kind === "number" ? "decimal" : null, spellcheck: "false", autocomplete: "off", placeholder: f.placeholder || null, "aria-describedby": `${id}-help ${id}-err`, "aria-labelledby": `${id}-label`, "aria-required": f.must ? "true" : null,
       oninput: (e) => setTo(q, f, typed(e.target.value), true) });
     const err = h("span", { class: "field-err", id: `${id}-err`, role: "status" });
     const mark = (kind, words, value) => S.sameValue(value, "") ? null : h("span", { class: "set-mark" }, tag(kind, words), h("span", null, near(S.settingWords(f, value), 160)));
@@ -167,6 +196,7 @@
         el.classList.toggle("changed", moved);
         // In a set-up nothing was there before: what is said is where a value was found, or that it is not the default.
         was.textContent = moved ? (isNew ? "● You changed this" : `● Changed from “${near(S.settingWords(f, f.value), 60)}”`) : isNew ? f.found ?? "" : "";
+        was.classList.toggle("seen", !moved);
         undoBtn.hidden = !moved;
         // Back to the kit's own value, from one the project set before or was found to have.
         defaultBtn.hidden = f.kind === "whole" || !on || !differs(f, value, f.normal) || (moved && !differs(f, f.value, f.normal)) || S.sameValue(f.normal, "");
@@ -233,8 +263,13 @@
     // Another that named the same branch is named, since it does not follow.
     const mirror = moved && f.mirrors && bySetting(f.mirrors);
     if (mirror && value && state.on[mirror.q.id] && S.settingValue(mirror.f, A, mirror.q.id) === f.value) return { text: `“${mirror.f.label}” is still ${f.value}.`, act: `Change it to ${value} too`, run: () => setTo(mirror.q, mirror.f, value) };
-    const then = f.then && Array.isArray(value) && value.length > f.then.over && bySetting(f.then.field);
-    if (then && S.settingValue(then.f, A, then.q.id) !== f.then.is) return { text: f.then.say, act: `Set “${then.f.label}” to ${S.settingWords(then.f, f.then.is)}`, run: () => setTo(then.q, then.f, f.then.is) };
+    for (const rule of Array.isArray(value) ? f.then ?? [] : []) {
+      const other = bySetting(rule.field);
+      const has = rule.held ? value.filter((entry) => [entry[rule.held.column] ?? []].flat().includes(rule.held.word)).length === 1 : true;
+      if (!other || value.length <= rule.over || !has || S.settingValue(other.f, A, other.q.id) === rule.is) continue;
+      return { text: rule.say, act: `Set “${other.f.label}” to ${S.settingWords(other.f, rule.is)}`, run: () => setTo(other.q, other.f, rule.is) };
+    }
+    if (moved && f.lacks && !["off", "false", ""].includes(String(value))) return { text: f.lacks };
     return moved && f.wanted && S.sameValue(value, "") ? { text: f.wanted } : null;
   }
   /** What a person should read of a change before it is applied, or "". */
@@ -242,7 +277,9 @@
     const f = settingOf(c);
     if (!f) return c.now === "off" ? "The kit's files for it are deleted. Files you wrote stay." : "";
     const less = f.order && f.order.indexOf(String(c.now)) < f.order.indexOf(String(c.was));
-    return f.warn || (less ? "This turns some checking off: mistakes that are caught today could get through." : "");
+    // What the project does not have yet, without which it would be set and do nothing.
+    const lacks = f.lacks && c.now !== "off" && !S.sameValue(c.now, false) && !S.sameValue(c.now, "false") ? f.lacks : "";
+    return lacks || f.warn || (less ? "This turns some checking off: mistakes that are caught today could get through." : "");
   }
 
   /** The one element of a setting, made when it is first shown: a page, a search, and the agent's answer all show the same one. */
@@ -375,6 +412,36 @@
     const f = settingOf(c);
     return f ? f.recommended?.by === "agent" && S.sameJson(f.recommended.value, c.now) : byId.get(c.row).switch.recommended?.on === (c.now === "on");
   };
+  /** What changed in a list of entries, a line for each: one added, with what is in it, one taken out, and each field of one that changed. */
+  function entryLines(f, was, now) {
+    f = S.fieldNow(qs, A, f);
+    const [before, after] = [was || [], now || []].map((list) => (Array.isArray(list) ? list : []));
+    const [first] = f.columns;
+    const nameIn = (entry, i) => String(entry[first.id] ?? "") || `Number ${i + 1}`;
+    const wordsIn = (entry) => f.columns.filter((c) => c !== first).map((c) => cellWords(c, entry[c.id])).filter(Boolean).join(" · ");
+    // An entry is the one of its name, or, renamed, the one in its place.
+    const taken = new Set();
+    const pairs = after.map((entry, i) => {
+      let at = before.findIndex((each, n) => !taken.has(n) && each[first.id] === entry[first.id]);
+      if (at < 0 && before.length === after.length && !taken.has(i) && !after.some((each) => each[first.id] === before[i][first.id])) at = i;
+      if (at >= 0) taken.add(at);
+      return [at < 0 ? null : before[at], entry, i, at];
+    });
+    const lines = pairs.flatMap(([old, entry, i]) => {
+      if (!old) return [`Added ${nameIn(entry, i)}${wordsIn(entry) ? `: ${wordsIn(entry)}` : ""}`];
+      const moved = f.columns.filter((c) => !S.sameValue(old[c.id] ?? "", entry[c.id] ?? ""));
+      return moved.length ? [`${nameIn(old, i)}: ${moved.map((c) => `${c.label.toLowerCase()} ${cellWords(c, old[c.id]) || "none"} → ${cellWords(c, entry[c.id]) || "none"}`).join("; ")}`] : [];
+    });
+    before.forEach((entry, n) => { if (!taken.has(n)) lines.push(`Removed ${nameIn(entry, n)}`); });
+    return lines.length ? lines : ["Put in another order"];
+  }
+  /** A change in words: what it was and what it is, or for a list of entries what changed in it. */
+  function changeWords(c) {
+    const f = settingOf(c);
+    if (f?.kind === "rows" && Array.isArray(c.now || []) && (c.now || []).length + (c.was || []).length) return entryLines(f, c.was, c.now).map((line) => h("span", { class: "change-words" }, line));
+    return [h("span", { class: "change-words" }, h("span", { class: "sr" }, "from "), h("s", null, near(wasWords(c), 120)), h("span", { "aria-hidden": "true" }, " → "), h("span", { class: "sr" }, " to "), nowWords(c))];
+  }
+
   /** What the person changed. */
   const picksOf = (state) => state.changes;
   /** The changes drawn in place: a line that stays is the same element, a new one comes in, and one undone goes. */
@@ -397,13 +464,13 @@
           else setTo(q, settingOf(c), c.was);
           changeHead.focus({ preventScroll: true });
         };
-        el.replaceChildren(h("button", { class: "change-name", type: "button", onclick: () => seeSetting(q, settingOf(c)) }, nameOf(c)), c.because ? h("span") : h("button", { class: "link", type: "button", "aria-label": `Undo ${nameOf(c)}`, onclick: back }, "Undo"),
-          h("span", { class: "change-words" }, h("span", { class: "sr" }, "from "), h("s", null, near(wasWords(c), 120)), h("span", { "aria-hidden": "true" }, " → "), h("span", { class: "sr" }, " to "), nowWords(c), c.because ? h("span", { class: "muted" }, c.now === "on" ? ` · ${rowName(c.because)} needs it` : ` · it needs ${rowName(c.because)}`) : ofAgent(c) ? h("span", { class: "muted" }, " · as the agent suggests") : null));
+        el.replaceChildren(...[h("button", { class: "change-name", type: "button", onclick: () => seeSetting(q, settingOf(c)) }, nameOf(c)), c.because ? h("span") : h("button", { class: "link", type: "button", "aria-label": `Undo ${nameOf(c)}`, onclick: back }, "Undo"),
+          changeWords(c), c.because ? h("span", { class: "change-words muted" }, c.now === "on" ? `${rowName(c.because)} needs it` : `It needs ${rowName(c.because)}`) : ofAgent(c) ? h("span", { class: "change-words muted" }, "As the agent suggests") : null].flat().filter(Boolean));
       }
       if (changeList.children[i] !== el) changeList.insertBefore(el, changeList.children[i] ?? null);
       if (fresh && built) M.enter(el);
     });
-    changeNone.hidden = state.changes.length > 0;
+    changeNone.hidden = state.changes.length > 0 || state.missing.length + state.wrong.length > 0;
     changeList.hidden = !state.changes.length;
     changeCount.textContent = state.changes.length || "";
     const gaps = state.missing.length + state.wrong.length;

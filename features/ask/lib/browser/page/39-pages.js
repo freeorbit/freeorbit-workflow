@@ -59,10 +59,12 @@
         const ids = new Set(group.fields);
         const gaps = [...state.missing, ...state.wrong].filter((each) => ids.has(each.id)).length;
         const moved = picksOf(state).filter((c) => ids.has(c.id)).length;
+        // One that another setting hides is not counted, as it is not there to see.
+        const seen = mine.filter(({ q, f }) => S.settingShown(q, f, A)).length;
         const set = mine.filter(({ q, f }) => S.settingShown(q, f, A) && differs(f, S.settingValue(f, A, q.id), f.normal)).length;
         const asked = mine.filter(({ q, f }) => state.on[q.id] && f.recommended?.by === "agent" && differs(f, S.settingValue(f, A, q.id), f.recommended.value)).length;
         const none = mine.length && mine.every(({ q, f }) => idleOf(q, f, state)) && !(group.switch || topic.switch);
-        stateEl.textContent = [gaps ? `${gaps} to fill in` : "", moved ? `${moved} changed` : "", asked ? `${asked} suggested` : "", !gaps && !moved && !asked ? (none ? "No effect now" : set ? `${set} of ${mine.length} set` : plural(mine.length, "setting")) : ""].filter(Boolean).join(", ");
+        stateEl.textContent = [gaps ? `${gaps} to fill in` : "", moved ? `${moved} changed` : "", asked ? `${asked} suggested` : "", !gaps && !moved && !asked ? (none ? "No effect now" : set ? `${set} of ${seen} set` : plural(seen, "setting")) : ""].filter(Boolean).join(", ");
         stateEl.classList.toggle("gap", gaps > 0);
         if (made && ui.isOpen()) for (const { q, f } of mine) fieldUi(q, f).draw(state.on[q.id], state);
       },
@@ -165,7 +167,7 @@
         h("button", { class: "link", type: "button", "data-key": `to-${q.id}`, "aria-label": `The settings of ${q.text}`, onclick: () => showRow(q) }, "Its settings")));
     })));
   }
-  const valueLine = ({ q, f }) => { const value = S.settingValue(f, A, q.id); const found = f.found && !differs(f, value, f.value); return h("p", null, shortWords(f, value), found ? h("span", { class: "set-was" }, ` ${f.found}`) : null); };
+  const valueLine = ({ q, f }) => { const value = S.settingValue(f, A, q.id); const found = f.found && !differs(f, value, f.value); return h("p", null, shortWords(f, value), found ? h("span", { class: "set-was seen" }, ` ${f.found}`) : null); };
   const overview = {
     title: isNew ? "Start here" : "Overview", el: h("div", { class: "set-pane" }), said: "",
     enter() {},
@@ -174,13 +176,14 @@
       if (said === overview.said) return;
       overview.said = said;
       const focused = overview.el.contains(document.activeElement) ? document.activeElement.getAttribute("data-key") : null;
+      const top = focused ? document.activeElement.getBoundingClientRect().top : 0;
       const settle = toSettle(state);
       const first = (spec.setup?.first ?? []).map((id) => bySetting(id)).filter(Boolean);
       const held = new Set(first.map(({ f }) => f.id));
       const left = settle.filter(({ f }) => !held.has(f.id));
       const recs = openRecommendations(state);
       const fresh = qs.flatMap((q) => [...(q.switch?.since ? [{ q, f: null, since: q.switch.since }] : []), ...q.fields.filter((f) => f.since).map((f) => ({ q, f, since: f.since }))]);
-      const moved = changedFromDefault();
+      const moved = [...switchesSet(false), ...changedFromDefault()];
       const many = recommendedCount();
       overview.el.replaceChildren(...[
         h("h2", { tabindex: "-1" }, guide.title || spec.title), h("p", { class: "set-intro" }, guide.intro ? `${guide.intro} ` : "", h("b", null, isNew ? "Nothing is written until you have checked it all." : "Look around freely: nothing changes until you press Apply.")),
@@ -191,18 +194,23 @@
         recs.length ? block("recommended", `Recommended for this project (${recs.length})`, "Take the ones you agree with. Each waits for Apply.", listOf(recs.map((rec) => listRow(rec.f ? rec.f.label : rec.q.text, [h("p", null, rec.f ? `${shortWords(rec.f, S.settingValue(rec.f, A, rec.q.id))} → ` : "", h("b", null, rec.f ? shortWords(rec.f, rec.value) : rec.value === "on" ? "Turn it on" : "Turn it off")), `${rec.why}${rec.from ? ` ${rec.from}.` : ""}`, rec.read ? h("p", { class: "set-care" }, rec.read) : null],
           rec.read || rec.f?.kind === "whole" ? goBtn(`rec-${rec.f?.id ?? rec.q.id}`, "Read it first", `Read the change to ${rec.f?.label ?? rec.q.text}`, () => seeSetting(rec.q, rec.f)) : goBtn(`rec-${rec.f?.id ?? rec.q.id}`, "Choose it", `Choose ${rec.f ? shortWords(rec.f, rec.value) : rec.value} for ${rec.f?.label ?? rec.q.text}`, () => (rec.f ? setTo(rec.q, rec.f, rec.value) : turn(rec.q, rec.value === "on")))))),
         many > 1 ? h("button", { class: "btn", type: "button", "data-key": "rec-all", onclick: () => takeSettings() }, `Choose these ${many}`) : null) : null,
-        isNew ? null : block("changed", `Changed from the default (${moved.length})`, moved.length ? "Everything else is as the kit sets it for a new project." : "Everything is as the kit sets it for a new project.", moved.length ? settingsTable(moved.slice(0, 12)) : null, h("button", { class: "link", type: "button", "data-key": "all", onclick: () => show(ALL) }, moved.length > 12 ? `See all ${moved.length}, and every setting` : "See every setting in one list")),
-        guide.often?.length ? block("often", "Things people often change", "", h("ul", { class: "set-often" }, guide.often.map(({ text, id }) => h("li", null, h("button", { class: "link", type: "button", "data-key": `often-${id}`, onclick: () => { const at = bySetting(id); if (at) seeSetting(at.q, at.f); else showRow(qs.find((q) => q.switch?.id === id)); } }, text))))) : null,
+        isNew ? null : block("changed", `Changed from the default (${moved.length})`, moved.length ? "Each is different from the value the kit starts with, set here or by the set-up." : "Everything is as the kit sets it for a new project.", moved.length ? settingsTable(moved.slice(0, 12)) : null, h("button", { class: "link", type: "button", "data-key": "all", onclick: () => show(ALL) }, moved.length > 12 ? `See all ${moved.length}, and every setting` : "See every setting in one list")),
+        guide.often?.length ? block("often", "Things people often change", "", h("ul", { class: "set-often" }, guide.often.map(({ text, id }) => h("li", null, h("button", { class: "link", type: "button", "data-key": `often-${id}`, onclick: () => { const at = bySetting(id); if (at) { seeSetting(at.q, at.f); if (at.f.kind === "rows") fieldUi(at.q, at.f).el.querySelector(".set-add")?.focus({ preventScroll: true }); } else showRow(qs.find((q) => q.switch?.id === id)); } }, text))))) : null,
       ].filter(Boolean));
       // A press that took its own button away leaves the focus at the part it was in, never at the top of the window.
       if (focused) (overview.el.querySelector(`[data-key="${CSS.escape(focused)}"]`) ?? overview.el.querySelector(`[data-group="${focused.startsWith("rec") ? "recommended" : "features"}"] h3`) ?? overview.el.querySelector("h2")).focus({ preventScroll: true });
+      // What came in above it moves the page, not what was pressed.
+      const again = focused && overview.el.querySelector(`[data-key="${CSS.escape(focused)}"]`);
+      if (again) scrollBy({ top: again.getBoundingClientRect().top - top, behavior: "instant" });
     },
     toc: () => [...overview.el.querySelectorAll(".set-block")].map((el) => ({ text: el.querySelector("h3").textContent, go: () => { el.scrollIntoView({ block: "start" }); el.querySelector("h3").focus({ preventScroll: true }); } })),
   };
   /** Every setting that is not at its default, with its value as the page stands, each { q, f }. */
   const changedFromDefault = () => topics.flatMap((topic) => topic.groups.flatMap((group) => group.fields.map((id) => bySetting(id)))).filter(({ q, f }) => differs(f, S.settingValue(f, A, q.id), f.normal));
+  /** The features set on or off by hand, which then follow nothing; and, with every setting, all of them. */
+  const switchesSet = (all) => qs.filter((q) => q.switch && (all || S.settingsState(qs, A).on[q.id] !== q.switch.on || (q.switch.pinned && A[q.id]?.fields?.[q.switch.id] !== "auto"))).map((q) => ({ q, f: null }));
   /** Settings as a table: each with its page, what it is, and its default. */
-  const settingsTable = (list) => h("div", { class: "set-table-wrap" }, h("table", { class: "set-table listing" }, h("thead", null, h("tr", null, ["Setting", "Here", "Default"].map((text) => h("th", { scope: "col" }, text)))), h("tbody", null, list.map(({ q, f }) => h("tr", null, h("th", { scope: "row" }, h("button", { class: "link", type: "button", "data-key": `row-${f.id}`, onclick: () => seeSetting(q, f) }, f.label), h("span", null, homes.get(f.id).topic.name), h("code", { class: "set-key" }, f.id)), h("td", null, shortWords(f, S.settingValue(f, A, q.id))), h("td", { class: "muted" }, shortWords(f, f.normal)))))));
+  const settingsTable = (list) => h("div", { class: "set-table-wrap" }, h("table", { class: "set-table listing" }, h("thead", null, h("tr", null, ["Setting", "Here", "Default"].map((text) => h("th", { scope: "col" }, text)))), h("tbody", null, list.map(({ q, f }) => (f ? h("tr", null, h("th", { scope: "row" }, h("button", { class: "link", type: "button", "data-key": `row-${f.id}`, onclick: () => seeSetting(q, f) }, f.label), h("span", null, homes.get(f.id).topic.name), h("code", { class: "set-key" }, f.id)), h("td", null, shortWords(f, S.settingValue(f, A, q.id))), h("td", { class: "muted" }, shortWords(f, f.normal))) : h("tr", null, h("th", { scope: "row" }, h("button", { class: "link", type: "button", "data-key": `row-${q.switch.id}`, onclick: () => showRow(q) }, q.text), h("span", null, rowHomes.get(q.id).topic.name), h("code", { class: "set-key" }, q.switch.id)), h("td", null, S.settingsState(qs, A).on[q.id] ? "On" : "Off"), h("td", { class: "muted" }, q.switch.follows ? `Automatic: ${q.switch.follows}` : "")))))));
 
   // --- every setting in one list ---
   let allOf = "changed";
@@ -214,7 +222,7 @@
       if (said === allPane.said) return;
       allPane.said = said;
       const every = topics.flatMap((topic) => topic.groups.flatMap((group) => group.fields.map((id) => bySetting(id))));
-      const lists = { changed: changedFromDefault(), recommended: openRecommendations(state).filter(({ f }) => f), every };
+      const lists = { changed: [...switchesSet(false), ...changedFromDefault()], recommended: openRecommendations(state), every: [...switchesSet(true), ...every] };
       const focused = allPane.el.contains(document.activeElement) ? document.activeElement.getAttribute("data-key") : null;
       allPane.el.replaceChildren(h("h2", { tabindex: "-1" }, "All settings"), h("p", { class: "set-intro" }, "Every setting, what it is here, and its default. Press one to change it."),
         h("div", { class: "seg", role: "group", "aria-label": "Which settings" }, [["changed", "Changed here"], ["recommended", "Recommended"], ["every", "Everything"]].map(([id, text]) => h("button", { type: "button", "data-key": `list-${id}`, "aria-pressed": String(allOf === id), onclick: () => { allOf = id; allPane.draw(S.settingsState(qs, A)); } }, `${text} (${lists[id].length})`))),
@@ -247,13 +255,12 @@
       findPane.shown.push(toggle.draw);
       return h("article", { class: "set-hit" }, where, h("div", { class: "set-top" }, toggle.el, h("div", { class: "set-title" }, h("h3", null, q.text), h("p", null, q.detail))));
     }
-    if (!S.settingShown(q, f, A)) {
-      const by = q.fields.find((each) => each.id === f.needs.field);
-      return h("article", { class: "set-hit" }, where, h("b", null, f.label), h("p", { class: "set-note" }, `Asked only while “${by.label}” is ${f.needs.is ? f.needs.is.map((v) => S.settingWords(by, v)).join(" or ") : "filled in"}. `, h("button", { class: "link", type: "button", onclick: () => seeSetting(q, by) }, "Go to that setting")));
-    }
     const ui = fieldUi(q, f);
-    findPane.shown.push((state) => ui.draw(state.on[q.id], state));
-    return h("article", { class: "set-hit" }, where, ui.el);
+    const by = f.needs && q.fields.find((each) => each.id === f.needs.field);
+    // One that another setting hides says so, until that one is as it needs.
+    const waits = by ? h("div", null, h("b", null, f.label), h("p", { class: "set-note" }, `Asked only while “${by.label}” is ${f.needs.is ? f.needs.is.map((v) => S.settingWords(by, v)).join(" or ") : "filled in"}. `, h("button", { class: "link", type: "button", onclick: () => seeSetting(q, by) }, "Go to that setting"))) : null;
+    findPane.shown.push((state) => { ui.draw(state.on[q.id], state); if (waits) waits.hidden = S.settingShown(q, f, A); });
+    return h("article", { class: "set-hit" }, where, waits, ui.el);
   }
   function findSettings() {
     const text = findBox.value.trim();
@@ -273,7 +280,7 @@
     more.onclick = () => { const at = list.children.length; add(); list.children[at]?.querySelector("button, input")?.focus({ preventScroll: true }); };
     findPane.shown = [];
     findPane.el.replaceChildren(h("h2", { tabindex: "-1", role: "status" }, ids.length ? `${plural(ids.length, "setting")} for “${text}”` : `Nothing found for “${text}”`),
-      h("p", { class: "set-intro" }, ids.length ? "The likeliest first. Change one here, or " : "Try another word, or ", h("button", { class: "link", type: "button", onclick: () => clearFind() }, "go back to where you were"), "."), list, more);
+      h("p", { class: "set-intro" }, ids.length ? "The likeliest first. Change one here, or " : "Try another word, or ", h("button", { class: "link", type: "button", onclick: () => { clearFind(); findBox.focus({ preventScroll: true }); } }, "go back to where you were"), "."), list, more);
     if (place.kind !== "find") { place = { kind: "find" }; host.replaceChildren(findPane.el); }
     add();
     sideDraw(S.settingsState(qs, A));
@@ -373,7 +380,9 @@
     if (lookDialog.open) lookDialog.close();
     if (!f) { showRow(q); return; }
     // One that another setting hides is not there to see: that other is.
+    const asked = f;
     while (!S.settingShown(q, f, A)) { const by = f.needs.field; f = q.fields.find((each) => each.id === by); }
+    if (f !== asked) toast(`“${asked.label}” is asked only for some answers here.`);
     const { topic, group } = homes.get(f.id);
     if (place.kind !== "topic" || place.id !== topic.id || receiptShown) show({ kind: "topic", id: topic.id }, { focus: false });
     const pane = topicPane(topic);
@@ -425,7 +434,9 @@
     for (const el of [takeAllBtn, markOpenBtn, selbar]) el.hidden = true;
     toChanges.textContent = `${plural(picks.length, "change")}`;
     const replied = repliesGiven().length;
-    statusEl.replaceChildren(...[picks.length ? toChanges : h("span", null, isNew ? "Not set up yet. Nothing is written until you have checked it all." : "No changes yet. Nothing is saved until you press Apply."), replied ? ` · ${plural(replied, "reply", "replies")}` : "", gaps && (!isNew || attempted) ? ` · ${gaps} to fill in` : ""].filter(Boolean));
+    statusEl.replaceChildren(...[picks.length ? toChanges : h("span", null, isNew ? "Not set up yet." : "No changes yet.", h("span", { class: "set-long" }, isNew ? " Nothing is written until you have checked it all." : " Nothing is saved until you press Apply.")), replied ? ` · ${plural(replied, "reply", "replies")}` : "", gaps && (!isNew || attempted) ? ` · ${gaps} to fill in` : ""].filter(Boolean));
+    // What is missing comes first: the button goes to it, and never says that nothing changed.
+    if (gaps && !isNew) { sendBtn.firstChild.textContent = "Go to what is missing"; statusEl.replaceChildren(...[picks.length ? toChanges : null, picks.length ? " · " : "", `${gaps} to fill in first`].filter(Boolean)); return; }
     sendBtn.firstChild.textContent = isNew ? (sent ? "Check and send again" : "Check and set up") : picks.length ? `${sent ? "Review again: " : "Review "}${plural(picks.length, "change")}` : replied ? `Send your ${replied === 1 ? "reply" : "replies"}` : "Finish without changes";
   }
 
@@ -437,6 +448,12 @@
   const factRows = (rows) => h("dl", null, rows.map(([label, words, run]) => h("div", { class: "set-said" }, h("dt", null, label), h("dd", null, [words].flat().map((w) => h("div", null, w))), run ? h("button", { class: "link", type: "button", "aria-label": `Change ${label}`, onclick: run }, "Change") : h("span"))));
   /** One entry of a list in a line: its first column, then the rest; one person alone holds every role, so none is said. */
   const rowWords = (f, r, alone) => f.columns.filter((c) => !(alone && c.cover)).map((c) => cellWords(c, r[c.id])).filter(Boolean).join(" · ");
+  /** What should change with a setting and did not, said once more with its button. */
+  function goesWith(c, state) {
+    const f = settingOf(c);
+    const note = f && noteOf(byId.get(c.row), f, state, true);
+    return note && !note.idle && note.act ? h("span", { class: "change-words set-care" }, `${note.text} `, h("button", { class: "link", type: "button", onclick: () => { note.run(); lookDraw(); lookHead.focus(); } }, note.act)) : null;
+  }
   function lookDraw() {
     const state = S.settingsState(qs, A);
     const picks = picksOf(state);
@@ -444,14 +461,15 @@
     const facts = [...first].map((id) => bySetting(id)).filter(Boolean);
     const features = (on) => qs.filter((q) => q.switch && state.on[q.id] === on).map((q) => q.text).join(", ") || "None";
     const rest = picks.filter((c) => !first.has(c.id) && !(isNew && !settingOf(c)));
+    const beside = isNew ? facts.map(({ q, f }) => goesWith({ row: q.id, id: f.id }, state)).filter(Boolean) : [];
     const byPage = topics.map((topic) => [topic, rest.filter((c) => (settingOf(c) ? homes.get(c.id) : rowHomes.get(c.row))?.topic === topic)]).filter(([, list]) => list.length);
     lookHead.textContent = isNew ? `${sent ? "Send it again" : "Set up the project"}` : `${plural(picks.length, "change")} to apply`;
     lookSend.textContent = isNew ? (sent ? "Send it again" : "Set up the project") : `Apply ${plural(picks.length, "change")}`;
     lookBody.replaceChildren(...[
       h("p", null, isNew ? "Read it once more. The agent then shows you every file in the chat, and writes them only once you agree." : "Read what changes. Nothing is saved until you press Apply."),
-      isNew ? factRows([...facts.map(({ q, f }) => { const value = S.settingValue(f, A, q.id); return [f.label, f.kind === "rows" ? (value || []).map((r) => rowWords(f, r, value.length === 1)) : blank(value) ? "Left empty" : S.pickedWords(f, value), () => seeSetting(q, f)]; }), ["Turned on", features(true), () => { lookDialog.close(); show(OVERVIEW); }], ["Turned off", features(false), null]]) : null,
+      isNew ? factRows([...facts.map(({ q, f }) => { const value = S.settingValue(f, A, q.id); return [f.label, f.kind === "rows" ? (value || []).map((r) => rowWords(f, r, value.length === 1)) : blank(value) ? "Left empty" : S.pickedWords(f, value), () => seeSetting(q, f)]; }), ["Turned on", features(true), () => { lookDialog.close(); show(OVERVIEW); }], ["Turned off", features(false), null]]) : null, ...beside,
       ...byPage.map(([topic, list]) => h("section", null, h("h3", null, topic.name), h("ul", { class: "change-rows" }, list.map((c) => h("li", null, h("b", null, nameOf(c)), h("button", { class: "link", type: "button", "aria-label": `Change ${nameOf(c)}`, onclick: () => seeSetting(byId.get(c.row), settingOf(c)) }, "Change"),
-        h("span", { class: "change-words" }, isNew ? null : [h("span", { class: "sr" }, "from "), h("s", null, wasWords(c)), h("span", { "aria-hidden": "true" }, " → "), h("span", { class: "sr" }, " to ")], nowWords(c)), c.because ? h("span", { class: "change-words muted" }, c.now === "on" ? `${rowName(c.because)} needs it.` : `It needs ${rowName(c.because)}.`) : null, warningOf(c) ? h("span", { class: "change-words set-care" }, warningOf(c)) : null))))),
+        changeWords(c), c.because ? h("span", { class: "change-words muted" }, c.now === "on" ? `${rowName(c.because)} needs it.` : `It needs ${rowName(c.because)}.`) : null, warningOf(c) ? h("span", { class: "change-words set-care" }, warningOf(c)) : null, goesWith(c, state)))))),
       repliesGiven().length ? h("section", null, h("h3", null, "Your replies to the agent"), factRows(repliesGiven().map((q) => [q.text, A[q.id].reply, () => showRow(q)]))) : null,
       spec.setup?.notes?.length ? h("section", null, h("h3", null, "What happens next"), h("ul", { class: "set-notes" }, spec.setup.notes.map((text) => h("li", null, text)))) : null,
       isNew ? null : h("p", { class: "muted small" }, "Apply saves these in ", h("code", null, ".workflow/config.json"), " and updates the kit's docs, agent files, and GitHub files to match. Nothing is committed. They hold for everyone on the project."),
@@ -475,6 +493,7 @@
     // Its height, for what is scrolled to or tabbed to to stop below it.
     new ResizeObserver(([entry]) => document.documentElement.style.setProperty("--lead", `${Math.ceil(entry.borderBoxSize[0].blockSize)}px`)).observe(lead);
     app.append(lookDialog);
+    app.prepend(h("a", { class: "set-skip", href: "#content", onclick: (e) => { e.preventDefault(); findBox.focus(); } }, "Skip to the settings"));
     return h("div", { class: "set-page" }, sideBuild(), h("div", { class: "set-main" }, lead, host), h("aside", { class: "set-beside", "aria-label": "This page, and what will change" }, tocEl, changePanel), sayEl);
   }
   /** Show the page the address names, or the one left, or the one it was asked for on. */

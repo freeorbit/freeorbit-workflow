@@ -146,16 +146,16 @@ test("a second person is given roles, a role nobody holds is said, and one remov
   await click(`${person(2)} input[value="developer"]`);
   assert.deepEqual(await js(`[...document.querySelectorAll('${person(1)} .set-boxes input:checked')].map((e) => e.value)`), ["owner", "designer", "developer", "reviewer"], "the first keeps every role until some are taken");
   await click(`${person(1)} input[value="owner"]`);
-  assert.deepEqual(await errors(), ["Nobody has Owner."]);
+  assert.deepEqual(await errors(), ["Nobody has Owner. Tick it for somebody: one person may have several."]);
   await click(`${person(1)} input[value="owner"]`);
   await click(`${person(1)} input[value="developer"]`);
   assert.deepEqual(await errors(), []);
-  // With two people, who is asked matters: the setting that says so is offered, one press away.
-  await click(`[data-setting="people"] .set-note .link`);
+  // With two people, each question goes to whoever has the role, which is set with the second.
   assert.deepEqual((await changes()).sort(), ["people", "team"].map((id) => labelOf(page.spec, id)).sort());
   await click(`${person(2)} .set-gone`);
   assert.equal(await js(`document.querySelectorAll('[data-setting="people"] .set-item').length`), 1);
   assert.equal(await roleBoxes(), 0);
+  assert.deepEqual(await changes(), ["people"].map((id) => labelOf(page.spec, id)).filter((_, i) => i < 1), "and goes back with them");
   await leaveField();
   await press("z", { ctrl: true });
   assert.equal(await value(cell("people", 1, "email")), "fen@example.com");

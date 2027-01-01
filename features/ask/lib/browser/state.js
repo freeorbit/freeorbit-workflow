@@ -200,7 +200,11 @@ function commandWords(line) {
     const known = (x) => f.options.some((o) => o.id === x);
     const line = (x) => typeof x === "string" && x.length <= 4000 && !/[\r\n]/.test(x);
     if (f.kind === "choice") return known(value) ? "" : "One of the choices.";
-    if (f.kind === "many") return Array.isArray(value) && value.every(known) ? "" : "Some of the choices.";
+    if (f.kind === "many") {
+      if (!(Array.isArray(value) && value.every((x) => typeof x === "string"))) return "Some of the choices.";
+      const gone = goneWords(f, value);
+      return gone.length ? `${gone.join(", ")} ${gone.length === 1 ? "is" : "are"} not there any more.` : f.live || value.every(known) ? "" : "Some of the choices.";
+    }
     if (f.kind === "number") return f.whole && typeof value === "number" && !Number.isInteger(value) ? "A whole number." : fieldProblem({ kind: "number", min: f.min, max: f.max }, value);
     if (f.kind === "numbers") return Array.isArray(value) && value.length <= 50 && value.every((x) => typeof x === "number" && Number.isFinite(x)) ? "" : "Numbers, with a comma between.";
     if (f.kind === "rows") return rowsProblems(f, value)[0]?.said ?? "";
@@ -216,7 +220,7 @@ function commandWords(line) {
   }
   /** The shapes a cell's text may be held to, each with what to say when it is not: named here, so a spec brings no pattern of its own to run. */
   const SHAPES = {
-    email: [/^[^\s@]+@[^\s@]+$/, "An email address."],
+    email: [/^[^\s@]+@[^\s@/\\]+$/, "An email address."],
     handle: [/^[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?$/, "Letters, digits, and hyphens, with no @."],
     slug: [/^[a-z][a-z0-9-]*$/, "Lowercase words joined by hyphens."],
     prefix: [/^[A-Z]{2,5}$/, "Two to five capitals, as in APP-12."],
@@ -235,14 +239,17 @@ function commandWords(line) {
     age: [/^[1-9]\d{0,3}[dw]$/, "A number of days or weeks, such as 90d or 12w."],
     subject: [/^(?!.*\{scope\}.*\{scope\}).*\{scope\}.*$/, "It must hold {scope}, once."],
     pattern: [null, "This pattern cannot be read."],
+    client: [/^(?:\d+|[^\s@|()]+@[^\s@|()]+|@[^\s@|()]+\.[^\s@|()]+)$/, "Each is a monday.com user ID, an email, or a domain that starts with @, such as @acme.com."],
+    clientName: [/^(?!(?:client|team)$)[a-z][a-z0-9-]{0,30}$/, "Lowercase letters, digits, and hyphens, and not client or team."],
+    setting: [/^[A-Za-z_][A-Za-z0-9_]*=.*$/, "Each is a name, =, and its value, such as PORT=3000."],
     docs: [/^docs(?:\/(?!\.\.?(?:\/|$))[^\\/:*?"<>|]+)+$/, "A folder under docs/."],
   };
   /** The cells that hold something else than a line of text or a list of its options, each with what it takes and what to say when it does not. */
   const CELLS = {
-    one: [(v, c) => c.options.some((o) => o.id === v), "One of the choices."],
+    one: [(v, c) => (c.live ? typeof v === "string" : c.options.some((o) => o.id === v && !o.gone)), (c) => (c.options.some((o) => o.gone) ? "It is not there any more: pick another." : "One of the choices.")],
     flag: [(v) => typeof v === "boolean", "On or off."],
     number: [(v, c) => typeof v === "number" && Number.isFinite(v) && (c.min == null || v >= c.min) && (c.max == null || v <= c.max), (c) => (c.min != null || c.max != null ? `A number${c.min != null ? ` from ${c.min}` : ""}${c.max != null ? ` to ${c.max}` : ""}.` : "A number.")],
-    lines: [(v) => Array.isArray(v) && v.length <= 200 && v.every((x) => typeof x === "string" && x.trim() && x.length <= 4000 && !/[\r\n]/.test(x)), "One on each line."],
+    lines: [(v, c) => Array.isArray(v) && v.length <= 200 && v.every((x) => typeof x === "string" && x.trim() && x.length <= 4000 && !/[\r\n]/.test(x) && (!c.each || shaped(c.each, x))), (c) => (c.each ? SHAPES[c.each][1] : "One on each line.")],
   };
   /** Whether a text has a shape; a pattern has one when it can be read. */
   function shaped(shape, text) {
@@ -268,7 +275,9 @@ function commandWords(line) {
         if (CELLS[c.kind]) {
           if (!isBlank(v) && !CELLS[c.kind][0](v, c)) add(i, c, typeof CELLS[c.kind][1] === "function" ? CELLS[c.kind][1](c) : CELLS[c.kind][1]);
         } else if (c.options.length) {
-          if (v != null && !(Array.isArray(v) && v.every((x) => c.options.some((o) => o.id === x)))) add(i, c, "Some of the choices.");
+          const gone = Array.isArray(v) ? goneWords(c, v) : [];
+          if (gone.length) add(i, c, `${gone.join(", ")} ${gone.length === 1 ? "is" : "are"} not there any more.`);
+          else if (v != null && !(Array.isArray(v) && v.every((x) => (c.live ? typeof x === "string" : c.options.some((o) => o.id === x))))) add(i, c, "Some of the choices.");
         } else if (v != null && (typeof v !== "string" || v.length > (c.long ? 4000 : 200) || /[\r\n]/.test(v))) add(i, c, `One line, at most ${c.long ? 4000 : 200} characters.`);
         else if (v && SHAPES[c.shape] && !shaped(c.shape, v)) add(i, c, SHAPES[c.shape][1]);
         else if (v && c.unique && value.findIndex((x) => trim(x[c.id]) === v) < i) add(i, c, "Used above already.");
@@ -276,9 +285,9 @@ function commandWords(line) {
       }
     });
     // One row holds every word of such a column, so it is asked only from the second on.
-    for (const c of f.columns.filter((each) => each.cover && value.length > 1)) {
-      const none = c.options.filter((o) => !o.id.includes(":") && !value.some((r) => Array.isArray(r[c.id]) && r[c.id].some((held) => held === o.id || held.startsWith(`${o.id}:`)))).map((o) => o.label);
-      if (none.length) add(null, c, `Nobody has ${none.join(", ")}.`);
+    for (const c of f.columns.filter((each) => each.cover && !each.live && value.length > 1)) {
+      const none = c.options.filter((o) => !o.gone && !o.id.includes(":") && !value.some((r) => Array.isArray(r[c.id]) && r[c.id].some((held) => held === o.id || held.startsWith(`${o.id}:`))));
+      if (none.length) { add(null, c, `Nobody has ${none.map((o) => o.label).join(", ")}. Tick it for somebody: one person may have several.`); out.at(-1).words = none.map((o) => o.id); }
     }
     return out;
   }
@@ -308,6 +317,55 @@ function commandWords(line) {
     const own = A[id]?.fields;
     return own && Object.hasOwn(own, f.id) ? own[f.id] : f.value;
   };
+  /** The choices of a setting or a column that were taken out of the list they come from and are still held, in words. */
+  const goneWords = (c, value) => c.options.filter((o) => o.gone && value.includes(o.id)).map((o) => o.label);
+  /** Another setting's value as the page stands, by its path, whatever row it is in; undefined where the page has none. */
+  function heldBy(qs, A, id) {
+    for (const q of settingsRows(qs)) {
+      const f = q.fields.find((each) => each.id === id);
+      if (f) return settingValue(f, A, q.id);
+    }
+    return undefined;
+  }
+  /**
+   * A setting with the choices that come from another one (`live`), as that one stands: the roles there are, or the parts,
+   * one just added too. One taken out is still shown, as gone, while something holds it. Until this is asked, such a
+   * choice is held to nothing but being a word.
+   */
+  function fieldNow(qs, A, f) {
+    if (!f.live && !f.columns?.some((c) => c.live)) return f;
+    const drawn = (c, held) => {
+      if (!c.live) return c;
+      const { live, ...rest } = c;
+      const from = heldBy(qs, A, live.field);
+      if (!Array.isArray(from)) return rest;
+      const ids = [...new Set(from.map((each) => (live.column ? each?.[live.column] : each)).filter((each) => typeof each === "string" && each.trim()).map((each) => each.trim()))];
+      // A role's own kind, such as developer:backend, is there while the role is.
+      const there = (id) => ids.includes(id) || ids.includes(id.split(":")[0]);
+      const words = (id) => (live.column ? id : `${id[0].toUpperCase()}${id.slice(1).replace(/-/g, " ")}`);
+      const had = (id) => c.options.find((o) => o.id === id);
+      const gone = [...new Set([held].flat(2).filter((id) => typeof id === "string" && id && !there(id)))];
+      return { ...rest, options: [...c.options.filter((o) => there(o.id)), ...ids.filter((id) => !had(id)).map((id) => ({ id, label: words(id) })), ...gone.map((id) => ({ id, label: had(id)?.label ?? words(id), gone: true }))] };
+    };
+    const value = settingValue(f, A, settingsRows(qs).find((q) => q.fields.some((each) => each.id === f.id))?.id);
+    const rows = Array.isArray(value) ? value : [];
+    return { ...drawn(f, rows), ...(f.columns ? { columns: f.columns.map((c) => drawn(c, rows.map((r) => r?.[c.id]))) } : {}) };
+  }
+  /** What is wrong in a setting beside another one (`agrees`): one person where two are listed, or a group no check is in. */
+  function disagrees(qs, A, f, value) {
+    for (const rule of f.agrees ?? []) {
+      const other = heldBy(qs, A, rule.field);
+      const rows = Array.isArray(other) ? other : [];
+      if (rule.is && rule.is.includes(value) && rows.length > rule.most) return rule.say;
+      if (!rule.column || !Array.isArray(value)) continue;
+      const names = rows.map((r) => String(r?.[rule.of] ?? "").trim() || rule.blank);
+      const odd = value.map((r) => String(r?.[rule.column] ?? "").trim()).filter((name) => name && !names.includes(name));
+      if (odd.length) return `${odd.join(", ")}: ${rule.say}`;
+    }
+    return "";
+  }
+  /** Whether the person changed a setting this one is held to, so it is looked at again though it did not move itself. */
+  const stirred = (qs, A, f) => [f.live, ...(f.columns ?? []).map((c) => c.live), ...(f.agrees ?? [])].some((from) => from && settingsRows(qs).some((q) => Object.hasOwn(A[q.id]?.fields ?? {}, from.field)));
   /** Whether a setting is asked: with `needs`, only while the setting it needs holds that value, or any. */
   function settingShown(q, f, A) {
     if (!f.needs) return true;
@@ -350,7 +408,7 @@ function commandWords(line) {
         // Emptied, a setting goes back to its default, so one that is there already has not moved. With `none`, a list that is empty is a value of its own.
         const moved = !sameFor(f, value, f.value) && !(f.kind !== "whole" && isBlank(value) && !f.none && !f.nullable && sameValue(f.value, f.normal));
         // A list of entries that must be there is looked at as it stands, since it may begin unfinished.
-        const problem = moved || (f.always && f.kind === "rows") ? settingProblem(f, value) : "";
+        const problem = moved || (f.always && f.kind === "rows") || stirred(rows, A, f) ? settingProblem(fieldNow(rows, A, f), value) || disagrees(rows, A, f, value) : "";
         if (problem) wrong.push({ row: q.id, id: f.id, problem });
         else if (moved) changes.push({ row: q.id, id: f.id, was: f.value, now: value, because: null });
         // Asked for only where the page brought it about: its row turned on, the setting it needs changed, or itself emptied.
@@ -616,5 +674,5 @@ function commandWords(line) {
     }
     return parts.filter(Boolean).join(" ");
   }
-  return { answered, inNote, PAGE, waitingAsks, addedOption, progressOf, shown, launchCommand, shellWord, detailsRun, fieldProblem, formDone, onScale, recs, clearAnswer, clearDecide, setDecide, toggleDecide, setChoice, takeRecommendation, prune, carry, settingProblem, sameFor, commandLine, commandWords, settingValue, settingShown, settingsState, setSwitch, setSetting, recommendedSettings, recommendedSwitches, takeRecommended, suggestionsOf, takeSuggestions, sameJson, settingsAnswers, settingWords, pickedWords, SHAPES, isRows, rowsProblems, derived, sameValue, sharedOptions, optionsInRow, asRecommended, rowShows, History };
+  return { answered, inNote, PAGE, waitingAsks, addedOption, progressOf, shown, launchCommand, shellWord, detailsRun, fieldProblem, formDone, onScale, recs, clearAnswer, clearDecide, setDecide, toggleDecide, setChoice, takeRecommendation, prune, carry, settingProblem, fieldNow, sameFor, commandLine, commandWords, settingValue, settingShown, settingsState, setSwitch, setSetting, recommendedSettings, recommendedSwitches, takeRecommended, suggestionsOf, takeSuggestions, sameJson, settingsAnswers, settingWords, pickedWords, SHAPES, isRows, rowsProblems, derived, sameValue, sharedOptions, optionsInRow, asRecommended, rowShows, History };
 })();

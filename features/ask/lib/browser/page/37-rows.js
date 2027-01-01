@@ -29,7 +29,7 @@
         return { [c.id]: text, ...Object.fromEntries(follow.map((x) => [x.id, S.derived(x, text)])) };
       }), true);
     }
-    const addBtn = h("button", { class: "btn", type: "button", onclick: () => {
+    const addBtn = h("button", { class: "btn set-add", type: "button", onclick: () => {
       // The one who held every role alone keeps them all, until some are given to someone else.
       const all = (r) => Object.fromEntries(f.columns.filter((c) => c.cover && !r[c.id]?.length).map((c) => [c.id, c.options.map((o) => o.id)]));
       const now = rows();
@@ -61,7 +61,7 @@
         }
         if (c.options.length) {
           const boxes = c.options.map((o) => h("input", { type: "checkbox", value: o.id, onchange: (e) => put(edit(i, (r) => ({ [c.id]: c.options.map((x) => x.id).filter((x) => (x === o.id ? e.target.checked : (r[c.id] ?? []).includes(x))) }))) }));
-          return { c, said, boxes, el: h("fieldset", { class: "set-cell wide", "aria-describedby": `${cid}-err` }, h("legend", null, c.label), h("div", { class: "set-boxes" }, c.options.map((o, n) => h("label", { title: o.why || null }, boxes[n], o.label))), said) };
+          return { c, said, boxes, el: h("fieldset", { class: "set-cell wide", "aria-describedby": `${help ? `${cid}-help ` : ""}${cid}-err` }, h("legend", null, c.label), h("div", { class: "set-boxes" }, c.options.map((o, n) => h("label", { title: o.why || null }, boxes[n], o.label))), help, said) };
         }
         const known = c.suggest ? h("datalist", { id: `${cid}-known` }, c.suggest.map((value) => h("option", { value }))) : null;
         const input = h("input", { type: "text", id: cid, list: known ? `${cid}-known` : null, class: c.long ? "mono" : null, spellcheck: "false", autocomplete: "off", placeholder: c.placeholder || null, "aria-describedby": `${cid}-err`, "aria-required": c.must ? "true" : null,
@@ -81,9 +81,9 @@
         // A role nobody holds is no one row's problem: it is given in the first one's boxes.
         const bad = problems.find((p) => p.row != null) ?? problems.find((p) => p.column != null);
         const cell = bad ? cards[bad.row ?? 0]?.cells.find((each) => each.c.id === bad.column) : cards[0]?.cells[0];
-        (cell?.input ?? cell?.boxes?.[0] ?? addBtn).focus({ preventScroll: true });
+        (cell?.input ?? (bad.words?.length && cell?.boxes?.find((box) => box.value === bad.words[0])) ?? cell?.boxes?.[0] ?? addBtn).focus({ preventScroll: true });
       },
-      draw() {
+      draw(_, said = "") {
         const now = rows();
         while (cards.length > now.length) cards.pop().el.remove();
         touched.length = Math.min(touched.length, now.length);
@@ -108,7 +108,8 @@
           }
         });
         const whole = problems.filter((p) => p.row == null).map((p) => p.problem).join(" ");
-        err.textContent = attempted || !problems.some((p) => p.row != null) ? whole : "";
+        // With nothing wrong in it, what is said is how it stands beside another setting.
+        err.textContent = problems.length ? (attempted || !problems.some((p) => p.row != null) ? whole : "") : said;
       },
     };
   }

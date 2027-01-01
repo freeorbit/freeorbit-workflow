@@ -52,10 +52,10 @@ export const ENTRIES = {
     named("Group", { shape: "slug", placeholder: "web", help: "The name its checks give as their group." }),
     number("timeout", "Minutes before it is stopped", { min: 1, max: 360, placeholder: "20" }),
     flag("aptCache", "Keep downloaded system packages"),
-    { id: "cache", label: "Build caches to keep", options: [{ id: "cargo", label: "Cargo, for Rust" }] },
+    { id: "cache", label: "Build caches to keep", help: "Cargo needs a Cargo.toml at the top of the project.", options: [{ id: "cargo", label: "Cargo, for Rust" }] },
     lines("apt", "System packages to install", { placeholder: "libwebkit2gtk-4.1-dev" }),
     lines("setup", "Commands that prepare the machine", { placeholder: "rustup component add clippy" }),
-  ]),
+  ], null, { agrees: [{ column: "key", field: "check.steps", of: "group", blank: "rest", say: "No check is in this group. Give a check this group, or take it out." }] }),
   "github.labels": () => listed("Add a label", [text("name", "Name", { must: true, unique: true, placeholder: "data" }), text("color", "Color, six digits", { must: true, shape: "hex6", placeholder: "0e8a16" }), text("description", "What it is for", { placeholder: "Wrong or missing data" })]),
   ...Object.fromEntries(["every", "deps", "full", "structure", "perf"].map((when) => [`review.scans.${when}`, () => listed(scan.add, scan.columns)])),
   "review.languages": () => mapped("Add a language", [named("Language", { suggest: LANGUAGES, placeholder: "typescript", help: `The kit has rules for ${LANGUAGES.join(", ")}.` }), lines("globs", "Its files", { must: true, placeholder: "**/*.ts" })], "globs"),
@@ -69,7 +69,7 @@ export const ENTRIES = {
   "app.web.servers": () => listed("Add a server", [
     text("name", "Name", { must: true, unique: true, placeholder: "web" }), text("url", "Address to wait for", { placeholder: "http://localhost:3000" }), text("cwd", "Folder to start it in", { placeholder: "apps/web" }),
     text("command", "Command", { must: true, long: true, placeholder: "pnpm dev" }),
-    lines("env", "Environment variables", { placeholder: "PORT=3000", help: "Saved in the repository, so never a password or a token." }),
+    lines("env", "Environment variables", { each: "setting", placeholder: "PORT=3000", help: "Saved in the repository, so never a password or a token." }),
   ], {
     ordered: true,
     read: (value) => value.map(({ command, env, ...rest }) => ({ ...rest, command: asCommand(command), ...(env ? { env: Object.entries(env).map(([name, each]) => `${name}=${each}`) } : {}) })),
@@ -79,10 +79,10 @@ export const ENTRIES = {
   "e2e.evals": () => listed("Add a script", [text("script", "JavaScript", { must: true, unique: true, long: true, placeholder: "document.title" })], { read: (value) => value.map((script) => ({ script })), write: (rows) => rows.map(({ script }) => script), nullable: { unset: "No limit: the tester's instructions decide", set: "Only these" } }),
   "screens.stress": () => mapped("Add one", [named("Attribute", { placeholder: "appearance" }), text("value", "Value", { must: true, placeholder: "dark" })], "value", { read: (value) => Object.entries(value).map(([key, held]) => ({ key, value: String(held) })), write: (rows) => Object.fromEntries(rows.map(({ key, value }) => [key, asTyped(value)])) }),
   "docs.words": () => mapped("Add a word", [named("Word", { placeholder: "Ledger" }), text("means", "What it means here", { must: true, long: true })], "means"),
-  "board.clients": () => mapped("Add a client", [named("Short name", { shape: "slug", placeholder: "acme" }), lines("people", "Its people", { must: true, placeholder: "12345678", help: "A monday.com user ID, an email, or a whole domain such as @acme.com. An ID keeps an email out of the repository." })], "people"),
+  "board.clients": () => mapped("Add a client", [named("Short name", { shape: "clientName", placeholder: "acme" }), lines("people", "Its people", { must: true, each: "client", placeholder: "12345678", help: "A monday.com user ID, an email, or a whole domain such as @acme.com. An ID keeps an email out of the repository." })], "people"),
   "board.workItems.people": () => mapped("Add a person", [named("Name, as plans write it", { placeholder: "Ana" }), text("id", "monday.com user ID", { must: true, shape: "digits", placeholder: "12345678" })], "id", { read: (value) => Object.entries(value).map(([key, id]) => ({ key, id: String(id) })) }),
   "board.workItems.plans": (config) => listed("Add a plan", [
-    { id: "area", label: "Part of the product", must: true, placeholder: "app", ...(config.areas?.length ? { kind: "one", options: config.areas.map(({ id }) => ({ id, label: id })) } : {}) },
+    { id: "area", label: "Part of the product", must: true, kind: "one", placeholder: "Pick one", live: { field: "areas", column: "id" }, options: (config.areas ?? []).map(({ id }) => ({ id, label: id })) },
     text("key", "Short name, for a part with several", { shape: "slug", placeholder: "move" }), text("path", "The plan", { must: true, unique: true, long: true, placeholder: "docs/app/plan.md" }),
   ], {
     read: (value) => Object.entries(value).flatMap(([area, held]) => (typeof held === "string" ? [{ area, path: held }] : Object.entries(held).map(([key, path]) => ({ area, key, path })))),

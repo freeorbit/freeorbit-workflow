@@ -3,12 +3,13 @@
 // where that was seen. A setting with nothing to go on gets none, and none asks
 // for a lighter check than the project has (docs/features/settings-page.md).
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { hookRunner } from "../../setup/lib/survey.mjs";
 import { git } from "../../../shared/process.mjs";
 import { projectReader } from "./config.mjs";
+import { featuresOn } from "./switches.mjs";
 
 /** The packages that are a database's driver, by the engine whose review rules they call for. */
 const DRIVERS = {
@@ -105,6 +106,13 @@ function filesIn(folder) {
   }
 }
 
+/** What the project does not have yet, by the setting that does nothing without it, and `cargo` for no Cargo.toml at its root. */
+export function lacksIn(root) {
+  const locked = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock"].some((file) => existsSync(join(root, file)) && readFileSync(join(root, file), "utf8").includes("/freeorbit-workflow"));
+  const words = "It is not on GitHub until the kit is in this project's lockfile, which it is not yet. Install the project's packages, then ask the agent to add it.";
+  return { ...(locked ? {} : Object.fromEntries(["review.gates.pr", "review.prComment", "review.summaryPage"].map((path) => [path, words]))), ...(existsSync(join(root, "Cargo.toml")) ? {} : { cargo: true }) };
+}
+
 /** What is recommended in the project at `root`, by setting: { value, why, from }. */
 export function recommendations(root, config) {
   const read = projectReader(root);
@@ -117,6 +125,13 @@ export function recommendations(root, config) {
   const several = config.team === "team";
   const say = (path, value, why, from = "") => { out[path] = { value, why, from }; };
 
+  // The project's own scripts that check it, which none of its checks runs yet.
+  const steps = Array.isArray(config.check?.steps) ? config.check.steps : [];
+  const { scripts = {} } = json(read, "package.json");
+  const script = [["pnpm-lock.yaml", "pnpm"], ["yarn.lock", "yarn"], ["bun.lock", "bun run"], ["bun.lockb", "bun run"]].find(([file]) => has(file))?.[1] ?? "npm run";
+  const checks = ["test", "lint", "typecheck"].filter((name) => typeof scripts?.[name] === "string" && !/no test specified/.test(scripts[name]) && !steps.some((step) => step?.name === name || new RegExp(`\\b${name}\\b`).test(step?.command ?? "")));
+  if (checks.length && steps.every((step) => /\bdoc:check\b/.test(step?.command ?? ""))) say("check.steps", [...steps, ...checks.map((name) => ({ name, command: `${script} ${name}` }))], `package.json has ${checks.length === 1 ? "a script" : "scripts"} for ${checks.join(" and ")}, and no check runs ${checks.length === 1 ? "it" : "them"}, so work that breaks ${checks.length === 1 ? "it" : "them"} can be called finished.`);
+  if (Array.isArray(config.scopes) && !config.scopes.includes("release") && featuresOn(config, root).has("release")) say("scopes", [...config.scopes, "release"], "Releases is on, and its branch starts with release, which git refuses while the word is not here.");
   if (several && ["off", "light"].includes(config.review.gates.pr)) say("review.gates.pr", "light", "Without it, small changes made outside planned work get no review, and several people work here. Each review uses your AI plan.");
   if (several) say("review.prComment", true, "Teammates then see what the review found without opening its files.");
   const missing = engines(read).filter(([engine]) => !config.review.dataEngines.includes(engine));
@@ -131,7 +146,7 @@ export function recommendations(root, config) {
   if (address) say("app.web.url", address.value, address.why, address.from);
   if (config.app.doc && Array.isArray(config.e2e.reads) && !config.e2e.reads.length) say("e2e.reads", [config.app.doc], "Besides your stories and test data, the testing agent reads only the docs listed here. This one says how to run your app.", "It is your app-testing doc");
 
-  if (Array.isArray(config.ai?.tools) && config.ai.tools.includes("opencode") && config.ai.tools.length > 1 && !has(".opencode") && !has("opencode.json")) say("ai.tools", config.ai.tools.filter((tool) => tool !== "opencode"), "OpenCode is another AI coding tool. Nothing here shows that anyone uses it, and leaving it out keeps its files away.", "There is no .opencode folder or opencode.json");
+  if (Array.isArray(config.ai?.tools) && config.ai.tools.includes("opencode") && config.ai.tools.length > 1 && !has(".opencode") && !has("opencode.json")) say("ai.tools", config.ai.tools.filter((tool) => tool !== "opencode"), "OpenCode is another AI coding tool. Nothing here shows that anyone uses it, and leaving it out keeps its files away.", "No OpenCode files were found here");
   const runner = config.hooks.chain ? null : hookRunner(root, git(root, ["config", "core.hooksPath"], { quiet: true }).trim());
   if (runner?.chain) say("hooks.chain", runner.chain, "Your project uses these git hooks today. The kit's hooks replace them unless they are named here.", `Found ${runner.found}`);
 

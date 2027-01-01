@@ -107,7 +107,7 @@ export function suggestions(root, spec, wanted) {
       const value = toRows(path, each.value, config);
       const before = own(config, path) ?? null;
       const diff = lineDiff(asLines(before), asLines(each.value));
-      const wrong = value === null ? "its entries are not of the fields the page has for them" : RULES.settingProblem(f, value);
+      const wrong = value === null ? "its entries are not of the fields the page has for them" : RULES.settingProblem(RULES.fieldNow(spec.questions, {}, f), value);
       if (wrong) say(`${JSON.stringify(each.value).slice(0, 200)} is no value for it: ${wrong}`);
       else if (diff.length > DIFF_LINES) say(`its change is over ${DIFF_LINES} lines, too long to read on the page; show it in the chat and change it with npx wf config set`);
       else if (isDeepStrictEqual(before, each.value)) say("it is that already");

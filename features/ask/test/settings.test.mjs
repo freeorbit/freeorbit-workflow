@@ -137,9 +137,9 @@ test("a list of rows is held to its columns, shapes, and roles, and a wrong one 
   assert.deepEqual(page({ loose: true, value: [{ name: "Ana", nope: "1" }] }).problems, [], "a loose one keeps what it has no column for");
   const f = page({}).spec.questions[0].fields[0];
   assert.deepEqual(said(f, [{ name: "Ana" }]), [], "one alone holds every role");
-  assert.deepEqual(said(f, [{ name: "Ana", roles: ["owner"] }, { name: "Ana ", email: "x", roles: ["owner"] }]), ["Used above already.", "An email address.", "Nobody has Developer."]);
+  assert.deepEqual(said(f, [{ name: "Ana", roles: ["owner"] }, { name: "Ana ", email: "x", roles: ["owner"] }]), ["Used above already.", "An email address.", "Nobody has Developer. Tick it for somebody: one person may have several."]);
   assert.deepEqual(said(f, [{ name: "Ana", roles: 5 }, { name: "Fen", roles: ["owner", "developer"] }]), ["Some of the choices."], "a posted value of another kind is named, and throws nothing");
-  assert.deepEqual(said(f, [{ name: "Ana", roles: ["owner"] }, { name: "Fen" }]), ["Needed.", "Nobody has Developer."]);
+  assert.deepEqual(said(f, [{ name: "Ana", roles: ["owner"] }, { name: "Fen" }]), ["Needed.", "Nobody has Developer. Tick it for somebody: one person may have several."]);
   assert.equal(RULES.settingProblem(f, [{ name: "Ana" }, { roles: ["owner", "developer"] }]), "1: Roles: Needed.", "said with the number of its row");
   const named = pageOf([{ id: "project", must: "always" }]).spec.questions;
   assert.equal(plain(RULES.settingsState(named, { row: { fields: { project: "   " } } })).missing.length, 1, "spaces are no name");
@@ -241,7 +241,7 @@ test("a line of text is one line, and of the shape it is held to", () => {
   assert.deepEqual([RULES.settingProblem(text, "a"), RULES.settingProblem(text, "a\nb"), RULES.settingProblem(text, "x".repeat(4001)), RULES.settingProblem(text, 5)], ["", ...Array(3).fill("One line, at most 4000 characters.")]);
   // For each shape, one that has it, and one a person might type in its place.
   const cases = {
-    email: ["ana@example.com", "ana"], handle: ["ana-silva", "@ana"], slug: ["web-app", "Web App"], prefix: ["APP", "app"], role: ["qa-lead", "QA"], letters: ["fe", "fe1"], word: ["v1.0_a", "a b"],
+    email: ["ana@example.com", "ana"], handle: ["ana-silva", "@ana"], slug: ["web-app", "Web App"], prefix: ["APP", "app"], role: ["qa-lead", "QA"], client: ["@acme.com", "acme.com"], clientName: ["acme", "client"], setting: ["PORT=3000", "PORT"], letters: ["fe", "fe1"], word: ["v1.0_a", "a b"],
     hex: ["#0ea5e9", "0ea5e9"], hex6: ["0e8a16", "#0e8a16"], digits: ["123", "12a"], variable: ["MONDAY_API_TOKEN", "monday-token"], server: ["https://ask.example.com", "https://ask.example.com/path"], address: ["http://localhost:3000/", "localhost:3000"],
     slug49: ["acme-notes", "Acme Notes"], repository: ["acme/notes", "notes"], memory: ["1500M", "1500"], age: ["90d", "90"], subject: ["{scope}: ", "feat: "], pattern: ["feat/.*", "feat/("], docs: ["docs/app", "docs/../app"],
   };
@@ -301,7 +301,7 @@ test("a switch set by hand may follow again, which is a change only where it was
 test("what is said of a setting as it stands comes through the spec's check whole, and what is not there is left out", () => {
   const standing = {
     wanted: "An agent cannot start the app without it.", warn: "Names are saved.", covered: "b", shape: "word", found: "From README.md", mirrors: "b", usual: true, picks: ["haiku", "opus"], order: ["off", "light", "deep"],
-    idle: [{ field: "a", is: ["true"] }, { field: "b", not: [0] }, { field: "c" }], then: { field: "team", is: "team", over: 1, say: "Each question goes to whoever has the role." },
+    idle: [{ field: "a", is: ["true"] }, { field: "b", not: [0] }, { field: "c" }], then: [{ field: "team", is: "team", over: 1, say: "Each question goes to whoever has the role." }],
   };
   const f = settingOf(standing);
   assert.deepEqual(Object.fromEntries(Object.keys(standing).map((key) => [key, f[key]])), standing);
@@ -309,4 +309,41 @@ test("what is said of a setting as it stands comes through the spec's check whol
   assert.deepEqual([rows.keep, rows.ordered, rows.loose, rows.add], [["Ana"], true, true, "Add a person"]);
   const bare = settingOf({});
   for (const key of [...Object.keys(standing), "keep", "ordered", "loose", "nullable", "none", "more", "extra", "since"]) assert.ok(!Object.hasOwn(bare, key), key);
+});
+
+test("choices that another setting gives follow it as the page stands, and one taken out is gone but seen", () => {
+  const roles = { id: "roles", kind: "list", value: ["owner", "developer"], normal: [], options: [] };
+  const people = { id: "people", kind: "rows", value: [{ name: "Ana", roles: ["owner"] }, { name: "Bo", roles: ["developer:backend"] }], normal: [], options: [], columns: [{ id: "name", label: "Name", options: [] }, { id: "roles", label: "Roles", cover: true, live: { field: "roles" }, options: [{ id: "owner", label: "Owner" }, { id: "developer", label: "Developer" }, { id: "developer:backend", label: "Developer, backend" }] }] };
+  const plans = { id: "plans", kind: "rows", value: [], normal: [], options: [], columns: [{ id: "area", label: "Part", kind: "one", live: { field: "areas", column: "id" }, options: [] }] };
+  const areas = { id: "areas", kind: "rows", value: [{ id: "web" }], normal: [], options: [], columns: [{ id: "id", label: "Name", options: [] }] };
+  const qs = [{ id: "a", type: "settings", fields: [roles, areas] }, { id: "b", type: "settings", fields: [people, plans] }];
+  const options = (A, f, column) => Array.from(RULES.fieldNow(qs, A, f).columns.find((c) => c.id === column).options, (o) => `${o.id}${o.gone ? " gone" : ""}`);
+  const wrong = (A) => Array.from(RULES.settingsState(qs, A).wrong, ({ id, problem }) => `${id}: ${problem}`);
+  assert.deepEqual(options({}, people, "roles"), ["owner", "developer", "developer:backend"]);
+  assert.deepEqual(wrong({}), []);
+  const more = { a: { fields: { roles: ["owner", "developer", "qa-lead"] } } };
+  assert.equal(RULES.fieldNow(qs, more, people).columns[1].options.at(-1).label, "Qa lead");
+  assert.match(wrong(more).join(), /^people: Nobody has Qa lead\./);
+  const less = { a: { fields: { roles: ["owner"] } } };
+  assert.deepEqual(options(less, people, "roles"), ["owner", "developer:backend gone"]);
+  assert.deepEqual(wrong(less), ["people: 2: Roles: Developer, backend is not there any more."]);
+  const plan = { b: { fields: { plans: [{ area: "api" }] } } };
+  assert.match(wrong(plan).join(), /^plans: 1: Part: It is not there any more/);
+  assert.deepEqual(wrong({ ...plan, a: { fields: { areas: [{ id: "web" }, { id: "api" }] } } }), []);
+  // On its own, with no page to ask, such a choice is any word.
+  assert.equal(RULES.settingProblem(people, [{ name: "Ana", roles: ["translator"] }, { name: "Bo" }]), "");
+});
+
+test("a setting is held to another one: one person where two are listed, and a group no check is in", () => {
+  const column = (id) => ({ id, label: id, options: [] });
+  const team = { id: "team", kind: "choice", value: "team", normal: "solo", options: [{ id: "solo", label: "One" }, { id: "team", label: "Several" }], agrees: [{ is: ["solo"], field: "people", most: 1, say: "More than one person is listed." }] };
+  const people = { id: "people", kind: "rows", value: [{ name: "Ana" }, { name: "Bo" }], normal: [], options: [], columns: [column("name")] };
+  const groups = { id: "groups", kind: "rows", value: [], normal: [], options: [], columns: [column("key")], agrees: [{ column: "key", field: "steps", of: "group", blank: "rest", say: "No check is in this group." }] };
+  const steps = { id: "steps", kind: "rows", value: [{ name: "a", group: "web" }], normal: [], options: [], columns: [column("name"), column("group")] };
+  const qs = [{ id: "r", type: "settings", fields: [team, people, groups, steps] }];
+  const wrong = (fields) => Array.from(RULES.settingsState(qs, { r: { fields } }).wrong, ({ id, problem }) => `${id}: ${problem}`);
+  assert.deepEqual(wrong({ team: "solo" }), ["team: More than one person is listed."]);
+  assert.deepEqual(wrong({ team: "solo", people: [{ name: "Ana" }] }), []);
+  assert.deepEqual(wrong({ groups: [{ key: "web" }, { key: "data" }, { key: "rest" }] }), ["groups: data, rest: No check is in this group."]);
+  assert.deepEqual(wrong({ groups: [{ key: "data" }, { key: "rest" }], steps: [{ name: "a", group: "data" }, { name: "b" }] }), []);
 });

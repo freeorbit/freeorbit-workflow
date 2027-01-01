@@ -11,6 +11,10 @@ html:has(.set-find) { scroll-padding-top: calc(var(--head) + var(--lead, 50px) +
 .set-find { border: 1px solid var(--line-3); border-radius: var(--r-ctl); background: var(--panel); color: var(--text); padding: 7px 10px; font-size: 14px; line-height: 20px; flex: 1 1 160px; min-width: 0; }
 .set-find:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .set-pages-btn { display: none; }
+.set-skip { position: fixed; left: 8px; top: -60px; z-index: 30; padding: 8px 14px; border-radius: var(--r-ctl); background: var(--panel); color: var(--text); box-shadow: var(--float); }
+.set-skip:focus { top: 8px; }
+:root[data-layout="settings"] ::placeholder { color: var(--muted); opacity: 1; }
+.set-pane .seg { flex-wrap: wrap; margin-bottom: 10px; }
 
 /* The list of pages. */
 .set-side, .set-beside { position: sticky; top: calc(var(--head) + 14px); max-height: calc(100vh - var(--head) - var(--foot) - 28px); overflow: auto; font-size: 13px; line-height: 18px; }
@@ -150,6 +154,7 @@ dialog.set-look::backdrop { background: rgb(0 0 0 / 40%); }
 .change-name { border: 0; background: none; padding: 0; text-align: left; font-weight: 600; cursor: pointer; }
 .change-name:hover { text-decoration: underline; }
 .set-was { color: var(--accent); font-size: 12px; font-weight: 600; }
+.set-was.seen { color: var(--muted); font-weight: 400; }
 .set-help { margin: 2px 0 8px; max-width: 66ch; font-size: 13px; line-height: 18px; color: var(--text-2); }
 .set-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 8px; }
 .set-opt { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 0 9px; align-content: start; padding: 9px 11px; border: 1px solid var(--line-2); border-radius: var(--r-card); cursor: pointer; transition: border-color 140ms var(--ease), background-color 140ms var(--ease); }
@@ -242,6 +247,7 @@ dialog.set-look::backdrop { background: rgb(0 0 0 / 40%); }
   :root[data-pages] .set-host, :root[data-pages] .set-beside { display: none; }
 }
 @media (max-width: 560px) {
+  .set-long, :root[data-layout="settings"] .asks { display: none; }
   .set-opts, .set-features { grid-template-columns: minmax(0, 1fr); }
   .set-often { columns: 1; }
   .set-label { width: 100%; }

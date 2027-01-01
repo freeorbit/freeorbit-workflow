@@ -1,6 +1,7 @@
 // A settings page in a real browser: a list of pages beside one page at a time, a switch that brings what it needs,
 // what will change beside it, a last look before anything is sent, and what is sent is only what changed.
 
+import { FEATURE_IDS } from "../../index.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -301,7 +302,9 @@ test("a person is added, filled in, and taken out, and asked for a role only onc
   assert.equal(await looking(), false, "a role nobody holds comes before the last look");
   assert.match(await text(at("people")), /Nobody has Developer\./);
   await click(`${at("people")} .set-item:nth-child(2) input[value="developer"]`);
-  assert.match(await text(`${at("people")} .set-note`), /each question goes to whoever has the role/);
+  // What cannot be otherwise is set with it, and what follows from who reviews is offered.
+  assert.deepEqual((await changes()).length, 2, "the people, and who answers the agent's questions");
+  assert.match(await text(`${at("people")} .set-note`), /Only one person reviews.*Let organization admins merge past rules/);
   await footer();
   assert.match(await text("dialog.set-look"), /anyone can read them/, "what it makes public is said before it is applied");
   await click("dialog.set-look .btn", "Keep editing");
@@ -337,6 +340,38 @@ test("entries whose order counts can be moved, and the focus goes with the one m
   assert.deepEqual(Object.values(answers)[0].fields["check.steps"].map(({ name }) => name), ["lint", "build", "test"]);
 });
 
+test("a role just added is there to give, and must be somebody's; one taken out is said where it is still held", async () => {
+  const people = [{ name: "Ana", roles: ["owner", "designer", "reviewer"] }, { name: "Bo", roles: ["developer"] }];
+  await openPage(real({ team: "team", people }, { open: "roles" }));
+  const list = "owner\ndesigner\ndeveloper\nreviewer";
+  const box = `${at("people")} .set-item:nth-child(2) input[value="translator"]`;
+  await type(`${at("roles")} textarea`, `${list}\ntranslator`);
+  await footer();
+  assert.equal(await looking(), false, "nobody holds it yet");
+  assert.match(await text(at("people")), /Nobody has Translator\./);
+  assert.equal(await js(`document.activeElement.value`), "translator", "the box that is missing is the one to tick");
+  await click(box);
+  await footer();
+  assert.match(await text("dialog.set-look"), /Bo: roles Developer → Developer, Translator/);
+  await click("dialog.set-look .btn", "Keep editing");
+  await type(`${at("roles")} textarea`, list);
+  await footer();
+  assert.equal(await looking(), false);
+  assert.match(await text(at("people")), /Translator is not there any more\./);
+  await click(box);
+  assert.deepEqual(await changes(), [], "taken out of both, nothing has changed");
+  assert.equal(await js(`document.querySelectorAll('${box}').length`), 0);
+});
+
+test("one person cannot be picked while two are listed, and what stops the page is where its button leads", async () => {
+  await openPage(real({ team: "team", people: [{ name: "Ana", roles: ["owner", "designer", "reviewer"] }, { name: "Bo", roles: ["developer"] }] }, { open: "team" }));
+  await click(`${at("team")} input[value="solo"]`);
+  assert.match(await text(at("team")), /More than one person is listed/);
+  assert.match(await text(".set-foot, footer"), /Go to what is missing/);
+  await footer();
+  assert.equal(await looking(), false);
+});
+
 test("a list with no limit is another thing than an empty one, and each can be picked", async () => {
   const page = await openPage(real({}, { open: "docs.synced" }));
   const choices = () => js(`[...document.querySelectorAll('${at("docs.synced")} > .set-line input[type="radio"]')].map((el) => el.checked)`);
@@ -345,12 +380,12 @@ test("a list with no limit is another thing than an empty one, and each can be p
   await click(`${at("docs.synced")} input[type="radio"][value="set"]`);
   assert.equal(await seen(`${at("docs.synced")} .set-nullable`), true);
   assert.equal((await changes()).length, 1);
-  assert.match(await text(".set-changes li"), /none/);
+  assert.equal(await js(`document.querySelectorAll('${at("docs.synced")} .set-nullable input:not(:checked)').length`), 0, "it starts from every doc, so one is left out with one press");
   await click(`${at("docs.synced")} input[type="radio"][value="unset"]`);
   assert.deepEqual(await changes(), [], "picked back, nothing changes");
   await click(`${at("docs.synced")} input[type="radio"][value="set"]`);
   const answers = await send(page);
-  assert.deepEqual(Object.values(answers).map(({ fields }) => fields), [{ "docs.synced": [] }]);
+  assert.deepEqual(Object.values(answers).map(({ fields }) => fields), [{ "docs.synced": real({}).features.flatMap((row) => row.fields).find((f) => f.id === "docs.synced").options.map((o) => o.id) }]);
 });
 
 test("a list of entries with no limit is picked, filled in, and given back its no limit", async () => {
@@ -503,7 +538,7 @@ test("All settings lists what is changed, what is recommended, or every one, eac
   await filter("Everything");
   const all = await rows();
   assert.equal(all.length, new Set(all).size);
-  assert.equal(all.length, real({}).topics.flatMap((page) => page.groups.flatMap((group) => group.fields)).length);
+  assert.equal(all.length, real({}).topics.flatMap((page) => page.groups.flatMap((group) => group.fields)).length + FEATURE_IDS.length, "the switches too");
   assert.match(await text('.set-host .seg [aria-pressed="true"]'), new RegExp(`^Everything \\(${all.length}\\)$`));
   await click('[data-key="row-disk.minimumGb"]');
   assert.equal(await focused(), "disk.minimumGb");
@@ -676,7 +711,7 @@ test("what the agent suggests shows at its setting and under its reply, picks no
   assert.deepEqual([await acts("review", 1), await acts("review", 3)], [["Set to Deep", "Show"], ["Show"]], "one of a feature that is off is shown, not used");
   await click("#q-review .suggested li:nth-child(1) .link", "Set to Deep");
   assert.deepEqual(await acts("review", 1), ["✓ Picked", "Show"]);
-  assert.match(await text(".set-changes li"), /as the agent suggests/);
+  assert.match(await text(".set-changes li"), /as the agent suggests/i);
   // All at once: the switch, then its setting, and never the commands, which are read first.
   await goTo("overview");
   assert.match(await js(`[...document.querySelectorAll('[data-group="recommended"] li')].find((el) => /Check steps/.test(el.textContent)).textContent`), /This runs on your computer.*Read it first/);

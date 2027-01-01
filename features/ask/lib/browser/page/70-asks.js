@@ -113,7 +113,7 @@
       }
     }
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !["checkbox", "radio", "range"].includes(e.target.type);
-    if (e.key === "Escape") { if (openPop) { closePop(); return; } if (panel) { panel.remove(); panel = null; return; } if (typing) { e.target.blur(); uis.get(current)?.el.focus({ preventScroll: true }); } return; }
+    if (e.key === "Escape") { if (openPop) { const back = openPop.contains(document.activeElement); closePop(); if (back) popFrom?.focus(); return; } if (settings && sideOpen) { listPages(false); pagesBtn.focus(); return; } if (panel) { panel.remove(); panel = null; return; } if (typing) { e.target.blur(); uis.get(current)?.el.focus({ preventScroll: true }); } return; }
     if (mod && (e.key === "z" || e.key === "Z") && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     // The expanded pictures are a dialog too, and the keys work there: a verdict, the arrows, comment, zoom, and F to close.
     if (typing || mod || e.altKey || document.querySelector("dialog[open]:not(.viewer-room)")) return;

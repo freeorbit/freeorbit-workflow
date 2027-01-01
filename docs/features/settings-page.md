@@ -32,6 +32,12 @@ The owner found both, and neither was among what the agents were asked:
 - **One element a setting** (`fieldUi`), made when it is first shown, and moved to whatever shows it. So it is changed in the search as on its page.
 - **A new project's page** holds the config set-up would write (`setupSpec`), each value with where it was seen. What follows from the others, such as the scopes from the parts, is written again from them unless the person changed it.
 
+- **Settings held to each other** say so in the spec: `live`, choices that another setting's entries give; `agrees`, what another setting must hold for a value to stand; `then`, what is set or offered with it; and `lacks`, what the project does not have yet. The config refuses a wrong pair too, but only once the page is sent, and then every other change on it is lost with it.
+
+### What using it found
+
+Five blind testers each did real work on throwaway projects, and two others tried to refute the 47 faults they reported: 45 were real. Nearly all were in what settings do to each other, not in any one control, which is why each tester alone found a page easy. The worst was set-up turning on a permission the page showed as off.
+
 ### Kept on purpose
 
 - **Nothing is saved until the last look.** A switch waits for it too, since turning one off deletes files.

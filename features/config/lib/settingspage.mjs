@@ -64,7 +64,7 @@ export const peopleColumns = (roles = DEFAULTS.roles) => [
   { id: "name", label: "Name", must: true, placeholder: "Ana Silva" },
   { id: "handle", label: "GitHub name", placeholder: "ana-silva", shape: "handle", unique: true },
   { id: "email", label: "Email", placeholder: "ana@example.com", shape: "email" },
-  { id: "roles", label: "Roles", cover: true, options: roles.map(roleOption) },
+  { id: "roles", label: "Roles", cover: true, live: { field: "roles" }, options: roles.map(roleOption), help: "The owner decides what is built, the designer how it looks, the developer builds it, and the reviewer reads the code for faults. One person may have several." },
   { id: "special", label: "What a developer works on, if not everything", rare: true, placeholder: "backend", help: "A word such as frontend or backend, so a question about it goes to them." },
 ];
 /** People as the config holds them: no cell that was left empty, and one alone with every role. */
@@ -88,7 +88,8 @@ const unshown = (field) => RULES.settingProblem(field, field.value) || (field.ki
 const PERSON = "person";
 function personal(field, given) {
   const set = given !== undefined;
-  if (field.kind === "number") return { ...field, value: set ? field.value : "", normal: "", placeholder: String(field.normal), help: `${field.help} Empty leaves it to each person.` };
+  // A reminder follows a notice, which each person may have chosen too.
+  if (field.kind === "number") return { ...field, ...(field.needs?.field === "ask.notify" ? { needs: { field: "ask.notify", is: ["true", PERSON] } } : {}), value: set ? field.value : "", normal: "", placeholder: String(field.normal), help: `${field.help} Empty leaves it to each person.` };
   if (field.kind !== "choice") return field;
   const normal = field.options.find(({ id }) => id === field.normal)?.label ?? field.normal;
   return { ...field, value: set ? field.value : PERSON, normal: PERSON, options: [...field.options, { id: PERSON, label: "Each person's own choice", why: `Who has chosen nothing gets “${normal}”` }] };
@@ -147,7 +148,7 @@ export function pageRows(config, states, recommended = {}) {
  * The page's rows with every other setting added to its own, `more` for those under More settings, and each that arrived
  * after a version marked, `fresh` as arrivedAfter gives them.
  */
-function withRest(rows, config, fresh) {
+function withRest(rows, config, fresh, recommended) {
   const version = new Map(fresh.filter(({ on }) => on).map(({ path, version: came }) => [path, came]));
   const marked = (each) => (version.has(each.id) ? { ...each, since: version.get(each.id) } : each);
   return rows.map((row) => ({
@@ -155,7 +156,10 @@ function withRest(rows, config, fresh) {
     ...(row.switch ? { switch: marked(row.switch) } : {}),
     fields: [...row.fields, ...MORE.filter((words) => words.row === row.id).flatMap(({ path, top }) => {
       const own = path === "people" ? peopleField(config) : path === "decisions" ? decisionFields(config) : null;
-      return [own ?? extraField(path, path.split("."), config)].flat().map((field) => ({ ...field, ...(top ? {} : { more: true }) }));
+      const made = [own ?? extraField(path, path.split("."), config)].flat();
+      const rec = recommended[path];
+      if (rec && made.length === 1 && made[0].kind !== "whole") made[0] = { ...made[0], recommended: { ...rec, value: made[0].kind === "rows" ? toRows(path, rec.value, config) : shown(made[0].kind, rec.value) } };
+      return made.map((field) => ({ ...field, ...(top ? {} : { more: true }) }));
     })].map(marked),
   }));
 }
@@ -165,7 +169,10 @@ function peopleField(config) {
   const { label, line } = wordsOf("people");
   const value = at(config, "people");
   const field = { id: "people", label, help: line, kind: "rows", add: "Add a person", columns: peopleColumns(rolesIn(config)), value, normal: [], options: [], extra: true, loose: true, warn: "Names and emails are saved in the repository. In a public one, anyone can read them.",
-    then: { field: "team", is: "team", over: 1, say: "With more than one person, each question goes to whoever has the role." } };
+    then: [
+      { field: "team", is: "team", over: 1, say: "With more than one person, each question goes to whoever has the role." },
+      { field: "github.adminBypass", is: "true", over: 1, held: { column: "roles", word: "reviewer" }, say: "Only one person reviews, so nobody could approve that person's own pull requests." },
+    ] };
   return Array.isArray(value) && value.every((person) => person && typeof person === "object" && ["name", "handle", "email"].every((key) => person[key] == null || typeof person[key] === "string") && (person.roles ?? []).every((role) => typeof role === "string")) ? field : null;
 }
 /** The project's own kinds of choice, each with the roles that answer it. */
@@ -176,8 +183,8 @@ function decisionFields(config) {
   // One the project no longer has among its roles, which a decision still names, is there to take out.
   const gone = (key) => [...new Set([config.decisions?.[key] ?? [], DEFAULTS.decisions[key]].flat())].filter((role) => !options.some(({ id }) => id === role)).map((id) => ({ id, label: `${roleOption(id).label} (not a role here)` }));
   return [
-    ...Object.entries(DECISIONS).map(([key, [name, when]]) => ({ id: `decisions.${key}`, label: name, help: when, kind: "many", options: [...options, ...gone(key)], value: shown("many", config.decisions?.[key]), normal: shown("many", DEFAULTS.decisions[key]), must: true, extra: true })),
-    { id: "decisions", label: "Your own kinds of choices", help: "Beside the kit's own, such as pricing. The agent asks whoever has the role you pick.", kind: "rows", add: "Add a kind of choice", none: true, extra: true, options: [], value: ownDecisions(config.decisions), normal: [], columns: [{ id: "key", label: "Kind of choice", must: true, unique: true, shape: "slug", placeholder: "pricing" }, { id: "roles", label: "Who the agent asks", must: true, options }] },
+    ...Object.entries(DECISIONS).map(([key, [name, when]]) => ({ id: `decisions.${key}`, label: name, help: when, kind: "many", live: { field: "roles" }, options: [...options, ...gone(key)], value: shown("many", config.decisions?.[key]), normal: shown("many", DEFAULTS.decisions[key]), must: true, extra: true })),
+    { id: "decisions", label: "Your own kinds of choices", help: "Beside the kit's own, such as pricing. The agent asks whoever has the role you pick.", kind: "rows", add: "Add a kind of choice", none: true, extra: true, options: [], value: ownDecisions(config.decisions), normal: [], columns: [{ id: "key", label: "Kind of choice", must: true, unique: true, shape: "slug", placeholder: "pricing" }, { id: "roles", label: "Who the agent asks", must: true, live: { field: "roles" }, options }] },
   ];
 }
 /** A setting that is a list of entries, as its entries to edit, or null where they cannot hold what is there. */
@@ -186,10 +193,10 @@ function entriesField(path, config) {
   const rows = how && toRows(path, at(config, path), config);
   if (!how || rows === null) return null;
   const { label, line } = wordsOf(path);
-  const { add, columns, ordered, nullable, warn } = how;
+  const { add, columns, ordered, nullable, warn, agrees } = how;
   // A name the kit's own default has is laid under the project's, so it can be changed here and never taken out.
   const kept = Object.hasOwn(MAPS, path) ? Object.keys(at(DEFAULTS, path)) : [];
-  return { id: path, label, help: line, kind: "rows", add, columns, options: [], value: rows, normal: toRows(path, at(DEFAULTS, path), config) ?? [], extra: true, loose: true, ...(kept.length ? { keep: kept } : {}), ...(ordered ? { ordered } : {}), ...(nullable ? { nullable } : { none: true }), ...(warn ? { warn } : {}) };
+  return { id: path, label, help: line, kind: "rows", add, columns, options: [], value: rows, normal: toRows(path, at(DEFAULTS, path), config) ?? [], extra: true, loose: true, ...(kept.length ? { keep: kept } : {}), ...(ordered ? { ordered } : {}), ...(nullable ? { nullable } : { none: true }), ...(warn ? { warn } : {}), ...(agrees ? { agrees } : {}) };
 }
 
 /** What is said of a setting as it stands, beside its words: why it is wanted, what to read before it is applied, and what it has no effect without. */
@@ -243,18 +250,21 @@ export function extraField(path, keys, config) {
   return unshown(field) || (!field.options.length && ["choice", "many"].includes(kind)) || (kind === "choice" && field.options.length === 1) ? whole() : field;
 }
 
+/** The columns of the check groups with no cache to keep, for a project with no Cargo.toml, unless a group keeps one already. */
+const withoutCache = ({ columns, value }) => columns.filter(({ id }) => id !== "cache" || value.some((group) => group.cache?.length));
+
 /**
  * The page's spec. `states` is each feature's state, `recommended` what is recommended here by path, each { value, why,
- * from }, `given` the project's own config as written, `found` where a value was seen, by path, and `setup`, for a
+ * from }, `given` the project's own config as written, `found` where a value was seen, by path, `lacks` what the project does not have yet for a setting to do anything, and `setup`, for a
  * project not set up yet, what to check first and what happens next. `open` is the page, row, or setting to open, `fresh` the settings to mark as new, and `asked` the time, which makes each page another, so answers given over an older
  * config are never taken for picks over this one.
  */
-export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = "", recommended = {}, fresh = [], given = {}, found = {}, setup = null } = {}) {
-  const made = withStanding(withRest(pageRows(config, states, recommended), config, fresh));
+export function settingsSpec(config, states, { id = PAGE_ID, open = "", asked = "", recommended = {}, fresh = [], given = {}, found = {}, lacks = {}, setup = null } = {}) {
+  const made = withStanding(withRest(pageRows(config, states, recommended), config, fresh, recommended));
   const rows = made.map((row) => ({
     ...row,
     ...(row.switch && found[row.switch.id] ? { switch: { ...row.switch, found: found[row.switch.id] } } : {}),
-    fields: row.fields.map((field) => ({ ...(PERSONAL.includes(field.id) ? personal(field, at(given, field.id)) : field), ...(found[field.id] ? { found: found[field.id] } : {}), ...(setup?.first.includes(field.id) ? { must: "always" } : {}) })),
+    fields: row.fields.map((field) => ({ ...(PERSONAL.includes(field.id) ? personal(field, at(given, field.id)) : field), ...(found[field.id] ? { found: found[field.id] } : {}), ...(setup?.first.includes(field.id) ? { must: "always" } : {}), ...(lacks[field.id] ? { lacks: lacks[field.id] } : {}), ...(lacks.cargo && field.id === "github.check.groups" && field.columns ? { columns: withoutCache(field) } : {}), ...(field.id === "team" ? { agrees: [{ is: ["solo"], field: "people", most: 1, say: "More than one person is listed, so this cannot be one person." }] } : {}) })),
   }));
   const name = config.project || "this project";
   return {
@@ -442,10 +452,10 @@ export async function runSettingsPage(root, [flag, ...args], log = console.log) 
     return 2;
   }
   if (flag === "--ask") {
-    const { recommendations } = await import("./recommend.mjs");
+    const { lacksIn, recommendations } = await import("./recommend.mjs");
     const states = statesOf(config, plugins);
     const on = new Set(states.filter((state) => state.on).map(({ id }) => id));
-    const page = settingsSpec(config, states, { open, given: projectGiven(root), asked: Date.now().toString(36), recommended: recommendations(root, config), fresh: version ? arrivedAfter(version, on, idleSettings(config, on, projectReader(root))) : [] });
+    const page = settingsSpec(config, states, { open, given: projectGiven(root), asked: Date.now().toString(36), recommended: recommendations(root, config), lacks: lacksIn(root), fresh: version ? arrivedAfter(version, on, idleSettings(config, on, projectReader(root))) : [] });
     log(JSON.stringify(page, null, 2));
     return 0;
   }

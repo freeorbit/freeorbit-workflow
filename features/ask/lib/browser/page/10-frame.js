@@ -228,9 +228,11 @@
 
   // --- popovers ------------------------------------------------------------
   let openPop = null;
+  let popFrom = null;
   function closePop() { const pop = openPop; openPop = null; if (pop) M.leave(pop, () => pop.remove()); }
   function popAt(anchor, ...kids) {
     closePop();
+    popFrom = anchor;
     const pop = h("div", { class: "pop", role: "dialog" }, ...kids);
     document.body.append(pop);
     const r = anchor.getBoundingClientRect();

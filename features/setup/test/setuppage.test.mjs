@@ -171,7 +171,7 @@ test("work that lands on master is set up on master, with or without a remote, a
   for (const [branch, base] of [["master", "master"], ["trunk", "trunk"], ["main", undefined]]) {
     const { wf, send, read, spec, git } = folder({ "a.txt": "a" }, { branch });
     assert.ok(spec.setup.notes.some((line) => line.startsWith(`Finished work goes into your ${branch} branch`)));
-    assert.ok(spec.setup.notes.some((line) => /git hooks are switched on\. Any of your own stop running/.test(line)), "what set-up changes on this computer is said");
+    assert.ok(spec.setup.notes.some((line) => /git hooks are switched on\.$/.test(line)), "what set-up changes on this computer is said, and no hook of theirs where there is none");
     git("add", "a.txt");
     git("commit", "-q", "-m", "one");
     if (branch === "main") git("switch", "-q", "-c", "app/x");

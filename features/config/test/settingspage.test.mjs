@@ -18,7 +18,7 @@ import { DEFAULTS } from "../lib/defaults.mjs";
 import { MORE } from "../lib/morewords.mjs";
 import { checkConfig } from "../lib/write.mjs";
 import { ROWS } from "../lib/presentation.mjs";
-import { recommendations } from "../lib/recommend.mjs";
+import { lacksIn, recommendations } from "../lib/recommend.mjs";
 import { kindOf, pageEdits, rowNamed, settingsSpec } from "../lib/settingspage.mjs";
 
 const WF = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
@@ -128,11 +128,34 @@ test("what is recommended comes from the project's own files and people, and nev
   assert.equal(found["github.codeowners"].value, true);
   // Each is a value its setting can hold, with a reason that fits the page.
   assert.deepEqual(normalize(specOf({ team: "team", people }, null, { recommended: found })).problems, []);
-  for (const [path, each] of Object.entries(found)) assert.ok(each.why.length <= 160 && settings.some((one) => one.path === path), path);
+  for (const [path, each] of Object.entries(found)) assert.ok(each.why.length <= 160 && [...settings, ...MORE].some((one) => one.path === path), path);
   assert.equal(recommendations(root, merge(DEFAULTS, { team: "team", people, review: { gates: { pr: "deep" } } }))["review.gates.pr"], undefined, "deep already asks for more");
   // Nothing to go on, nothing said; a port the dev script names is not guessed at.
   const bare = project({}, { "package.json": JSON.stringify({ dependencies: { next: "16" }, scripts: { dev: "next dev -p 4000" } }) });
-  assert.deepEqual(Object.keys(recommendations(bare.root, DEFAULTS)).sort(), ["ai.tools", "app.kind"]);
+  assert.deepEqual(Object.keys(recommendations(bare.root, DEFAULTS)).sort(), ["ai.tools", "app.kind", "scopes"]);
+  assert.deepEqual(recommendations(bare.root, DEFAULTS).scopes.value, [...DEFAULTS.scopes, "release"], "the release branch starts with a word git must take");
+  assert.equal(recommendations(bare.root, merge(DEFAULTS, { features: { release: "off" } })).scopes, undefined);
+});
+
+test("a project's own scripts are offered as its checks, while it runs only the one for docs", () => {
+  const steps = (files, config = {}) => recommendations(project({}, files).root, merge(DEFAULTS, { check: { steps: [{ name: "docs", command: "npx --no wf doc:check" }] }, ...config }))["check.steps"]?.value.map(({ command }) => command);
+  const scripts = (each) => ({ "package.json": JSON.stringify({ scripts: each }) });
+  assert.deepEqual(steps(scripts({ test: "vitest run", lint: "eslint .", dev: "vite" })), ["npx --no wf doc:check", "npm run test", "npm run lint"]);
+  assert.deepEqual(steps({ ...scripts({ test: "vitest run" }), "pnpm-lock.yaml": "" }), ["npx --no wf doc:check", "pnpm test"]);
+  assert.equal(steps(scripts({ test: 'echo "Error: no test specified" && exit 1' })), undefined);
+  assert.equal(steps(scripts({ test: "vitest run" }), { check: { steps: [{ name: "unit", command: "npm test" }] } }), undefined, "one that has its own is left alone");
+});
+
+test("what a project does not have yet is said at the setting that does nothing without it", () => {
+  const bare = lacksIn(project({}, {}).root);
+  assert.match(bare["review.gates.pr"], /lockfile/);
+  assert.equal(bare.cargo, true);
+  const full = lacksIn(project({}, { "Cargo.toml": "", "package-lock.json": '"resolved": "git+ssh://git@github.com/acme/freeorbit-workflow.git#abc"' }).root);
+  assert.deepEqual(full, {});
+  const spec = normalize(specOf({ github: { check: { groups: {} } } }, null, { lacks: bare })).spec;
+  const at = (id) => spec.questions.flatMap((q) => q.fields).find((f) => f.id === id);
+  assert.equal(at("review.gates.pr").lacks, bare["review.gates.pr"]);
+  assert.ok(!at("github.check.groups").columns.some(({ id }) => id === "cache"), "no Cargo cache to tick where there is no Cargo.toml");
 });
 
 test("a value its control cannot hold is shown whole, for the agent to change, and the rest of the page is there", () => {

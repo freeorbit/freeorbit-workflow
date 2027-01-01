@@ -5,14 +5,14 @@
 // (docs/features/settings-page.md).
 
 import { existsSync, readdirSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { FEATURES, PLUGIN } from "../../index.mjs";
 import { RULES } from "../../ask/lib/rules.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
 import { PERSONAL, projectReader, resolveConfig } from "../../config/lib/config.mjs";
-import { recommendations } from "../../config/lib/recommend.mjs";
+import { lacksIn, recommendations } from "../../config/lib/recommend.mjs";
 import { settingsSpec, stored, statesOf } from "../../config/lib/settingspage.mjs";
 import { configFrom } from "./init.mjs";
 import { fromDisk, ignored, KIT_DOCS, planDocs } from "../../docs/lib/sync/sync.mjs";
@@ -63,6 +63,24 @@ function ownDocs(root) {
   return [...planDocs(DEFAULTS, fromDisk(root), KIT_DOCS, all).docs.keys()].filter((file) => file.includes("/") && existsSync(join(root, file)));
 }
 
+/** Whether the repository has hooks of its own where git keeps them, beside git's samples. */
+function ownHooks(root) {
+  const folder = git(root, ["rev-parse", "--git-path", "hooks"], { quiet: true }).trim();
+  try {
+    return Boolean(folder) && readdirSync(resolve(root, folder)).some((file) => !file.endsWith(".sample"));
+  } catch {
+    return false;
+  }
+}
+/** Whether package.json has a prepare script, which set-up adds to. */
+function preparing(root) {
+  try {
+    return typeof JSON.parse(projectReader(root)("package.json")).scripts?.prepare === "string";
+  } catch {
+    return false;
+  }
+}
+
 /** What setup does next, for the page's last step, a line each. */
 function notesOf(root, found) {
   const branch = landingBranch(quietGit(root));
@@ -74,17 +92,16 @@ function notesOf(root, found) {
     ...(own.length ? [`Your ${own.join(" and ")}, written by hand, ${own.length === 1 ? "is" : "are"} replaced by the kit's. A copy is kept in ${own.some((file) => ignored(root, file)) ? "docs/archive, or in .cache for a file git ignores" : "docs/archive"}: copy back any rules you still want.`] : []),
     ...(docs.length ? [`Overwritten, with no copy kept: ${docs.join(", ")}. If any of it is yours, save it under another name before you go on.`] : []),
     branch ? `Finished work goes into your ${branch} branch through pull requests. From now on, git refuses a commit made straight to it on this computer.` : "Your main branch was not found, so main is used. If yours has another name, tell the agent. From now on, git refuses a commit made straight to it on this computer.",
-    `The kit's git hooks are switched on. ${chain ? `Yours, found in ${runner}, are named under Git, so its pre-commit and pre-push still run.` : `${runner ? `Yours, found in ${runner},` : "Any of your own"} stop running unless they are named under Git.`}`,
-    ...(existsSync(join(root, "package.json")) ? ["package.json gets the kit and its scripts. A prepare script of yours gets the kit's hook command added at its end; the rest stays."] : ["A small package.json is made, which holds the kit and its scripts."]),
+    `Checks run by themselves at each commit and push on this computer: the kit's git hooks are switched on.${chain ? ` Yours, found in ${runner}, are named under Git, so its pre-commit and pre-push still run.` : runner || ownHooks(root) ? ` ${runner ? `Yours, found in ${runner},` : "Those you have in .git/hooks"} stop running unless they are named under Git.` : ""}`,
+    ...(existsSync(join(root, "package.json")) ? [`package.json gets the kit and its scripts.${preparing(root) ? " Your prepare script gets the kit's hook command added at its end; the rest stays." : " The rest of it stays."}`] : ["A small package.json is made, which holds the kit and its scripts."]),
     "Nothing is committed or pushed.",
-    "Your checks start with the one for docs. Add your tests to them here, or with the agent later.",
   ];
 }
 
 /** What a project should check before anything else. */
 const FIRST = ["project", "people", "areas", "kind", "ai.tools"];
 /** The settings set-up writes from the others, so it writes them again when those change, unless the person set them too. */
-const FOLLOWS = { scopes: "From the parts of the product", "stories.files": "From the parts of the product", "review.threatModel": "In the first part's docs folder", "review.hotPaths": "In the first part's docs folder", "tracks.check": "Runs the quick ones of your checks", "tracks.fullCheck": "Runs every one of your checks", "check.steps": "The one check every project starts with", team: "From how many people there are", "github.adminBypass": "As only one person reviews", "design.base": "The branch this repository's work lands on", "branches.protected": "The branch work lands on, and release branches", "board.branch": "The branch work lands on" };
+const FOLLOWS = { scopes: "From the parts of the product", "stories.files": "From the parts of the product", "review.threatModel": "In the first part's docs folder", "review.hotPaths": "In the first part's docs folder", "tracks.check": "Runs the quick ones of your checks", "tracks.fullCheck": "Runs every one of your checks", "check.steps": "The one check every project starts with", team: "From how many people there are", "design.base": "The branch this repository's work lands on", "branches.protected": "The branch work lands on, and release branches", "board.branch": "The branch work lands on" };
 const at = (value, path) => path.split(".").reduce((node, key) => node?.[key], value);
 
 /** The page's spec for the project at `root`, with the values set-up would write, each with where it was seen. `asked` is the time, which makes each page another, and `open` what to open. */
@@ -111,7 +128,7 @@ export function setupSpec(root, asked = "", open = "") {
   if (!app) for (const id of ["app", "e2e"]) from[`features.${id}`] = "No app was found at the project's root.";
   return settingsSpec(full, statesOf(full, [PLUGIN]), {
     asked, open, found: from, recommended: Object.fromEntries(Object.entries(recommended).filter(([, each]) => !each.from)),
-    setup: { first: FIRST, notes: notesOf(root, found) },
+    lacks: lacksIn(root), setup: { first: FIRST, notes: notesOf(root, found) },
   });
 }
 
@@ -145,6 +162,8 @@ export function initAnswers(spec, sent, tag, base = "") {
     // Left to each person, it is in no config. Emptied, it is its default, or empty where that is a value, over what set-up would write.
     else if (!(PERSONAL.includes(id) && (now === "" || now === "person"))) config = put(config, id.split("."), stored(id, now === "" && !field.none && !field.nullable ? field.normal : now));
   }
+  // As the page shows it, and never turned on unseen: where one person reviews, the page offers it beside the people.
+  config = put(config, ["github", "adminBypass"], stored("github.adminBypass", value("github.adminBypass")));
   const branch = changed.has("design.base") ? String(changed.get("design.base")) : base;
   for (const feature of FEATURES.filter(({ auto }) => auto.setting)) {
     const auto = Boolean(value(feature.auto.setting));
