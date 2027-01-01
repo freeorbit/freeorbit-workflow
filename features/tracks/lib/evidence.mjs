@@ -3,7 +3,9 @@
 // built from the repository each time, into .cache, so it cannot go out of date, and it is no gate: nothing reads it back.
 //
 // Each part is { title, said, todo, body }: `said` one plain sentence for a person who is no developer, `todo` what is still
-// missing, and `body` the team's Markdown. Words from the project's docs are made plain as the page is written, and a link is
+// missing, and `body` the team's Markdown, with a shorter `brief` for a part that has one, and `also` what
+// is nobody's to do and is said even of a part left out, such as a check that was bypassed. `tracks.evidence` says how much
+// of each is shown. Words from the project's docs are made plain as the page is written, and a link is
 // built from a path the project holds, or a pull request's number and the repository's own address. Review, screens, and testdata give theirs through the hook evidence.mjs while on.
 
 import { posix } from "node:path";
@@ -251,7 +253,7 @@ function checksPart(ctx, held) {
   // A walk is kept as it is signed off, before the rest of the file is written.
   const objected = [...own].filter(([, walk]) => walk.verdict === "object").map(([id]) => id);
   const words = plainRules ? PLAIN_SORTED : SORTED;
-  const none = (why, todo = []) => ({ title, said: `${why}${note}`, todo: [...(objected.length ? [SORTED.objected(listed(objected))] : []), ...todo, ...(held?.todo ?? [])], body: [plain(`${why}${note}`, 900), ...(own.size ? ["", ...walkTable(own)] : [])] });
+  const none = (why, todo = []) => ({ title, also: skipped, said: `${why}${note}`, todo: [...(objected.length ? [SORTED.objected(listed(objected))] : []), ...todo, ...(held?.todo ?? [])], body: [plain(`${why}${note}`, 900), ...(own.size ? ["", ...walkTable(own)] : [])] });
   if (!lines.length) return none(ctx.stories.length ? "Its stories have no acceptance lines to check." : "It builds no story, so there is no acceptance line to check.");
   if (!rows.size && !plainRules) return ctx.closed ? none("How its lines were checked was never written down.", [`Write down how its lines were checked: npx wf proof --chunk ${ctx.chunk}`]) : none("How its lines were checked is written down once npx wf done chunk passes.", wordsTodo(ctx));
   const sorted = new Map();
@@ -272,9 +274,11 @@ function checksPart(ctx, held) {
   // By the plain rules each line is named, since the terminal shows no table of them to look in.
   const names = (each) => (plainRules ? each.join(", ") : listed(each));
   const stale = live && (ctx.closed || kept.size) ? outOfDate(live, kept) : [];
+  const notKnown = `Not known: how its lines were checked was not written down when it was closed. To write it from the code as it is now: npx wf proof --chunk ${ctx.chunk}`;
   return {
     title,
-    said: `${unknown ? `${checked ? `${tally} ` : ""}Not known: how its lines were checked was not written down when it was closed. To write it from the code as it is now: npx wf proof --chunk ${ctx.chunk}` : tally}${note}`,
+    also: [...(unknown ? [notKnown] : []), ...(count("low") ? [`${plural(count("low"), "promise")} of low risk, which nothing checked.`] : []), ...skipped],
+    said: `${unknown ? `${checked ? `${tally} ` : ""}${notKnown}` : tally}${note}`,
     todo: [
       ...Object.entries(words).filter(([kind]) => count(kind)).flatMap(([kind, say]) => say(names(sorted.get(kind)), ctx, sorted.get(kind), why)),
       ...(ctx.lost.length ? [`Prove ${names(ctx.lost)}, which nothing shows any more, though ${ctx.proofFile} says what did when the chunk closed`] : []),
@@ -396,7 +400,14 @@ function trackedAt(git, chunk, ref) {
   return { commits: commits.get(chunk) ?? [], since };
 }
 
-/** The page's parts, in the order a person reads them, and the features whose part is off. */
+/** What the page shows of a part: all of it, its sentence and `brief`, or null for one left out. */
+function asSet(name, part, { full, leaveOut }) {
+  if (leaveOut.includes(name)) return null;
+  if (!full.includes(name)) return { ...part, body: part.brief ?? [] };
+  return part.body.join("").trim() ? part : { ...part, body: [plain(part.said, 900)] };
+}
+
+/** The page's parts as the project's settings show them, in the order a person reads them; those left out, each { title, also }; the features whose part is off; and what every part misses, shown or not. */
 export function evidenceParts(ctx) {
   const extra = new Map(hooks("evidence", ctx.on).map(({ id, evidence }) => [id, evidence(ctx)]));
   const plan = planPart(ctx);
@@ -404,9 +415,15 @@ export function evidenceParts(ctx) {
   const plans = ctx.config.tracks.plan === "off" && plan.none && !plan.todo.length ? [] : [plan];
   // What keeps a chunk in Waiting is named in its row's Detail (build-order.md).
   const left = ctx.waiting ? cellPieces(ctx.row.detail).map((piece) => piece.replace(/^\s*•\s*/, "").trim()).filter((piece) => piece && !/^\**(?:Plan|Runbook)s?\**:/.test(piece)) : [];
-  const parts = [checksPart(ctx, extra.get("testdata")), runsPart(ctx), ...["review", "screens"].map((id) => extra.get(id)).filter(Boolean), ...plans, pullsPart(ctx), questionsPart(ctx), ...["board"].map((id) => extra.get(id)).filter(Boolean)];
+  // By the name each has under tracks.evidence.
+  const all = [
+    ["checks", checksPart(ctx, extra.get("testdata"))], ["runs", runsPart(ctx)], ["review", extra.get("review")], ["screens", extra.get("screens")],
+    ...plans.map((part) => ["plan", part]), ["pullRequests", pullsPart(ctx)], ["questions", questionsPart(ctx)], ["feedback", extra.get("board")],
+  ].filter(([, part]) => part).map(([name, part]) => ({ part, shown: asSet(name, part, ctx.config.tracks.evidence) }));
+  const parts = all.map(({ shown }) => shown).filter(Boolean);
+  const leftOut = all.filter(({ shown }) => !shown).map(({ part: { title, also = [] } }) => ({ title, also }));
   const off = ["testdata", "review", "screens"].filter((id) => !ctx.on.has(id));
-  return { parts, off, todo: [...left.map((piece) => `Its row says: ${piece}`), ...parts.flatMap((part) => part.todo)] };
+  return { parts, leftOut, off, todo: [...left.map((piece) => `Its row says: ${piece}`), ...all.flatMap(({ part }) => part.todo)] };
 }
 
 /** Where the chunk stands, said wherever its evidence is, so an empty list of what is missing never reads as done. */
@@ -416,19 +433,26 @@ const noneMissing = ({ closed }) => (closed ? "Nothing is missing that the repos
 /** The most characters of one thing still missing: by the plain rules it names every line, and a long list cut short would lose what to do. */
 const longest = ({ plainRules }) => (plainRules ? 4000 : 500);
 
+/** What is said of the parts the project's settings leave out: their names, and what may not go unsaid of each. */
+const leftOutWords = (left) => [`${left.map(({ title }) => title).join(", ")}. What is still missing from ${left.length === 1 ? "it" : "them"} is listed all the same.`, ...left.filter(({ also }) => also.length).map(({ title, also }) => `${title}: ${plain(also.join(" "), 900)}`)].join(" ");
+
+/** The sentence of each part shown, as a list, and the parts left out. */
+const glance = ({ parts, leftOut }) => [...parts.map((part) => `- **${part.title}.** ${plain(part.said, 900)}`), ...(leftOut.length ? [`- **Left out by \`tracks.evidence.leaveOut\`.** ${leftOutWords(leftOut)}`] : [])];
+
 /** The page as Markdown. */
-export function evidencePage(ctx, { parts, off, todo }, { today, head }) {
+export function evidencePage(ctx, { parts, leftOut, off, todo }, { today, head }) {
   const { row, chunk } = ctx;
+  // A part shown as its sentence alone has said it at the top.
+  const team = parts.filter((part) => part.body.join("").trim());
   return `${[
     `# Evidence for ${plain(`${chunk}${row.title ? `: ${row.title}` : ""}`, 200)}`,
     ...(row.forClient ? [`> ${plain(row.forClient, 600)}`] : []),
     `${plain(statusOf(ctx), 100)} Built on ${today}${ctx.branch ? ` from ${plain(ctx.branch, 100)}` : ""}${head ? ` at ${head}` : ""}, with what is not committed yet. Edit none of it here: run \`npx wf evidence --chunk ${chunk}\` again.`,
     "## At a glance",
-    [...parts.map((part) => `- **${part.title}.** ${plain(part.said, 900)}`), ...(off.length ? [`- **Off in this project.** ${off.join(", ")}.`] : [])].join("\n"),
+    [...glance({ parts, leftOut }), ...(off.length ? [`- **Off in this project.** ${off.join(", ")}.`] : [])].join("\n"),
     "## Still missing",
     todo.length ? todo.map((each) => `- ${plain(each, longest(ctx))}`).join("\n") : noneMissing(ctx),
-    "## For the team",
-    ...parts.map((part) => `### ${part.title}\n\n${part.body.join("\n").trim() || plain(part.said, 900)}`),
+    ...(team.length ? ["## For the team", ...team.map((part) => `### ${part.title}\n\n${part.body.join("\n").trim()}`)] : []),
   ].join("\n\n")}\n`;
 }
 
@@ -440,7 +464,7 @@ function lanesPage(chunk, pages, today) {
     ...pages.map(({ ctx, made, todo }) => [
       `## [${plain(`${ctx.chunk}${ctx.row.title ? `: ${ctx.row.title}` : ""}`, 200)}](${ctx.chunk}.md)`,
       plain(statusOf(ctx), 100),
-      made.parts.map((part) => `- **${part.title}.** ${plain(part.said, 900)}`).join("\n"),
+      glance(made).join("\n"),
       todo.length ? `Still missing:\n\n${todo.map((each) => `- ${plain(each, longest(ctx))}`).join("\n")}` : noneMissing(ctx),
     ].join("\n\n")),
   ].join("\n\n")}\n`;
@@ -473,6 +497,7 @@ export function runEvidence(context, args, { log = console.log, git = runGit(con
     if (ctx.row.forClient) say(ctx.row.forClient);
     say(statusOf(ctx));
     for (const part of made.parts) say(`${part.title}: ${part.said}`);
+    if (made.leftOut.length) say(`Left out by tracks.evidence.leaveOut: ${leftOutWords(made.leftOut)}`);
     log(todo.length ? `Still missing, ${todo.length}:` : noneMissing(ctx));
     for (const each of todo) say(`- ${each}`);
   }

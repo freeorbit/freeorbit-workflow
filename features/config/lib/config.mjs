@@ -56,6 +56,18 @@ export const OPEN_CHOICES = {
   print: "nothing opens, not even the browser pane; the address is printed for the person",
 };
 
+/** The parts of a chunk's evidence page, each with what it shows. */
+const EVIDENCE = {
+  checks: "each acceptance line, and how it was checked",
+  runs: "each time someone tried the real thing",
+  review: "the code reviews, and each finding with what became of it; it takes review on",
+  screens: "each design frame of the chunk's stories, and whether a check opens it; it takes screens on",
+  plan: "the chunk's plans, and where each step stands",
+  pullRequests: "the pull requests that built it",
+  questions: "the questions asked while it was built, and their answers",
+  feedback: "what the client and the team asked for on its stories; it takes board on",
+};
+
 /** The values a setting takes, where it is one of a few words, each with what it means. For a setting that is a list, the words its entries take. */
 export const CHOICES = {
   team: {
@@ -152,6 +164,8 @@ export const CHOICES = {
     warn: "each line is named, and neither the chunk end nor doc:check fails for it",
     fail: "the chunk end and doc:check fail until a test or a person shows each line, or a row leaves it to a walk or a later open chunk",
   },
+  "tracks.evidence.full": EVIDENCE,
+  "tracks.evidence.leaveOut": EVIDENCE,
   "tracks.sentences": {
     off: "nothing is asked",
     warn: "each line with none is named, and neither the chunk end nor doc:check fails for it",
@@ -187,13 +201,17 @@ export const NEW_CHOICES = new Set(["team", "kind", "github.plan", "ai.tools", "
 
 const at = (obj, path) => path.split(".").reduce((value, key) => value?.[key], obj);
 
-/** Each setting in `paths` whose value is not one of its words in CHOICES, or, for a list, that is empty or holds another. */
+/** The lists of words that may name none, where none is a value of its own and not the default. */
+export const MAY_BE_EMPTY = new Set(["tracks.evidence.full", "tracks.evidence.leaveOut"]);
+
+/** Each setting in `paths` whose value is not one of its words in CHOICES, or, for a list, that holds another, or is empty where it may not be. */
 function wordProblems(config, paths) {
   return paths.flatMap((path) => {
     const words = Object.keys(CHOICES[path]);
     const value = at(config, path);
     if (!Array.isArray(at(DEFAULTS, path))) return words.includes(value) ? [] : [`${path} is ${words.join(", ")}, not ${JSON.stringify(value)}`];
-    return Array.isArray(value) && value.length && value.every((word) => words.includes(word)) ? [] : [`${path} is a list of one or more of ${words.join(", ")}, not ${JSON.stringify(value)}`];
+    const some = MAY_BE_EMPTY.has(path) ? "any" : "one or more";
+    return Array.isArray(value) && (value.length || MAY_BE_EMPTY.has(path)) && value.every((word) => words.includes(word)) ? [] : [`${path} is a list of ${some} of ${words.join(", ")}, not ${JSON.stringify(value)}`];
   });
 }
 

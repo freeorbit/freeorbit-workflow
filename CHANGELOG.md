@@ -4,6 +4,26 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.46.0: choose what the evidence page shows
+
+The code review's table of findings was the longest thing on a chunk's evidence page, and most of it was low faults already put off. Now the page sums the review up, and a project says which parts show all their tables and which are left out.
+
+### Upgrading
+
+1. Pin `v2.46.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. **To keep every finding on the page,** run `npx wf config set tracks.evidence.full '["checks","runs","review","screens","plan","pullRequests","questions","feedback"]' --write`. The list is the whole list, so a part it does not name is cut short. Everyone upgrades first, as an older kit refuses a setting it does not know.
+
+### Added
+
+- **`tracks.evidence.full`:** the parts of the page shown with all their tables: `checks`, `runs`, `review`, `screens`, `plan`, `pullRequests`, `questions`, and `feedback`. Every one but `review` is in it by default. A part not in it is one sentence at the top of the page; the code review keeps a summary too.
+- **`tracks.evidence.leaveOut`:** the parts not shown at all, none by default. The page names them, and still says of them what may not go unsaid: a bypassed check, a pull request with no review, findings put off, and what is not known.
+
+What is left to do is listed under "Still missing" whatever these say. On the settings page, picking no part is kept as none.
+
+### Changed
+
+- **The code review on `npx wf evidence --chunk <id>`** is a summary: the reviews that ran, how many findings of each severity there were and where they stand, and each finding still to settle. What the command prints changes only when a part is left out.
+
 ## v2.45.0: what each check showed, in a plain sentence, in every project
 
 The plain sentence of what a test tried and what happened was asked for only with a client's board and test data on. With either off, the last column of a chunk's evidence page was blank, and nothing said why. Now every project is asked for them, and the page has plain words for every acceptance line.

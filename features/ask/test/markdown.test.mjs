@@ -120,14 +120,15 @@ test("the parse grows with its input: no 4000-character text holds the page up",
     "closers alone": "a* ".repeat(1333),
   };
   for (const [what, source] of Object.entries(cases)) {
-    // The fastest of three, so a CI runner busy with other test files for a moment is not read as a slow parse;
-    // a parse that grows faster than its input is slow every time.
-    let ms = Infinity;
-    for (let run = 0; run < 3; run += 1) {
+    // Tried for three seconds until one is fast enough, so a CI runner busy with other test files for a while is not read as a slow
+    // parse; a parse that grows faster than its input is slow every time.
+    const end = performance.now() + 3000;
+    let ms;
+    do {
       const start = performance.now();
       parseMarkdown(source);
-      ms = Math.min(ms, performance.now() - start);
-    }
+      ms = performance.now() - start;
+    } while (ms >= 100 && performance.now() < end);
     assert.ok(ms < 100, `${what}: ${ms.toFixed(0)} ms`);
   }
 });

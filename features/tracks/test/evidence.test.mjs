@@ -120,8 +120,58 @@ test("a merged review is found by the commit that added its file, after the ledg
   const run = made(project);
   assert.equal(said(run, "Code review"), "Reviewed on 1 branch: 4 findings, 2 settled, 1 still open, 1 put off.");
   assert.deepEqual(missing(run), ["- Settle 1 open finding: SEC-001"]);
-  assert.match(run.page, /\| SEC-004 \| high \| A fault \| settled, and pruned from the ledger \|/);
-  assert.doesNotMatch(run.page, /SEC-009/);
+  // The review's part is a summary by default: the run, a count by severity, and only what is still to settle.
+  assert.match(run.page, /### Code review\n\n- [^\n]*uplink--form\.md: light on 2026-12-30\n\n\| Severity \| Found \| Settled \| Still open \| Put off \|\n[^\n]*\n\| High \| 4 \| 2 \| 1 \| 1 \|\n\nStill to settle:\n\n[^]*\| SEC-001 \| high \| A fault \| waits for the reviewer's word \|\n\nTo list every finding here: `npx wf config set tracks\.evidence\.full '\["checks",[^']*,"feedback","review"\]' --write`\./);
+  assert.doesNotMatch(run.page, /SEC-00[2-9]/);
+  project.write({ ".workflow/config.json": JSON.stringify({ ...JSON.parse(project.read(".workflow/config.json")), tracks: { ...JSON.parse(project.read(".workflow/config.json")).tracks, evidence: { full: ["review"] } } }) });
+  const full = made(project);
+  assert.match(full.page, /\| SEC-004 \| high \| A fault \| settled, and pruned from the ledger \|/);
+  assert.match(full.page, /\| SEC-002 \| high \| A fault \| put off \|/);
+  assert.doesNotMatch(full.page, /SEC-009|\| Put off \||To list every finding/);
+  assert.deepEqual(full.lines, run.lines, "what is printed, and what is missing, do not change with it");
+});
+
+test("a part left out still says what is nobody's to do: a bypass, what is not known, a pull request with no review, and what was put off", () => {
+  const without = (...parts) => ({ tracks: { sentences: "off", evidence: { leaveOut: parts } } });
+  const left = ({ lines }) => lines.find((line) => line.startsWith("Left out by"));
+  const bypassed = made(repo({ files: { ...closed, [PROOF]: withBypass(PROVEN, "CH-02", { who: "sam", date: "2026-12-30", reason: "Only CI has the device" }), ...CITED }, config: without("checks") }));
+  assert.match(left(bypassed), /^Left out by tracks\.evidence\.leaveOut: Checks\. What is still missing from it is listed all the same\. Checks: The full check was bypassed by sam on 2026-12-30: Only CI has the device$/);
+  assert.match(bypassed.page, /- \*\*Left out by [^\n]*bypassed by sam/);
+  const old = repo({ files: closed, config: without("checks") });
+  old.git("switch", "-q", "main");
+  assert.match(left(made(old)), /Checks: Not known: how its lines were checked was not written down/);
+
+  const reviewed = repo({ files: closed, config: { ...reviewOn, ...without("review", "questions") } });
+  reviewed.git("switch", "-q", "main");
+  reviewed.write({ "docs/log/review/reviews/2026-12-30-uplink--form.md": LEDGER([["SEC-001", "deferred"]]) });
+  reviewed.commit("uplink: the form (#7)", "Track: chunk CH-02");
+  reviewed.commit("uplink: more (#8)", "Track: chunk CH-02");
+  assert.match(left(made(reviewed)), /: Code review, Questions\. [^:]* Code review: 1 finding put off\. 1 pull request of it has no review recorded\.$/);
+});
+
+test("the count by severity puts the worst first, takes High and high as one, and lists nothing to settle when all is put off or settled", () => {
+  const project = repo({ config: reviewOn });
+  const text = LEDGER([["SEC-001", "deferred"], ["SEC-002", "verified"], ["SEC-003", "deferred"], ["SEC-004", "deferred"]]).replace("| Severity | high |", "| Severity | Low |").replace("| Severity | high |", "| Severity | High |");
+  project.write({ "docs/log/review/reviews/2026-12-31-uplink--ch-02-sign-in.md": text });
+  const { page } = made(project);
+  assert.match(page, /\| High \| 3 \| 1 \| 0 \| 2 \|\n\| Low \| 1 \| 0 \| 0 \| 1 \|\n\nTo list every finding/);
+  assert.doesNotMatch(page, /Still to settle|SEC-00/);
+});
+
+test("a part cut short keeps its sentence, one left out is named, and what either misses is still listed", () => {
+  const files = { ...closed, [PROOF]: proof([1, "not proven", "nothing cites it"], [2, "walked", "Sam"], [3, "walked", "Sam"]), ...UNCITED, "docs/ch-02-x.md": `${plan("Move", "Now")}${RUNS}| 2026-12-30 | test | The move | It worked | nothing |\n` };
+  const every = made(repo({ files }));
+  const some = made(repo({ files, config: { tracks: { sentences: "off", evidence: { full: ["runs", "plan"], leaveOut: ["plan", "questions"] } } } }));
+  assert.deepEqual(missing(some), missing(every));
+  assert.ok(missing(some).some((line) => /GM-01\.1/.test(line)) && missing(some).some((line) => /in the plan/.test(line)), "a gap in each of them");
+  assert.equal(said(some, "Checks"), said(every, "Checks"));
+  assert.deepEqual([said(some, "Plan"), said(some, "Questions")], [undefined, undefined]);
+  assert.ok(some.lines.includes("Left out by tracks.evidence.leaveOut: Plan, Questions. What is still missing from them is listed all the same."));
+  assert.match(some.page, /- \*\*Left out by `tracks\.evidence\.leaveOut`\.\*\* Plan, Questions\./);
+  assert.deepEqual([...some.page.matchAll(/^### (.*)$/gm)].map(([, title]) => title), ["Runs of the real thing"], "left out wins over in full, and a part cut short has no section");
+  const none = made(repo({ files, config: { tracks: { sentences: "off", evidence: { full: [] } } } }));
+  assert.doesNotMatch(none.page, /For the team/);
+  assert.throws(() => repo({ config: { tracks: { evidence: { leaveOut: ["reviews"] } } } }).project(), /tracks\.evidence\.leaveOut is a list of any of checks, runs, review/);
 });
 
 test("this branch's own review counts before it is merged, and none is only said where one could be known", () => {

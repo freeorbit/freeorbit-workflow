@@ -4,6 +4,18 @@
 // and what each of its values means. They are written for a person new to the
 // kit; features/config/test/fresh.test.mjs holds that every setting has them.
 
+/** The parts of the evidence page, which two settings pick from. */
+const EVIDENCE_PARTS = {
+  checks: { label: "Checks", line: "Each requirement, and how it was checked" },
+  runs: { label: "Runs of the real thing", line: "When someone used it for real, and what happened" },
+  review: { label: "Code review", line: "Each fault found, and what became of it" },
+  screens: { label: "Screens", line: "Each designed screen, and whether a check opens it" },
+  plan: { label: "Plan", line: "Its steps, and which are done" },
+  pullRequests: { label: "Pull requests", line: "The ones that built this piece of work" },
+  questions: { label: "Questions", line: "What was asked while it was built, and the answers" },
+  feedback: { label: "Client feedback", line: "What your client asked for, and what came of it" },
+};
+
 /**
  * Each has the `row` it is shown in, its `path`, `label`, and `line`; `options`, for one that takes a few words, or
  * true and false; `top` for one shown above More settings, in a row with no main settings of its own; and `whole` for one
@@ -67,6 +79,12 @@ export const MORE = [
       warn: { label: "Warn only", line: "You are told which are missing, and the chunk can be closed" },
       fail: { label: "Keep the chunk open", line: "It stays open until each sentence is written" },
     } },
+  { row: "checks", path: "tracks.evidence.full", label: "Evidence page: parts shown in full",
+    line: "The page that shows a finished piece of work does what was promised. A part you do not pick is cut to a summary.",
+    options: EVIDENCE_PARTS },
+  { row: "checks", path: "tracks.evidence.leaveOut", label: "Evidence page: parts left out",
+    line: "Not shown at all, even if picked to be shown in full. What is left to do in them is always listed.",
+    options: EVIDENCE_PARTS },
   { row: "checks", path: "tracks.quickPaths", label: "Files a small change may touch",
     line: "A change to only these needs no planned work, and gets no code review unless your review settings ask for one. Others need planned work." },
   { row: "checks", path: "tracks.notQuick", label: "Files that always need planned work",
