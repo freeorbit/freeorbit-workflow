@@ -3,7 +3,7 @@
 
 import { listed } from "../../shared/markdown.mjs";
 import { hasSpec } from "../proof/lib/rule.mjs";
-import { sentenceLines } from "./lib/sentences.mjs";
+import { sentenceLines } from "../proof/lib/sentences.mjs";
 import { chunkTrace } from "./lib/trace.mjs";
 
 /** What is still held, as { todo }: nothing while the project has no test-data spec, since the page then reads each line itself. */
@@ -20,7 +20,7 @@ export function evidence(ctx) {
   return {
     todo: [
       ...(unproven.length ? [`Prove ${listed(unproven)}, which nothing in the code shows ${ctx.closed ? "any more" : "yet"}: npx wf testdata trace --chunk ${chunk}`] : []),
-      ...(held ? [`Write or put right the client's sentences: npx wf testdata sentences --chunk ${chunk}`] : []),
+      ...(held ? [`Write or put right the client's sentences: npx wf proof sentences --chunk ${chunk}`] : []),
     ],
   };
 }

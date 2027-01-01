@@ -25,6 +25,7 @@ import { latestToday, localToday } from "../../../shared/dates.mjs";
 import { hooks } from "../../index.mjs";
 import { plainGaps } from "../../proof/lib/gaps.mjs";
 import { plainProof } from "../../proof/lib/rule.mjs";
+import { sentenceGaps } from "../../proof/lib/sentencecheck.mjs";
 import { roleProblems, rolesBlock, withBlock } from "../../config/lib/roles.mjs";
 import { laneProblems } from "./lanes.mjs";
 import { anchors, areaRows, chunkHeader, chunkRows, futureDates, links, longBlocks, longCells, storyIds, strayRows } from "./shape.mjs";
@@ -345,13 +346,14 @@ function checkRoles({ config, files }, has) {
 
 /** One run's look at the proof of the chunks the branch finished, which its problems and its warnings both ask for: worked out once for a context. */
 const proofKept = new WeakMap();
-/** What the plain rules say of that proof, as { problems, warnings }; nothing where an area's test-data spec decides, since testdata's own hook looks then. */
+/** What the plain rules say of that proof, and tracks.sentences of its sentences, as { problems, warnings }; nothing of either where testdata's own hook looks: at the proof while an area has a test-data spec, and at the sentences while the client is shown them too. */
 function proofOf(context, on) {
   const { config, tracked, files } = context;
   if (!proofKept.has(context)) {
     const present = new Set(tracked);
     const plain = plainProof(config, on, (path) => (present.has(path) ? files(path) : ""));
-    proofKept.set(context, plain ? plainGaps(context) : { problems: [], warnings: [] });
+    const found = [...(plain ? [plainGaps(context)] : []), sentenceGaps(context, on)];
+    proofKept.set(context, { problems: found.flatMap((each) => each.problems), warnings: found.flatMap((each) => each.warnings) });
   }
   return proofKept.get(context);
 }

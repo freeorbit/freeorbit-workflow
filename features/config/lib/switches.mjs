@@ -59,7 +59,12 @@ export function commandNeeds(name, args = []) {
 }
 
 /** Where else what a refused command does can be had while its feature is off, as a sentence, or "". */
-const instead = (name, args) => (name === "testdata" && (args[0] === "proof" || (args[0] === "trace" && args.includes("--chunk"))) ? " npx wf evidence --chunk <id> lists how a chunk's lines were proven, and npx wf done chunk <id> writes it down." : "");
+function instead(name, args) {
+  if (name !== "testdata") return "";
+  if (args[0] === "sentences") return " npx wf proof sentences --chunk <id> does the same with it off.";
+  if (args[0] === "proof" || (args[0] === "trace" && args.includes("--chunk"))) return " npx wf evidence --chunk <id> lists how a chunk's lines were proven, npx wf done chunk <id> writes it down, and npx wf proof --chunk <id> does for a chunk already done.";
+  return "";
+}
 
 /** The line a command refuses with when a feature it needs is off, or null when every one is on. */
 export function refusal(name, args, states) {

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 
 import { ownerOf } from "../../index.mjs";
-import { plainProof } from "../../proof/lib/rule.mjs";
+import { plainProof, specHolds } from "../../proof/lib/rule.mjs";
 import { git } from "../../../shared/process.mjs";
 import { loadConfig, OPEN, projectReader } from "./config.mjs";
 import { DEFAULTS } from "./defaults.mjs";
@@ -44,11 +44,14 @@ const USED_BY = { "logs.feedback": "board", "logs.ledger": "review", "design.sam
 /** Whether a setting does something here: it is no feature's, its feature is on, or it is a feature's own switch. */
 const counts = (path, on) => { const owner = Object.entries(USED_BY).find(([start]) => path.startsWith(start))?.[1] ?? ownerOf("config", path.split(".")[0]); return !owner || on.has(owner); };
 
-/** The settings that do something only by the plain rules (features/proof/lib/rule.mjs): with a test-data spec they are left out, as they belong to no feature to turn on. */
-const PLAIN_ONLY = ["tracks.proof"];
+/**
+ * The settings that do nothing in a project, by how its lines are proven (features/proof/lib/rule.mjs), as a Set: they
+ * belong to no feature to turn on, so they are left out of what is new. `read` gives a file's text, or "".
+ */
+export const idleSettings = (config, on, read) => new Set([...(plainProof(config, on, read) ? [] : ["tracks.proof"]), ...(specHolds(config, on, read) ? ["tracks.sentences"] : [])]);
 
-/** The settings that arrived after a version, the newest first, each { path, version, on }: `on` is false for one of a feature that is off, `features` naming those on. `plain` says whether the project goes by the plain rules: ask plainProof, never the switch alone, since a project may have testdata on and no spec. */
-export const arrivedAfter = (version, features, plain) => [...since].filter(([path, each]) => after(each, version) && (plain || !PLAIN_ONLY.includes(path))).sort(([, a], [, b]) => newestFirst(a, b)).map(([path, each]) => ({ path, version: each, on: counts(path, features) }));
+/** The settings that arrived after a version, the newest first, each { path, version, on }: `on` is false for one of a feature that is off, `features` naming those on. `idle` is idleSettings', never told by a switch alone, since a project may have testdata on and no spec. */
+export const arrivedAfter = (version, features, idle) => [...since].filter(([path, each]) => after(each, version) && !idle.has(path)).sort(([, a], [, b]) => newestFirst(a, b)).map(([path, each]) => ({ path, version: each, on: counts(path, features) }));
 
 /** The settings a schema an older kit wrote lacks; none when it is no schema of the kit's. */
 function missingFrom(schema) {
@@ -82,10 +85,10 @@ export function versionBehind(schema) {
 const many = (count) => (count === 1 ? "1 setting is" : `${count} settings are`);
 const page = (version) => `npx wf config --ask --new ${version} | npx wf ask page -`;
 
-/** What `wf docs sync` says when the schema it replaces, `schema`, lacks settings that count here; "" when there are none. `plain` is as in arrivedAfter. */
-export function syncLine(schema, features, plain) {
+/** What `wf docs sync` says when the schema it replaces, `schema`, lacks settings that count here; "" when there are none. `idle` is as in arrivedAfter. */
+export function syncLine(schema, features, idle) {
   const version = schema ? versionBehind(schema) : "";
-  const found = version ? arrivedAfter(version, features, plain).filter(({ on }) => on) : [];
+  const found = version ? arrivedAfter(version, features, idle).filter(({ on }) => on) : [];
   if (!found.length) return "";
   const named = found.slice(0, 4).map(({ path }) => wordsOf(path).label).join("; ");
   return `This upgrade brought ${found.length === 1 ? "1 setting" : `${found.length} settings`} the project did not have: ${named}${found.length > 4 ? `; and ${found.length - 4} more` : ""}. ${found.length === 1 ? "It is" : "Each is"} at its default, so nothing needs doing. To read what ${found.length === 1 ? "it does" : "each does"}: npx wf config new ${version}`;
@@ -106,7 +109,7 @@ export function runConfigNew(root, args, log = console.log) {
     return 0;
   }
   const features = featuresOn(config, root);
-  const all = arrivedAfter(version, features, plainProof(config, features, projectReader(root)));
+  const all = arrivedAfter(version, features, idleSettings(config, features, projectReader(root)));
   const found = all.filter(({ on }) => on);
   if (!found.length) log(`No setting this project uses is new after v${version}.`);
   else log(`${many(found.length)} new after v${version}. Each is at its default until you set it.`);

@@ -67,7 +67,7 @@ export function saidIn(bin, name) {
     out += `$ wf ${args.join(" ")}\n${lines.filter((line) => OF_LINES[args[0]]?.test(line) ?? true).join("\n")}\n\n`;
   };
   const showProof = () => {
-    out += `--- ${PROOF}\n${readFileSync(join(root, PROOF), "utf8")}\n`;
+    out += `--- ${PROOF}\n${readFileSync(join(root, PROOF), "utf8").replace(/^On \d{4}-\d{2}-\d{2}, by/m, "On <today>, by")}\n`;
   };
   const chunkEnd = () => {
     wf("testdata", "trace", "--chunk", "CH-02", "--all");

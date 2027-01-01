@@ -90,9 +90,8 @@ export const chunkTrace = (ctx, chunk, read, { followUp = false } = {}) => chunk
 
 /** How the chunk trace starts its count of low-risk lines with no test; `wf done chunk` reads the count after it. */
 export const LOW_NOTE = "low-risk lines no test cites, not gated: ";
-/** How it starts its count of what holds the chunk end, proven by nothing, and of the lines whose sentence for the client is wanting (sentences.mjs). */
+/** How it starts its count of what holds the chunk end, proven by nothing. Of the lines whose sentence for the client is wanting, it is SENTENCE_NOTE (features/proof/lib/sentences.mjs). */
 export const UNPROVEN_NOTE = "held by the chunk end and proven by nothing: ";
-export const SENTENCE_NOTE = "held by the chunk end for its sentence for the client: ";
 
 /** A chunk's acceptance lines and rules as lines to print; what nothing proves is what its end waits on. */
 export function chunkLines(found, { all = false } = {}) {

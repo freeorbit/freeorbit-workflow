@@ -1,10 +1,11 @@
 // A chunk's proof file, `<logs.proof>/<chunk>.md`: how each acceptance line of its stories was proven, which `wf done
 // chunk` writes once every gate passed, and the walks the owner signed off on the sign-off page, which `wf ask record`
 // keeps in their own part so a rewrite of the rest never loses them; and, in a part of its own too, the full check's
-// bypass, when an admin gave one; the sentence the client reads for each line a test proved, written by hand; and the
+// bypass, when an admin gave one; the sentence the client reads for each line a test proved, written by hand; the day
+// `wf proof` wrote it, for a chunk already done; and the
 // live checks, each a dated try of the real thing with the doc that records it, written by hand too. A lane
-// has a file of its own, so lanes built in parallel never write the same file. This file owns the shape; testdata writes
-// the sentences' rows and the live checks' stamps, the tracks the bypass, and the ask pages the walks. The proof is
+// has a file of its own, so lanes built in parallel never write the same file. This file owns the shape; features/proof
+// writes the sentences' rows and the live checks' stamps, the tracks the bypass, and the ask pages the walks. The proof is
 // testdata's while an area has a test-data spec; with none, or with testdata off, features/proof writes it, and the lines
 // no test shows have their By in a part here, written by hand, where a spec has a table for them.
 
@@ -16,6 +17,8 @@ import { CHUNK_ID } from "../lanes.mjs";
 
 const WALKS = "Walks";
 const BYPASSED = "Bypassed";
+/** The part that says the proof was written by `wf proof`, once the chunk was done, and not by its chunk end. */
+const LATER = "Written later";
 const SENTENCES = "Client sentences";
 const SENTENCE_HEAD = "| Line | Sentence | Stamp |";
 const LIVE = "Live checks";
@@ -60,28 +63,44 @@ function parts(text) {
   return out;
 }
 
-/** The file's opening words; `bypassed` when the full check was, so they never say every gate passed over a bypass, and `sentences` when it holds the client's. */
-const intro = (chunk, { bypassed, sentences }) => `# Proof of ${chunk}
+/** The file's opening words; `bypassed` when the full check was, so they never say every gate passed over a bypass, `later` when no chunk end wrote it as it is, `written` false while the chunk's own part is still to come, as with sentences or walks kept first, and `sentences` when it holds the client's. */
+const intro = (chunk, { written, bypassed, later, sentences }) => `# Proof of ${chunk}
 
-How each acceptance line of the chunk's stories was proven. \`wf done chunk\` writes it once every gate ${bypassed ? "but the project's full check passed, which was bypassed as below" : "passed"}; the squash that adds it is its commit. The walks are the owner's, from the sign-off page, kept by \`wf ask record\`.${sentences ? "\n\nThe client's sentences are written by hand from the tests named here, for the board: read each beside its tests before the merge." : ""}
+${written ? "How each acceptance line of the chunk's stories was proven." : "How each acceptance line of the chunk's stories was proven is not written here yet."} ${later ? "It was last written once the chunk was done, as below, and not by its chunk end" : `\`wf done chunk\` writes it once every gate ${bypassed ? "but the project's full check passed, which was bypassed as below" : "passed"}`}; the squash that adds it is its commit. The walks are the owner's, from the sign-off page, kept by \`wf ask record\`.${sentences ? "\n\nThe sentences are written by hand from the tests named here, in plain words for whoever did not read them: read each beside its tests before the merge." : ""}
 `;
 
 /**
- * The file put back together: its title, the proof, the lines no test shows, the client's sentences, the full check's
+ * The file put back together: its title, the proof, when it was written later, the lines no test shows, the client's sentences, the full check's
  * bypass, the walks, the live checks, then any part this version does not know, so a newer kit's part is never lost to a
  * rewrite.
  */
 function joined(chunk, list) {
-  const known = [chunk, BY_HAND, SENTENCES, BYPASSED, WALKS, LIVE];
+  const known = [chunk, LATER, BY_HAND, SENTENCES, BYPASSED, WALKS, LIVE];
   // A part there twice, as a merge that kept both sides leaves it, keeps both its texts under one heading.
   const whole = (name) => list.filter(([heading]) => heading === name).map(([, text]) => text.trim());
   const body = [...known.filter((name) => whole(name).length).map((name) => [name, whole(name).join("\n\n")]), ...list.filter(([heading]) => heading && !known.includes(heading))];
   const has = (name) => body.some(([heading]) => heading === name);
-  return [intro(chunk, { bypassed: has(BYPASSED), sentences: has(SENTENCES) }), ...body.map(([heading, text]) => `## ${heading}\n\n${text.trim()}\n`)].join("\n");
+  return [intro(chunk, { written: has(chunk), bypassed: has(BYPASSED), later: has(LATER), sentences: has(SENTENCES) }), ...body.map(([heading, text]) => `## ${heading}\n\n${text.trim()}\n`)].join("\n");
 }
 
-/** The text with `chunk`'s proof as `markdown`, its other parts kept. */
-export const withPart = (text, chunk, markdown) => joined(chunk, [...parts(text).filter(([heading]) => heading !== chunk), [chunk, markdown]]);
+/**
+ * The text with `chunk`'s proof as `markdown`, its other parts kept. `later` is the day `wf proof` writes it for a chunk
+ * already done; null, as at a chunk end, takes that note out; and undefined leaves it as it is.
+ */
+export function withPart(text, chunk, markdown, { later } = {}) {
+  const rest = parts(text).filter(([heading]) => heading !== chunk && (later === undefined || heading !== LATER));
+  const note = later ? [[LATER, `On ${later}, by \`wf proof\`, from the tests and the sign-offs as they were that day. No gate was run for it.`]] : [];
+  return joined(chunk, [...rest, [chunk, markdown], ...note]);
+}
+
+/** The day the proof was written later, as its note says, words for none when a note typed by hand names none, or "" when a chunk end wrote it. */
+function laterOn(list) {
+  const note = list.find(([heading]) => heading === LATER)?.[1];
+  return note === undefined ? "" : (note.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] ?? "a day it does not say");
+}
+
+/** Whether a file still holds a merge conflict's markers, so nothing is written over either side. */
+export const conflicted = (text) => /^(<{7}|>{7}) /m.test(text);
 
 /** What the file has under `chunk`'s own heading, as written. */
 export const partOf = (text, chunk) => parts(text).find(([heading]) => heading === chunk)?.[1] ?? "";
@@ -162,7 +181,7 @@ export const readSentences = (text) => sentenceRows(parts(text));
 const hash = (text) => createHash("sha256").update(text).digest("hex").slice(0, 8);
 const STAMP = /^[0-9a-f]{8}-[0-9a-f]{8}$/;
 
-/** A sentence's stamp: a hash of its line's words, then one of `tests`, the text of what proves it (testdata's sentences.mjs). */
+/** A sentence's stamp: a hash of its line's words, then one of `tests`, the text of what proves it (features/proof/lib/sentences.mjs). */
 export const stampOf = (words, tests) => `${wordsStamp(words)}-${hash(tests)}`;
 
 /** The first half of the stamp, which says whether a line still reads as it did when its sentence was written. */
@@ -227,10 +246,10 @@ export function withLive(text, chunk, live, folder) {
   return joined(chunk, [...rest, [LIVE, `${LIVE_HEAD}\n${rows.join("\n")}`]]);
 }
 
-/** All at once, the file split once, with whether the full check was bypassed, and by whom: { rows, walks, sentences, live, bypassed, bypasses }. */
+/** All at once, the file split once, with whether the full check was bypassed, and by whom, and the day it was written later, if it was: { rows, walks, sentences, live, bypassed, bypasses, later }. */
 export function readProofFile(text, chunk) {
   const list = parts(text);
-  return { rows: proofRows(list, chunk), walks: walkRows(list), sentences: sentenceRows(list), live: liveRows(list), bypassed: bypassRows(list).length > 0, bypasses: bypassRows(list) };
+  return { rows: proofRows(list, chunk), walks: walkRows(list), sentences: sentenceRows(list), live: liveRows(list), bypassed: bypassRows(list).length > 0, bypasses: bypassRows(list), later: laterOn(list) };
 }
 
 /** The bypassed part's rows, from parts(), in order: [{ who, date, reason }]. */

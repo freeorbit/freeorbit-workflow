@@ -1,4 +1,5 @@
-// Everything the board's bot says, in one place. It posts with the owner's
+// Everything the board's bot says, in one place, but for how a line was
+// checked (features/proof/lib/said.mjs). It posts with the owner's
 // token, so it introduces itself by a name of its own, `board.bot.name`
 // (Orbit by default), and stays friendly, in the background, and polite.
 //
@@ -36,61 +37,6 @@ export const PROOF_MARKS = {
 };
 /** The colour of a mark that has one, green, amber, and red; the others stay as the text is. monday keeps a span's colour (a test board, 2026-12-31). */
 export const PROOF_COLORS = { checked: "#00854d", coming: "#b35c00", disputed: "#c0314b" };
-
-/** "Sam, the owner", "Sam", "the owner", or "", from a walk's person, each part already checked. */
-const walker = ({ name, role }) => (name && role ? `${name}, the ${role}` : name || (role ? `the ${role}` : ""));
-/** A sentence's end: the note in quotes, with one end mark inside them, its own or a full stop, or a full stop alone. */
-const withNote = (note) => {
-  const words = note ? note.replace(/[.,;:\s]+$/, "") : "";
-  const ended = /[?!…]["'”’)]*$|\.["'”’)]+$/.test(words);
-  return words ? `: "${words}${ended ? "" : "."}"` : ".";
-};
-const capitalised = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-
-/**
- * What each line's mark says, in plain words: `sentence` what a test tried and what happened, `walk` { name, role, date,
- * note }, each checked by the caller, and empty when it failed the check or is not shown. "Automated test:" leads the
- * sentence, since a walk's note, a person's own words, may say "We" too. No test's name is ever sent: it is the team's.
- */
-export const PROOF_SAID = {
-  test: (sentence) => (sentence ? `Automated test: ${sentence}` : "Checked by an automated test."),
-  // A test proves the line, in a chunk whose full check was bypassed: the words do not say it passed, as a sentence would.
-  covered: () => "Covered by an automated test.",
-  // A walk on the sign-off page: "walk" is the team's word, so the client reads that someone checked it by hand; "tried" is for a live check, which settles nothing.
-  walked: (walk) => {
-    const by = walker(walk);
-    return `${by ? `${capitalised(by)}${by.includes(",") ? "," : ""} checked this` : "Checked"} by hand${walk.date ? ` on ${walk.date}` : ""}${withNote(walk.note)}`;
-  },
-  objected: (walk) => {
-    const by = walker(walk);
-    return `${by ? `${capitalised(by)}${by.includes(",") ? "," : ""} objected` : "A check by hand found a problem"}${walk.date ? ` on ${walk.date}` : ""}, so it is being looked at again${withNote(walk.note)}`;
-  },
-  toWalk: () => "Waiting for someone to check it by hand.",
-  // Its proof was left to a later chunk, whether or not the line is built, so it never says "not built".
-  later: () => "Not checked yet: planned for a later part of the work.",
-  disputed: () => "Being looked at again: a check and the line disagree.",
-  // It never says "low risk": all the kit knows is that nobody marked the line high.
-  chosen: () => "No separate check for this one. We focus our checks on the points with the most risk.",
-  // No proof file names the line, so nobody is known to have chosen anything.
-  unchecked: () => "Not checked on its own.",
-  notYet: () => "Not checked yet.",
-};
-
-/** What the words that say a line was not checked become above a live check, which tried some of it and settles nothing. */
-export const PROOF_SAID_TRIED = new Map([
-  [PROOF_SAID.later(), "Not fully checked yet: the rest is planned for a later part of the work."],
-  [PROOF_SAID.toWalk(), "Not fully checked yet: someone still has to check it by hand and sign it off."],
-  [PROOF_SAID.chosen(), "No separate check for this one, but we have tried it."],
-  [PROOF_SAID.unchecked(), "Not fully checked."],
-  [PROOF_SAID.notYet(), "Not fully checked yet."],
-]);
-
-const TRIED = { live: "on the live system", test: "on a test system", drill: "in a practice run" };
-/**
- * A live check, under how its line was checked: where it ran, and its day with the year, since nothing asks for it again
- * once the work moves on. It says where it ran, never "checked" or "by hand", as a walk on the sign-off page reads: it is no sign-off, and it changes no mark.
- */
-export const triedLine = ({ where, date, said }) => `Tried ${TRIED[where]} on ${date}: ${said}`;
 
 /** The delivery note's line while board.proof is on and the pinned comment says how the story's lines were checked. It holds when nothing was checked too. */
 export const CHECKED_LINE = "The pinned comment says whether each point was checked, and how.";

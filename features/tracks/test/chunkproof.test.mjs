@@ -19,7 +19,7 @@ const WF = fileURLToPath(new URL("../../../bin/wf.mjs", import.meta.url));
 const fileOf = (chunk) => `docs/log/proof/${chunk}.md`;
 const PROOF = fileOf("CH-02");
 const TEST = "tests/sign-in.sh";
-const TRACK = { check: "", fullCheck: "true" };
+const TRACK = { check: "", fullCheck: "true", sentences: "off" };
 const INDEX = `# Docs\n\n| Doc | What |\n| --- | --- |\n${["log/build-order.md", "log/chunks-done.md", "log/build-order/uplink.md", "uplink/user-stories.md"].map((path) => `| [${path}](${path}) | A doc |\n`).join("")}`;
 /** The one line a test shows, in a shell script, so two are left. */
 const ONE = { [TEST]: "# GM-01.1\n" };
@@ -155,7 +155,7 @@ test("a line left to another chunk than its file says is written down again", ()
 });
 
 test("a chunk closed before is not known, with nothing missing, on a branch named after it too, and what was signed off is said", () => {
-  const NOT_KNOWN = "Not known: how its lines were checked was not written down when it was closed.";
+  const NOT_KNOWN = "Not known: how its lines were checked was not written down when it was closed. To write it from the code as it is now: npx wf proof --chunk CH-02";
   const old = repo({ files: { ...closed, ...ONE } });
   for (const go of [() => {}, () => old.git("switch", "-q", "main")]) {
     go();

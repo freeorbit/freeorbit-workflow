@@ -454,7 +454,7 @@ export async function runBoard(context, [sub, ...args], { env = process.env, fet
   if (pulls?.problem) log(`note    pull requests from before the Track: line are listed only by the one that closed each chunk: ${pulls.problem}${pulls.lasting ? "" : "; a story's comment already on the board keeps its list until they can be read"}`);
   const on = featuresOn(config, context.root);
   const want = wanted(context, { git, env, pulls, on });
-  const unproven = unprovenLine(want, { writes: on.has("testdata") });
+  const unproven = unprovenLine(want);
   if (unproven) log(unproven);
   // A story's built screens wait for Built, so a story still being built shows none.
   const built = new Set(want.filter((story) => !story.removed && story.values.status === config.board.statuses.done).map((story) => story.id));

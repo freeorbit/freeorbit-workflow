@@ -11,8 +11,8 @@ import { clientChecker } from "../../docs/lib/plan.mjs";
 import { gates } from "../gates.mjs";
 import { runTestdataCommand } from "../lib/cli.mjs";
 import { proofGaps } from "../lib/proofcheck.mjs";
-import { namesDay, recordLines, recordsFor } from "../lib/livechecks.mjs";
-import { sentenceProblem, stampFor } from "../lib/sentences.mjs";
+import { namesDay, recordLines, recordsFor } from "../../proof/lib/livechecks.mjs";
+import { sentenceProblem, stampFor } from "../../proof/lib/sentences.mjs";
 
 // CI runs these tests on a pull request too, where the kit reads the base from the merge commit; each repository here is a computer's.
 delete process.env.GITHUB_EVENT_NAME;
@@ -82,7 +82,7 @@ test("wf testdata sentences lists each line a test proves, with its tests, and i
   const second = run("sentences", "--chunk", "CH-02");
   assert.equal(second.status, 1);
   assert.match(second.stdout, /1 of 2 .*; 1 to go/);
-  assert.match(second.stdout, /holds "useAuth", which reads as code or contact details; say it in words the client knows/);
+  assert.match(second.stdout, /holds "useAuth", which reads as code or contact details; say it in plain words/);
   fill({ "GM-01.2": SECOND });
   const third = run("sentences", "--chunk", "CH-02");
   assert.equal(third.status, 0, third.stdout);
@@ -152,9 +152,9 @@ test("the chunk end's gate says which is wanting, what nothing proves or a sente
   const unproven = "held by the chunk end and proven by nothing: 1";
   const alone = said(sentence);
   assert.equal(alone.status, "FAIL");
-  assert.equal(alone.note, "`wf testdata sentences --chunk CH-02` lists sentences for the client still to write or read again, or live checks to put right");
+  assert.equal(alone.note, "`wf proof sentences --chunk CH-02` lists sentences for the client still to write or read again, or live checks to put right");
   assert.match(said(unproven).note, /^`wf testdata trace --chunk CH-02` lists acceptance lines or rules proven by nothing: a test/);
-  assert.match(said(`${unproven}\n${sentence}`).note, /proven by nothing; `wf testdata sentences/);
+  assert.match(said(`${unproven}\n${sentence}`).note, /proven by nothing; `wf proof sentences/);
   assert.equal(said(sentence, { mode: "warn" }).status, "OK");
   assert.deepEqual(said(sentence, { flags: ["--follow-up"] }).ran, ["testdata trace --chunk CH-02 --follow-up"]);
 });
@@ -267,7 +267,7 @@ test("a live check in a done chunk with no table of its proof says the board sho
   write({ [RUNBOOK]: RUN, [FILE]: read(FILE) + typed([liveRow()]) });
   assert.doesNotMatch(run("sentences", "--chunk", "CH-02").stdout, /The board shows none/);
   write({ [FILE]: read(FILE).replace(/## CH-02\n[^]*?(?=## Client sentences)/, "") });
-  assert.match(run("sentences", "--chunk", "CH-02").stdout, /The board shows none of docs\/log\/proof\/CH-02\.md until it says how each line was proven: run npx wf testdata proof --chunk CH-02\./);
+  assert.match(run("sentences", "--chunk", "CH-02").stdout, /The board and the chunk's page show none of docs\/log\/proof\/CH-02\.md until it says how each line was proven: run npx wf proof --chunk CH-02\./);
 });
 
 test("a long doc is read in one pass, and a heading of white space holds nothing up", () => {
@@ -303,7 +303,7 @@ test("a chunk no test proves a line of still lists its records and holds its liv
   const { run, read, write } = repo();
   write({ [TEST]: "", [RUNBOOK]: RUN, [FILE]: typed([liveRow({ id: "GM-01.3" }), liveRow({ id: "GM-01.3", said: "We looked at it again." })]) });
   const found = run("sentences", "--chunk", "CH-02");
-  assert.match(found.stdout, /no test proves an acceptance line/);
+  assert.match(found.stdout, /no test shows an acceptance line/);
   assert.match(found.stdout, /2 of 2 live checks held to their source\./);
   assert.match(found.stdout, /ch-02-sign-in\.md: Runs \(9\)/);
   assert.equal(found.status, 0);
@@ -326,7 +326,7 @@ function closed(options) {
   branch("testdata/ch-02", "later");
   return { ...made, branch };
 }
-const CHANGED = `${FILE}: the tests or the words of GM-01.1 changed since the client's sentence was written; run npx wf testdata sentences --chunk CH-02, and read it again`;
+const CHANGED = `${FILE}: the tests or the words of GM-01.1 changed since its sentence was written; run npx wf proof sentences --chunk CH-02, and read it again`;
 
 test("doc:check warns of a chunk the branch closes with a sentence still to write", () => {
   const { run, fill, close, gaps } = repo();
@@ -334,7 +334,7 @@ test("doc:check warns of a chunk the branch closes with a sentence still to writ
   fill({ "GM-01.1": FIRST });
   run("proof", "--chunk", "CH-02");
   close();
-  assert.deepEqual(gaps(), { problems: [], warnings: [`${FILE}: the client reads no sentence on how GM-01.2 was checked; npx wf testdata sentences --chunk CH-02 says what each needs`] });
+  assert.deepEqual(gaps(), { problems: [], warnings: [`${FILE}: the client reads no sentence on how GM-01.2 was checked; npx wf proof sentences --chunk CH-02 says what each needs, and copies in any another chunk wrote`] });
   fill({ "GM-01.2": SECOND });
   assert.deepEqual(gaps(), { problems: [], warnings: [] });
 });
@@ -369,7 +369,7 @@ test("doc:check warns of a done chunk's sentence whose test or line this branch 
 test("doc:check warns of a live check added to a done chunk and not held to its source, on the branch that adds it", () => {
   const { run, read, write, commit, branch, gaps } = closed();
   write({ [RUNBOOK]: RUN, [FILE]: read(FILE) + typed([liveRow()]) });
-  assert.deepEqual(gaps(), { problems: [], warnings: [`${FILE}: the client reads no live check of GM-01.1 until it is put right; npx wf testdata sentences --chunk CH-02 says what each needs`] });
+  assert.deepEqual(gaps(), { problems: [], warnings: [`${FILE}: the client reads no live check of GM-01.1 until it is put right; npx wf proof sentences --chunk CH-02 says what each needs`] });
   commit("typed and left");
   run("sentences", "--chunk", "CH-02");
   assert.deepEqual(gaps(), { problems: [], warnings: [] });
@@ -399,7 +399,7 @@ test("a test taken out, or its citation, leaves its sentence to be read again, k
 test("a line left to a chunk of another story is asked about once the branch closes that chunk", () => {
   const { read, write, gaps } = closed();
   write({ [ORDER]: `# Order\n\n${HEAD}`, [DONE]: `${read(DONE)}${row("CH-03", "Done").replace("GM-01", "none")}` });
-  assert.deepEqual(gaps().warnings, [`${FILE}: GM-01.4 was left to a chunk this branch closes; run npx wf testdata proof --chunk CH-02, so the client reads how it was checked`]);
+  assert.deepEqual(gaps().warnings, [`${FILE}: GM-01.4 was left to a chunk this branch closes; run npx wf proof --chunk CH-02, so the client reads how it was checked`]);
   const lanes = closed();
   const laneRow = (lane, status) => row(lane, status).replace("GM-01", "none");
   lanes.write({ [ORDER]: `# Order\n\n${HEAD}${laneRow("CH-03-fe", "In progress")}`, [DONE]: `${lanes.read(DONE)}${laneRow("CH-03-be", "Done")}` });

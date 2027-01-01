@@ -91,7 +91,8 @@ const everyOf = (found) => [found.proven, found.walk, found.later, found.unprove
 /**
  * Write the chunk's part of its proof file, once every gate passed, as a gate's result with `wrote`. Nothing is written
  * for a chunk with no acceptance line, nor for a follow-up to one whose file has no rows: what it was closed with is not known.
- * One with rows keeps those it was closed with that still stand.
+ * One with rows keeps those it was closed with that still stand. A chunk end passed its gates, a
+ * follow-up's too, so a note that the proof was written later, with none run, goes.
  */
 export function writeProof(ctx, chunk, { read, followUp = false }) {
   if (followUp && !readProof(read(proofPath(ctx.config, chunk)), chunk).size) return skip(BEFORE);
@@ -99,7 +100,7 @@ export function writeProof(ctx, chunk, { read, followUp = false }) {
   if (noRow) return skip(noRowOf(chunk));
   if (none) return skip(NO_LINES);
   try {
-    const { wrote, note } = writePart(ctx.root, ctx.config, chunk, markdown);
+    const { wrote, note } = writePart(ctx.root, ctx.config, chunk, markdown, { later: null });
     return { ...ok(note), wrote };
   } catch (error) {
     return fail(`${chunk}'s proof is not written: ${error.message}`);
@@ -113,10 +114,11 @@ export function liveRows(ctx, chunk, read) {
 }
 
 /**
- * How each of `ids` stands for a chunk closed on the base, as its file says, Map of line ID to { how, by }: but for a line
+ * How each of `ids` stands for a chunk closed on the base, as its file says, Map of line ID to { how, by, file }: but for a line
  * the file says nothing shows, or leaves to a walk or to another chunk, which the test that names it now, or the file of
  * another chunk of its story, may show since (lineRows in files.mjs).
- * One signed off, in `walks`, needs neither. `files` are every chunk's (files.mjs). A chunk with no rows stays unknown.
+ * One signed off, in `walks`, needs neither. `files` are every chunk's (files.mjs). A chunk with no rows stays unknown. A
+ * row from another chunk's file has it as `file`, for what that one says beside the row, such as a bypass.
  */
 export function closedRows(ctx, chunk, { files, walks, ids }) {
   const rows = new Map(files.find((file) => file.chunk === chunk)?.rows);
@@ -132,7 +134,7 @@ export function closedRows(ctx, chunk, { files, walks, ids }) {
     const { how, by } = found.row;
     // The tests of now are said where there are any, else whose file it is from; a `later` By is an ID alone, to look up.
     const elsewhere = found.file?.chunk !== chunk && rowKind(found.row) !== "later";
-    rows.set(id, { how, by: named && byTest(found.row) ? named : elsewhere ? `${by}, as ${found.file.chunk}'s file says` : by });
+    rows.set(id, { how, by: named && byTest(found.row) ? named : elsewhere ? `${by}, as ${found.file.chunk}'s file says` : by, ...(found.file && found.file.chunk !== chunk ? { file: found.file } : {}) });
   }
   return rows;
 }

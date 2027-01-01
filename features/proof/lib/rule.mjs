@@ -7,3 +7,12 @@ export const hasSpec = (config, read) => config.areas.some((area) => area.docs &
 
 /** Whether the plain rules hold: testdata is not among `on`, the features that are on, or no area has a spec. */
 export const plainProof = (config, on, read) => !on.has("testdata") || !hasSpec(config, read);
+
+/** Whether the client is shown the sentence written for each line a test proves: the board is on, and board.proof is steps. */
+export const sentencesShown = (config, on) => config.board.proof === "steps" && on.has("board");
+
+/**
+ * Whether the chunk end's checksProven waits for those sentences, as testdata.chunkChecks says: the client is shown them,
+ * and a test-data spec decides how lines are proven. Everywhere else tracks.sentences says what one still to write does.
+ */
+export const specHolds = (config, on, read) => sentencesShown(config, on) && !plainProof(config, on, read);

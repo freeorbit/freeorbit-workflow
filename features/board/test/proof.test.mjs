@@ -14,7 +14,8 @@ import { commentDiff, plainOfHtml } from "../lib/items.mjs";
 import { asMondayKeeps } from "./fixtures/monday-keeps.mjs";
 import { commentHtml, wanted } from "../lib/wanted.mjs";
 import { proofReader, storyProof, unprovenLine } from "../lib/proof.mjs";
-import { PROOF_SAID, deliveredNote } from "../lib/voice.mjs";
+import { PROOF_SAID } from "../../proof/lib/said.mjs";
+import { deliveredNote } from "../lib/voice.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (name) => readFileSync(join(here, "fixtures", name), "utf8");
@@ -355,7 +356,7 @@ test("a built story no proof file names is said in the run, while board.proof is
   const story = app01("summary", { "docs/log/proof/CH-01-fe.md": walks });
   assert.equal(story.unproven, true, "walks and no table");
   assert.match(unprovenLine([story]), /^note {4}1 built story shows no word of how it was checked, since no committed proof file says how its lines were proven: APP-01\. /);
-  assert.doesNotMatch(unprovenLine([story], { writes: false }), /wf testdata/, "with testdata off, its command is not named");
+  assert.match(unprovenLine([story]), /npx wf proof --chunk <id> writes a chunk's$/, "a command that runs with testdata off too");
   assert.equal(unprovenLine([app01("summary"), app01("off", {})]), null);
   assert.match(unprovenLine(Array.from({ length: 12 }, (_, i) => ({ id: `APP-${i + 10}`, unproven: true }))), /^note {4}12 built stories show .* APP-19, and 2 more\. /);
 });

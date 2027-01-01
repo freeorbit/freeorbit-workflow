@@ -354,7 +354,7 @@ export const ROWS = [
       },
       {
         path: "board.proof", label: "Show the client how work was checked",
-        line: "How each requirement was checked, as written down when each chunk is finished. Notes on what a test tried need Test data on.",
+        line: "How each requirement was checked, as written down when each chunk is finished.",
         options: {
           off: { label: "Do not show", line: "The client sees nothing about how work was checked" },
           summary: { label: "Show the result", line: "How and when each was checked, and the name of who tried it" },

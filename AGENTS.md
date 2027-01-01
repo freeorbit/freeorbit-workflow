@@ -17,7 +17,7 @@ A file goes where its owner's other files are; this table says where each kind l
 | A file that is | Goes in |
 | --- | --- |
 | Code no feature owns: processes, the shell, files, locks, HTML, words, Windows, the browser's protocol | `shared/`, its tests in `shared/test/` |
-| Code of a feature, or of an always-on part such as ask, docs, or config (no `feature.json`; its parts are in `ALWAYS_ON`) | `features/<id>/`: `feature.json` (its registry entry), `commands.mjs`, `choose.mjs`, its hook files (`docchecks.mjs`, `gates.mjs`, `doctor.mjs`, `asks.mjs`, `files.mjs`, `evidence.mjs`, each naming what `lib/` offers that part), `lib/`, `scripts/` (what runs in a project outside Node, with its Python tests beside it), `skills/`, `agents/`, `templates/`, `test/` |
+| Code of a feature, or of an always-on part such as ask, docs, or config (no `feature.json`; its parts are in `ALWAYS_ON`) | `features/<id>/`: `feature.json` (its registry entry), `commands.mjs`, `choose.mjs`, its hook files (`docchecks.mjs`, `gates.mjs`, `doctor.mjs`, `asks.mjs`, `files.mjs`, `evidence.mjs`, `spec.mjs`, each naming what `lib/` offers that part), `lib/`, `scripts/` (what runs in a project outside Node, with its Python tests beside it), `skills/`, `agents/`, `templates/`, `test/` |
 | A skill or an agent | its feature's `skills/` or `agents/`; every skills folder and agent is listed in `.claude-plugin/plugin.json` |
 | The guard | `features/guard/`: `guard.mjs`, the hook, `policy.mjs`, which reads the policies, `program.mjs`, its PATH lookup, and `hooks.json` |
 | A blind agent's policy, what it may read, search, run, and fetch | its feature's `guard.json`, keyed by the agent's name; the agent's name goes in `GUARDED` in `features/guard/guard.mjs` too |

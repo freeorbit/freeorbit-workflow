@@ -155,7 +155,7 @@ test("the screens, the test data, and the client's feedback give their parts whi
   const run = made(project);
   assert.equal(said(run, "Screens"), "1 of 3 designed screens is opened by a check.");
   assert.equal(said(run, "Client feedback"), "2 points on its stories: 1 new, 1 done.");
-  assert.deepEqual(missing(run), ["- Write down how its lines were checked: npx wf testdata proof --chunk CH-02", "- Have a check open code, as npx wf screens --gate CH-02 says", "- Decide on 1 point of feedback on GM-01, in docs/log/feedback.md"]);
+  assert.deepEqual(missing(run), ["- Write down how its lines were checked: npx wf proof --chunk CH-02", "- Have a check open code, as npx wf screens --gate CH-02 says", "- Decide on 1 point of feedback on GM-01, in docs/log/feedback.md"]);
 
   project.write({ [PROOF]: PROVEN });
   assert.match(missing(made(project))[0], /^- Prove GM-01\.1, GM-01\.2, which nothing in the code shows any more: npx wf testdata trace --chunk CH-02$/, "a test taken out since");
@@ -218,7 +218,7 @@ test("the last run's trouble, a practice, and a record nobody can count are each
   const unused = runs("\n## Runs\n\nNot followed: the move was dropped.\n");
   assert.deepEqual([said(unused, "Runs of the real thing"), missing(unused)], ["1 runbook, and no run written up.", []]);
   const live = made(repo({ files: { ...closed, [PROOF]: `${PROVEN}\n## Live checks\n\n| Line | What happened | Where | Date | Source | Stamp |\n| --- | --- | --- | --- | --- | --- |\n| GM-01.1 | We signed in. | live | 2026-12-30 | docs/x.md | |\n| GM-01.1 | to do |\n` } }));
-  assert.equal(said(live, "Runs of the real thing"), "Tried for real once, on the live system. 1 live check of its promises is written up for the client.");
+  assert.equal(said(live, "Runs of the real thing"), "Tried for real once, on the live system. 1 live check of its promises is written up.");
 });
 
 test("a run is this chunk's unless what was tried names only another, by a bare ID too", () => {
@@ -243,7 +243,7 @@ test("a chunk in Waiting says what its row and its plan leave to do", () => {
 });
 
 test("the plan's part follows the setting: a gap under mandatory, and left out under off when there is none", () => {
-  const under = (mode, files = {}) => made(repo({ files, config: { tracks: { plan: mode } } }));
+  const under = (mode, files = {}) => made(repo({ files, config: { tracks: { plan: mode, sentences: "off" } } }));
   assert.deepEqual(missing(under("mandatory")), ["- Write its plan, or why it needs none: npx wf plan CH-02 says where"]);
   assert.equal(said(under("off"), "Plan"), undefined);
   assert.equal(said(under("off", { "docs/ch-02-a.md": plan("A", "Done") }), "Plan"), "A, 1 of 1 step done.");
@@ -281,7 +281,7 @@ test("with no spec test data has nothing to say and the code is read; with one, 
   assert.deepEqual(missing(bare), []);
   assert.match(bare.page, /\| code \| GM-01 \| waits on CH-02 \| \[docs\/design\/built\/uplink\/code\.png\]/);
   const traced = on({ "docs/uplink/test-data/README.md": "# Test data\n", "tests/test_a.py": "# GM-01.1\ndef test_a():\n    assert True\n" }, { board: { boardId: "42", proof: "steps" } });
-  assert.deepEqual(missing(traced), ["- Write or put right the client's sentences: npx wf testdata sentences --chunk CH-02"]);
+  assert.deepEqual(missing(traced), ["- Write or put right the client's sentences: npx wf proof sentences --chunk CH-02"]);
 });
 
 /** A done chunk's page with a runbook's rows. */

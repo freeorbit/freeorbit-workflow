@@ -17,6 +17,7 @@ exit 1
 
 $ wf done chunk CH-02
 FAIL every acceptance line the chunk end holds (the high-risk ones, or all by testdata.chunkScope), and each product or safety rule, is proven, walked, left to a later chunk, or disputed, with its sentence for the client while the board shows one: `wf testdata trace --chunk CH-02` lists acceptance lines or rules proven by nothing: a test that cites each, a proof-table row with walk or a later chunk, or a dispute row
+WARN each acceptance line a test shows has a plain sentence of what the test tried: 2 of 2 still to write, or to read again: GM-01.1, GM-01.2; npx wf proof sentences --chunk CH-02 says what each needs
 ASK  Are the chunk's walk checks, which `wf testdata trace --chunk` lists, on the owner's sign-off page, each done or objected?
 exit 1
 
@@ -32,7 +33,8 @@ exit 1
 
 $ wf evidence --chunk CH-02
 Checks: How its lines were checked is written down once npx wf done chunk passes.
-Still missing, 1:
+Still missing, 2:
+- Write, in a plain sentence each, what the tests of GM-01.1, GM-01.2 tried and what happened: npx wf proof sentences --chunk CH-02
 - Prove GM-01.5, GM-01.7, which nothing in the code shows yet: npx wf testdata trace --chunk CH-02
 exit 0
 
@@ -62,6 +64,7 @@ exit 1
 
 $ wf done chunk CH-02
 FAIL every acceptance line the chunk end holds (the high-risk ones, or all by testdata.chunkScope), and each product or safety rule, is proven, walked, left to a later chunk, or disputed, with its sentence for the client while the board shows one: `wf testdata trace --chunk CH-02` lists acceptance lines or rules proven by nothing: a test that cites each, a proof-table row with walk or a later chunk, or a dispute row
+WARN each acceptance line a test shows has a plain sentence of what the test tried: 2 of 2 still to write, or to read again: GM-01.1, GM-01.2; npx wf proof sentences --chunk CH-02 says what each needs
 ASK  Are the chunk's walk checks, which `wf testdata trace --chunk` lists, on the owner's sign-off page, each done or objected?
 exit 1
 
@@ -78,11 +81,11 @@ exit 1
 $ wf evidence --chunk CH-02
 Checks: How its lines were checked was never written down.
 Still missing, 1:
-- Write down how its lines were checked: npx wf testdata proof --chunk CH-02
+- Write down how its lines were checked: npx wf proof --chunk CH-02
 exit 0
 
 $ wf doc:check
-docs/log/chunks-done.md: CH-02 is done, and docs/log/proof/CH-02.md does not say how GM-01.1, GM-01.2, GM-01.3, GM-01.4, GM-01.5, and 3 more were proven; run npx wf done chunk CH-02, which writes it once every gate passes, or npx wf testdata proof --chunk CH-02, which writes it alone, and commit it
+docs/log/chunks-done.md: CH-02 is done, and docs/log/proof/CH-02.md does not say how GM-01.1, GM-01.2, GM-01.3, GM-01.4, GM-01.5, and 3 more were proven; run npx wf done chunk CH-02, which writes it once every gate passes, or npx wf proof --chunk CH-02, which writes it alone, and commit it
 WARN docs/uplink: 3 of 8 acceptance lines are Risk: high, over 34%; end only the lines that are with "Risk: high (<why>)" and take the story's own Risk line out, so depth goes where the risk is
 WARN docs/uplink/test-data/flow.md:10: category "Data markers" (1 rule) is not the kit's or in testdata.categories
 WARN docs/uplink/test-data/: 1 rule has no Type (product, safety, or craft) and a category that implies none; until typed each is the owner's to review
@@ -96,7 +99,7 @@ exit 0
 --- docs/log/proof/CH-02.md
 # Proof of CH-02
 
-How each acceptance line of the chunk's stories was proven. `wf done chunk` writes it once every gate passed; the squash that adds it is its commit. The walks are the owner's, from the sign-off page, kept by `wf ask record`.
+How each acceptance line of the chunk's stories was proven. It was last written once the chunk was done, as below, and not by its chunk end; the squash that adds it is its commit. The walks are the owner's, from the sign-off page, kept by `wf ask record`.
 
 ## CH-02
 
@@ -121,6 +124,10 @@ Stories: GM-01.
 | --- | --- | --- |
 | R-GM-01 | test | "state is kept" in tests/test_sign_in.py:7 |
 | R-GM-02 | not checked | a craft rule, not gated |
+
+## Written later
+
+On <today>, by `wf proof`, from the tests and the sign-offs as they were that day. No gate was run for it.
 
 ## Walks
 

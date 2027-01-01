@@ -12,6 +12,7 @@ exit 0
 
 $ wf done chunk CH-02
 OK   every acceptance line the chunk end holds (the high-risk ones, or all by testdata.chunkScope), and each product or safety rule, is proven, walked, left to a later chunk, or disputed, with its sentence for the client while the board shows one: 1 low-risk line has no test, not gated
+WARN each acceptance line a test shows has a plain sentence of what the test tried: 2 of 2 still to write, or to read again: GM-01.1, GM-01.2; npx wf proof sentences --chunk CH-02 says what each needs
 WROTE testdata's record of the chunk end: docs/log/proof/CH-02.md: wrote CH-02's proof; commit it with the chunk.
 ASK  Are the chunk's walk checks, which `wf testdata trace --chunk` lists, on the owner's sign-off page, each done or objected?
 exit 0
@@ -54,9 +55,10 @@ Stories: GM-01.
 
 $ wf evidence --chunk CH-02
 Checks: 4 of 8 promises checked: 2 by a test and 2 by a person. 1 left to a later chunk, 1 of low risk, which nothing checked.
-Still missing, 2:
+Still missing, 3:
 - Ask the owner to try GM-01.5 by hand and sign off
 - Settle GM-01.8, whose words are in dispute
+- Write, in a plain sentence each, what the tests of GM-01.1, GM-01.2 tried and what happened: npx wf proof sentences --chunk CH-02
 exit 0
 
 $ wf doc:check
@@ -80,6 +82,7 @@ exit 0
 
 $ wf done chunk CH-02
 OK   every acceptance line the chunk end holds (the high-risk ones, or all by testdata.chunkScope), and each product or safety rule, is proven, walked, left to a later chunk, or disputed, with its sentence for the client while the board shows one: 1 low-risk line has no test, not gated
+WARN each acceptance line a test shows has a plain sentence of what the test tried: 2 of 2 still to write, or to read again: GM-01.1, GM-01.2; npx wf proof sentences --chunk CH-02 says what each needs
 OK   testdata's record of the chunk end: docs/log/proof/CH-02.md: CH-02's proof is as written.
 ASK  Are the chunk's walk checks, which `wf testdata trace --chunk` lists, on the owner's sign-off page, each done or objected?
 exit 0
@@ -122,16 +125,18 @@ Stories: GM-01.
 
 $ wf evidence --chunk CH-02
 Checks: 4 of 8 promises checked: 2 by a test and 2 by a person. 1 left to a later chunk, 1 of low risk, which nothing checked.
-Still missing, 2:
+Still missing, 3:
 - Ask the owner to try GM-01.5 by hand and sign off
 - Settle GM-01.8, whose words are in dispute
+- Write, in a plain sentence each, what the tests of GM-01.1, GM-01.2 tried and what happened: npx wf proof sentences --chunk CH-02
 exit 0
 
 $ wf doc:check
 WARN docs/uplink: 3 of 8 acceptance lines are Risk: high, over 34%; end only the lines that are with "Risk: high (<why>)" and take the story's own Risk line out, so depth goes where the risk is
 WARN docs/uplink/test-data/flow.md:12: category "Data markers" (1 rule) is not the kit's or in testdata.categories
 WARN docs/uplink/test-data/: 1 rule has no Type (product, safety, or craft) and a category that implies none; until typed each is the owner's to review
-Docs are in step, and 3 warnings to judge.
+WARN docs/log/proof/CH-02.md: there is no sentence on how GM-01.1 and GM-01.2 were checked; npx wf proof sentences --chunk CH-02 says what each needs, and copies in any another chunk wrote
+Docs are in step, and 4 warnings to judge.
 exit 0
 
 $ wf testdata proof --chunk CH-02
