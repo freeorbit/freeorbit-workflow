@@ -22,7 +22,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { insideReader, lf, matcher, projectWith } from "../../config/lib/config.mjs";
-import { chunkPlan } from "../../docs/lib/chunkplan.mjs";
+import { chunkPlan, plansFolder } from "../../docs/lib/chunkplan.mjs";
 import { chunkRows, findChunk } from "../../docs/lib/shape.mjs";
 import { CHUNK_ID, chunkId, laneOf, waitsOn } from "../../docs/lib/lanes.mjs";
 import { proofPath, readProofFile, withBypass } from "../../docs/lib/logs/proof.mjs";
@@ -73,6 +73,7 @@ function context(root, config, track, phase, chunk, io, flags = [], bypass = nul
   const env = phase === "done" && track === "chunk" && chunk ? { ...outer, WF_CLOSING: chunk } : outer;
   // The project's files are listed only once something asks for the plan, and the plan is looked for once.
   let plan = null;
+  let listed = null;
   const project = () => (git(root, "rev-parse", "--git-dir").status === 0 ? projectWith(root, config) : { root, config, tracked: [], files: () => "" });
   return {
     config,
@@ -90,7 +91,8 @@ function context(root, config, track, phase, chunk, io, flags = [], bypass = nul
     inside: io.read ?? insideReader(root),
     branch: io.branch ?? (() => git(root, "branch", "--show-current").stdout.trim()),
     head: io.head ?? (() => git(root, "rev-parse", "--short", "HEAD").stdout.trim()),
-    plan: () => (plan ??= chunkPlan(project(), chunk)),
+    plan: () => (plan ??= chunkPlan((listed ??= project()), chunk)),
+    plansFolder: () => plansFolder((listed ??= project()), chunk),
     on: io.featuresOn ?? featuresOn(config, root),
     // The project as it is now, each time: a check that ran before may have written files. `files` are the changed ones.
     project,
@@ -178,14 +180,15 @@ const OWN = {
     if (mode === "off") return skip("tracks.plan is off");
     if (!ctx.chunk) return skip("no chunk named");
     if (followUp(ctx)) return skip("a follow-up: the chunk is done");
-    const { plans, reason, wrong, wrongRunbooks, place } = ctx.plan();
+    const { plans, decisions, reason, wrong, wrongRunbooks, place } = ctx.plan();
     // A runbook the chunk is still to write holds nothing up.
     const also = wrongRunbooks.map((why) => `; ${why}`).join("");
-    if (plans.length && !wrong.length) return ok(`${plans.join(", ")}${also}`);
-    if (reason && !wrong.length) return ok(`none needed: ${reason}${also}`);
+    const agreed = decisions.length ? [`agreed in ${decisions.join(", ")}`] : [];
+    if ((plans.length || agreed.length) && !wrong.length) return ok(`${[...plans, ...agreed].join(", ")}${also}`);
+    if (reason && !wrong.length) return ok(`no plan: ${reason}${also}`);
     // Under suggest the question below says what to do; what is written wrong is said at either.
     if (mode !== "mandatory") return wrong.length ? ok(`tracks.plan is ${mode}: ${wrong.join("; ")}`) : skip("no plan written down");
-    return fail(`${wrong.length ? wrong.join("; ") : "it has neither a plan nor a reason for none"}; write "Plan: <path>", or "Plan: none, <why>", ${place}`);
+    return fail(`${wrong.length ? wrong.join("; ") : "it has neither a plan nor a reason for none"}; write "Plan: <path>", for one in ${ctx.plansFolder()}, "Plan: <IDs>" for the decisions it was agreed in, or "Plan: none, <why>", ${place}`);
   }],
   linesProven: ["each acceptance line of its stories is shown by a test or a person, or left to a walk or a later chunk", (ctx) => proof.gate(ctx.project(), ctx.chunk, { read: ctx.inside, followUp: followUp(ctx) })],
   sentencesWritten: ["each acceptance line a test shows has a plain sentence of what the test tried", (ctx) => sentenceGate(ctx.project(), ctx.chunk, { read: ctx.inside, followUp: followUp(ctx), ...specFor(ctx.config, ctx.on, ctx.inside) })],
@@ -234,17 +237,39 @@ export const CHECKS = { ...OWN, ...Object.fromEntries(FEATURE_GATES.map(([name, 
 /** The feature each feature gate is, by the gate's name; a gate of a feature that is off is skipped where it is asked for. */
 export const GATE_OWNERS = Object.fromEntries(FEATURE_GATES.map(([name, , id]) => [name, id]));
 
-/** Whether tracks.plan has anything to ask of this run: a chunk named, whose work is still open. */
+/** Whether tracks.plan has anything to ask of this chunk: one named, whose work is still open. */
 const asksPlan = (ctx) => ctx.config.tracks.plan !== "off" && Boolean(ctx.chunk) && !followUp(ctx);
+
+/** The chunk's plan under suggest while nothing is written of one, neither a doc, a decision, a reason, nor a line that is wrong; else null. */
+function unanswered(ctx) {
+  if (!asksPlan(ctx) || ctx.config.tracks.plan !== "suggest") return null;
+  const found = ctx.plan();
+  return found.plans.length || found.decisions.length || found.reason || found.wrong.length ? null : found;
+}
+
+/** What makes work worth a plan, on any track; a chunk that takes several pull requests is worth one too. */
+const RISKY = "change a live system, move data, need someone else's hands, or do what cannot easily be undone";
+
+/** Where a doc named after the chunk, and not read as its plan, is said to be one. */
+const heldIn = ({ near }) => (near.length ? ` If ${near.join(" or ")} is its plan, write "Plan: <path>" there instead.` : "");
 
 /** The questions about the chunk's plan, each a function of the run: the words to ask, or null when there is nothing to. */
 const PLAN_ASKS = {
   offer: (ctx) => {
-    if (!asksPlan(ctx) || ctx.config.tracks.plan !== "suggest") return null;
-    const { plans, reason, wrong, near, place } = ctx.plan();
-    if (plans.length || reason || wrong.length) return null;
-    const held = near.length ? ` If ${near.join(" or ")} is its plan, write "Plan: <path>" there instead.` : "";
-    return `Does this chunk change a live system, move data, need someone else's hands, or take several pull requests? Then offer the owner a short plan, as in writing-docs.md, Plan docs; they may skip it. If not, or once they skip it, write "Plan: none, <why>" ${place}, so it is not asked again.${held}`;
+    const open = unanswered(ctx);
+    if (!open) return null;
+    return `Does this chunk take several pull requests, ${RISKY}? Then offer the owner a short plan, in ${ctx.plansFolder()}, as in writing-docs.md, Plan docs; only they may skip it. Before you build, write one of these ${open.place}: "Plan: <path>"; the IDs of the decisions it was agreed in, as "Plan: <IDs>"; or "Plan: none, <why>", saying so when the owner skipped it.${heldIn(open)}`;
+  },
+  // A change with no chunk start of its own: nothing is written for it, so a runbook answers it, and no gate holds it.
+  small: (ctx) => {
+    if (ctx.config.tracks.plan === "off" || (ctx.track !== "quick" && !followUp(ctx))) return null;
+    return `Does this work ${RISKY}? Then name the runbook it follows in the pull request, or offer the owner a short plan first, as in writing-docs.md, Plan docs; only they may skip it.`;
+  },
+  // The offer may have gone by unseen, and a record of none is the only sign of it.
+  missed: (ctx) => {
+    const open = unanswered(ctx);
+    if (!open) return null;
+    return `Nothing says whether this chunk was planned. Did it take several pull requests, ${RISKY}? If so, and it was planned, write "Plan: <path>", or "Plan: <IDs>" for the decisions it was agreed in, logged first with npx wf decision add, ${open.place}. If so, and it was not, tell the owner, and write "Plan: none, <why it had none>" there. If not, write "Plan: none, <why it needed none>" there.${heldIn(open)}`;
   },
   kept: (ctx) => {
     if (!asksPlan(ctx)) return null;
@@ -265,7 +290,7 @@ const ROW_MOVED = "Is the chunk's row moved to Waiting or to the done list, and 
 /** Each track's lists: a check's name, a question for the agent to answer, or a function of the run that gives either or null. */
 const LISTS = {
   quick: {
-    ready: ["onBranch", "Is this a fix to docs, tools, or the workflow, with no story, screen, or app code? If not, use the chunk track."],
+    ready: ["onBranch", "Is this a fix to docs, tools, or the workflow, with no story, screen, or app code? If not, use the chunk track.", PLAN_ASKS.small],
     done: ["onBranch", "quickPaths", "quickCheck", "docCheck", "signoffs", "idClashes"],
   },
   chunk: {
@@ -277,6 +302,7 @@ const LISTS = {
       "planned",
       "screenGate",
       PLAN_ASKS.offer,
+      PLAN_ASKS.small,
       "Has `wf testdata stale <area> --chunks <this>,<next>` run, and each story it lists been refreshed?",
       "Have the stories been checked against the frames, both ways, and each drift raised?",
       "Is each question this chunk raises asked, once, of the role that owns it?",
@@ -300,6 +326,7 @@ const LISTS = {
       (ctx) => (specHolds(ctx.config, ctx.on, ctx.read) ? null : "sentencesWritten"),
       "signoffs",
       "idClashes",
+      PLAN_ASKS.missed,
       PLAN_ASKS.kept,
       walksAsk,
       "If UI files or frames changed, has the screen review run after the code review's fixes?",

@@ -78,6 +78,8 @@ Efficiency that leads to our outcome is how we work, in every chat and every tas
 | What a client asked for on the board | `{{logs.feedback}}`, one row a point, added with `npx wf board log` <!-- wf:feature board --> |
 | Story or flow | the area's `user-stories.md` and `user-flows.md`, in its folder from `areas` in the config |
 | Area work | the area's folder |
+| A plan, for work that is not a story | the area's `plans/` folder, or `docs/plans/` when it is of no one area |
+| A runbook | `docs/runbooks/`; a script's own guide stays beside the script |
 | Architecture | the area's `architecture.md` |
 | Data model: tables, keys, indexes, what is kept and deleted | the area's `data-model.md` |
 | Raw research | a new file under `docs/research/` |

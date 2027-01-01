@@ -52,6 +52,20 @@ export function rows(text) {
 }
 
 
+const logged = new WeakMap();
+
+/** Every decision the project has logged, kept for the context: a Map of ID to its row, as `rows` gives it, the one in force before a closed one. */
+export function loggedDecisions(context) {
+  if (logged.has(context)) return logged.get(context);
+  const { config, tracked, files } = context;
+  const present = new Set(tracked);
+  const all = new Map();
+  for (const path of decisionFiles(config).flatMap((file) => [file.path, file.closed]).filter((each) => present.has(each)))
+    for (const row of rows(files(path))) if (!all.has(row.id)) all.set(row.id, row);
+  logged.set(context, all);
+  return all;
+}
+
 /** A new file's text: its title, a line on how to use it, and the header. */
 export function emptyFile(file, closed = false) {
   const intro = closed

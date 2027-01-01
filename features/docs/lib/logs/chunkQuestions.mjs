@@ -22,7 +22,7 @@
 
 import { project } from "../../../config/lib/config.mjs";
 import { git, mergeBase } from "../../../../shared/process.mjs";
-import { ID as DECISION_ID, decisionFiles, rows as decisionRows } from "./decisions.mjs";
+import { ID as DECISION_ID, loggedDecisions } from "./decisions.mjs";
 import { CLIENT, ID, questionRows } from "./questions.mjs";
 
 export const TABLE_HEADING = "## Questions asked in this chunk";
@@ -79,10 +79,8 @@ export function runQuestionTable(root, config) {
     open: new Map(questionRows(textAt(root, at, openQuestions)).map((row) => [row.id, row.heading])),
     resolved: new Set(questionRows(textAt(root, at, questionsResolved)).map((row) => row.id)),
   };
-  const decisions = new Map();
-  for (const file of decisionFiles(config)) {
-    for (const path of [file.path, file.closed]) for (const row of decisionRows(now(path))) if (!decisions.has(row.id)) decisions.set(row.id, row.decision);
-  }
+  const logged = loggedDecisions({ config, tracked: ctx.tracked.filter((path) => !ctx.links.has(path)), files: ctx.files });
+  const decisions = new Map([...logged].map(([id, row]) => [id, row.decision]));
   const rows = branchQuestions({ before, open: now(openQuestions), resolved: now(questionsResolved), decisions });
   for (const line of questionTable(rows)) console.log(line);
   return 0;

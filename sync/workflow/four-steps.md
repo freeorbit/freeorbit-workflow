@@ -112,7 +112,8 @@ A chunk split into lanes runs chunk start and end once per lane, as in [build-or
 - With the screen check on, run `npx wf screens --gate <this> --start`, as `wf ready chunk` does. It fails a frame of this chunk's stories with no Reach, or `none` naming no chunk. A frame waiting on this chunk is reached in it; one waiting on a later chunk needs the designer's yes below. <!-- wf:feature screens -->
 - Read the status's `Revisit` lines. Each untied question whose trigger may now hold goes to its role in the questions below, and one that holds moves under this chunk's heading. Give a trigger to each question under `No revisit trigger`, or ask its role for one.
 
-- Decide whether the chunk needs a plan, by `tracks.plan`, as in [A chunk's plans and runbooks](writing-docs.md#a-chunks-plans-and-runbooks). When its work goes beyond its stories, offer the owner a short one with the questions below; they may skip it. If they do, or the chunk only builds its stories, write `Plan: none, <why>` in its note.
+- Decide whether the chunk needs a plan, by `tracks.plan`, as in [A chunk's plans and runbooks](writing-docs.md#a-chunks-plans-and-runbooks). When its work goes beyond its stories, offer the owner a short one with the questions below; only they may skip it.
+  - Before you build, write in its note the plan's path, the IDs of the decisions it was agreed in, or `Plan: none, <why>`.
 
 <!-- wf:local chunk-start -->
 

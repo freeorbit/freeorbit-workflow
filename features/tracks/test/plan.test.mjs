@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import { merge } from "../../config/lib/config.mjs";
 import { DEFAULTS } from "../../config/lib/defaults.mjs";
-import { chunkPlan, chunkPlanWarnings, isShared, readPlanDoc } from "../../docs/lib/chunkplan.mjs";
+import { chunkPlan, chunkPlanWarnings, isShared, plansFolder, readPlanDoc } from "../../docs/lib/chunkplan.mjs";
 import { runPlan } from "../lib/planprint.mjs";
 import { runTrack } from "../lib/tracks.mjs";
 import { DONE, NOTES, ORDER, done, order, plan, repo, row } from "./fixture.mjs";
@@ -13,6 +13,16 @@ const note = (chunk, ...lines) => `# uplink\n\n## Chunk notes\n\n### ${chunk}\n\
 const found = (files, chunk = "CH-02") => {
   const { plans, runbooks, reason, wrong } = chunkPlan(repo({ files }).project(), chunk);
   return { plans, runbooks, reason, wrong };
+};
+const DECISIONS = "docs/log/decisions/uplink.md";
+const CLOSED = "docs/log/decisions-closed/uplink.md";
+/** A decisions file with a row for each number, newest on top. */
+const decided = (numbers, status = "active") => `# uplink decisions\n\n| ID | Date | Decision | Why | Status |\n| --- | --- | --- | --- | --- |\n${numbers.map((number) => `| D-GM-${number} | 2027-01-01 | Keep a \\| b in ${number} | It is safe | ${status} |\n`).join("")}`;
+/** What a `Plan:` line gives, with decisions 101 to 104, 106, and 107 in force and 100 closed. */
+const agreed = (...lines) => {
+  const files = { [DECISIONS]: decided(["107", "106", "104", "103", "102", "101"]), [CLOSED]: decided(["100"], "superseded by D-GM-101"), "docs/a.md": plan("A", "Done"), [NOTES]: note("CH-02", ...lines) };
+  const { plans, decisions, wrong, reason } = chunkPlan(repo({ files }).project(), "CH-02");
+  return { plans, decisions, wrong, reason };
 };
 
 test("a chunk has as many plans and runbooks as its lines name and are named after it, and one named hides no other", () => {
@@ -69,12 +79,12 @@ test("wf ready offers a plan under suggest, needs one or a reason under mandator
   assert.equal(DEFAULTS.tracks.plan, "suggest");
   const [gate, ask] = track(bare, "suggest", "ready");
   assert.match(gate, /^SKIP .*: no plan written down$/);
-  assert.match(ask, /^ASK {2}Does this chunk change a live system.*write "Plan: none, <why>" in a note, ### CH-02/);
-  assert.match(track(bare, "mandatory", "ready").join("\n"), /^FAIL .*: it has neither a plan nor a reason for none; write "Plan: <path>", or "Plan: none, <why>", in a note/);
+  assert.match(ask, /^ASK {2}Does this chunk take several pull requests, change a live system, .*or do what cannot easily be undone\? .*a short plan, in docs\/uplink\/plans\/, .*write one of these in a note, ### CH-02.*"Plan: none, <why>"/);
+  assert.match(track(bare, "mandatory", "ready").join("\n"), /^FAIL .*: it has neither a plan nor a reason for none; write "Plan: <path>", for one in docs\/uplink\/plans\/, "Plan: <IDs>" for the decisions it was agreed in, or "Plan: none, <why>", in a note/);
   assert.match(track(bare, "off", "ready").join("\n"), /^SKIP [^\n]*: tracks\.plan is off$/);
 
   const reasoned = repo({ files: { [NOTES]: note("CH-02", "Plan: none, it only builds its story") } });
-  for (const mode of ["suggest", "mandatory"]) assert.deepEqual(track(reasoned, mode, "ready"), ["OK   the chunk's work beyond its stories is planned: none needed: it only builds its story"]);
+  for (const mode of ["suggest", "mandatory"]) assert.deepEqual(track(reasoned, mode, "ready"), ["OK   the chunk's work beyond its stories is planned: no plan: it only builds its story"]);
 });
 
 test("wf done holds mandatory again, reads the line a finished chunk's note keeps, and asks after each plan and runbook", () => {
@@ -117,7 +127,7 @@ test("wf plan prints each plan's steps with no board, and the chunk's runbooks",
   assert.equal(code, 0);
   assert.deepEqual(out, ["A, docs/ch-02-a.md: 2 steps, 1 done, 1 waiting.", "", "Phase 1. Try it", "  W-GM-01 1.1 Try part 1 [Done; Sam]", "  W-GM-02 1.2 Try part 2 [Waiting on Sam: asked; Sam]", "B, docs/ch-02-b.md: 1 step, 1 now.", "", "Phase 1. Try it", "  W-GM-01 1.1 Try part 1 [Now; Sam]", "1 runbook of CH-02: docs/runbooks/ch-02-go.md"]);
   assert.deepEqual([["CH-99"], ["../x.md"], ["nope"], [], ["CH-02", "CH-03"]].map((args) => print({}, args).code), [2, 2, 2, 2, 2]);
-  assert.match(print({}, ["CH-02"]).out.join("\n"), /^CH-02 has no plan\. Start one from the kit's features\/docs\/templates\/plan\.md/);
+  assert.match(print({}, ["CH-02"]).out.join("\n"), /^CH-02 has no plan\. Start one in docs\/uplink\/plans\/ from the kit's features\/docs\/templates\/plan\.md/);
 });
 
 test("wf plan --paste gives one plan's rows and nothing else to paste, and refuses what a client or a sheet should not take", () => {
@@ -200,7 +210,7 @@ test("a wrong line is said under suggest too, a follow-up is asked nothing, and 
 });
 
 test("a chunk with no plan is told how to say it needs none", () => {
-  assert.match(print({}, ["CH-02"]).out.join("\n"), /or "Plan: none, <why>" there, when it needs none\./);
+  assert.match(print({}, ["CH-02"]).out.join("\n"), /or "Plan: none, <why>" when it needs none\./);
 });
 
 test("the note's own words after a plan's line are no plan, and none said with no real reason gives none", () => {
@@ -220,16 +230,99 @@ test("a wrong Plan: line fails mandatory beside a good plan or a reason, and a r
   const gate = (files) => track(repo({ files }), "mandatory", "ready").join("\n");
   assert.match(gate({ "docs/ch-02-move.md": plan("Move", "Done"), [NOTES]: note("CH-02", "Plan: docs/gone.md") }), /^FAIL .*names "docs\/gone\.md"/);
   assert.match(gate({ [NOTES]: note("CH-02", "Plan: none, small", "Plan: docs/gone.md") }), /^FAIL .*names "docs\/gone\.md"/);
-  assert.match(gate({ [NOTES]: note("CH-02", "- Plan: none, only stories", "- Runbook: docs/runbooks/ch-02-go.md") }), /^OK .*none needed: only stories; .*names "docs\/runbooks\/ch-02-go\.md" as its runbook/);
+  assert.match(gate({ [NOTES]: note("CH-02", "- Plan: none, only stories", "- Runbook: docs/runbooks/ch-02-go.md") }), /^OK .*no plan: only stories; .*names "docs\/runbooks\/ch-02-go\.md" as its runbook/);
   assert.deepEqual(track(repo({ files: { "docs/ch-02-x.md": plan("X", "Done") } }), "off", "done"), ["SKIP the chunk's work beyond its stories is planned: tracks.plan is off"]);
 });
 
 test("a chunk whose every lane gave its reason needs no plan, and a plan out of its shape is said and exits 1", () => {
   const files = { [ORDER]: order(row("CH-02-fe"), row("CH-02-be")), [NOTES]: "# uplink\n\n### CH-02-fe\n\nPlan: none, screens only\n\n### CH-02-be\n\nPlan: none, stories only\n" };
-  assert.deepEqual(print(files, ["CH-02"]), { code: 0, out: ["CH-02-fe needs no plan: screens only", "CH-02-be needs no plan: stories only"], err: [] });
+  assert.deepEqual(print(files, ["CH-02"]), { code: 0, out: ["CH-02-fe has no plan: screens only", "CH-02-be has no plan: stories only"], err: [] });
   const half = print({ ...files, [NOTES]: "# uplink\n\n### CH-02-fe\n\nPlan: none, screens only\n" }, ["CH-02"]);
   assert.deepEqual([half.code, half.out.at(-1)], [1, "CH-02-be: neither a plan nor a reason for none."]);
   const { code, out } = print({ "docs/ch-02-a.md": plan("A", "Maybe") }, ["CH-02"]);
   assert.equal(code, 1);
   assert.match(out.join("\n"), /Status starts "Maybe"/);
+});
+
+test("a plan agreed on an ask page is the decisions it was logged as, one by one, as a run, or as links", () => {
+  const said = (...lines) => agreed(...lines).decisions;
+  assert.deepEqual(agreed("Plan: D-GM-101"), { plans: [], decisions: ["D-GM-101"], wrong: [], reason: "" });
+  for (const line of ["D-GM-103 to D-GM-106", "D-GM-103 through D-GM-106, agreed on 2027-01-01", "D-GM-103–D-GM-106", "[D-GM-103](../decisions/uplink.md) to [D-GM-106](../decisions/uplink.md)", "`D-GM-103` to **D-GM-106**", "D-GM-103..D-GM-106", "D-GM-103 to 106", "D-GM-103–106", "agreed on an ask page on 2027-01-01 in decisions D-GM-103 to D-GM-106"])
+    assert.deepEqual(agreed(`Plan: ${line}`), { plans: [], decisions: ["D-GM-103", "D-GM-104", "D-GM-106"], wrong: [], reason: "" }, `${line}: 105 was never used`);
+  assert.deepEqual(said("Plan: D-GM-104, D-GM-102 and D-GM-104"), ["D-GM-102", "D-GM-104"]);
+  assert.deepEqual(said("Plan: D-GM-100"), ["D-GM-100"], "one replaced since was still the plan");
+  assert.deepEqual(said("- Plan:", "  - D-GM-101", "  - D-GM-102"), ["D-GM-101", "D-GM-102"]);
+  assert.deepEqual(said("- Plan: D-GM-101", "  - D-GM-102", "  - See D-GM-103 for why"), ["D-GM-101", "D-GM-102"]);
+  for (const line of ["D-GM-101 to 2027-01-01", "D-GM-101-2027-01-01", "D-GM-101 - 2027-01-01"]) assert.deepEqual(agreed(`Plan: ${line}`), { plans: [], decisions: ["D-GM-101"], wrong: [], reason: "" }, `${line}: a day is no end of a run`);
+  for (const line of ["as agreed in [D-GM-101](../decisions/uplink.md)", "see D-GM-101", "agreed 2027-01-01, D-GM-101", "approved on the ask page, D-GM-101", "Decisions: D-GM-101", "(D-GM-101)", "docs/log/decisions/uplink.md, D-GM-101", "D-GM-101, not D-GM-102"])
+    assert.deepEqual(agreed(`Plan: ${line}`), { plans: [], decisions: ["D-GM-101"], wrong: [], reason: "" }, line);
+  assert.deepEqual(said("Plan: [the move](../decisions/uplink.md#D-GM-101)"), ["D-GM-101"]);
+  assert.deepEqual(agreed("Runbook: D-GM-101").decisions, [], "a runbook is a doc");
+  const inRow = chunkPlan(repo({ files: { [DECISIONS]: decided(["101"]), [DONE]: done(row("CH-01", { status: "Done", detail: "Built 2027-01-01, #8.<br>• Plan: D-GM-101" })) } }).project(), "CH-01");
+  assert.deepEqual([inRow.decisions, inRow.wrong], [["D-GM-101"], []]);
+});
+
+test("a decision that is not in the log is said, and one beside a doc or a reason is only its words", () => {
+  const gone = `${NOTES} names D-GM-999 in its plan, which is not in the decisions log`;
+  assert.deepEqual(agreed("Plan: D-GM-999"), { plans: [], decisions: [], wrong: [gone], reason: "" });
+  assert.deepEqual(agreed("Plan: D-GM-104 to D-GM-999").wrong, [gone]);
+  assert.deepEqual(agreed("Plan: [D-GM-999](../decisions/uplink.md)"), { plans: [], decisions: [], wrong: [gone], reason: "" });
+  assert.match(agreed("Plan: [the log](../decisions/uplink.md)").wrong.join(), /names the decisions log as its plan, and not which decision/);
+  for (const line of ["TBD, see D-GM-101", "to be written once D-GM-101 is settled", "not yet; D-GM-101 says we wait"]) {
+    const { decisions, wrong } = agreed(`Plan: ${line}`);
+    assert.deepEqual([decisions, wrong], [[], [`${NOTES} mentions D-GM-101 in its plan, after other words: if the plan was agreed in it, start with it, as "Plan: D-GM-101"`]], line);
+  }
+  for (const line of ["docs/a.md. The words follow D-GM-102", "docs/a.md, replaces D-GM-102", "[the move](../../a.md), waits on D-GM-102"])
+    assert.deepEqual(agreed(`Plan: ${line}`), { plans: ["docs/a.md"], decisions: [], wrong: [], reason: "" }, `${line}: agreed in nothing`);
+  assert.match(agreed("Plan: D-GM-101-move.md").wrong.join(), /names "D-GM-101-move\.md" as its plan, which is no Markdown doc/, "a name that holds an ID is a doc's");
+  assert.deepEqual(found({ "docs/log/decisions/move.md": plan("Move", "Done"), [NOTES]: note("CH-02", "Plan: [the move](../decisions/move.md)") }).plans, ["docs/log/decisions/move.md"], "a plan beside the log is no log");
+  assert.deepEqual(agreed("Plan: D-GM-101, docs/gone.md").wrong, [`${NOTES} names "docs/gone.md" as its plan, which is no Markdown doc of this project`]);
+  assert.deepEqual(agreed("Plan: docs/a.md, agreed in D-GM-101"), { plans: ["docs/a.md"], decisions: ["D-GM-101"], wrong: [], reason: "" });
+  assert.deepEqual(agreed("Plan: docs/a.md, agreed in D-GM-999").wrong, []);
+  assert.deepEqual(agreed("Plan: none, one change, agreed in D-GM-101"), { plans: [], decisions: [], wrong: [], reason: "one change, agreed in D-GM-101" });
+});
+
+test("decisions pass wf ready and wf done, and wf plan and a lane name them", () => {
+  const files = { [DECISIONS]: decided(["102", "101"]), [NOTES]: note("CH-02", "Plan: D-GM-101 to D-GM-102") };
+  for (const mode of ["suggest", "mandatory"]) for (const phase of ["ready", "done"])
+    assert.deepEqual(track(repo({ files }), mode, phase), ["OK   the chunk's work beyond its stories is planned: agreed in D-GM-101, D-GM-102"]);
+  assert.deepEqual(print(files, ["CH-02"]), { code: 0, out: ["CH-02 was agreed in D-GM-101, D-GM-102"], err: [] });
+  const half = { ...files, [NOTES]: note("CH-02", "Plan: D-GM-101, D-GM-999"), "docs/runbooks/ch-02-go.md": "# Go\n" };
+  assert.deepEqual(print(half, ["CH-02"]), { code: 1, out: ["CH-02 was agreed in D-GM-101", "1 runbook of CH-02: docs/runbooks/ch-02-go.md", `${NOTES} names D-GM-999 in its plan, which is not in the decisions log`], err: [] });
+  assert.equal(print({ ...files, "docs/ch-02-a.md": plan("A", "Done") }, ["CH-02"]).out.at(-1), "CH-02 was agreed in D-GM-101, D-GM-102");
+  const lanes = { [ORDER]: order(row("CH-02-fe"), row("CH-02-be")), [DECISIONS]: decided(["101"]), [NOTES]: "# uplink\n\n### CH-02-fe\n\nPlan: D-GM-101\n\n### CH-02-be\n\nPlan: none, stories only\n" };
+  assert.deepEqual(print(lanes, ["CH-02"]), { code: 0, out: ["CH-02-fe was agreed in D-GM-101", "CH-02-be has no plan: stories only"], err: [] });
+});
+
+test("wf done asks again under suggest when nothing was written of a plan, and not once something is", () => {
+  const asked = (files, mode = "suggest") => track(repo({ files }), mode, "done").filter((line) => line.startsWith("ASK"));
+  assert.match(asked({}).join("\n"), /^ASK {2}Nothing says whether this chunk was planned\. Did it take several pull requests, .*it was not, tell the owner, and write "Plan: none, <why it had none>" there\. If not, write "Plan: none, <why it needed none>" there\.$/);
+  assert.match(asked({ "docs/runbooks/ch-02-go.md": "# Go\n" })[0], /Nothing says.*If docs\/runbooks\/ch-02-go\.md is its plan/, "a runbook alone is no answer");
+  for (const line of ["Plan: none, only stories", "Plan: docs/gone.md"]) assert.deepEqual(asked({ [NOTES]: note("CH-02", line) }), [], line);
+  assert.deepEqual([asked({}, "mandatory"), asked({}, "off")], [[], []]);
+});
+
+test("a quick change and a follow-up are asked at the start, and never held", () => {
+  const small = /^ASK {2}Does this work change a live system, .*Then name the runbook it follows in the pull request, or offer the owner a short plan first/;
+  for (const args of [["quick"], ["chunk", "CH-01", "--follow-up"]]) {
+    for (const mode of ["suggest", "mandatory"]) {
+      const lines = track(repo(), mode, "ready", args);
+      assert.match(lines.at(-1), small, `${args} ${mode}`);
+      assert.doesNotMatch(lines.join("\n"), /FAIL|Does this chunk/);
+      assert.doesNotMatch(track(repo(), mode, "done", args).join("\n"), /FAIL|ASK/);
+    }
+    assert.doesNotMatch(track(repo(), "off", "ready", args).join("\n"), /ASK/);
+  }
+  assert.doesNotMatch(track(repo(), "suggest", "ready").join("\n"), /Does this work /, "an open chunk has its own question");
+});
+
+test("a plan goes in its area's plans folder, or docs/plans for no one area", () => {
+  const folder = (area, config = {}) => plansFolder(repo({ files: { [ORDER]: order(row("CH-02").replace("| uplink |", `| ${area} |`)) }, config }).project(), "CH-02");
+  assert.deepEqual(["uplink", "Uplink", "[uplink](build-order/uplink.md)", "None", "", "uplink, app", "nope"].map((area) => folder(area)), ["docs/uplink/plans/", "docs/uplink/plans/", "docs/uplink/plans/", ...Array(4).fill("docs/plans/")]);
+  assert.equal(folder("uplink", { areas: [{ id: "uplink", prefix: "GM" }] }), "docs/plans/", "an area with no folder");
+  const start = performance.now();
+  assert.equal(folder(`[${"](".repeat(40_000)}`), "docs/plans/");
+  assert.ok(performance.now() - start < 1000, "a crafted cell stalls nothing");
+  const lanes = repo({ files: { [ORDER]: order(row("CH-02-fe"), row("CH-02-be")) } }).project();
+  assert.deepEqual(["CH-02", "CH-02-fe", "CH-99"].map((chunk) => plansFolder(lanes, chunk)), ["docs/uplink/plans/", "docs/uplink/plans/", "docs/plans/"]);
 });

@@ -156,7 +156,7 @@ export const CHOICES = {
   ...Object.fromEntries(FEATURE_IDS.map((id) => [`features.${id}`, SWITCH])),
   "tracks.plan": {
     off: "nothing is asked",
-    suggest: "wf ready chunk asks for a plan to be offered where one may help, and skipping it holds nothing up",
+    suggest: "wf ready chunk asks for a plan to be offered where one may help, wf done chunk asks again when nothing was written, and skipping it holds nothing up",
     mandatory: "wf ready chunk and wf done chunk fail while the chunk has neither a plan nor a reason for none",
   },
   "tracks.proof": {

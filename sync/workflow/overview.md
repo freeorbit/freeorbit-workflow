@@ -134,6 +134,8 @@ flowchart LR
 | Settings | `.workflow/config.json`, and its schema beside it |
 | Rules every chat follows | `AGENTS.md`, with the Who decides block from `people` and `decisions` |
 | An area's stories, flows, screen list, and architecture | The area's folder, from `areas` in the config |
+| Plans, for work that is not a story | The area's `plans/` folder, or `docs/plans/` for one of no one area, through `wf plan` |
+| Runbooks, and the record of each run | `docs/runbooks/`; a script's own guide stays beside the script |
 | Frames and their pictures | `design.frames` and `design.review`; accepted built screens in `design.built` |
 | Where the work stands | `docs/log/build-order.md` and the done list, through `wf doc:facts status` |
 | Agreed decisions | `docs/log/decisions/`, through `wf decision add` |

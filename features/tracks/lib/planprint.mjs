@@ -3,7 +3,7 @@
 // may read, and nothing at all while a cell holds what the board would refuse, or what a sheet would run as a formula.
 
 import { featuresOn } from "../../config/lib/switches.mjs";
-import { chunkPlan, readPlanDoc } from "../../docs/lib/chunkplan.mjs";
+import { chunkPlan, plansFolder, readPlanDoc } from "../../docs/lib/chunkplan.mjs";
 import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
 import { listedPlans } from "../../docs/lib/plan.mjs";
 import { findChunk, lanesIn } from "../../docs/lib/shape.mjs";
@@ -57,15 +57,22 @@ function plansNamed(context, name) {
   // A chunk in lanes has its own and each lane's.
   const all = [own, ...lanes.map((lane) => chunkPlan(context, lane))];
   const every = (key) => [...new Set(all.flatMap((each) => each[key]))];
-  const [plans, runbooks, said] = [every("plans"), every("runbooks"), [...every("wrong"), ...every("wrongRunbooks")]];
-  if (plans.length) return { paths: plans, said, more: runbooks.length ? [`${plural(runbooks.length, "runbook")} of ${name}: ${runbooks.join(", ")}`] : [] };
-  const reasons = lanes.map((lane, i) => [lane, all[i + 1].reason]);
-  if (!reason && reasons.some(([, why]) => why)) {
-    const without = reasons.filter(([, why]) => !why).map(([lane]) => lane);
-    return { code: without.length || said.length ? 1 : 0, lines: [...said, ...reasons.filter(([, why]) => why).map(([lane, why]) => `${lane} needs no plan: ${why}`), ...(without.length ? [`${without.join(", ")}: neither a plan nor a reason for none.`] : [])] };
+  const [plans, decisions, runbooks, said] = [every("plans"), every("decisions"), every("runbooks"), [...every("wrong"), ...every("wrongRunbooks")]];
+  const agreed = decisions.length ? [`${name} was agreed in ${decisions.join(", ")}`] : [];
+  const followed = runbooks.length ? [`${plural(runbooks.length, "runbook")} of ${name}: ${runbooks.join(", ")}`] : [];
+  if (plans.length) return { paths: plans, said, more: [...agreed, ...followed] };
+  if (own.decisions.length) return { code: said.length ? 1 : 0, lines: [...agreed, ...followed, ...said] };
+  // Each lane's own answer, in words, or "" for one with none.
+  const answers = lanes.map((lane, i) => {
+    const { decisions: ids, reason: why } = all[i + 1];
+    return [lane, ids.length ? `${lane} was agreed in ${ids.join(", ")}` : why ? `${lane} has no plan: ${why}` : ""];
+  });
+  if (!reason && answers.some(([, answer]) => answer)) {
+    const without = answers.filter(([, answer]) => !answer).map(([lane]) => lane);
+    return { code: without.length || said.length ? 1 : 0, lines: [...said, ...answers.map(([, answer]) => answer).filter(Boolean), ...(without.length ? [`${without.join(", ")}: neither a plan nor a reason for none.`] : [])] };
   }
-  if (reason) return { code: 0, lines: [`${name} needs no plan: ${reason}`, ...said] };
-  return { code: 1, lines: [...said, `${name} has no plan. Start one from the kit's features/docs/templates/plan.md, then write "Plan: <path>" ${place}; or "Plan: none, <why>" there, when it needs none.`, ...(near.length ? [`Named after it, and not a plan: ${near.join(", ")}.`] : [])] };
+  if (reason) return { code: 0, lines: [`${name} has no plan: ${reason}`, ...said] };
+  return { code: 1, lines: [...said, `${name} has no plan. Start one in ${plansFolder(context, name)} from the kit's features/docs/templates/plan.md, then write "Plan: <path>" ${place}; or there, "Plan: <IDs>" for the decisions it was agreed in, or "Plan: none, <why>" when it needs none.`, ...(near.length ? [`Named after it, and not a plan: ${near.join(", ")}.`] : [])] };
 }
 
 /** A line's own indent, which cleanLine would take. */
