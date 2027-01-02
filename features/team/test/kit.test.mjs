@@ -3,8 +3,8 @@
 // A project with no `teamServer.url` works alone, as before.
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -322,4 +322,30 @@ test("the team server's image copies every folder of code the package ships", ()
   const code = codeFolders();
   assert.ok(code.includes("features") && code.includes("shared"), code.join(", "));
   for (const folder of code) assert.match(docker, new RegExp(`^COPY ${folder} \\./${folder}$`, "m"), `${folder} is shipped but not copied into the image`);
+});
+
+test("the team server starts from only what its image copies", async () => {
+  // What a module reads as it loads, such as sync/languages/, stops the start as surely as a missing import.
+  const kit = new URL("../../../", import.meta.url);
+  const docker = readFileSync(new URL("../templates/team-server/Dockerfile", import.meta.url), "utf8");
+  const image = mkdtempSync(join(tmpdir(), "wf-team-image-"));
+  for (const [, from, to] of docker.matchAll(/^COPY (\S+) (\S+)$/gm)) cpSync(new URL(from, kit), join(image, to, to.endsWith("/") ? from : ""), { recursive: true });
+  const env = { ...process.env, WF_TEAM_ORIGIN: "https://asks.example.com", WF_TEAM_ADMIN_TOKEN: ADMIN, WF_TEAM_DATA: join(image, "data"), PORT: String(await freePort()) };
+  // A start that hangs is ended, so it fails here with what it said and leaves no server behind.
+  const server = spawn(process.execPath, ["bin/wf.mjs", "team", "serve"], { cwd: image, env, timeout: 30_000, killSignal: "SIGKILL" });
+  const ended = new Promise((done) => server.once("close", done));
+  try {
+    const said = await new Promise((done) => {
+      let text = "";
+      const hear = (c) => { text += c; if (text.includes("listening on")) done(text); };
+      server.stdout.on("data", hear);
+      server.stderr.on("data", hear);
+      void ended.then(() => done(text));
+    });
+    assert.match(said, /listening on/);
+  } finally {
+    server.kill();
+    await ended;
+    rmSync(image, { recursive: true, force: true });
+  }
 });
