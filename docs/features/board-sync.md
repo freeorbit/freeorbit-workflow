@@ -353,13 +353,13 @@ A Markdown file, defined in the workflow's [writing-docs.md](../../sync/workflow
 - **One or several per area.** An area lists its one plan by path, or several by a short key each, such as `aws` and `obs`, when each piece of work that is not a story has a plan of its own (Rumblings' safe area, 2026-12-14). The client sees each plan as its own block of work, not one long list of phases.
 - **Its title.** A plan listed by key, or one whose group's title names `{plan}`, starts with a `# <Title>: plan` heading, which names its group on the board. Only the first line counts, after any comment, so a `#` line in a comment or a code block never does. It is the team's own words, so it may name chunks and decisions: plans are read by technical people too (the owner's call, 2026-12-14). It holds no angle bracket, is at most 80 characters, and is not another plan's in the same area.
 
-- **A phase.** A `## Phase N. Title` heading, a one-sentence lead, and a table with one row per step. Other `##` sections, such as "Where we are", are the team's and never read.
-- **A step row.** `ID`, `Step`, `Who`, and `Status`, with `Leaves behind` and `Unblocks` optional, in any order after `ID`.
+- **A phase.** A `## Phase N. Title` heading, a one-sentence lead, and one or more tables with one row per step. Text after the steps, and any other table, stays with the team, and so does anything in a comment or a code block. `wf board plan` names each such table. Other `##` sections, such as "Where we are", are the team's and never read.
+- **A step row.** `ID`, `Step`, `Who`, and `Status`, with `Leaves behind` and `Unblocks` optional, in any order after `ID`. Any other column, and what `Unblocks` names that is no story, is left off the board, and `wf board plan` notes it.
   - `Step` is its number and text, such as `1.7 Get four sets of documents`, its number under the phase's.
   - `Status` starts with a status word, then, after a comma or colon, anything the client should read, such as `Later: after 1.7`.
 - **The status words.** Done, Now (in hand), Next (can start once someone picks it up), Later (waits on an earlier step), and Waiting, always `Waiting on <name>`, for a step that waits on a person outside the work, such as the client.
-- **Checked.** `wf doc:check` checks each listed plan doc's shape, and `wf board plan` refuses to write while any check fails.
-  - The client reads the lead, the step text, Who, and Status, so none may hold an ID, a link, a backtick, or a file path: no decision or question IDs, no paths, no code names.
+- **Checked.** `wf doc:check` checks each listed plan doc's shape, and `wf board plan` refuses to write while any check fails. A plan that is not listed is held to less, and needs at most new words once it is, and its notes moved after the steps, as [chunk-evidence.md](chunk-evidence.md#what-changed-in-v2490) says.
+  - The client reads the lead, the step text, Who, and Status, so none may hold an ID, a link, a backtick, a tag, or a file path: no decision or question IDs, no paths, no code names.
   - A story ID in a step's text fails too: a step that builds a story belongs to the build order, and one it unblocks names it under `Unblocks`. This is the one scripted check of "only work that is not a story"; it raises an alarm only where an ID would leak anyway.
 
 ### IDs

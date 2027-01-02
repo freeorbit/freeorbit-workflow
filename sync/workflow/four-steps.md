@@ -114,6 +114,7 @@ A chunk split into lanes runs chunk start and end once per lane, as in [build-or
 
 - Decide whether the chunk needs a plan, by `tracks.plan`, as in [A chunk's plans and runbooks](writing-docs.md#a-chunks-plans-and-runbooks). When its work goes beyond its stories, offer the owner a short one with the questions below; only they may skip it.
   - Before you build, write in its note the plan's path, the IDs of the decisions it was agreed in, or `Plan: none, <why>`.
+  - Once a plan is written, run `npx wf plan <chunk>` and put right what it says, before you build.
 
 <!-- wf:local chunk-start -->
 

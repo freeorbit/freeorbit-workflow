@@ -11,7 +11,11 @@
 //
 // Only `## Phase N. Title` sections are read; any other `##` section is the
 // team's. The board shows a phase's title and lead, and a step's text, Who,
-// and Status, so those hold nothing internal: no ID, link, backtick, or path.
+// and Status, so in a plan a client reads those hold nothing internal: no ID,
+// link, backtick, or path. A plan only the team reads is held to its phases
+// and its steps, and the rest is written as the work needs. Either is read
+// the same way, so a plan put on the board later needs new words at most, and its
+// notes after its steps.
 // Pure: it knows no file system.
 
 import { relativeInside } from "../../../shared/files.mjs";
@@ -63,7 +67,8 @@ const KNOWN = /\b(?:iPhone|iPad|iOS|macOS|eBay|PayPal|LinkedIn|YouTube|WhatsApp|
 
 // A character that does not show, which could hide a word or turn the text around.
 const HIDDEN = /[\p{C}\p{Default_Ignorable_Code_Point}]/u;
-// The most a proof file's cell holds as the kit writes it. Past it nothing is read, so one typed by hand cannot stall a sync.
+// The most a proof file's cell holds as the kit writes it, and a plan's too. Past it nothing is read, so one typed by hand cannot
+// stall a sync.
 const MOST = 2000;
 
 /**
@@ -84,6 +89,9 @@ export function clientChecker(prefixes = []) {
 /** leakOf with the story ID pattern built once by the caller. */
 function leakWith(text, storyId) {
   const s = String(text ?? "");
+  // What a page hides is in a tag or a definition, and the board would show it.
+  // A line break, which a table's cell has no other way to write, hides nothing.
+  if (/<[!?/]|<[A-Za-z][^<>]*>|-->|^[\s>*+-]*\[[^\]]*\]:/.test(s.replace(/<br\s{0,9}\/?>/gi, " "))) return "holds a tag, a comment, or a link's definition, which the board would show as it is written";
   if (s.includes("`")) return "holds a backtick; code names stay off the board";
   if (/\[[^\]]*\]\([^)]*\)|https?:\/\//.test(s)) return "holds a link";
   if (CODE_FILE.test(s) || FOLDER.test(s)) return "holds a file path";
@@ -96,7 +104,8 @@ function leakWith(text, storyId) {
 
 /** A Status cell taken apart: { word, key, waitsOn, note } or { problem }. `note` is the whole cell when it says more than its word, else "". */
 export function readStatus(cell) {
-  const match = String(cell ?? "").match(/^(\w+)(.*)$/);
+  // A run of spaces is one, or a crafted cell would hold the pattern below for seconds.
+  const match = String(cell ?? "").replace(/\s+/g, " ").match(/^(\w+)(.*)$/);
   const word = match?.[1];
   if (!word || !(word in STATUS_WORDS)) return { problem: `starts "${String(cell ?? "").split(/[\s,:]/)[0]}", not one of ${Object.keys(STATUS_WORDS).join(", ")}` };
   const rest = match[2];
@@ -114,32 +123,147 @@ export function phaseStatus(keys) {
   return ["waiting", "now", "next"].find((key) => keys.includes(key)) ?? "later";
 }
 
+// A code block's first line, a comment's start outside inline code, and a heading written as a line with another of dashes or
+// equals signs under it.
+const FENCE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
+const COMMENT = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|<!--/g;
+const UNDERLINE = /^ {0,3}(?:-+|=+)\s*$/;
+const TITLED = /^ {0,3}(?![-*+>|#\s]|\d+[.)]\s)\S/;
+// A phase ends at the next heading of its own level or above, and a heading that means to start one may have marks or more spaces.
+const ENDS = /^#{1,2}(?:\s|$)/;
+const MEANT = /^##\s+[*_]*Phase(?![\w-])/i;
+// The longest line read; the patterns above take the square of a crafted one's length.
+const LONGEST = 20000;
+
+/** Where the next comment of a line starts, from `from` on, or -1. */
+function commentAt(line, from) {
+  COMMENT.lastIndex = from;
+  for (let found = COMMENT.exec(line); found; found = COMMENT.exec(line)) if (found[0] === "<!--") return found.index;
+  return -1;
+}
+
+let last = null;
+
+/**
+ * A doc's lines as a reader of the page sees them: what is in a code block or a comment left blank, each line kept in its
+ * place, and a heading or a table row that stands in by up to three spaces at the margin. What a page hides in any other way is
+ * refused by leakWith. `faults` is each line that keeps the rest from being read, with why, and `marks` each line where a
+ * comment starts after other words and does not end. The answer for the last doc is kept, since a plan is asked of a few times.
+ */
+function shown(text) {
+  const doc = String(text ?? "");
+  if (last?.doc === doc) return last;
+  const faults = [];
+  const marks = [];
+  let fence = "";
+  let comment = false;
+  let open = 0;
+  const lines = doc.split("\n").map((line, i) => {
+    if (line.length > LONGEST) {
+      faults.push([i + 1, `this line is over ${LONGEST} characters, so it is not read`]);
+      return "";
+    }
+    if (fence) {
+      const end = line.match(/^ {0,3}(`{3,}|~{3,})\s*$/)?.[1];
+      if (end?.startsWith(fence)) fence = "";
+      return "";
+    }
+    if (!comment) {
+      fence = line.match(FENCE)?.[1] ?? "";
+      if (fence) {
+        open = i + 1;
+        return "";
+      }
+    }
+    const first = line.search(/\S/);
+    let out = "";
+    let at = 0;
+    for (;;) {
+      if (comment) {
+        const end = line.indexOf("-->", at);
+        if (end < 0) return out;
+        at = end + 3;
+        comment = false;
+      }
+      let start = commentAt(line, at);
+      // A page ends such a comment with its paragraph, and its writer meant to hide more: nothing is hidden, and it is said.
+      if (start > first && !line.includes("-->", start + 2)) {
+        marks.push(i + 1);
+        start = -1;
+      }
+      if (start < 0) return (out + line.slice(at)).replace(/^ {1,3}(?=\||#{1,6}\s)/, "");
+      out += line.slice(at, start);
+      // From the dashes of its start, since <!--> is a comment too.
+      at = start + 2;
+      comment = true;
+      open = i + 1;
+    }
+  });
+  if (fence || comment) faults.push([open, "the code block or the comment that starts here never ends, so nothing after it is read"]);
+  for (let i = 1; i < lines.length; i += 1) if (UNDERLINE.test(lines[i]) && TITLED.test(lines[i - 1])) lines[i - 1] = `${lines[i].trim()[0] === "=" ? "#" : "##"} ${lines[i - 1].trim()}`;
+  last = { doc, lines, faults, marks };
+  return last;
+}
+
+/** What keeps a doc from being read whole, such as a comment that never ends, each with its line. */
+export const unreadable = (text, path) => shown(text).faults.map(([line, why]) => `${path}:${line}: ${why}`);
+
+/** Whether a doc has a phase, so steps to read; one in a code block or a comment is none. */
+export const hasPhase = (text) => shown(text).lines.some((line) => MEANT.test(line));
+
+/** The area prefix in the first step's ID, or undefined: of a table of steps in a phase, since any other may name another plan's. */
+export function stepPrefix(text) {
+  const { lines } = shown(text);
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!PHASE.test(lines[i])) continue;
+    for (const start of tablesFrom(lines, i + 1).filter((each) => holdsSteps(lines[each]))) {
+      const at = headerOf(lines[start]).indexOf("ID");
+      for (let row = start + 1; lines[row]?.startsWith("|"); row += 1) {
+        const named = cellsOf(lines[row])[at]?.match(/^W-([A-Z][A-Z0-9]*)-\d{2,}$/)?.[1];
+        if (named) return named;
+      }
+    }
+  }
+  return undefined;
+}
+
 /**
  * The phases of one plan doc and every problem in its shape, as
- * { phases, problems }. Each phase is { id, number, title, lead, line, steps },
+ * { phases, problems, wording, left, unread }. Each phase is { id, number, title, lead, line, steps },
  * and each step { id, name, who, status, note, key, waitsOn, leaves, unblocks, line }. `prefix` is the area's story prefix, `prefixes` every area's, and
- * `stories` the live stories' IDs, the ones Unblocks may name.
+ * `stories` the live stories' IDs, the ones Unblocks may name. `wording` is what would have to be said another way before a
+ * client reads the plan; those are problems too when `client` says one does, on the board or pasted. `left` is what the team's
+ * plan holds that the board has no place for, which is never sent: columns of its own, and what Unblocks names that is no story.
+ * `unread` is each table in a phase that is not one of steps, and each row with a step ID that no step has.
  */
-export function readPlan(text, { path = "", prefix, key = null, prefixes = [], stories = new Set() } = {}) {
-  const lines = String(text ?? "")
-    .replace(/^```[\s\S]*?^```$/gm, (block) => block.replace(/[^\n]/g, ""))
-    .split("\n");
+export function readPlan(text, { path = "", prefix, key = null, prefixes = [], stories = new Set(), client = true } = {}) {
+  const { lines, marks } = shown(text);
+  const raw = String(text ?? "").split("\n");
   const problems = [];
   const at = (line, why) => problems.push(`${path}:${line}: ${why}`);
+  const wording = [];
+  const left = [];
+  const unread = [];
+  /** Words a client would read, and should not. */
+  const reword = (line, why) => {
+    wording.push(`${path}:${line}: ${why}`);
+    if (client) at(line, why);
+  };
   const phases = [];
   const ids = new Map();
   const storyId = storyPattern(prefixes, "");
-  const leak = (value) => leakWith(value, storyId);
+  const leak = (value) => (value.length > MOST ? `is over ${MOST} characters` : leakWith(value, storyId));
+  problems.push(...unreadable(text, path));
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
-    if (!line.startsWith("## ")) {
+    if (!/^##\s/.test(line)) {
       i += 1;
       continue;
     }
     const heading = line.match(PHASE);
     if (!heading) {
-      if (/^## Phase\b/i.test(line)) at(i + 1, `"${line}" is not "## Phase N. Title"`);
+      if (MEANT.test(line)) at(i + 1, `"${line}" is not "## Phase N. Title"`);
       i += 1;
       continue;
     }
@@ -148,38 +272,100 @@ export function readPlan(text, { path = "", prefix, key = null, prefixes = [], s
     phases.push(current);
     if (number !== phases.length) at(i + 1, `Phase ${number} comes after ${phases.length - 1 ? `Phase ${phases[phases.length - 2].number}` : "no phase"}; number the phases 1, 2, 3, in order, a new one last`);
     const why = leak(heading[2]);
-    if (why) at(i + 1, `the phase's title ${why}`);
-    // The lead: the text between the heading and the table, one paragraph of one sentence.
+    if (why) reword(i + 1, `the phase's title ${why}`);
+    // The lead: the one paragraph between the phase's heading and its steps, or its first heading. With more there, hidden or
+    // not, which one is for the client would be a guess, so it is refused. What follows the steps is the team's.
     i += 1;
     const lead = [];
-    while (i < lines.length && !lines[i].startsWith("|") && !lines[i].startsWith("## ")) lead.push(lines[i++]);
-    const paragraphs = lead.join("\n").trim().split(/\n\s*\n/).filter((part) => part.trim());
-    current.lead = (paragraphs[0] ?? "").replace(/\s+/g, " ").trim();
-    if (!current.lead) at(current.line, "the phase has no lead: one sentence under its heading, before its table");
-    else if (paragraphs.length > 1) at(current.line, "the phase's lead is more than one paragraph before its table");
-    else if (/[.!?]\s+[A-Z]/.test(current.lead)) at(current.line, "the phase's lead is more than one sentence");
+    while (i < lines.length && !/^(?:\||#{1,6}\s)/.test(lines[i])) lead.push(lines[i++]);
+    current.lead = lead.join("\n").trim().split(/\n\s*\n/)[0].replace(/\s+/g, " ").trim();
+    const several = raw.slice(current.line, i).join("\n").trim().split(/\n\s*\n/).length > 1;
+    if (!current.lead) reword(current.line, "the phase has no lead: one sentence under its heading, before its table");
+    else if (several) reword(current.line, "the phase's lead is more than one paragraph; keep the one for the client there, and put the rest after the steps");
+    else if (/[.!?]\s+[A-Z]/.test(current.lead)) reword(current.line, "the phase's lead is more than one sentence");
     const leadWhy = current.lead && leak(current.lead);
-    if (leadWhy) at(current.line, `the phase's lead ${leadWhy}`);
-    if (!lines[i]?.startsWith("|")) {
-      at(current.line, "the phase has no table of steps");
-      continue;
+    if (leadWhy) reword(current.line, `the phase's lead ${leadWhy}`);
+    // The steps may be in several tables, such as one under each `###`. With none that is right, the first that is likely one
+    // is read, which says what it lacks. Each table that is not read is named, so no step is lost unsaid, and one that holds
+    // steps, by a step's ID or its number, is a fault.
+    const numbers = new Set();
+    const tables = tablesFrom(lines, i);
+    const right = tables.filter((start) => holdsSteps(lines[start]));
+    const steps = right.length ? right : tables.filter((start) => likelySteps(lines[start])).slice(0, 1);
+    if (!steps.length) at(current.line, `the phase has no table of steps, with the columns ${REQUIRED.join(", ")}`);
+    // A tag on a line of its own may hide or fold the table after it, which the board would show.
+    const tag = lines.findIndex((each, nth) => nth >= i && nth < (steps.at(-1) ?? 0) && /^ {0,3}<[A-Za-z!?]/.test(each));
+    if (tag >= 0) reword(tag + 1, "a tag stands before a table of steps, and may hide it on the page; put the steps before it");
+    for (const start of steps) readTable(lines, start, current, { at, reword, left, path, prefix, storyId, leak, stories, ids, numbers });
+    /** Whether a cell names a step of this phase that was not read. */
+    const missed = (cell) => (stepIdPattern(prefix).test(unmarked(cell)) ? !ids.has(unmarked(cell)) : cell.startsWith(`${number}.`) && /^\d+\.\d+\s/.test(cell) && !numbers.has(cell.match(/^\d+\.(\d+)/)[1]));
+    for (const [nth, start] of tables.entries()) {
+      const before = tables[nth - 1];
+      if (steps.includes(start)) continue;
+      if (!isSeparator(lines[start + 1] ?? "") && steps.includes(before) && !lines.slice(tableEnd(lines, before), start).some((line) => line.trim())) at(start + 1, `the row "${cellsOf(lines[start]).slice(0, 2).join(" | ").slice(0, 80)}" is cut off from its table, which ends at the line above it`);
+      else if (lacking(lines[start]).length === 1 && lines.slice(start, tableEnd(lines, start)).some((row) => cellsOf(row).some(missed))) at(start + 1, `this table has no ${lacking(lines[start])[0]} column, so its steps are not read`);
+      else unread.push(`${path}:${start + 1}: the table with ${cellsOf(lines[start]).join(", ").slice(0, 80)}`);
     }
-    i = readTable(lines, i, current, { at, prefix, storyId, leak, stories, ids });
+    // One that stands further in is under a bullet, or is code.
+    for (; i < lines.length && !ENDS.test(lines[i]); i += 1) if (/^\s+\|/.test(lines[i]) && !/^\s*\|/.test(lines[i - 1])) unread.push(`${path}:${i + 1}: the table with ${cellsOf(lines[i]).join(", ").slice(0, 80)}, which is not at the margin`);
+    for (const line of marks.filter((each) => each > current.line && each <= i)) at(line, "the comment that starts here does not end on its line, so it hides nothing; start it on a line of its own");
   }
-  return { phases, problems };
+  // However a table is written, a row with a step's ID that no step has is said; a step's own may name another plan's.
+  const taken = new Set(phases.flatMap((phase) => phase.steps.map((step) => step.line)));
+  for (const [nth, line] of lines.entries()) {
+    if (taken.has(nth + 1)) continue;
+    const lost = line.includes("|") ? (line.match(new RegExp(`(?<![\\w-])W-${prefix}-\\d{2,}\\b`, "g")) ?? []).filter((id) => !ids.has(id)) : [];
+    if (lost.length) unread.push(`${path}:${nth + 1}: a row with ${lost[0]}, which is no step of this plan`);
+  }
+  return { phases, problems, wording, left, unread };
 }
 
-/** One phase's step table from line `i`, its rows into the phase; returns the line after it. */
-function readTable(lines, i, phase, { at, prefix, storyId, leak, stories, ids }) {
-  const header = cellsOf(lines[i]);
+/** The line after a table's last. */
+function tableEnd(lines, start) {
+  let end = start;
+  while (lines[end]?.startsWith("|")) end += 1;
+  return end;
+}
+
+/** A cell without the marks of bold or code around its words. */
+const unmarked = (cell) => cell.replace(/^[*_`]+|[*_`]+$/g, "").trim();
+
+/** A table's column names, a step's as this file writes them, whatever their case or marks. */
+const headerOf = (line) => cellsOf(line).map((cell) => [...REQUIRED, ...OPTIONAL].find((name) => name.toLowerCase() === unmarked(cell).toLowerCase()) ?? cell);
+
+/** The line each table of a phase starts on, from line `i` to the phase's end. */
+function tablesFrom(lines, i) {
+  const starts = [];
+  for (let at = i; at < lines.length && !ENDS.test(lines[at]); at += 1) if (lines[at].startsWith("|") && (at === i || !lines[at - 1].startsWith("|"))) starts.push(at);
+  return starts;
+}
+
+/** The columns a step needs that a table's header does not have. */
+function lacking(line) {
+  const header = headerOf(line);
+  return REQUIRED.filter((name) => !header.includes(name));
+}
+
+/** Whether a table's header has each column a step needs. */
+const holdsSteps = (line) => !lacking(line).length;
+
+/** Whether a table's header may be one of steps, in a phase that has no right one. */
+function likelySteps(line) {
+  const header = headerOf(line);
+  return header[0] === "ID" || (header.includes("Step") && header.includes("Status"));
+}
+
+/** One step table of a phase from line `i`, its rows into the phase. */
+function readTable(lines, i, phase, { at, reword, left, path, prefix, storyId, leak, stories, ids, numbers }) {
+  const header = headerOf(lines[i]);
   const tableLine = i + 1;
   if (header[0] !== "ID") at(tableLine, `the steps table's first column is "${header[0]}", not ID`);
   for (const name of REQUIRED.filter((each) => !header.includes(each))) at(tableLine, `the steps table has no ${name} column`);
-  for (const name of header.filter((each) => !REQUIRED.includes(each) && !OPTIONAL.includes(each))) at(tableLine, `the steps table's column "${name}" is not one a step has (${[...REQUIRED, ...OPTIONAL].join(", ")})`);
+  for (const name of header.filter((each) => !REQUIRED.includes(each) && !OPTIONAL.includes(each))) left.push(`${path}:${tableLine}: the column "${name}", which is not one a step has (${[...REQUIRED, ...OPTIONAL].join(", ")})`);
   i += 1;
   if (isSeparator(lines[i] ?? "")) i += 1;
   const stepPattern = stepIdPattern(prefix);
-  const numbers = new Set();
+  const before = phase.steps.length;
   for (; i < lines.length && lines[i].startsWith("|"); i += 1) {
     const cells = cellsOf(lines[i]);
     const get = (name) => (header.includes(name) ? (cells[header.indexOf(name)] ?? "").trim() : "");
@@ -201,18 +387,21 @@ function readTable(lines, i, phase, { at, prefix, storyId, leak, stories, ids })
     if (status.problem) at(line, `${id}'s Status ${status.problem}`);
     for (const [field, value] of [["Step", step?.[3] ?? ""], ["Who", who], ["Status", get("Status")]]) {
       const why = leak(value);
-      if (why) at(line, `${id}'s ${field} ${why}`);
+      if (why) reword(line, `${id}'s ${field} ${why}`);
     }
     const unblocks = get("Unblocks");
     const named = unblocks && unblocks !== "none" ? unblocks.split(/,\s*/) : [];
+    const isStory = (each) => each.match(storyId)?.[0] === each;
     for (const each of named) {
-      if (!storyId.test(each) || each.match(storyId)[0] !== each) at(line, `${id}'s Unblocks "${each}" is not a story ID; list them comma-separated, or none`);
-      else if (!stories.has(each)) at(line, `${id}'s Unblocks names ${each}, which is not a live story in the story files`);
+      // The team may say what else waits on the step, such as another step or a chunk. A story among other words would be lost.
+      if (!isStory(each)) {
+        if (storyId.test(each)) reword(line, `${id}'s Unblocks "${each}" names a story among other words; list the story IDs comma-separated`);
+        else left.push(`${path}:${line}: "${each}" under ${id}'s Unblocks, which is no story ID`);
+      } else if (!stories.has(each)) at(line, `${id}'s Unblocks names ${each}, which is not a live story in the story files`);
     }
-    phase.steps.push({ id, name: get("Step"), who, status: get("Status"), note: status.note ?? "", key: status.key ?? null, waitsOn: status.waitsOn ?? null, leaves: get("Leaves behind"), unblocks: named, line });
+    phase.steps.push({ id, name: get("Step"), who, status: get("Status"), note: status.note ?? "", key: status.key ?? null, waitsOn: status.waitsOn ?? null, leaves: get("Leaves behind"), unblocks: named.filter(isStory), line });
   }
-  if (!phase.steps.length) at(tableLine, "the phase's table has no steps");
-  return i;
+  if (phase.steps.length === before) at(tableLine, "the phase's table has no steps");
 }
 
 /**

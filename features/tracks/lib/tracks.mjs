@@ -22,7 +22,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { insideReader, lf, matcher, projectWith } from "../../config/lib/config.mjs";
-import { chunkPlan, plansFolder } from "../../docs/lib/chunkplan.mjs";
+import { chunkPlan, openPlanProblems, plansFolder } from "../../docs/lib/chunkplan.mjs";
 import { chunkRows, findChunk } from "../../docs/lib/shape.mjs";
 import { CHUNK_ID, chunkId, laneOf, waitsOn } from "../../docs/lib/lanes.mjs";
 import { proofPath, readProofFile, withBypass } from "../../docs/lib/logs/proof.mjs";
@@ -35,7 +35,7 @@ import { plainProof, specHolds } from "../../proof/lib/rule.mjs";
 import { sentenceGate } from "../../proof/lib/sentences.mjs";
 import { specFor } from "../../proof/lib/spec.mjs";
 import { localToday } from "../../../shared/dates.mjs";
-import { fail, ok, passes, skip } from "../../../shared/checkresult.mjs";
+import { fail, ok, passes, skip, warn } from "../../../shared/checkresult.mjs";
 import { changeInside } from "../../../shared/files.mjs";
 import { cleanLine } from "../../../shared/words.mjs";
 import { everyHook, hooks } from "../../index.mjs";
@@ -93,6 +93,7 @@ function context(root, config, track, phase, chunk, io, flags = [], bypass = nul
     head: io.head ?? (() => git(root, "rev-parse", "--short", "HEAD").stdout.trim()),
     plan: () => (plan ??= chunkPlan((listed ??= project()), chunk)),
     plansFolder: () => plansFolder((listed ??= project()), chunk),
+    planProblems: () => openPlanProblems((listed ??= project()), chunk, { closing: phase === "done" }),
     on: io.featuresOn ?? featuresOn(config, root),
     // The project as it is now, each time: a check that ran before may have written files. `files` are the changed ones.
     project,
@@ -184,11 +185,17 @@ const OWN = {
     // A runbook the chunk is still to write holds nothing up.
     const also = wrongRunbooks.map((why) => `; ${why}`).join("");
     const agreed = decisions.length ? [`agreed in ${decisions.join(", ")}`] : [];
-    if ((plans.length || agreed.length) && !wrong.length) return ok(`${[...plans, ...agreed].join(", ")}${also}`);
+    const problems = plans.length ? ctx.planProblems() : [];
+    const lacks = problems.length ? `${problems.slice(0, 3).join("; ")}${problems.length > 3 ? `; and ${problems.length - 3} more, which npx wf plan ${ctx.chunk} lists` : ""}` : "";
+    if ((plans.length || agreed.length) && !wrong.length) {
+      const said = [...plans, ...agreed].join(", ");
+      // The plan is there, so what it lacks holds nothing up, under mandatory too; it is said where the agent looks.
+      return lacks ? warn(`${said}: ${lacks}${also}`) : ok(`${said}${also}`);
+    }
     if (reason && !wrong.length) return ok(`no plan: ${reason}${also}`);
     // Under suggest the question below says what to do; what is written wrong is said at either.
-    if (mode !== "mandatory") return wrong.length ? ok(`tracks.plan is ${mode}: ${wrong.join("; ")}`) : skip("no plan written down");
-    return fail(`${wrong.length ? wrong.join("; ") : "it has neither a plan nor a reason for none"}; write "Plan: <path>", for one in ${ctx.plansFolder()}, "Plan: <IDs>" for the decisions it was agreed in, or "Plan: none, <why>", ${place}`);
+    if (mode !== "mandatory") return wrong.length ? warn([...wrong, ...(lacks ? [lacks] : [])].join("; ")) : skip("no plan written down");
+    return fail(`${wrong.length ? wrong.join("; ") : "it has neither a plan nor a reason for none"}; write "Plan: <path>", for one in ${ctx.plansFolder()}, "Plan: <IDs>" for the decisions it was agreed in, or "Plan: none, <why>", ${place}${lacks ? `. And ${lacks}` : ""}`);
   }],
   linesProven: ["each acceptance line of its stories is shown by a test or a person, or left to a walk or a later chunk", (ctx) => proof.gate(ctx.project(), ctx.chunk, { read: ctx.inside, followUp: followUp(ctx) })],
   sentencesWritten: ["each acceptance line a test shows has a plain sentence of what the test tried", (ctx) => sentenceGate(ctx.project(), ctx.chunk, { read: ctx.inside, followUp: followUp(ctx), ...specFor(ctx.config, ctx.on, ctx.inside) })],
@@ -258,7 +265,7 @@ const PLAN_ASKS = {
   offer: (ctx) => {
     const open = unanswered(ctx);
     if (!open) return null;
-    return `Does this chunk take several pull requests, ${RISKY}? Then offer the owner a short plan, in ${ctx.plansFolder()}, as in writing-docs.md, Plan docs; only they may skip it. Before you build, write one of these ${open.place}: "Plan: <path>"; the IDs of the decisions it was agreed in, as "Plan: <IDs>"; or "Plan: none, <why>", saying so when the owner skipped it.${heldIn(open)}`;
+    return `Does this chunk take several pull requests, ${RISKY}? Then offer the owner a short plan; only they may skip it. Copy the kit's features/docs/templates/plan.md to ${ctx.plansFolder()}${ctx.chunk.toLowerCase()}-<words>.md, never the shape or the place of an older plan, and once it is written run npx wf plan ${ctx.chunk}, which says what it lacks. Before you build, write one of these ${open.place}: "Plan: <path>"; the IDs of the decisions it was agreed in, as "Plan: <IDs>"; or "Plan: none, <why>", saying so when the owner skipped it.${heldIn(open)}`;
   },
   // A change with no chunk start of its own: nothing is written for it, so a runbook answers it, and no gate holds it.
   small: (ctx) => {

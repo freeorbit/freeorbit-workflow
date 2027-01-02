@@ -89,7 +89,7 @@ Flows live in `user-flows.md` for that area, as mermaid flowcharts. Name nodes i
 
 An area may have a plan doc for the work that is not a story: research, rounds of questions with a domain expert, a trial, the architecture. It may have several, one for each piece of such work, such as a move to another host. A chunk may have its own too, or several. Start one from the kit's `features/docs/templates/plan.md`.
 
-- **Where it goes.** The `plans/` folder in the area's folder, or `docs/plans/` when it is of no one area, such as a move of the whole repository. One already kept elsewhere is found all the same, and need not move.
+- **Where it goes.** The `plans/` folder in the area's folder, or `docs/plans/` when it is of no one area, such as a move of the whole repository. One kept elsewhere is found all the same, and a warning says to move it while its chunk is open. A finished chunk's need not move, and is no example to copy.
 - **Only work that is not a story.** A step leaves behind knowledge, a decision, or a tool. What a person can check by using the product is a story, built in the order the build order gives, and never repeated as a step.
 - **It ends where the build order takes over.** A phase that would be "build these stories" is left out; a step that unblocks a story names it under Unblocks.
 - **The riskiest thing first.** The first phase tries what is most likely to go wrong, for real and small, before the rest is built on it.
@@ -107,23 +107,29 @@ Learn what the documents hold before deciding what to build.
 | W-APP-02 | 1.2 Get the missing records from the expert | Expert, developer | Waiting on Glen: asked 2026-11-20 | A contract for records | APP-03 |
 ```
 
-- **A phase.** A `## Phase N. Title` heading, numbered 1, 2, 3 in order, a new one last. Under it a one-sentence lead, then the table. Other `##` sections are the team's and are not read.
+- **Free but for its phases.** Any other section is the team's, and its words are not read: what was measured, how it works, risks, what is left out. Write what the work needs there, in any form. The steps still go in phases, since those are what is followed and ticked off.
+- **A phase.** A `## Phase N. Title` heading, numbered 1, 2, 3 in order, a new one last. Under it one paragraph on what the phase is for, then the table of steps, then any notes and tables of your own.
 - **A step.** `ID`, then `Step`, `Who`, and `Status`. `Leaves behind` and `Unblocks` are optional.
   - `ID` is `W-<prefix>-<nn>`, from `npx wf id next work <area>`, never reused. A step keeps it when renumbered, so its board item keeps the client's replies.
   - `Step` is the step's number under its phase, then what is done.
-  - `Unblocks` lists the story IDs the step unblocks, comma-separated.
+  - `Unblocks` lists the story IDs the step unblocks, comma-separated. It may name steps and chunks too, and the table may have columns of your own. Neither goes to the client's board.
 - **Status.** One of these words, then a comma or colon and anything the client should read, such as `Later: after 1.7`.
   - **Done.** Finished.
   - **Now.** In hand.
   - **Next.** Can start as soon as someone picks it up.
   - **Later.** Waits on an earlier step.
   - **Waiting.** `Waiting on <name>`: waits on a person outside the work, such as the client.
-- **What the client reads.** A phase's title and lead, and a step's text, Who, and Status, so none holds an ID, a link, a backtick, or a file path. `Leaves behind` is the team's and may.
+- **What the client reads.** Only a plan on the client's board, or pasted with `--paste`. In any other, write commands, paths, and IDs where they help.
+  - They read a phase's title and lead, and a step's text, Who, and Status, so none holds an ID, a link, a backtick, a tag, or a file path. `Leaves behind` is the team's and may.
+  - The lead is one sentence, and the only paragraph before the steps. What follows the steps is the team's.
+- **On the board later.** Any plan can be listed in `board.workItems.plans` its IDs and its steps kept. Words a client should not read have to change, and notes before a phase's steps go after them. `npx wf plan` counts both. <!-- wf:feature board -->
 
 ### A chunk's plans and runbooks
 
 A chunk has a plan when it does more than build its stories: it changes a live system, moves data, needs someone else's hands, does what cannot easily be undone, or takes several pull requests. `tracks.plan` says whether `npx wf ready chunk` leaves it out, suggests it, or needs it.
 
+- **Its place and shape.** Copy the kit's `features/docs/templates/plan.md` to `ch-12-<words>.md` in the area's `plans/` folder. Its steps are in phases, each with an ID, as in [Plan docs](#plan-docs). Never copy an older plan's place or shape.
+- **Checked once written.** Run `npx wf plan <chunk>` before you build: it says what the plan lacks. `npx wf ready chunk`, `npx wf done chunk`, and `npx wf doc:check` warn of the same while the chunk is open, and hold nothing up.
 - **Where it is said.** In the chunk's note, `### <chunk>` in its area's file, or in its row's Detail: a `Plan:` line and a `Runbook:` line, each with one doc or several, or one a bullet. `Runbook: none` is fine. They stay there when the chunk is done.
 - **Found by name too.** A doc named `ch-12-<words>.md`, or `ch-12-13-<words>.md` for two chunks, is their plan when its first line is `# <Title>: plan`, and their runbook when its name or first line says so.
 - **Agreed on an ask page.** Log what was agreed with `npx wf decision add`, and start the line with the IDs, each in full: `Plan: D-APP-012, D-APP-020`, or `D-APP-012 to D-APP-015`. The page itself is not in git, and a clean-up removes it. A plan whose steps someone must follow is a doc.

@@ -4,6 +4,42 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.49.0: a plan is checked once it is written, and free but for its steps
+
+An agent wrote a chunk's plan in the wrong folder, with no step to follow, by copying the plan of the chunk before, and built from it. `wf ready chunk` had named the right place, but it runs before the plan is there, and nothing looked at the plan after: `wf plan` ended well, and `wf doc:check` was silent. Now each of them says what the plan lacks. A plan that no client reads is also no longer held to what a client may read.
+
+### Upgrading
+
+1. Pin `v2.49.0` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. Nothing has to be set. `tracks.plan` is still `"suggest"` by default, and the new warnings hold nothing up.
+3. A plan in `board.workItems.plans` with several tables of steps in one phase now puts them all on the client's board, where only the first was. Run `npx wf board plan` to see what is new, before the next sync. `npx wf doc:check` now checks those tables too. It also fails such a plan for:
+   - a tag other than `<br>` in words the client reads;
+   - a code block or a comment between a phase's heading and its steps, in a paragraph of its own;
+   - a tag on a line of its own before a table of steps, such as `<details>`;
+   - a comment in a phase that starts after other words and does not end on its line;
+   - a code block or a comment that never ends, and a line over 20,000 characters, anywhere in the plan.
+4. `npx wf doc:check` may warn of an open chunk's plan. Move it to the folder it names, put right the links to it, and give it its steps. A finished chunk's plan need not move.
+
+### Added
+
+- **A warning for an open chunk's plan outside a `plans/` folder, or with no steps,** at `wf ready chunk`, `wf done chunk`, and `wf doc:check`, under `mandatory` too. `wf plan` says the same, and exits 1.
+- **The offer at `wf ready chunk` says what to do:** the template to copy, the file to write, and `wf plan <chunk>` to run once it is written.
+- **The plan template shows what else a plan may hold:** what was found, how it works, risks and assumptions, and what is left out. Each may be taken out, and others added.
+- **A warning when an open chunk's plan has a step ID that another plan has,** as one begun as a copy does. It failed only once both were on the board.
+- **`wf plan` counts what must be reworded** before a client can read a plan that is not on the board. It is a note, and the command still exits 0.
+
+### Changed
+
+- **A plan only the team reads is held to its phases and steps alone.** Its steps may hold commands, paths, links, and IDs, its phases any text and tables, and its table columns of its own, and `Unblocks` may name steps and chunks. The rules on a client's words stay for a plan in `board.workItems.plans`, and for `wf plan --paste`.
+- **A plan can go on the board later with its steps and IDs as they are.** Columns of the team's own, a table of its own before the steps, and a step or a chunk under `Unblocks` failed a listed plan. They are now left off the board, and `wf board plan` and `wf plan` note each. What the client reads is still held: a phase has one paragraph of one sentence before its steps, and any notes go after them. A misspelled column, such as `Unblock`, is noted too, and no longer fails.
+- **A `Plan:` line that names no doc is a WARN** at `wf ready chunk` and `wf done chunk` under `suggest`. It was said after an OK.
+
+### Fixed
+
+- **A second table of steps in a phase was left out** of the client's board and of `wf plan --paste`, and nothing said so. Every one is read now. A table with steps that lacks one of their columns, and a row cut off from its table by a blank line, are faults, since those steps would be lost. `wf plan` and `wf board plan` name any other table in a phase as not read, and any other row, wherever it is, with a step ID of its area that is no step of the plan.
+- **A comment in a step's cell went to the client's board** with the rest of the cell. What is in a comment, or in a code block of any kind, is now never read from a plan. One that never ends is a fault, and so is a comment in a phase that starts after other words and does not end on its line.
+- **A very long line of spaces, brackets, or backticks** held up every check that reads the plan.
+
 ## v2.48.0: a plan is asked about everywhere it helps, and has a place
 
 The kit offered a plan at a chunk's start, and nothing noticed when the offer went unanswered. A quick change or a follow-up to a live system was never asked at all, a plan approved on an ask page did not count, and nothing said where a plan or a runbook goes. Now each of those is closed, with no new setting.

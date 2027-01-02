@@ -235,13 +235,13 @@ The lead.
 
 ## Phase 4 no dot
 `;
-  const { problems } = readPlan(bad, { path: "p.md", prefix: "APP", prefixes: ["APP"] });
+  const { problems, left } = readPlan(bad, { path: "p.md", prefix: "APP", prefixes: ["APP"] });
+  assert.match(left.join("\n"), /p\.md:13: the column "Owner", which is not one a step has/);
   for (const want of [
     /p\.md:1: the phase's lead is more than one sentence/,
     /p\.md:5: the steps table's first column is "Step", not ID/,
     /p\.md:5: the steps table has no ID column/,
     /p\.md:9: Phase 3 comes after Phase 1/,
-    /column "Owner" is not one a step has/,
     /p\.md:15: W-APP-01's Step 2\.1 is not numbered under Phase 3/,
     /p\.md:15: W-APP-01 has no Who/,
     /p\.md:15: W-APP-01's Status starts "Blocked"/,
@@ -317,6 +317,68 @@ test("plan on a multi-level board lists each phase and its steps to create, afte
     "Work items: 5 to create, 0 to update, 0 lead comments, 0 to retire, 0 unchanged.",
   ]);
   assert.deepEqual(writes(monday), [], "plan only reads");
+});
+
+test("a plan laid out for the team goes on the board whole, with what is the team's left off it and noted", async () => {
+  const team = PLAN
+    .replace("| ID | Step | Who | Status | Leaves behind | Unblocks |\n| --- | --- | --- | --- | --- | --- |", "| What | Seen |\n| --- | --- |\n| secret room | 753 GB |\n\n| ID | Step | Who | Status | Takes | Unblocks |\n| --- | --- | --- | --- | --- | --- |")
+    .replace("| A decision | APP-01 |", "| secret hour | APP-01, W-APP-03, CH-12 |")
+    .replace("\n## Phase 2.", "\nSee `src/secret.mjs` and D-APP-001.\n\n### Then\n\n| ID | Step | Who | Status |\n| --- | --- | --- | --- |\n| W-APP-04 | 1.3 Agree the policy | Client | Next |\n\n## Phase 2.");
+  const monday = fakeMonday();
+  const { code, out } = await run(["sync"], monday, { [PLAN_PATH]: team });
+  assert.equal(code, 0, out.join("\n"));
+  assert.deepEqual(["W-APP-01", "W-APP-02", "W-APP-04", "W-APP-03"].map((id) => workOf(monday, id)?.values.work_status), ["Done", "Waiting", "Next", "Later"]);
+  assert.equal(workOf(monday, "W-APP-02").values.unblocks, "APP-01");
+  assert.doesNotMatch(JSON.stringify(monday.state.items), /secret|W-APP-03, |CH-12|D-APP-001|753/);
+  assert.match(out.join("\n"), /left off the board: docs\/app\/plan\.md:\d+: the column "Takes"/);
+  assert.match(out.join("\n"), /left off the board: docs\/app\/plan\.md:\d+: "CH-12" under W-APP-02's Unblocks, which is no story ID/);
+  const wrong = await run(["sync"], fakeMonday(), { [PLAN_PATH]: team.replace("1.3 Agree the policy", "1.3 Run `agree`") });
+  assert.deepEqual([wrong.code, /W-APP-04's Step holds a backtick/.test(wrong.out.join("\n"))], [1, true], "its words are still held, in every table");
+});
+
+test("what a page does not show, a comment or a code block, never reaches the client, and one that never ends is a fault", async () => {
+  const row = "| ID | Step | Who | Status |\n| --- | --- | --- | --- |\n| W-APP-09 | 1.9 Hidden work | Sam | Next |\n";
+  const before = (text) => PLAN.replace("\n## Phase 2.", `\n${text}\n## Phase 2.`);
+  const lead = "Learn what the sign-in rules need before building them.";
+  const hidden = [
+    before(`<!--\n\n${row}\n-->\n`), before(`~~~\n${row}~~~\n`), before(`- x\n\n  \`\`\`\n${row}  \`\`\`\n`), before(`\`\`\`\`\n\`\`\`\n${row}\`\`\`\`\n`),
+    PLAN.replace(lead, `<!-- Hidden\nwork --> ${lead}`), PLAN.replace("1.1 Read the old", "1.1 <!-- Hidden work -->Read the old"),
+    `${PLAN}\n# Hidden work\n\n${row}`, `${PLAN}\n ## Hidden work\n\n${row}`, `${PLAN}\nHidden work\n---\n\n${row}`,
+  ];
+  for (const text of hidden) {
+    const monday = fakeMonday();
+    const { code, out } = await run(["sync"], monday, { [PLAN_PATH]: text });
+    const sent = JSON.stringify(monday.state.items);
+    assert.equal(code, 0, out.join("\n"));
+    assert.doesNotMatch(sent, /Hidden|work -->|W-APP-09/, text);
+    assert.ok(sent.includes(lead) && sent.includes("1.1 Read the old sign-in rules") && workOf(monday, "W-APP-03"), text);
+  }
+  for (const said of ["<!-- Hidden work -->", "[//]: # (Hidden work)", "[//]:# (Hidden\nwork)", "> [//]: # (Hidden work)", "[a]: https://x.test", "Hidden work.", "***", "<?note Hidden work?>", "<!NOTE Hidden work>", '<span title="Hidden work"></span>', "So: <!-- Hidden\nwork -->"]) {
+    const monday = fakeMonday();
+    assert.equal((await run(["sync"], monday, { [PLAN_PATH]: PLAN.replace(lead, `${said}\n\n${lead}`) })).code, 1, said);
+    assert.deepEqual(writes(monday), [], said);
+  }
+  assert.equal((await run(["sync"], fakeMonday(), { [PLAN_PATH]: PLAN.replace("The team's own notes, never read.", "Write ``<!--`` at the top.\n\n    ```\n") })).code, 0, "a mark in code is no comment");
+  for (const open of ["<!-- Hidden work\n", "```\n"]) {
+    const monday = fakeMonday();
+    const { code, out } = await run(["sync"], monday, { [PLAN_PATH]: before(open) });
+    assert.equal(code, 1, open);
+    assert.match(out.join("\n"), /plan\.md:16: the code block or the comment that starts here never ends/);
+    assert.deepEqual(writes(monday), []);
+  }
+  for (const [from, to] of [["<div hidden>", "</div>"], ["<template>", "</template>"], ["<![CDATA[", "]]>"], ["<details><summary>Internal</summary>", "</details>"]]) {
+    const monday = fakeMonday();
+    const folded = await run(["sync"], monday, { [PLAN_PATH]: before(`${from}\n\n${row}\n${to}\n`) });
+    assert.deepEqual([folded.code, /plan\.md:16: a tag stands before a table of steps/.test(folded.out.join("\n")), writes(monday)], [1, true, []], from);
+  }
+  assert.equal((await run(["sync"], fakeMonday(), { [PLAN_PATH]: `${before("<details>\n\nThe team's own.\n\n</details>\n")}\n## Phase-out of the old host\n\nLater.\n` })).code, 0, "after the steps a tag folds only the team's text");
+  const midline = await run(["sync"], fakeMonday(), { [PLAN_PATH]: before(`Old steps: <!--\n${row}-->\n`) });
+  assert.deepEqual([midline.code, /plan\.md:16: the comment that starts here does not end on its line/.test(midline.out.join("\n"))], [1, true]);
+  const broken = PLAN.replace("1.1 Read the old sign-in rules", "1.1 Read the old rules<br>and <br/>the new");
+  assert.equal((await run(["sync"], fakeMonday(), { [PLAN_PATH]: broken })).code, 0, "a line break in a cell hides nothing");
+  assert.match(leakOf("Look --> here"), /holds a tag, a comment/);
+  assert.match(leakOf("Read <?Glen is late?>"), /holds a tag/);
+  assert.equal(leakOf("Keep it < 5 minutes, a > b, <five at best"), null);
 });
 
 test("sync makes phases with their steps as subitems and each phase's lead pinned; a second sync changes nothing", async () => {

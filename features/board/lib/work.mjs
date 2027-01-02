@@ -71,6 +71,7 @@ export function wantedWork(context, { multiLevel }) {
   for (const plan of plans) {
     const { areaId, read } = plan;
     const group = planGroup(work.group, areaId, plan);
+    notes.push(...[...read.left, ...read.unread].map((what) => `left off the board: ${what}`));
     for (const phase of read.phases) {
       const phaseGroup = multiLevel ? group : `${group} · ${phase.title}`;
       const steps = phase.steps.map((step) => {
