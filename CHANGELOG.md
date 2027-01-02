@@ -4,6 +4,19 @@ What each kit version changed, newest first, and what a project does to upgrade 
 
 To upgrade, pin the version's tag in the project, as [Install in a project](README.md#install-in-a-project) shows.
 
+## v2.49.1: the team server's image starts again
+
+An image built from the kit's Dockerfile for the team server stopped as it started, from v2.47.0 on, with `ENOENT: no such file or directory, scandir '/kit/sync/languages/'`. The settings page reads its lists of languages and docs from `sync/` as it loads, and the image did not copy that folder.
+
+### Upgrading
+
+1. Pin `v2.49.1` in `package.json` and `.claude/settings.json`, run the package install, then `npx wf docs sync` and `npx wf ai:sync`.
+2. A project that runs the team server builds its image again. The pages and answers it has stored need no change.
+
+### Fixed
+
+- **The team server's image copies `sync/`,** so it starts. A kit test now starts the server from only what the image copies, so a folder left out fails there first.
+
 ## v2.49.0: a plan is checked once it is written, and free but for its steps
 
 An agent wrote a chunk's plan in the wrong folder, with no step to follow, by copying the plan of the chunk before, and built from it. `wf ready chunk` had named the right place, but it runs before the plan is there, and nothing looked at the plan after: `wf plan` ended well, and `wf doc:check` was silent. Now each of them says what the plan lacks. A plan that no client reads is also no longer held to what a client may read.
