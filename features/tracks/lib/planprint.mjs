@@ -3,7 +3,7 @@
 // may read, and nothing at all while a cell holds what the board would refuse, or what a sheet would run as a formula.
 
 import { featuresOn } from "../../config/lib/switches.mjs";
-import { chunkPlan, plansFolder, readPlanDoc } from "../../docs/lib/chunkplan.mjs";
+import { chunkPlan, planGaps, plansFolder, readPlanDoc } from "../../docs/lib/chunkplan.mjs";
 import { CHUNK_ID } from "../../docs/lib/lanes.mjs";
 import { listedPlans } from "../../docs/lib/plan.mjs";
 import { findChunk, lanesIn } from "../../docs/lib/shape.mjs";
@@ -94,11 +94,19 @@ export function runPlan(context, args, { log: print = console.log, warn: tell = 
     for (const line of lines) (paste ? warn : log)(line);
     return code;
   }
-  const read = paths.map((path) => [path, readPlanDoc(context, path)]);
-  const problems = [...said, ...read.flatMap(([, plan]) => plan.problems)];
+  // What is pasted a client reads, so it is held to what the board takes.
+  const read = paths.map((path) => [path, readPlanDoc(context, path, paste ? { client: true } : {})]);
+  // Where the plan is kept holds no paste up.
+  const gaps = new Map(paths.map((path) => [path, paste ? [] : planGaps(context, path)]));
+  const problems = [...said, ...[...gaps.values()].flat(), ...read.flatMap(([, plan]) => plan.problems)];
   if (!paste) {
-    for (const [path, plan] of read) for (const line of plan.phases.length ? planLines(path, plan) : [`${path} has no "## Phase" heading, so no steps to follow: ${plan.title ? "give it one, as in writing-docs.md, Plan docs" : "a runbook, or a doc of its own shape"}.`]) log(line);
+    for (const [path, plan] of read) for (const line of plan.phases.length || plan.problems.length || gaps.get(path).length ? planLines(path, plan) : [`${path} has no "## Phase" heading, so no steps to follow: ${plan.title ? "give it one, as in writing-docs.md, Plan docs" : "a runbook, or a doc of its own shape"}.`]) log(line);
     for (const line of also) log(line);
+    for (const [path, { wording, left, unread }] of read) {
+      for (const what of unread) log(`Not read as steps: ${what}`);
+      if (listedPlans(context.config).some((each) => each.path === path)) for (const what of left) log(`Left off the board: ${what}`);
+      else if (wording.length) log(`Before a client can read ${path}, ${plural(wording.length, "thing")} in it must be reworded; npx wf plan ${path} --paste lists ${wording.length === 1 ? "it" : "them"}. Until then nothing has to change.`);
+    }
     for (const problem of problems) log(problem);
     return problems.length ? 1 : 0;
   }
@@ -121,6 +129,7 @@ export function runPlan(context, args, { log: print = console.log, warn: tell = 
     return 1;
   }
   for (const row of rows) print(row);
+  for (const what of read.flatMap(([, { left, unread }]) => [...left, ...unread])) warn(`Left out: ${what}`);
   warn(`${plural(rows.length, "row")}: Step, ID, Status, Who. Paste them into a monday group or a sheet.`);
   return 0;
 }

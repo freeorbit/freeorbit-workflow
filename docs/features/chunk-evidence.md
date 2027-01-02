@@ -55,6 +55,22 @@ Three chunks had met the offer by 2027-01-02. One wrote a plan, one a reason, an
 
 Left out: **a list of live paths** to ask by, which would ask of each routine deploy. **"The approach is not settled"** as a condition, since [asking.md](../../sync/workflow/asking.md#when-to-ask) already takes that to the owner. **"The chunk has no story",** since 94 of one project's 209 done chunks had none, and most were restyles.
 
+### What changed in v2.49.0
+
+One chunk of a live server had its plan written in the wrong folder, with no phase, step, or ID, and was built from it. `wf ready chunk` had named the folder and the section to read. The agent copied the place and the shape of the chunk before, and nothing said so after: `wf plan` ended well, and `wf doc:check` was silent.
+
+- **A plan is looked at once it is there.** `wf ready chunk` runs before the plan is written, so its words alone cannot hold it. `wf plan`, `wf ready chunk`, `wf done chunk`, and `wf doc:check` now say when an open chunk's plan is outside a `plans/` folder, or has no steps.
+- **A warning, under `mandatory` too.** `suggest` stays the default, and the gate still holds only that the question was answered. `wf plan` alone ends with 1, as it does for any fault in a plan.
+- **Any area's `plans/`, or `docs/plans/`, will do,** since a plan may be of several areas. One `board.workItems.plans` lists is where the project chose.
+- **Never a finished chunk's,** so an upgrade asks for no move. `wf done chunk` still says it of the chunk it closes, whose row may be in the done list by then. A doc a `Plan:` line names that is neither titled as a plan nor named after the chunk, such as a design, is left alone.
+- **The shape is held only where it is needed.** No ID, link, backtick, or path in a step, a lead of one sentence, and no column of its own are rules for what a client reads, and were asked of every plan: one that no client saw had 20 warnings, nearly all for these. They now hold for a plan the board lists, and for `--paste`. Any other is held to its phases, and its steps' ID, number, Who, and Status.
+- **Any plan can go on the board later.** The owner's call on 2027-01-02: a plan no client sees may have to be shown once a board is set up. So both are read the same way: every table of steps in a phase, which the board read only the first of, with the team's own columns, and a step or a chunk under Unblocks, left off the board and noted. Two things are left to change: notes that stand before a phase's steps move after them, and words a client should not read are said another way. A script does neither, since a step with its command taken out would say nothing. `wf plan` counts them from the start, and `--paste` lists them. One real plan went from 17 faults on the board to 8, all of them words.
+- **What a page hides stays hidden.** The board's reader now takes in all of a phase, so what is in a comment or a code block is not read, and one that never ends is a fault. What could hide in another way, such as in a tag, is refused in the client's words, never sent. A phase ends at the next heading of its level or above, however it is written.
+- **One paragraph before the steps, for the client.** A plan could have sent its first paragraph and left the rest to the team, and was built so at first. Which paragraph is the client's is then a guess, and a comment or a link's definition before the lead was sent in its place. So more than one is refused, as before, and the team's text goes after the steps.
+- **No step is lost unsaid.** A table that is not read as steps is named, and so is any other row with a step ID that is no step of the plan, however its table is written.
+- **A step ID is one plan's, before the board too.** Two plans with the same IDs could not both be listed later, and a plan begun as a copy of another has them. An open chunk's plan is warned of it.
+- **The template shows its free sections.** It had none but "Where we are", so it read as if a plan were only its steps. What was found, how it works, risks, and what is left out are the ones real plans had added.
+
 ## 2. IDs, and monday, with no board set up
 
 A step's `W-` ID never needed the board: `wf id next work <area>` reserves one, and `wf id` finds it. What was missing was a way to see a plan, and to take its steps elsewhere, without one.
